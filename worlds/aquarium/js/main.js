@@ -11,7 +11,8 @@ import { autoQuality } from "../../../shared/perf.js";
 import { T, U, clamp, lerp } from "./gfx.js";
 import { SP, SPECIES, MAX_FISH } from "./data.js";
 import { loadState, saveState, newState, catchUp, awayStories, advance, makeFish, dayKey, algaeMean, avg, AG } from "./state.js";
-import { Env, phaseName } from "./env.js";
+import { Env, phaseName, THEMES } from "./env.js";
+import { FX } from "./fx.js";
 import { Scape } from "./scape.js";
 import { School, Food, Fish } from "./fish.js";
 import { audio } from "./audio.js";
@@ -71,6 +72,9 @@ const food = new Food(scene, W); W.food = food;
 say("鱼儿们正在入缸…");
 const school = new School(scene, W);
 school.sync(state.fish);
+const fx = new FX(scene, W);
+if (!THEMES.some((t) => t.id === state.settings.theme)) state.settings.theme = "natural";
+env.theme = state.settings.theme;
 
 /* 后期：景深（选中鱼时）→ 泛光 → 输出 → 颗粒与暗角 */
 const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: (window.devicePixelRatio || 1) > 1.4 ? 2 : 4 });
@@ -133,8 +137,17 @@ function rayAt(x, y) { ndc.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 
 const planeHit = (n, c) => { const p = new THREE.Plane(n, -c), v = new THREE.Vector3(); return ray.ray.intersectPlane(p, v) ? v : null; };
 const cursor = $("#cursor");
 
+let lastStir = 0;
+function waterPoint(x, y) {
+  rayAt(x, y);
+  const p = planeHit(new THREE.Vector3(0, 0, 1), 0.8);
+  if (!p || Math.abs(p.x) > T.X1 - 0.15 || p.y < scape.ground(clamp(p.x, T.X0, T.X1), 0.8) + 0.1 || p.y > T.WATER - 0.1) return null;
+  return p;
+}
 canvas.addEventListener("pointerdown", (e) => {
   audio.start(); syncSound();
+  if (saver) { stopSaver(); down = null; return; }
+  if (!themesEl.hidden) themesEl.hidden = true;
   down = { x: e.clientX, y: e.clientY, t: performance.now(), id: e.pointerId };
   if (mode === "clean") { wiping = true; controls.enabled = false; wipeAt(e.clientX, e.clientY); }
   if (mode === "edit" && editor.down(e, rayAt(e.clientX, e.clientY))) { editorDrag = true; controls.enabled = false; }
@@ -143,6 +156,11 @@ addEventListener("pointermove", (e) => {
   cursor.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`;
   if (wiping && down && e.pointerId === down.id) wipeAt(e.clientX, e.clientY);
   if (editorDrag) editor.move(e, rayAt(e.clientX, e.clientY));
+  // 夜光时拖动手指：沿途搅起一串星光
+  if (down && e.pointerId === down.id && mode === "view" && !saver && W.glow > 0.25 && e.target === canvas) {
+    const now = performance.now();
+    if (now - lastStir > 45) { lastStir = now; const p = waterPoint(e.clientX, e.clientY); if (p) fx.stir(p, q.level <= 1 ? 9 : 5, 0.7); }
+  }
 });
 addEventListener("pointerup", (e) => {
   if (!down || e.pointerId !== down.id) return;
@@ -176,10 +194,15 @@ function tap(x, y) {
   const f = school.pick(x, y, camera, innerWidth, innerHeight);
   if (f) { openCard(f); audio.blip(0.08, 700); return; }
   if (sel) closeCard();
+  const wp = waterPoint(x, y);
+  rayAt(x, y);
   const p = planeHit(new THREE.Vector3(0, 0, 1), T.Z1);
   if (p && Math.abs(p.x) < T.X1 && p.y > 0 && p.y < T.H) {
     audio.tap(); school.startle(new THREE.Vector3(p.x, p.y, T.Z1 - 0.3), 3.4);
-    hintOnce("tap", "鱼儿被吓了一跳 · 别敲太多次哦");
+    // 敲玻璃：贴着玻璃冒出一小串气泡；夜光时再搅起一团星光
+    if (p.y < T.WATER - 0.2) fx.bubbles(new THREE.Vector3(p.x, p.y, T.Z1 - 0.25), 9);
+    if (wp && W.glow > 0.25) { fx.stir(wp, q.level <= 1 ? 46 : 26, 1.1); audio.sparkle(); hintOnce("stir", "夜光浮游生物被搅亮了 · 试试在水里拖动手指"); }
+    else hintOnce("tap", "鱼儿被吓了一跳 · 别敲太多次哦");
   }
 }
 
@@ -308,8 +331,9 @@ $("#dock").addEventListener("click", (e) => {
   if (a === "edit") { closeCard(); closeSheet(); setMode("edit"); editor.open(); }
 });
 
+const eaters = () => state.fish.filter((f) => !SP[f.sp].deco);
 function updateMeters() {
-  const full = 100 - avg(state.fish, "hunger"), happy = avg(state.fish, "happy"), water = state.water, clean = 100 - algaeMean(state) * 100;
+  const full = 100 - avg(eaters(), "hunger"), happy = avg(state.fish, "happy"), water = state.water, clean = 100 - algaeMean(state) * 100;
   for (const [k, v] of [["full", full], ["happy", happy], ["water", water], ["clean", clean]]) {
     const el = document.querySelector(`.meter[data-k="${k}"]`);
     el.querySelector("b").style.width = clamp(v, 3, 100) + "%";
@@ -319,13 +343,13 @@ function updateMeters() {
 }
 function updateDock() {
   const set = (sel, on) => { const b = document.querySelector(sel); if (b) b.classList.toggle("todo", on); };
-  set('[data-mode="feed"]', !state.daily.fed || avg(state.fish, "hunger") > 55);
+  set('[data-mode="feed"]', !state.daily.fed || avg(eaters(), "hunger") > 55);
   set('[data-mode="clean"]', algaeMean(state) > 0.12);
   set('[data-act="water"]', state.water < 70);
   set('[data-mode="trim"]', state.layout.items.some((i) => i.t === "plant" && (i.g ?? 0) > 1.2));
 }
 function reminders() {
-  if (avg(state.fish, "hunger") > 60) return toast("鱼儿们有点饿了，正在水面附近张望 · 去喂喂它们吧", 4200);
+  if (avg(eaters(), "hunger") > 60) return toast("鱼儿们有点饿了，正在水面附近张望 · 去喂喂它们吧", 4200);
   if (state.water < 60) return toast("水有点浑了 · 换一次水，鱼儿会更开心", 4200);
   if (algaeMean(state) > 0.2) return toast("玻璃上长了些藻斑 · 拿海绵擦一擦吧", 4200);
   if (state.layout.items.some((i) => i.t === "plant" && (i.g ?? 0) > 1.25)) return toast("水草长得有点茂盛了 · 修剪一下更好看", 4200);
@@ -352,9 +376,98 @@ $("#bLight").addEventListener("click", () => {
 });
 updateLightBtn();
 
+/* 灯光主题 */
+const themesEl = $("#themes");
+function renderThemes() {
+  $("#tList").innerHTML = THEMES.map((t) => `<button data-theme="${t.id}" class="${state.settings.theme === t.id ? "on" : ""}"><i style="background:${t.sw}"></i>${t.name}<small>${t.en}</small></button>`).join("");
+  const left = Math.ceil(showCooldown());
+  $("#bShow").disabled = left > 0; $("#bShow").innerHTML = left > 0 ? `鱼儿在休息 ${left}s` : "<i>✦</i> 鱼群表演";
+}
+function setTheme(id, quiet) {
+  if (!THEMES.some((t) => t.id === id)) return;
+  state.settings.theme = id; env.theme = id; renderThemes();
+  if (!quiet) { const t = THEMES.find((x) => x.id === id); toast(`灯光 · <b>${t.name}</b>`); audio.chime(); if (id !== "natural" && A.unlock("aquarium:lamp", "灯光师")) setTimeout(() => toast("解锁成就 · <b>灯光师</b>"), 2700); }
+  save();
+}
+$("#bTheme").addEventListener("click", (e) => { e.stopPropagation(); menu.hidden = true; themesEl.hidden = !themesEl.hidden; renderThemes(); audio.start(); syncSound(); audio.click(); });
+$("#tList").addEventListener("click", (e) => { const b = e.target.closest("[data-theme]"); if (b) setTheme(b.dataset.theme); });
+$("#bShow").addEventListener("click", () => { themesEl.hidden = true; startShow(); });
+$("#bSaver").addEventListener("click", () => { themesEl.hidden = true; startSaver(); });
+addEventListener("click", (e) => { if (!themesEl.hidden && !themesEl.contains(e.target) && !e.target.closest("#bTheme")) themesEl.hidden = true; });
+
+/* 表演：鱼群龙卷 */
+let lastShow = -1e9, showView = null;
+const SHOW_GAP = 150;
+function showCooldown() { return Math.max(0, SHOW_GAP - (simT - lastShow)); }
+function startShow() {
+  if (fx.show) return;
+  if (saver) stopSaver();
+  const left = showCooldown();
+  if (left > 0) return toast(`鱼儿们刚表演完，再让它们歇 ${Math.ceil(left)} 秒`);
+  if (!school.list.some((f) => f.sp.beh === "school" || f.sp.beh === "solo")) return toast("缸里还没有会游泳表演的鱼");
+  closeCard(); closeSheet(); if (mode !== "view") setMode("view");
+  lastShow = simT; fx.startShow();
+  showView = { p: camera.position.clone(), t: controls.target.clone() };
+  controls.enabled = false; document.body.classList.add("showing");
+  audio.whoosh(); toast("鱼群表演 · <b>龙卷</b>", 2200);
+  if (A.unlock("aquarium:show", "鱼群龙卷")) setTimeout(() => toast("解锁成就 · <b>鱼群龙卷</b>"), 11000);
+}
+const cine = { p: new THREE.Vector3(), t: new THREE.Vector3() };
+function showCamera() {
+  const sh = fx.show, u = clamp(sh.e / sh.dur, 0, 1);
+  const az = -0.42 + 0.84 * (u * u * (3 - 2 * u)), r = baseDist * (1.0 - 0.2 * Math.sin(u * Math.PI));
+  cine.t.set(0, 2.9, 0); cine.p.set(Math.sin(az) * r, 3.0 + 0.5 * Math.sin(u * Math.PI), Math.cos(az) * r);
+  const w = Math.min(1, sh.e / 1.4) * Math.min(1, (sh.dur - sh.e) / 1.4), k = w * w * (3 - 2 * w);
+  camera.position.lerpVectors(showView.p, cine.p, k); controls.target.lerpVectors(showView.t, cine.t, k);
+  camera.lookAt(controls.target);
+}
+function endShow() {
+  camera.position.copy(showView.p); controls.target.copy(showView.t); showView = null;
+  controls.enabled = mode !== "clean"; document.body.classList.remove("showing"); controls.update();
+}
+
+/* 屏保：自动运镜 */
+let saver = null;
+function startSaver() {
+  if (saver || fx.show) return;
+  closeCard(); closeSheet(); menu.hidden = true; if (mode !== "view") setMode("view");
+  saver = { t: 0, shot: -1, fish: null, view: { p: camera.position.clone(), t: controls.target.clone() }, p: camera.position.clone(), tg: controls.target.clone() };
+  controls.enabled = false; document.body.classList.add("saver", "saver-new");
+  setTimeout(() => document.body.classList.remove("saver-new"), 3500);
+}
+function stopSaver() {
+  if (!saver) return;
+  camera.position.copy(saver.view.p); controls.target.copy(saver.view.t); saver = null;
+  document.body.classList.remove("saver", "saver-new"); controls.enabled = mode !== "clean"; fit(); controls.update();
+}
+const SHOT = 13;
+function saverCamera(dt) {
+  const s = saver; s.t += dt;
+  const shot = Math.floor(s.t / SHOT) % 3, lt = s.t % SHOT;
+  if (shot !== s.shot) {
+    s.shot = shot;
+    const sw = school.list.filter((f) => f.sp.beh !== "shrimp" && f.sp.beh !== "bottom" && f.sp.beh !== "glass");
+    s.fish = sw.length ? sw[Math.floor(Math.random() * sw.length)] : null; s.dir = Math.random() < 0.5 ? -1 : 1;
+  }
+  const t = Math.tan((camera.fov * Math.PI) / 360), wide = Math.min(Math.max(6.4 / 2 / t, 9.4 / 2 / (t * camera.aspect)), baseDist * 1.6);
+  if (shot === 0 || !s.fish && shot === 1) {           // 全景：缓缓横移
+    const az = 0.32 * Math.sin(s.t * 0.09) * s.dir;
+    cine.t.set(0, 2.9, 0); cine.p.set(Math.sin(az) * wide, 3.1 + 0.25 * Math.sin(s.t * 0.06), Math.cos(az) * wide);
+  } else if (shot === 1) {                             // 跟拍一条鱼
+    const f = s.fish.pos;
+    cine.t.copy(f); cine.p.set(f.x + 0.9 * Math.sin(s.t * 0.12), f.y + 0.2, Math.max(T.Z1 + 1.0, f.z + 2.6));
+  } else {                                             // 低机位：贴着底床穿过水草
+    const x = s.dir * (-3.2 + (lt / SHOT) * 6.4);
+    cine.p.set(x, 1.35, T.Z1 + 1.3); cine.t.set(x * 0.55, 2.5, -1.2);
+  }
+  const k = 1 - Math.exp(-dt * (lt < 2.5 ? 1.5 : 0.8));
+  s.p.lerp(cine.p, k); s.tg.lerp(cine.t, k);
+  camera.position.copy(s.p); controls.target.copy(s.tg); camera.lookAt(s.tg);
+}
+
 /* 菜单 */
 const menu = $("#menu");
-$("#bMore").addEventListener("click", (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; });
+$("#bMore").addEventListener("click", (e) => { e.stopPropagation(); themesEl.hidden = true; menu.hidden = !menu.hidden; });
 addEventListener("click", (e) => { if (!menu.hidden && !menu.contains(e.target) && e.target !== $("#bMore")) menu.hidden = true; });
 function syncSound() { audio.setMuted(state.settings.mute); $("#mSound").textContent = state.settings.mute ? "关" : audio.on ? "开" : "轻触后开启"; $("#mTags").textContent = state.settings.tags ? "开" : "关"; }
 menu.addEventListener("click", (e) => {
@@ -365,6 +478,8 @@ menu.addEventListener("click", (e) => {
   if (a === "dex") { menu.hidden = true; openDex(); }
   if (a === "ach") { menu.hidden = true; openAch(); }
   if (a === "photo") { menu.hidden = true; photo(); }
+  if (a === "show") { menu.hidden = true; startShow(); }
+  if (a === "saver") { menu.hidden = true; startSaver(); }
   save();
 });
 
@@ -385,7 +500,7 @@ function openCard(f) {
   $("#cName").value = d.name;
   $("#cSp").textContent = s.name + (s.alias ? ` · ${s.alias}` : "");
   $("#cLatin").textContent = s.latin;
-  const tags = [ageText(d), moodText(d)];
+  const tags = [ageText(d), s.deco ? "观赏住客 · 不用喂食" : moodText(d)];
   if (d.sex) tags.unshift(d.sex === "m" ? "雄" : "雌");
   if (d.fry) tags.unshift("鱼苗");
   $("#cTags").innerHTML = tags.map((t) => `<span>${t}</span>`).join("");
@@ -411,7 +526,7 @@ function showPhoto(list, i) {
 $("#cThumbs").addEventListener("click", (e) => { const b = e.target.closest("[data-ph]"); if (b) showPhoto(curPhotos, +b.dataset.ph); });
 $("#cMain").addEventListener("click", () => { const q = curPhotos[curPh]; if (!q) return; $("#lbImg").src = q.src; $("#lbCap").innerHTML = photoCredit(q); $("#lb").hidden = false; });
 $("#lb").addEventListener("click", (e) => { if (e.target.closest("a")) return; $("#lb").hidden = true; });
-addEventListener("keydown", (e) => { if (e.key === "Escape") { if (!$("#lb").hidden) $("#lb").hidden = true; else if (sel) closeCard(); } });
+addEventListener("keydown", (e) => { if (e.key === "Escape") { if (saver) stopSaver(); else if (!$("#lb").hidden) $("#lb").hidden = true; else if (sel) closeCard(); } });
 function updateCardBars() { if (!sel) return; $("#cHappy").style.width = clamp(sel.d.happy, 3, 100) + "%"; $("#cFull").style.width = clamp(100 - sel.d.hunger, 3, 100) + "%"; }
 function closeCard() { sel = null; card.hidden = true; follow = false; }
 $("#cClose").addEventListener("click", closeCard);
@@ -426,7 +541,7 @@ function closeSheet() { sheet.hidden = true; }
 $("#sClose").addEventListener("click", closeSheet);
 function openShop() {
   const own = (id) => state.fish.filter((f) => f.sp === id).length;
-  const html = SPECIES.map((s) => `<div class="scard" data-sp="${s.id}"><img alt="" data-thumb="${s.id}" /><b>${s.name}</b><i>${s.latin}</i><small>缸里有 ${own(s.id)} ${s.id === "shrimp" ? "只" : "条"}</small><button class="buy" data-buy="${s.id}" ${s.max && own(s.id) >= s.max ? "disabled" : ""}>✦ ${s.price}</button></div>`).join("");
+  const html = SPECIES.map((s) => `<div class="scard" data-sp="${s.id}"><img alt="" data-thumb="${s.id}" /><b>${s.name}</b><i>${s.latin}</i><small>缸里有 ${own(s.id)} ${s.unit || (s.id === "shrimp" ? "只" : "条")}${s.deco ? " · 不用喂" : ""}</small><button class="buy" data-buy="${s.id}" ${s.max && own(s.id) >= s.max ? "disabled" : ""}>✦ ${s.price}</button></div>`).join("");
   openSheet("鱼店", `用星尘迎接新伙伴 · 现有 <b style="color:var(--gold)">✦ ${A.getStardust()}</b>`, html);
   fillThumbs();
 }
@@ -456,6 +571,7 @@ function buy(id) {
   if (A.unlock("aquarium:new-fish", "新成员")) setTimeout(() => toast("解锁成就 · <b>新成员</b>"), 2700);
   if (new Set(state.fish.map((x) => x.sp)).size >= 6 && A.unlock("aquarium:collector", "小小图鉴")) setTimeout(() => toast("解锁成就 · <b>小小图鉴</b>"), 5400);
   if (state.fish.length >= 30) A.unlock("aquarium:full", "热闹的一缸");
+  if (id === "jelly" && A.unlock("aquarium:jelly", "水母之舞")) setTimeout(() => toast("解锁成就 · <b>水母之舞</b> · 换个深色灯光看看它"), 2700);
   save(); openShop();
 }
 function openDex() {
@@ -463,7 +579,8 @@ function openDex() {
   openSheet("我的鱼", `共 ${state.fish.length} 位 · 点一下跟随它`, html); fillThumbs();
 }
 const ACH = [["first-feed", "第一次喂食", "撒下第一把饲料"], ["clean", "窗明几净", "把玻璃擦得干干净净"], ["water", "清水一缸", "第一次换水"], ["trim", "小园丁", "修剪一次水草"], ["new-fish", "新成员", "从鱼店迎来新的鱼"],
-  ["scaper", "造景师", "完成一次至少 12 件素材的造景"], ["fry", "新生命", "孔雀鱼生下了小鱼苗"], ["night", "夜观鱼眠", "在夜里看鱼儿们睡觉"], ["collector", "小小图鉴", "缸里同时有 6 种生物"], ["week", "一周照料", "连续 7 天照料鱼缸"], ["full", "热闹的一缸", "缸里有 30 位居民"]];
+  ["scaper", "造景师", "完成一次至少 12 件素材的造景"], ["fry", "新生命", "孔雀鱼生下了小鱼苗"], ["night", "夜观鱼眠", "在夜里看鱼儿们睡觉"], ["collector", "小小图鉴", "缸里同时有 6 种生物"], ["week", "一周照料", "连续 7 天照料鱼缸"], ["full", "热闹的一缸", "缸里有 30 位居民"],
+  ["lamp", "灯光师", "换上一种新的灯光主题"], ["show", "鱼群龙卷", "看一场鱼群表演"], ["jelly", "水母之舞", "迎来一只桃花水母"]];
 function openAch() {
   const got = new Set(A.achievements().map((a) => a.id));
   const html = ACH.map(([id, n, d]) => `<div class="scard"><b style="color:${got.has("aquarium:" + id) ? "var(--gold)" : "var(--mute)"}">${got.has("aquarium:" + id) ? "✦ " : ""}${n}</b><small>${d}</small></div>`).join("");
@@ -533,8 +650,9 @@ function step(dt) {
   const hour = curHour();
   const viewH = innerHeight * curPR / (2 * Math.tan((camera.fov * Math.PI) / 360));
   const L = env.update(dt, hour, state.water, viewH);
-  W.night = L.n; audio.setNight(L.n);
+  W.night = L.n; W.glow = L.glow; audio.setNight(Math.max(L.n, L.dark * 0.6));
   renderer.toneMappingExposure = L.exp;
+  bloom.strength = L.bloom; bloom.threshold = L.bloomT;
   // 雾：与相机距离匹配
   const cd = camera.position.distanceTo(controls.target);
   const gd = Math.max(0.5, camera.position.z - T.Z1);
@@ -555,6 +673,11 @@ function step(dt) {
     }
   }
   school.update(dt, simT); food.update(dt, simT);
+  fx.tier = q.level; fx.emitters = scape.emitters || [];
+  const hadShow = !!fx.show;
+  fx.update(dt, simT, L, viewH, school);
+  env.rayBoost = fx.show ? 1 + 1.2 * Math.sin(clamp(fx.show.e / fx.show.dur, 0, 1) * Math.PI) : 1;
+  if (hadShow && !fx.show && showView) endShow();
   if (studioFish) studioFish.update(dt);
   if (food.wasted) { state.water = Math.max(18, state.water - food.wasted * 0.25); food.wasted = 0; }
   // 实时“云养”推进
@@ -570,19 +693,26 @@ function step(dt) {
   if (saveAcc > 10) { saveAcc = 0; save(); }
   if (L.n > 0.8) { nightT += dt; if (nightT > 6 && A.unlock("aquarium:night", "夜观鱼眠")) toast("解锁成就 · <b>夜观鱼眠</b> · 鱼儿们睡着了，轻一点哦"); } else nightT = 0;
   // 跟随
-  if (sel && follow) {
-    camOff.copy(sel.pos).sub(controls.target).multiplyScalar(1 - Math.exp(-dt * 2.5));
-    controls.target.add(camOff); camera.position.add(camOff);
-  } else if (!sel && mode !== "edit" && mode !== "clean") {
-    camOff.copy(target).sub(controls.target).multiplyScalar(1 - Math.exp(-dt * 1.2));
-    controls.target.add(camOff); camera.position.add(camOff);
+  const auto = fx.show && showView ? 1 : saver ? 2 : 0;
+  if (auto === 1) showCamera();
+  else if (auto === 2) saverCamera(dt);
+  else {
+    if (sel && follow) {
+      camOff.copy(sel.pos).sub(controls.target).multiplyScalar(1 - Math.exp(-dt * 2.5));
+      controls.target.add(camOff); camera.position.add(camOff);
+    } else if (!sel && mode !== "edit" && mode !== "clean") {
+      camOff.copy(target).sub(controls.target).multiplyScalar(1 - Math.exp(-dt * 1.2));
+      controls.target.add(camOff); camera.position.add(camOff);
+    }
+    controls.update();
   }
-  controls.update();
-  // 景深：选中鱼时对焦（低画质档位关闭）
-  bokeh.enabled = !!sel && q.level <= 1;
-  if (bokeh.enabled) { bokeh.uniforms.focus.value = camera.position.distanceTo(sel.pos); bokeh.uniforms.aperture.value = 0.0011; bokeh.uniforms.maxblur.value = 0.0075; }
+  // 景深：选中鱼时对焦（低画质档位关闭）；屏保跟拍时也对焦到那条鱼
+  const focusOn = sel || (saver && saver.shot === 1 && saver.fish) || null;
+  bokeh.enabled = !!focusOn && q.level <= 1;
+  if (bokeh.enabled) { bokeh.uniforms.focus.value = camera.position.distanceTo(focusOn.pos); bokeh.uniforms.aperture.value = 0.0011; bokeh.uniforms.maxblur.value = 0.0075; }
   grain.uniforms.uGrain.value = q.level >= q.levels.length - 1 ? 0 : 0.03;
   env.rays.forEach((r) => (r.visible = q.level < q.levels.length - 2));
+  if (q.level >= q.levels.length - 2) env.aurora.forEach((a, i) => { if (i > 0) a.visible = false; });
   audio.tick(dt);
   updateTags();
   editor.tick && editor.tick(dt);
@@ -624,7 +754,11 @@ window.__aq = {
   feed(x = 0) { food.drop(x, 0, 10); },
   wipeAll() { state.algae.fill(0); env.drawAlgae(state.algae); },
   buy, openCard: (i) => openCard(school.list[i]), select: (id) => openCard(school.byId.get(id)), openShop, openDex, openAch, setMode, photo, closeCard, closeSheet,
-  render, toast, q,
+  render, toast, q, fx, setTheme, startShow, startSaver, stopSaver, waterPoint,
+  get saver() { return saver; }, get show() { return fx.show; }, get light() { return env.light; }, get baseDist() { return baseDist; },
+  resetShowCooldown() { lastShow = -1e9; },
+  /** 把相机转到指定方位（调试：检查各角度有没有黑块） */
+  orbit(az, polar, distK = 1) { const d = baseDist * distK, t = controls.target; camera.position.set(t.x + d * Math.sin(polar) * Math.sin(az), t.y + d * Math.cos(polar), t.z + d * Math.sin(polar) * Math.cos(az)); controls.update(); },
   /** 近景对照：把一条鱼摆在镜头前（调试 / 截图用） */
   studio(sp, opts = {}, yaw = 0.0) {
     for (const f of school.list) f.obj.visible = false;

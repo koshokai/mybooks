@@ -27,6 +27,42 @@ export function phaseName(h) {
   if (h >= 5.5 && h < 8.4) return "清晨"; if (h >= 8.4 && h < 17.3) return "白天"; if (h >= 17.3 && h < 20.3) return "黄昏"; return "夜晚";
 }
 
+/* ---------------- 灯光主题 ---------------- */
+export const THEMES = [
+  { id: "natural", name: "自然", en: "Natural", sw: "linear-gradient(135deg,#fff3da,#3f7a78)" },
+  { id: "deep", name: "深海蓝", en: "Deep Blue", sw: "linear-gradient(135deg,#4a7aff,#020a3a)" },
+  { id: "neon", name: "霓虹", en: "Neon", sw: "linear-gradient(135deg,#ff3ad0,#3affe0,#ffd23a)" },
+  { id: "aurora", name: "极光", en: "Aurora", sw: "linear-gradient(135deg,#5fffc0,#8a5cff)" },
+  { id: "moon", name: "月光", en: "Moonlight", sw: "linear-gradient(135deg,#dfe8ff,#12305a)" },
+];
+const C = (h) => new THREE.Color(h);
+const hsl = (h, s, l) => new THREE.Color().setHSL(((h % 1) + 1) % 1, s, l);
+/** 在昼夜灯光的基础上套用主题；返回同一个对象（附加 glow / bloom / dark / aurora 等字段） */
+function applyTheme(L, id, t) {
+  L.rayC = L.sunC.clone(); L.rayC2 = L.sunC.clone(); L.cc2 = L.cc.clone();
+  L.glow = smooth(0.45, 1, L.n); L.dark = L.n; L.aurora = 0;
+  L.bloom = 0.32 + 0.22 * L.n; L.bloomT = 0.93 - 0.12 * L.n; L.glowC = C("#5fe8ff");
+  if (id === "deep") {
+    Object.assign(L, { sun: 1.5, hemi: 0.5, ck: 0.95, rays: 0.5, exp: 1.12, rim: 0.6, lampK: 1.6, glow: 0.85, dark: 0.6, bloom: 0.62, bloomT: 0.76 });
+    L.sunC = C("#4a66ff"); L.sky = C("#2a48d0"); L.gnd = C("#060818"); L.top = C("#050c26"); L.bot = C("#0a2a9a"); L.fog = C("#030c30");
+    L.cc = C("#4f86ff"); L.cc2 = C("#8a5cff"); L.rayC = C("#3f6cff"); L.rayC2 = C("#6a4cff"); L.lamp = C("#4060ff"); L.pc = C("#7fa0ff"); L.glowC = C("#40d8ff");
+  } else if (id === "neon") {
+    const h = t * 0.035, c1 = hsl(h, 1, 0.55), c2 = hsl(h + 0.33, 1, 0.55), c3 = hsl(h + 0.66, 1, 0.5);
+    Object.assign(L, { sun: 2.0, hemi: 0.5, ck: 1.25, rays: 0.75, exp: 1.08, rim: 0.7, lampK: 1.9, glow: 0.6, dark: 0.35, bloom: 0.68, bloomT: 0.74 });
+    L.sunC = c1.clone().lerp(C("#ffffff"), 0.3); L.sky = c2.clone(); L.gnd = C("#0a0612"); L.top = C("#0a0618"); L.bot = c3.clone().multiplyScalar(0.32); L.fog = c1.clone().multiplyScalar(0.1).add(C("#05050f"));
+    L.cc = c2.clone(); L.cc2 = c3.clone(); L.rayC = c1.clone(); L.rayC2 = c2.clone(); L.lamp = c1.clone(); L.pc = c2.clone().lerp(C("#ffffff"), 0.3); L.glowC = c2.clone();
+  } else if (id === "aurora") {
+    Object.assign(L, { sun: 0.75, hemi: 0.45, ck: 0.45, rays: 0.14, exp: 1.08, rim: 0.5, lampK: 1.1, glow: 0.8, dark: 0.7, bloom: 0.62, bloomT: 0.75, aurora: 1 });
+    L.sunC = C("#8fffd8"); L.sky = C("#2a8a7a"); L.gnd = C("#0a0818"); L.top = C("#061624"); L.bot = C("#0c3a40"); L.fog = C("#041820");
+    L.cc = C("#6fffc0"); L.cc2 = C("#b070ff"); L.rayC = C("#70ffc0"); L.rayC2 = C("#a070ff"); L.lamp = C("#50e0b0"); L.pc = C("#9fffe0"); L.glowC = C("#70ffc8");
+  } else if (id === "moon") {
+    Object.assign(L, { sun: 0.55, hemi: 0.5, ck: 0.3, rays: 0.24, exp: 1.06, rim: 0.5, lampK: 1.1, glow: 1, dark: 0.88, bloom: 0.52, bloomT: 0.8 });
+    L.sunC = C("#c4d4ff"); L.sky = C("#3a4f86"); L.gnd = C("#0a0c14"); L.top = C("#081428"); L.bot = C("#12305a"); L.fog = C("#081830");
+    L.cc = C("#bcd0ff"); L.cc2 = C("#9fb8ff"); L.rayC = C("#c8d8ff"); L.rayC2 = C("#a8c0ff"); L.lamp = C("#aebfff"); L.pc = C("#9fb4e8"); L.glowC = C("#7fd0ff");
+  }
+  return L;
+}
+
 /* ---------------- 着色器 ---------------- */
 const vsBasic = /* glsl */ `varying vec2 vUv; varying vec3 vW; varying vec3 vN;
 void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`;
@@ -38,7 +74,8 @@ export class Env {
     this.ripI = 0;
     this.light = lightAt(12);
     this.water = 100;
-    this.buildLights(); this.buildRoom(); this.buildBackPanel(); this.buildGlass(); this.buildSurface(); this.buildRays(); this.buildParticles(); this.buildBubbles();
+    this.theme = "natural"; this.cur = null;
+    this.buildLights(); this.buildRoom(); this.buildBackPanel(); this.buildGlass(); this.buildSurface(); this.buildRays(); this.buildAurora(); this.buildParticles(); this.buildBubbles();
   }
 
   buildLights() {
@@ -103,6 +140,7 @@ export class Env {
           }
           vec3 sil = mix(uBot, uTop, 0.75) * 0.35;
           c = mix(c, sil, stems * 0.85);
+          c = max(c, vec3(0.014, 0.022, 0.032)); // 背景永远留一点底色，不出现死黑
           gl_FragColor = vec4(c, 1.0); }`,
     });
     const p = new THREE.Mesh(new THREE.PlaneGeometry(T.W - 0.02, T.H - 0.02), m);
@@ -215,8 +253,10 @@ export class Env {
             c = mix(mirror, uSky * 1.25, win);
             vec3 Rt = refract(-V, n, 1.33);
             float sp = pow(max(dot(normalize(Rt + vec3(0.0001)), L), 0.0), 60.0) * win;
-            float glint = pow(max(0.0, sin(n.x * 80.0 + uTime * 0.7) * sin(n.z * 80.0 - uTime * 0.5)), 24.0);
-            c += uSun * (sp * 1.2 + glint * 0.5 * (1.0 - win));
+            float ga = n.x * 80.0 + uTime * 0.7, gb = n.z * 80.0 - uTime * 0.5;
+            // 水面细碎的彩色闪光（三个通道略微错开，像棱镜色散）
+            vec3 glint = vec3(pow(max(0.0, sin(ga) * sin(gb)), 24.0), pow(max(0.0, sin(ga + 0.3) * sin(gb + 0.22)), 24.0), pow(max(0.0, sin(ga + 0.6) * sin(gb + 0.44)), 24.0));
+            c += uSun * sp * 1.2 + (uSun * 0.6 + vec3(0.25)) * glint * 0.75 * (1.0 - win);
             a = mix(0.82, 0.38, win) * uK;
           } else {
             float ndv = max(dot(n, V), 0.0); float fr = 0.03 + 0.97 * pow(1.0 - ndv, 5.0);
@@ -237,24 +277,49 @@ export class Env {
 
   buildRays() {
     this.rays = [];
-    this.rayU = { uK: { value: 1 }, uCol: { value: new THREE.Color() } };
+    this.rayU = { uK: { value: 1 }, uCol: { value: new THREE.Color() }, uCol2: { value: new THREE.Color() } };
     const geo = new THREE.PlaneGeometry(1, 1, 1, 1); geo.translate(0, -0.5, 0);
     const specs = [[-3.2, -1.2, 2.6], [-1.0, 0.4, 1.8], [0.9, -1.8, 3.2], [2.8, -0.4, 2.2], [4.0, 1.0, 1.6], [-4.1, 0.9, 1.4], [0.2, 1.6, 1.6]];
     specs.forEach(([x, z, w], i) => {
       const m = new THREE.ShaderMaterial({
         uniforms: { ...this.rayU, uTime: U.uTime, uSeed: { value: i * 3.7 + 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
         vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-        fragmentShader: /* glsl */ `uniform float uK; uniform vec3 uCol; uniform float uTime; uniform float uSeed; varying vec2 vUv;
+        fragmentShader: /* glsl */ `uniform float uK; uniform vec3 uCol; uniform vec3 uCol2; uniform float uTime; uniform float uSeed; varying vec2 vUv;
           void main(){ float x = vUv.x;
             float s = smoothstep(0.1, 1.0, sin(x * 9.0 + uSeed + uTime * 0.13) * 0.5 + 0.5) * 0.6 + smoothstep(0.3, 1.0, sin(x * 23.0 + uSeed * 2.1 - uTime * 0.21) * 0.5 + 0.5) * 0.5;
             s *= smoothstep(0.0, 0.3, x) * smoothstep(1.0, 0.7, x);
             float breathe = 0.65 + 0.35 * sin(uTime * 0.31 + uSeed * 1.7);
             float a = s * pow(max(vUv.y, 0.0), 1.5) * uK * breathe * 0.16;
-            gl_FragColor = vec4(uCol * a, 1.0); }`,
+            vec3 rc = mix(uCol, uCol2, 0.5 + 0.5 * sin(uSeed * 2.3 + uTime * 0.2));
+            gl_FragColor = vec4(rc * a, 1.0); }`,
       });
       const p = new THREE.Mesh(geo, m);
       p.scale.set(w, T.WATER - 0.2, 1); p.position.set(x, T.WATER, z); p.rotation.z = -0.22; p.renderOrder = 2;
       this.scene.add(p); this.rays.push(p);
+    });
+  }
+
+  /** 极光：几道在水里缓缓流动的绿紫色光幕 */
+  buildAurora() {
+    this.auroraU = { uK: { value: 0 }, uTime: U.uTime };
+    this.aurora = [];
+    const geo = new THREE.PlaneGeometry(T.W - 0.3, T.WATER - 0.4, 1, 1);
+    [[-1.7, 0.0], [-0.3, 2.1], [1.2, 4.4]].forEach(([z, seed]) => {
+      const m = new THREE.ShaderMaterial({
+        uniforms: { ...this.auroraU, uSeed: { value: seed } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+        vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: /* glsl */ `uniform float uK; uniform float uTime; uniform float uSeed; varying vec2 vUv;
+          void main(){ float x = vUv.x * 3.0 + uSeed; float y = vUv.y;
+            float w = sin(x * 1.7 + uTime * 0.22 + sin(y * 2.0 + uTime * 0.17) * 0.8) + 0.6 * sin(x * 3.1 - uTime * 0.15 + uSeed);
+            float curtain = smoothstep(0.5, 1.0, 0.5 + 0.5 * sin(w * 2.2 + y * 1.5));
+            float rays = 0.55 + 0.45 * sin(x * 38.0 + sin(uTime * 0.4 + x) * 3.0);
+            float fade = smoothstep(0.0, 0.3, y) * smoothstep(1.0, 0.72, y) * smoothstep(0.0, 0.1, vUv.x) * smoothstep(1.0, 0.9, vUv.x);
+            vec3 col = mix(vec3(0.15, 1.0, 0.55), vec3(0.62, 0.3, 1.0), smoothstep(0.25, 0.9, y + 0.2 * sin(x + uTime * 0.3)));
+            float a = curtain * rays * fade * uK * 0.26;
+            gl_FragColor = vec4(col * a, 1.0); }`,
+      });
+      const p = new THREE.Mesh(geo, m); p.position.set(0, (T.WATER - 0.4) / 2 + 0.3, z); p.renderOrder = 2; p.visible = false;
+      this.scene.add(p); this.aurora.push(p);
     });
   }
 
@@ -356,27 +421,35 @@ export class Env {
 
   /** hour: 0–24；water: 水质 0–100 */
   update(dt, hour, water, viewH) {
-    const L = (this.light = lightAt(hour));
+    const base = lightAt(hour), nReal = base.n;
+    const tgt = applyTheme(base, this.theme, U.uTime.value);
+    // 主题之间平滑过渡
+    if (!this.cur) this.cur = tgt;
+    else { const k = 1 - Math.exp(-dt * 2.6); for (const key in tgt) { const v = tgt[key]; if (typeof v === "number") this.cur[key] = lerp(this.cur[key] ?? v, v, k); else if (this.cur[key]) this.cur[key].lerp(v, k); else this.cur[key] = v.clone(); } }
+    const L = (this.light = this.cur);
+    L.n = nReal; // 作息（睡觉）始终跟随真实昼夜
     this.water = water;
-    const dirt = clamp((80 - water) / 60, 0, 1);
+    const dirt = clamp((80 - water) / 60, 0, 1), D = L.dark;
     this.sun.intensity = L.sun; this.sun.color.copy(L.sunC);
     this.hemi.intensity = L.hemi; this.hemi.color.copy(L.sky); this.hemi.groundColor.copy(L.gnd);
     this.rim.intensity = L.rim; this.rim.color.copy(L.bot).lerp(L.top, 0.3);
-    this.front.intensity = 0.18 + 0.12 * (1 - L.n);
+    this.front.intensity = 0.18 + 0.12 * (1 - D);
     this.backU.uTop.value.copy(L.top); this.backU.uBot.value.copy(L.bot);
     this.wallU.uCol.value.copy(L.bot).lerp(L.top, 0.5);
-    U.uCaustK.value = L.ck * (1 - dirt * 0.5); U.uCaustCol.value.copy(L.cc);
-    this.rayU.uK.value = L.rays * (1 - dirt * 0.4); this.rayU.uCol.value.copy(L.sunC);
+    U.uCaustK.value = L.ck * (1 - dirt * 0.5); U.uCaustCol.value.copy(L.cc); U.uCaustCol2.value.copy(L.cc2);
+    U.uGlow.value = L.glow; U.uGlowCol.value.copy(L.glowC);
+    this.rayU.uK.value = L.rays * (1 - dirt * 0.4) * (this.rayBoost || 1); this.rayU.uCol.value.copy(L.rayC); this.rayU.uCol2.value.copy(L.rayC2);
+    this.auroraU.uK.value = L.aurora; for (const a of this.aurora) a.visible = L.aurora > 0.02;
     this.lampM.color.copy(L.lamp).multiplyScalar(L.lampK);
-    this.partU.uCol.value.copy(L.pc).multiplyScalar(0.35 + 0.65 * (1 - L.n * 0.75)); this.partU.uDirt.value = dirt;
+    this.partU.uCol.value.copy(L.pc).multiplyScalar(0.35 + 0.65 * (1 - D * 0.75)); this.partU.uDirt.value = dirt;
     this.partU.uScale.value = viewH; this.bub.u.uScale.value = viewH; this.pearl.u.uScale.value = viewH;
-    this.bub.u.uCol.value.copy(L.sky).lerp(new THREE.Color(1, 1, 1), 0.6).multiplyScalar(0.55 + 0.6 * (1 - L.n));
+    this.bub.u.uCol.value.copy(L.sky).lerp(new THREE.Color(1, 1, 1), 0.6).multiplyScalar(0.55 + 0.6 * (1 - D));
     this.pearl.u.uK.value = clamp((1 - L.n * 1.6) * (water > 45 ? 1 : 0.4), 0, 1) * 0.9;
     this.pearl.u.uCol.value.copy(this.bub.u.uCol.value);
     this.surfU.uSky.value.copy(L.lamp).multiplyScalar(0.25 + 0.75 * L.lampK / 1.7).lerp(L.top, 0.25);
     this.surfU.uDeep.value.copy(L.fog).lerp(L.top, 0.35).multiplyScalar(1.1);
-    this.surfU.uSun.value.copy(L.sunC).multiplyScalar(0.4 + 0.6 * (1 - L.n));
-    this.glassU.uLight.value = 0.35 + 0.65 * (1 - L.n);
+    this.surfU.uSun.value.copy(L.sunC).multiplyScalar(0.4 + 0.6 * (1 - D));
+    this.glassU.uLight.value = 0.35 + 0.65 * (1 - D);
     this.glassU.uRefl.value.copy(L.top).lerp(new THREE.Color(1, 1, 1), 0.5);
     // 水质差：水变浑、偏黄绿
     const fog = this.scene.fog;

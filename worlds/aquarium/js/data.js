@@ -137,6 +137,16 @@ export const SPECIES = [
     ],
   },
 ];
+SPECIES.push({
+  id: "jelly", name: "桃花水母", alias: "淡水水母", latin: "Craspedacusta sowerbii", price: 25, beh: "jelly", zone: [0.35, 0.9], speed: 0.12, size: 0.62, acc: "#bfe4ff", deco: true, unit: "只",
+  origin: "中国长江流域——如今已随水生植物扩散到除南极洲以外的各大洲",
+  habit: "靠伞体一张一缩向上游，再张开触手缓缓下沉，沿途捕食水蚤等浮游动物。在这里它是安静的观赏住客，不需要喂食。",
+  facts: [
+    "它是真正生活在淡水里的水母，最早的家乡就在中国长江流域。",
+    "成体的伞只有 2 厘米左右，像一枚透明的硬币，伞缘长着数百条细触手。",
+    "它的身体绝大部分是水，没有大脑、心脏，也没有骨骼。",
+  ],
+});
 export const SP = Object.fromEntries(SPECIES.map((s) => [s.id, s]));
 
 export const PLANTS = [
@@ -156,6 +166,7 @@ export const DECOR = [
   { id: "seiryu", t: "rock", name: "青龙石", price: 3, desc: "青灰色带白色纹理，棱角分明，是岩石造景的主角。" },
   { id: "matsu", t: "rock", name: "松皮石", price: 3, desc: "层层叠叠的纹理像松树皮，带着温暖的褐色调。" },
   { id: "pebble", t: "rock", name: "鹅卵石", price: 2, desc: "被溪水打磨得圆润光滑，适合点缀前景。" },
+  { id: "volcano", t: "rock", name: "火山泡泡石", price: 8, desc: "火山口里不停冒出发光的气泡，夜里像一座小小的海底火山。" },
   { id: "spider", t: "wood", name: "杜鹃根", price: 5, desc: "枝杈纤细繁多，像一棵在水中伸展的小树。" },
   { id: "log", t: "wood", name: "沉木", price: 6, desc: "粗壮虬曲的老树根，沉稳而有力量。" },
 ];

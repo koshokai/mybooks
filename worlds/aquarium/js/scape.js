@@ -5,7 +5,24 @@ import { NX, NZ } from "./presets.js";
 import { PL } from "./data.js";
 
 /* ---------------- 石头 ---------------- */
+function volcanoGeo(seed) {
+  const R = rng(seed * 13 + 7), g = new Geo(), off = R() * 50;
+  const NU = 40, prof = [[0.62, 0], [0.56, 0.12], [0.42, 0.38], [0.27, 0.62], [0.17, 0.8], [0.13, 0.84], [0.09, 0.78], [0.04, 0.7], [0.0, 0.68]];
+  const basalt = col("#221f1d"), ash = col("#4a4440"), lava = col("#a8401a");
+  for (let j = 0; j < prof.length; j++) for (let i = 0; i <= NU; i++) {
+    const th = (i / NU) * Math.PI * 2, [r0, y] = prof[j];
+    const n = fbm3(Math.cos(th) * 2 + off, y * 4, Math.sin(th) * 2, 3), rid = Math.abs(Math.sin(th * 7 + n * 4)) * 0.05 * (j < 5 ? 1 : 0.2);
+    const r = r0 * (1 + n * 0.22 + rid);
+    let c = mix(basalt, ash, clamp(0.4 + n * 1.2, 0, 1));
+    if (j >= 4) c = mix(c, lava, j >= 6 ? 0.85 : 0.35);
+    g.v(Math.cos(th) * r, y - 0.04, Math.sin(th) * r, c);
+  }
+  for (let j = 0; j < prof.length - 1; j++) for (let i = 0; i < NU; i++) { const a = j * (NU + 1) + i, b = a + NU + 1; g.q(a, b, b + 1, a + 1); }
+  return { geo: g.build(), r: 0.6, h: 0.82, crater: 0.78 };
+}
+
 export function rockGeo(style, seed) {
+  if (style === "volcano") return volcanoGeo(seed);
   const R = rng(seed * 13 + 7), { v, f } = icosphere(4);
   const g = new Geo();
   const sx = style === "pebble" ? 0.8 + R() * 0.25 : 0.55 + R() * 0.3, sy = style === "seiryu" ? 0.95 + R() * 0.6 : style === "matsu" ? 0.7 + R() * 0.45 : 0.4 + R() * 0.12, sz = style === "pebble" ? 0.6 + R() * 0.2 : 0.45 + R() * 0.25;
@@ -317,6 +334,11 @@ export class Scape {
     if (it.y == null && !it.drop) it.y = this.subH(it.x, it.z);
     this.place(it);
     if (it.t === "plant") this.plantMeshes.push(m); else this.decorMeshes.push(m);
+    if (it.k === "volcano") {
+      // 火山口里发亮的“岩浆”
+      const lava = new THREE.Mesh(new THREE.CircleGeometry(0.1, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 0.85, 0.25), fog: false }));
+      lava.rotation.x = -Math.PI / 2; lava.position.y = 0.67; lava.raycast = () => {}; m.add(lava);
+    }
     if (!bulk) this.refresh();
     return m;
   }
@@ -370,6 +392,8 @@ export class Scape {
       if (it.t === "rock") this.obst.push({ x: it.x, y: it.y + Gd.h * it.s * 0.45, z: it.z, r: Gd.r * it.s * 1.05 });
       else for (const s of Gd.spheres) { const v = new THREE.Vector3(s[0], s[1], s[2]).applyMatrix4(m.matrixWorld); this.obst.push({ x: v.x, y: v.y, z: v.z, r: s[3] * it.s }); }
     }
+    this.emitters = [];
+    for (const m of this.decorMeshes) { const it = m.userData.item; if (it.k === "volcano") this.emitters.push([it.x, it.y + m.userData.G.crater * it.s, it.z]); }
     this.hide = []; const pearls = [];
     for (const m of this.plantMeshes) {
       const it = m.userData.item, Gd = m.userData.G;

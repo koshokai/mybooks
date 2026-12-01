@@ -26,15 +26,23 @@
     <div class="brand"><b>鱼<i>·</i>水族箱</b><em>Aquarium · A Living Tank</em></div>
     <div class="tr">
       <button class="dust glass" id="dust" title="星尘（万象游戏厅共用）"><i>✦</i><span id="dustN">0</span></button>
+      <button class="ibtn glass" id="bTheme" title="灯光主题 · 表演" aria-haspopup="true"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2h5c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
       <button class="ibtn glass" id="bLight" title="灯光"></button>
       <button class="ibtn glass" id="bMore" title="更多" aria-haspopup="true">⋯</button>
     </div>
   </header>
+  <div class="themes glass" id="themes" hidden>
+    <h5>灯光主题 <em>Lamp Themes</em></h5>
+    <div class="tlist" id="tList"></div>
+    <div class="tacts"><button id="bShow"><i>✦</i> 鱼群表演</button><button id="bSaver">屏保模式</button></div>
+  </div>
   <div class="menu glass" id="menu" hidden>
     <button data-act="sound"><span>声音</span><em id="mSound">关</em></button>
     <button data-act="tags"><span>名牌</span><em id="mTags">关</em></button>
     <button data-act="dex"><span>我的鱼</span><em>›</em></button>
     <button data-act="photo"><span>拍一张照片</span><em>›</em></button>
+    <button data-act="show"><span>鱼群表演</span><em>✦</em></button>
+    <button data-act="saver"><span>屏保模式</span><em>›</em></button>
     <button data-act="ach"><span>成就</span><em>›</em></button>
   </div>
 
@@ -47,6 +55,7 @@
   </div>
 
   <p id="hint"></p>
+  <div id="saverHint" aria-hidden="true">轻触任意处退出屏保</div>
   <div id="toast" role="status" aria-live="polite"></div>
 
   <nav class="dock" id="dock" aria-label="照料工具">

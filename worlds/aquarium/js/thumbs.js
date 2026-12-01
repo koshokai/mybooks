@@ -1,6 +1,7 @@
 // 离屏小渲染器：给鱼店和造景面板生成真实的 3D 缩略图
 import * as THREE from "three";
 import { makeFishMesh } from "./fishgeo.js";
+import { makeJellyMesh } from "./jelly.js";
 import { rockGeo, woodGeo, plantGeo } from "./scape.js";
 import { patch } from "./gfx.js";
 
@@ -51,6 +52,11 @@ export function fishThumb(sp, v = 0, sex) {
   const key = "f:" + sp + v + sex;
   if (cache.has(key)) return cache.get(key);
   if (!init()) return "";
+  if (sp === "jelly") {
+    const j = makeJellyMesh({ uPulse: { value: 0.6 }, uSway: { value: new THREE.Vector2() }, uLight: { value: new THREE.Color(1.2, 1.3, 1.5) } });
+    const url = shoot(j, 1.15, 1.35, new THREE.Vector3(0, -0.22, 0), 0.05);
+    cache.set(key, url); return url;
+  }
   const g = makeFishMesh(sp, { sp, v, sex }, still());
   const box = new THREE.Box3().setFromObject(g), c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3());
   g.rotation.y = 0.18; g.rotation.x = 0.0;

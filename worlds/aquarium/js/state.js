@@ -57,7 +57,7 @@ export function newState() {
     fish: [], layout: presetLayout("dutch"), storage: {}, gifted: false,
     daily: { date: "", fed: 0, clean: 0, water: 0, trim: 0, earned: 0 }, streak: { last: "", n: 0, days: 0 },
     stats: { feeds: 0, flakes: 0, cleans: 0, changes: 0, trims: 0, bought: 0, fry: 0 },
-    settings: { mute: false, tags: false, light: "auto" },
+    settings: { mute: false, tags: false, light: "auto", theme: "natural" },
   };
   const add = (sp, n, o) => { for (let i = 0; i < n; i++) s.fish.push(makeFish(s, sp, { born: now - rnd(2, 20) * 864e5, ...(typeof o === "function" ? o(i) : o) })); };
   add("neon", 7); add("guppy", 3, (i) => ({ sex: i === 0 ? "m" : "f", v: i })); add("cory", 3); add("shrimp", 4); add("oto", 1);
@@ -102,6 +102,7 @@ export function advance(s, hours, live = false) {
   const n = s.fish.length;
   // 每条鱼
   for (const f of s.fish) {
+    if (SP[f.sp] && SP[f.sp].deco) { f.hunger = 0; f.happy = 90; continue; } // 水母：观赏住客，不用喂
     f.hunger = Math.min(100, f.hunger + RATE.hunger * hours);
     const tgt = happyTarget(s, f);
     const k = 1 - Math.exp(-RATE.happy * hours / 40);
@@ -161,6 +162,7 @@ export function awayStories(s, sum) {
   const out = [];
   const nights = Math.floor(h / 24) + (h > 8 ? 1 : 0);
   if (sum.fry.length) out.push(`孔雀鱼妈妈生下了 ${sum.fry.length} 条小鱼苗，正躲在水草里`);
+  if (has("jelly") && h > 1) out.push("桃花水母一张一缩，在水里慢悠悠地漂了好久");
   if (has("betta") && h > 3) out.push("斗鱼在水面吐了一小团泡巢，看起来很得意");
   if (has("cory") && h > 1) out.push("熊猫鼠鱼们在沙地里翻找了好几回，还偷偷冲上水面吸了口气");
   if (has("shrimp") && h > 12) out.push("一只樱花虾蜕了一次壳，长大了一点点");

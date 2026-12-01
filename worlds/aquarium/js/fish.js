@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { T, clamp, lerp } from "./gfx.js";
 import { SP } from "./data.js";
 import { makeFishMesh } from "./fishgeo.js";
+import { Jelly } from "./jelly.js";
 
 const V = () => new THREE.Vector3();
 const tmp = V(), tmp2 = V(), tmp3 = V();
@@ -205,6 +206,16 @@ export class Fish {
       const dx = p.x - o.x, dy = p.y - o.y, dz = p.z - o.z, d = Math.hypot(dx, dy, dz), rr = o.r + sz * 0.5 + 0.18;
       if (d < rr) { const k = (rr - d) / rr * 4 / Math.max(d, 0.01); D.x += dx * k; D.y += dy * k * 0.6 + 0.4 * (rr - d); D.z += dz * k; }
     }
+    // 表演：鱼群绕着缸中央卷成一道上宽下窄的漩涡
+    const sh = W.show;
+    if (sh && (sp.beh === "school" || sp.beh === "solo")) {
+      const span = T.WATER - 1.9, yT = 1.1 + ((this.seed * 0.137 + sh.e * 0.07) % 1) * span;
+      const r = 0.75 + 1.15 * ((yT - 1.1) / span);
+      const dx = p.x - sh.cx, dz = p.z - sh.cz, d = Math.max(Math.hypot(dx, dz), 0.05);
+      D.set(-dz / d * 2.2 + (dx / d) * (r - d) * 2.6, (yT - p.y) * 1.6, dx / d * 2.2 + (dz / d) * (r - d) * 2.6);
+      cruise = Math.max(cruise, Math.min(sp.speed * 2.4, 1.5) + 0.35);
+      this.wtT = Math.min(this.wtT, 0.5);
+    }
     // 边界（软）
     const m = 0.45 + sz * 0.4;
     if (p.x < T.X0 + m) D.x += (T.X0 + m - p.x) * 6; if (p.x > T.X1 - m) D.x -= (p.x - T.X1 + m) * 6;
@@ -216,7 +227,7 @@ export class Fish {
     const hd = Math.hypot(D.x, D.z);
     let tYaw = hd > 1e-4 ? Math.atan2(-D.z, D.x) : this.yaw;
     let tPitch = Math.atan2(D.y, Math.max(hd, 0.3)); tPitch = clamp(tPitch, -0.55, 0.55);
-    const turnMax = (sp.beh === "school" ? 3.2 : 1.8) * (this.startle > 0 ? 2.2 : 1);
+    const turnMax = (sp.beh === "school" ? 3.2 : 1.8) * (this.startle > 0 || sh ? 2.2 : 1);
     const dy = clamp(angDiff(this.yaw, tYaw), -turnMax * dt, turnMax * dt);
     this.yaw += dy; this.yawRate = clamp(lerp(this.yawRate, dy / Math.max(dt, 1e-4), 0.15), -3, 3);
     this.pitch = lerp(this.pitch, tPitch, 1 - Math.exp(-dt * 2.5));
@@ -272,7 +283,7 @@ export class Fish {
     if (f) { this.mode = "forage"; this.target = f.p; this.modeT = 2; if (f.p.distanceTo(p) < this.size * 0.4 + 0.06) { W.food.remove(f); W.onEat(this); } }
     if (this.modeT <= 0) {
       if (this.mode === "rest") {
-        if (night < 0.5 && Math.random() < 0.08) { this.mode = "gulp"; this.gulpUp = true; this.wtT = 0; return; }
+        if (night < 0.5 && this.sp.id === "cory" && Math.random() < 0.08) { this.mode = "gulp"; this.gulpUp = true; this.wtT = 0; return; }
         this.mode = "forage"; this.modeT = 2 + Math.random() * 4;
         const c = this.school && this.school.center ? this.school.center : p;
         this.target = new THREE.Vector3(clamp(c.x + (Math.random() - 0.5) * 2.4, T.X0 + 0.5, T.X1 - 0.5), 0, clamp(c.z + (Math.random() - 0.5) * 1.6, T.Z0 + 0.4, T.Z1 - 0.4));
@@ -378,12 +389,12 @@ export class School {
   sync(arr) {
     const ids = new Set(arr.map((f) => f.id));
     for (const f of [...this.list]) if (!ids.has(f.d.id)) { this.scene.remove(f.obj); f.obj.traverse((o) => o.material && o.material.dispose()); this.list.splice(this.list.indexOf(f), 1); this.byId.delete(f.d.id); }
-    for (const d of arr) if (!this.byId.has(d.id)) { const g = this.group(d.sp); const f = new Fish(d, this.scene, this.W, g); this.list.push(f); this.byId.set(d.id, f); }
+    for (const d of arr) if (!this.byId.has(d.id)) { const g = this.group(d.sp); const f = SP[d.sp].beh === "jelly" ? new Jelly(d, this.scene, this.W) : new Fish(d, this.scene, this.W, g); this.list.push(f); this.byId.set(d.id, f); }
     else this.byId.get(d.id).d = d;
     for (const k in this.groups) this.groups[k].members = this.list.filter((f) => f.d.sp === k);
   }
   group(sp) { return (this.groups[sp] ||= { target: new THREE.Vector3(0, 3, 0), tT: 0, members: [], center: new THREE.Vector3() }); }
-  near(p, r, self) { for (const f of this.list) if (f !== self && f.sp.beh !== "glass" && f.sp.beh !== "shrimp" && f.sp.beh !== "bottom" && f.pos.distanceTo(p) < r) return f; return null; }
+  near(p, r, self) { for (const f of this.list) if (f !== self && f.sp.beh !== "glass" && f.sp.beh !== "shrimp" && f.sp.beh !== "bottom" && f.sp.beh !== "jelly" && f.pos.distanceTo(p) < r) return f; return null; }
   update(dt, t) {
     for (const k in this.groups) {
       const g = this.groups[k]; g.tT -= dt;
@@ -403,7 +414,8 @@ export class School {
       f.update(Math.min(dt, 0.05), t, g ? g.members : null);
       // 夜里红绿灯 / 红鼻剪刀的颜色变淡
       const ud = f.obj.userData;
-      if (ud.glowable) ud.bodyM.emissiveIntensity = lerp(ud.bodyM.emissiveIntensity, (1 - this.W.night * 0.8) * (f.d.happy < 35 ? 0.5 : 1), 0.05);
+      // 自带荧光条纹的鱼（红绿灯等）：夜光越强越亮
+      if (ud.glowable) ud.bodyM.emissiveIntensity = lerp(ud.bodyM.emissiveIntensity, (1 + 2.4 * (this.W.glow || 0)) * (f.d.happy < 35 ? 0.5 : 1), 0.05);
     }
   }
   startle(pt, r = 3.2) {

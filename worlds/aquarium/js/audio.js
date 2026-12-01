@@ -102,5 +102,11 @@ export const audio = {
   chime() { [0, 4, 7, 12].forEach((n, i) => this.tone(659 * Math.pow(2, n / 12), 0.9, 0.07, "sine", i * 0.08)); },
   snip() { this.noise(0.04, 6000, 3, 0.1); setTimeout(() => this.noise(0.04, 7000, 3, 0.08), 70); },
   click() { this.tone(880, 0.08, 0.04, "triangle"); },
+  sparkle() { for (let i = 0; i < 5; i++) this.tone(1400 + Math.random() * 1800, 0.35, 0.025, "sine", i * 0.035); },
+  whoosh() {
+    if (!ctx || muted) return;
+    const f = this.noise(2.4, 300, 0.7, 0.12, "bandpass", 0.9); if (f) f.frequency.exponentialRampToValueAtTime(1800, ctx.currentTime + 2.2);
+    [0, 3, 7, 10, 14].forEach((n, i) => this.tone(392 * Math.pow(2, n / 12), 1.4, 0.05, "sine", 0.3 + i * 0.16));
+  },
   place() { this.tone(220, 0.25, 0.12, "sine"); this.noise(0.15, 400, 0.7, 0.08, "lowpass"); },
 };
