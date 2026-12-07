@@ -1,0 +1,415 @@
+<!doctype html><html><head><meta charset="utf-8">
+<link rel="stylesheet" href="../fonts/package/400.css"><link rel="stylesheet" href="../fonts/package/700.css"><link rel="stylesheet" href="../fonts/package/900.css">
+<style>html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+/* ============================================================
+ * 短片《灯塔》—— 全部由代码绘制
+ * ============================================================ */
+const W = 1920, H = 1080, BAR = 118;
+const cv = document.getElementById('c'), x = cv.getContext('2d');
+const SERIF = '"Noto Serif SC","WenQuanYi Zen Hei",serif';
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const sm = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
+const ease = (t) => sm(0, 1, t);
+function rng(s) { return () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; }; }
+function hex(c) { return [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); }
+function mixc(a, b, t) { const A = hex(a), B = hex(b); return `rgb(${A.map((v, i) => Math.round(lerp(v, B[i], t))).join(',')})`; }
+function rgba(c, a) { const A = hex(c); return `rgba(${A[0]},${A[1]},${A[2]},${a})`; }
+
+/* ---------- 调色板 ---------- */
+const PAL = {
+  dusk:  { top: '#1c2547', mid: '#7a4867', low: '#f2a46b', sea: '#24344f', sea2: '#0c1424', city: '#2c2840', win: 0.35, sun: 1, star: 0.15, amb: '#f2b27e' },
+  night: { top: '#03060f', mid: '#0b1730', low: '#1d3152', sea: '#0a1424', sea2: '#03070e', city: '#0a1020', win: 0.12, sun: 0, star: 1, amb: '#5a7ab0' },
+  storm: { top: '#05070b', mid: '#141a24', low: '#262e3c', sea: '#0d131b', sea2: '#04070a', city: '#090c12', win: 0.0, sun: 0, star: 0, amb: '#46506a' },
+  day:   { top: '#5f9fd4', mid: '#a8d0ea', low: '#e9f2ee', sea: '#3d7d98', sea2: '#1d4a62', city: '#7d8ea0', win: 0.0, sun: 0.4, star: 0, amb: '#ffffff' },
+  dawn:  { top: '#2b3c6c', mid: '#c07a86', low: '#ffd39a', sea: '#46607e', sea2: '#1c2a40', city: '#5a5070', win: 0.06, sun: 1, star: 0.05, amb: '#ffd2a0' },
+};
+function palMix(a, b, t) { const A = PAL[a], B = PAL[b], o = {}; for (const k in A) o[k] = typeof A[k] === 'string' ? mixc(A[k], B[k], t).replace(/rgb\((\d+),(\d+),(\d+)\)/, (_, r, g, b2) => '#' + [r, g, b2].map(v => (+v).toString(16).padStart(2, '0')).join('')) : lerp(A[k], B[k], t); return o; }
+
+/* ---------- 预生成：颗粒、星星、雨 ---------- */
+const grains = [0, 1, 2, 3].map(k => { const c = document.createElement('canvas'); c.width = 480; c.height = 270; const g = c.getContext('2d'); const d = g.createImageData(480, 270); const r = rng(11 + k); for (let i = 0; i < d.data.length; i += 4) { const v = r() * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 20; } g.putImageData(d, 0, 0); return c; });
+const STARS = (() => { const r = rng(5); return Array.from({ length: 260 }, () => [r() * W, r() * 520, r() * 1.6 + .3, r()]); })();
+const DROPS = (() => { const r = rng(9); return Array.from({ length: 700 }, () => [r() * W, r() * H, 0.6 + r() * 0.8]); })();
+
+/* ---------- 摄像机：世界坐标 → 屏幕 ---------- */
+let CAM = { z: 1, cx: W / 2, cy: H / 2 };
+function setCam(z, cx, cy, shake = 0, t = 0) { CAM = { z, cx: cx + Math.sin(t * 37) * shake, cy: cy + Math.cos(t * 29) * shake }; }
+function layer(f) { // f = 视差系数：0 远景不动，1 跟随相机
+  const z = 1 + (CAM.z - 1) * f, cx = W / 2 + (CAM.cx - W / 2) * f, cy = H / 2 + (CAM.cy - H / 2) * f;
+  x.setTransform(z, 0, 0, z, W / 2 - cx * z, H / 2 - cy * z);
+}
+const screen = () => x.setTransform(1, 0, 0, 1, 0, 0);
+
+/* ---------- 世界布局 ---------- */
+const HORIZON = 600, WATER = 668;              // 远处海平线、近处水面
+const ROOF = { x0: 600, x1: 1250, y: 612 };   // 楼顶
+const LAMP = { x: 690, y: 430 };              // 灯
+const MECH = { x: 1530, y: 548 };             // 机甲头部中心
+const VISOR = { x: MECH.x - 70, y: MECH.y - 20 };
+
+/* ---------- 天空 / 海 / 城市 ---------- */
+function sky(P, t, sunY = 560, sunX = 1180) {
+  screen(); const g = x.createLinearGradient(0, 0, 0, HORIZON + 40); g.addColorStop(0, P.top); g.addColorStop(.55, P.mid); g.addColorStop(1, P.low); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  if (P.star > 0) for (const [sx, sy, r, ph] of STARS) { x.fillStyle = `rgba(255,255,255,${P.star * (.35 + .65 * (.5 + .5 * Math.sin(t * 2 + ph * 20)))})`; x.beginPath(); x.arc(sx, sy, r, 0, 7); x.fill(); }
+  if (P.sun > 0) { layer(.05); const r = 70, g2 = x.createRadialGradient(sunX, sunY, 0, sunX, sunY, 520); g2.addColorStop(0, rgba('#fff4d6', .95 * P.sun)); g2.addColorStop(.08, rgba('#ffd690', .8 * P.sun)); g2.addColorStop(.3, rgba('#ff9a5c', .25 * P.sun)); g2.addColorStop(1, rgba('#ff9a5c', 0)); x.fillStyle = g2; x.fillRect(sunX - 520, sunY - 520, 1040, 1040); x.fillStyle = rgba('#fff8e8', P.sun); x.beginPath(); x.arc(sunX, sunY, r * .55, 0, 7); x.fill(); }
+}
+function clouds(P, t, seed = 3, alpha = .6, y0 = 120, dark = false) {
+  layer(.08); const r = rng(seed); x.save(); x.filter = 'blur(18px)';
+  for (let i = 0; i < 16; i++) { const cx = ((r() * W * 1.6 + t * (8 + r() * 10)) % (W * 1.6)) - W * .3, cy = y0 + r() * 300, w = 180 + r() * 380, h = 40 + r() * 70;
+    x.fillStyle = dark ? `rgba(12,14,20,${alpha})` : rgba(mixc(P.mid, P.low, .5).replace(/rgb\((\d+),(\d+),(\d+)\)/, (_, a, b, c) => '#' + [a, b, c].map(v => (+v).toString(16).padStart(2, '0')).join('')), alpha * .7);
+    x.beginPath(); x.ellipse(cx, cy, w, h, 0, 0, 7); x.fill();
+    if (!dark) { x.fillStyle = rgba('#ffd9b0', alpha * .25 * P.sun); x.beginPath(); x.ellipse(cx, cy + h * .4, w * .8, h * .35, 0, 0, 7); x.fill(); } }
+  x.restore();
+}
+function cityBand(P, t, seed, base, scale, f, haze, lit = true) {
+  layer(f); const r = rng(seed); x.save();
+  for (let i = 0; i < 40; i++) { const w = (30 + r() * 70) * scale, h = (40 + r() * 220) * scale, bx = i * 62 * scale * .9 - 200 + r() * 30;
+    x.fillStyle = mixc(P.city, P.low, haze); x.fillRect(bx, base - h, w, h + 4);
+    if (r() < .25) { x.fillRect(bx + w * .45, base - h - 30 * scale, 3 * scale, 30 * scale); }
+    if (lit && P.win > 0) { x.fillStyle = `rgba(255,214,150,${P.win})`; for (let k = 0; k < h / (16 * scale) - 1; k++) for (let j = 0; j < 3; j++) if (r() < .18) x.fillRect(bx + 6 * scale + j * w / 3.3, base - h + 10 * scale + k * 16 * scale, 5 * scale, 6 * scale); }
+  }
+  // 钟楼 + 摩天轮（远景地标）
+  if (seed === 21) { x.fillStyle = mixc(P.city, P.low, haze); x.fillRect(420, base - 230, 34, 230); x.beginPath(); x.moveTo(414, base - 230); x.lineTo(437, base - 280); x.lineTo(460, base - 230); x.fill();
+    x.strokeStyle = mixc(P.city, P.low, haze); x.lineWidth = 3; x.beginPath(); x.arc(1080, base + 20, 120, Math.PI * 1.05, Math.PI * 1.95); x.stroke(); for (let a = 0; a < 8; a++) { const ang = Math.PI * (1.05 + a * .11); x.beginPath(); x.moveTo(1080, base + 20); x.lineTo(1080 + Math.cos(ang) * 120, base + 20 + Math.sin(ang) * 120); x.stroke(); } }
+  x.restore();
+}
+function sea(P, t, rough = 0) {
+  layer(.5); const g = x.createLinearGradient(0, HORIZON, 0, H + 200); g.addColorStop(0, mixc(P.sea, P.low, .25)); g.addColorStop(.25, P.sea); g.addColorStop(1, P.sea2); x.fillStyle = g; x.fillRect(-400, HORIZON, W + 800, H);
+  // 太阳 / 天光倒影
+  if (P.sun > 0) { for (let i = 0; i < 46; i++) { const yy = HORIZON + 4 + i * i * .22, w = 40 + i * 5 + Math.sin(t * 2 + i) * 20; x.fillStyle = rgba('#ffd39a', P.sun * .5 * (1 - i / 46)); x.fillRect(1180 - w / 2 + Math.sin(t * 1.3 + i * .7) * 10, yy, w, 2 + i * .08); } }
+  // 波纹
+  const r = rng(4); x.strokeStyle = rgba('#ffffff', .05 + rough * .05); x.lineWidth = 1.5;
+  for (let i = 0; i < 70; i++) { const yy = HORIZON + 6 + r() * 520, xx = r() * W * 1.2 - 100, l = 30 + r() * 120 * (1 + (yy - HORIZON) / 300); x.beginPath(); x.moveTo(xx + Math.sin(t * .8 + i) * 12, yy + Math.sin(t * 2 + i) * rough * 6); x.lineTo(xx + l + Math.sin(t * .8 + i) * 12, yy + Math.sin(t * 2 + i) * rough * 6); x.stroke(); }
+}
+function reflection(px, py, col, a, w, t, len = 220) { // 光源在水面的竖条倒影
+  x.save(); x.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 30; i++) { const yy = WATER + 4 + i * (len / 30), ww = w * (.5 + Math.random() * 0) + Math.sin(t * 3 + i * 1.7) * w * .35; x.fillStyle = rgba(col, a * (1 - i / 30)); x.fillRect(px - ww / 2 + Math.sin(t * 2 + i) * 6, yy, ww, 3); }
+  x.restore();
+}
+function glow(px, py, r, col, a) { x.save(); x.globalCompositeOperation = 'lighter'; const g = x.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, rgba(col, a)); g.addColorStop(.25, rgba(col, a * .45)); g.addColorStop(1, rgba(col, 0)); x.fillStyle = g; x.fillRect(px - r, py - r, r * 2, r * 2); x.restore(); }
+
+/* ---------- 楼顶 ---------- */
+function rooftop(P, t, o = {}) {
+  layer(1); const { x0, x1, y } = ROOF, amb = P.amb;
+  // 楼体（露出水面一段）
+  const g = x.createLinearGradient(0, y, 0, WATER + 20); g.addColorStop(0, mixc('#4a4f58', amb, .12)); g.addColorStop(1, '#1b1e24'); x.fillStyle = g; x.fillRect(x0, y, x1 - x0, WATER - y + 30);
+  x.fillStyle = 'rgba(0,0,0,.35)'; for (let i = x0 + 40; i < x1; i += 90) x.fillRect(i, y + 18, 40, 22); // 窗洞
+  x.fillStyle = mixc('#6c717a', amb, .2); x.fillRect(x0 - 10, y - 14, x1 - x0 + 20, 16); // 女儿墙
+  // 楼梯间 + 刻痕墙
+  x.fillStyle = mixc('#565b64', amb, .15); x.fillRect(860, 520, 150, 92); x.fillStyle = mixc('#3d4149', amb, .1); x.fillRect(850, 510, 170, 14);
+  x.fillStyle = '#1e2127'; x.fillRect(965, 548, 30, 64);
+  if (o.tally) { x.strokeStyle = rgba('#e8e2d0', .75); x.lineWidth = 1.2; let n = 0; for (let row = 0; row < 6; row++) for (let grp = 0; grp < 7; grp++) { const gx = 868 + grp * 13, gy = 530 + row * 11; for (let k = 0; k < 4; k++) { x.beginPath(); x.moveTo(gx + k * 2.4, gy); x.lineTo(gx + k * 2.4, gy + 8); x.stroke(); } x.beginPath(); x.moveTo(gx - 1, gy + 7); x.lineTo(gx + 10, gy + 1); x.stroke(); n += 5; } }
+  // 水箱
+  x.fillStyle = mixc('#5b4a3e', amb, .15); x.fillRect(1090, 540, 70, 56); x.fillStyle = '#2b241e'; x.fillRect(1095, 596, 6, 16); x.fillRect(1150, 596, 6, 16); x.fillStyle = mixc('#6a594b', amb, .2); x.fillRect(1086, 534, 78, 10);
+  // 灯杆 + 灯
+  if (!o.lampGone) {
+    x.save(); x.translate(LAMP.x, ROOF.y - 14); x.rotate(o.lampTilt || 0);
+    x.fillStyle = '#2a2d33'; x.fillRect(-5, -(ROOF.y - 14 - LAMP.y), 10, ROOF.y - 14 - LAMP.y); for (let k = 1; k < 6; k++) x.fillRect(-14, -k * 30, 28, 3);
+    x.fillStyle = '#383c44'; x.fillRect(-18, -(ROOF.y - LAMP.y) - 4, 36, 16); x.fillStyle = o.lamp > .05 ? `rgba(255,${60 + 60 * o.lamp},${50 + 40 * o.lamp},1)` : '#5a2a2a'; x.beginPath(); x.arc(0, -(ROOF.y - LAMP.y) - 10, 12, Math.PI, 0); x.fill();
+    x.restore();
+    // 摇把
+    x.fillStyle = '#3a3e46'; x.fillRect(LAMP.x + 6, ROOF.y - 60, 24, 30); x.strokeStyle = '#8a8f98'; x.lineWidth = 4; const ca = o.crank || 0; x.beginPath(); x.moveTo(LAMP.x + 18, ROOF.y - 45); x.lineTo(LAMP.x + 18 + Math.cos(ca) * 16, ROOF.y - 45 + Math.sin(ca) * 16); x.stroke();
+  }
+  // 杂物：木板、轮胎
+  x.fillStyle = mixc('#6b4c32', amb, .15); x.save(); x.translate(800, ROOF.y - 4); x.rotate(-.06); x.fillRect(0, -6, 90, 8); x.restore();
+  x.strokeStyle = '#141414'; x.lineWidth = 7; x.beginPath(); x.ellipse(1205, ROOF.y - 10, 18, 8, 0, 0, 7); x.stroke();
+}
+function lampLight(t, a) { if (a <= 0) return; layer(1); const py = LAMP.y - 10; glow(LAMP.x, py, 160, '#ff4a3a', .9 * a); glow(LAMP.x, py, 40, '#fff0e0', .8 * a); reflection(LAMP.x, py, '#ff5a40', .55 * a, 26, t, 260); }
+
+/* ---------- 机甲「澜」（半沉在水里，已经生锈） ---------- */
+function mech(P, t, o = {}) {
+  layer(1); const amb = P.amb, cx = MECH.x, cy = MECH.y;
+  const lit = mixc('#7d8a8a', amb, .22), base = mixc('#55605f', amb, .15), dark = mixc('#262b30', amb, .06), edge = mixc('#a9b4b0', amb, .3);
+  x.save();
+  // 水面以下的部分不可见
+  x.beginPath(); x.rect(cx - 900, cy - 900, 1800, WATER + 4 - (cy - 900)); x.clip();
+  x.translate(cx, cy);
+  const plate = (pts, fill, line = true) => { x.beginPath(); x.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) x.lineTo(pts[i], pts[i + 1]); x.closePath(); x.fillStyle = fill; x.fill(); if (line) { x.strokeStyle = 'rgba(0,0,0,.45)'; x.lineWidth = 2.5; x.stroke(); } };
+  const grad = (y0, y1, a, b) => { const g = x.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, a); g.addColorStop(1, b); return g; };
+  // 肩甲（左侧，斜靠在楼边）
+  plate([-300, 96, -210, 40, -120, 52, -112, 150, -300, 160], grad(40, 160, lit, base));
+  plate([-292, 104, -214, 60, -136, 70, -134, 92, -292, 122], dark, false);
+  x.fillStyle = rgba('#e08a2e', .8); x.fillRect(-282, 130, 60, 7);
+  // 手臂：休息时垂进水里；亮起后抬起指向大海
+  const ar = o.arm || 0; x.save(); x.translate(-200, 120); x.rotate(lerp(.12, -2.55, ar));
+  plate([-24, 0, 24, 0, 22, 150, -22, 150], dark); for (let k = 0; k < 4; k++) { x.fillStyle = 'rgba(255,255,255,.08)'; x.fillRect(-20, 20 + k * 32, 40, 4); }
+  plate([-34, 140, 34, 140, 30, 270, -30, 270], grad(140, 270, lit, base)); plate([-28, 262, 28, 262, 22, 318, -22, 318], dark);
+  x.restore();
+  // 颈部骨架
+  plate([-70, 120, 60, 120, 50, 170, -60, 170], dark, false); for (let k = 0; k < 4; k++) { x.fillStyle = '#16191c'; x.fillRect(-60 + k * 30, 128, 14, 40); }
+  // 头盔主体
+  plate([-160, -40, -120, -96, 40, -118, 120, -88, 158, -20, 140, 104, -150, 116, -178, 30], grad(-118, 116, lit, base));
+  // 顶部冠甲
+  plate([-120, -96, -60, -140, 60, -150, 120, -88, 40, -118], grad(-150, -88, edge, lit));
+  // 侧翼（单片，向后掠）
+  plate([118, -84, 210, -170, 196, -130, 150, -40], grad(-170, -40, lit, dark));
+  // 面颊护甲
+  plate([-178, 30, -150, 116, -86, 108, -96, 36], grad(30, 116, base, dark));
+  plate([90, 26, 140, 104, 70, 110, 60, 40], grad(30, 116, base, dark));
+  // 面罩凹槽 + 光带
+  plate([-150, -34, 34, -46, 40, -4, -146, 8], '#0c1114');
+  const v = o.visor || 0; x.fillStyle = v > .03 ? mixc('#14323a', '#d9ffff', v) : '#101a1d'; x.beginPath(); x.moveTo(-140, -24); x.lineTo(28, -36); x.lineTo(30, -14); x.lineTo(-138, -4); x.closePath(); x.fill();
+  // 通气口与编号
+  for (let k = 0; k < 5; k++) { x.fillStyle = '#15191c'; x.fillRect(-20 + k * 14, 46, 8, 40); }
+  x.save(); x.rotate(-.04); x.font = `700 22px ${SERIF}`; x.fillStyle = rgba('#e8e1cf', .55); x.fillText('澜 · LAN-01', -130, 74); x.restore();
+  // 装甲接缝、铆钉
+  x.strokeStyle = 'rgba(0,0,0,.35)'; x.lineWidth = 2; x.beginPath(); x.moveTo(-40, -118); x.lineTo(-30, -44); x.moveTo(-96, 36); x.lineTo(60, 30); x.stroke();
+  x.fillStyle = rgba('#c9d0cc', .5); for (const [a, b] of [[-140, 20], [120, 10], [-110, 92], [110, 88], [-60, -120], [60, -128]]) { x.beginPath(); x.arc(a, b, 3, 0, 7); x.fill(); }
+  // 锈迹：从铆钉往下流的细痕
+  x.strokeStyle = rgba('#7a3f22', .5); x.lineWidth = 3; for (const [a, b, l] of [[-140, 22, 60], [120, 12, 80], [-60, -118, 40], [60, -126, 46], [-110, 94, 22], [10, 40, 50]]) { x.beginPath(); x.moveTo(a, b); x.lineTo(a + 1, b + l); x.stroke(); }
+  // 水线：深色水渍 + 苔藓
+  x.fillStyle = 'rgba(10,20,18,.45)'; x.fillRect(-320, WATER - cy - 26, 520, 30);
+  x.fillStyle = 'rgba(70,120,70,.6)'; for (let k = 0; k < 18; k++) { x.beginPath(); x.ellipse(-300 + k * 26, WATER - cy - 4, 16, 6 + (k % 3) * 2, 0, 0, 7); x.fill(); }
+  // 胸口舱门（在肩部下方，水线上）
+  if (o.hatch) { plate([-262, 66, -206, 60, -204, 96, -260, 102], '#07090b'); if (o.core) { glow(-233, 80, 70, '#7ff3ff', o.core); x.fillStyle = rgba('#bffcff', o.core); x.fillRect(-244, 72, 22, 16); } }
+  x.restore();
+  if (v > 0) { glow(VISOR.x, VISOR.y, 240 * v, '#7ff3ff', .7 * v); glow(VISOR.x, VISOR.y, 70, '#ffffff', .6 * v); reflection(VISOR.x, VISOR.y, '#7ff3ff', .5 * v, 100, t, 300); }
+  // 天光在头盔顶部的高光
+  layer(1); x.save(); x.globalCompositeOperation = 'lighter'; x.globalAlpha = .12; x.fillStyle = amb; x.beginPath(); x.moveTo(cx - 60, cy - 140); x.lineTo(cx + 60, cy - 150); x.lineTo(cx + 120, cy - 88); x.lineTo(cx + 40, cy - 118); x.closePath(); x.fill(); x.restore();
+}
+function beam(t, angle, len, a, spread = .16) { // 面罩射出的光柱
+  if (a <= 0) return; layer(1); x.save(); x.translate(VISOR.x - 60, VISOR.y); x.rotate(angle); x.globalCompositeOperation = 'lighter';
+  const g = x.createLinearGradient(0, 0, len, 0); g.addColorStop(0, `rgba(200,255,255,${.75 * a})`); g.addColorStop(.3, `rgba(127,243,255,${.35 * a})`); g.addColorStop(1, 'rgba(127,243,255,0)');
+  x.fillStyle = g; x.filter = 'blur(6px)'; x.beginPath(); x.moveTo(0, -10); x.lineTo(len, -len * spread); x.lineTo(len, len * spread); x.lineTo(0, 10); x.closePath(); x.fill();
+  x.fillStyle = `rgba(255,255,255,${.25 * a})`; x.beginPath(); x.moveTo(0, -4); x.lineTo(len * .7, -len * spread * .25); x.lineTo(len * .7, len * spread * .25); x.lineTo(0, 4); x.fill();
+  x.restore();
+}
+
+/* ---------- 小轨 ---------- */
+function xiaogui(px, py, s, o = {}) {
+  // 以脚底为原点。o: eyes ('o','^','-','dim','off','sad','up'), glow 0..1, pose, arm, face (1 右 / -1 左)
+  layer(1); x.save(); x.translate(px, py); x.scale(s * (o.face || 1), s);
+  const amb = o.amb || '#ffffff', body = mixc('#e8edef', amb, .25), shade = mixc('#9aa4ab', amb, .15), orange = mixc('#f2a33c', amb, .15);
+  const bob = o.bob || 0; x.translate(0, bob);
+  if (o.pose === 'sit') { x.fillStyle = shade; x.beginPath(); x.roundRect(-22, -26, 18, 26, 6); x.roundRect(4, -26, 18, 26, 6); x.fill(); x.translate(0, -2); }
+  else if (o.pose === 'slump') { x.rotate(.35); }
+  else { x.fillStyle = shade; x.beginPath(); x.roundRect(-22, -30, 16, 30, 6); x.roundRect(6, -30, 16, 30, 6); x.fill(); }
+  // 背包（太阳能板）
+  x.fillStyle = orange; x.beginPath(); x.roundRect(-48, -96, 22, 56, 6); x.fill();
+  x.fillStyle = '#1e3550'; x.fillRect(-50, -104, 26, 10); if (o.panelGlint) glow(-37, -100, 30, '#fff3d0', o.panelGlint);
+  // 身体
+  const bg = x.createLinearGradient(-40, -100, 40, -20); bg.addColorStop(0, body); bg.addColorStop(1, shade); x.fillStyle = bg; x.beginPath(); x.roundRect(-38, -100, 76, 72, 16); x.fill();
+  // 胸口核心
+  if (o.coreOut) { x.fillStyle = '#0d1116'; x.beginPath(); x.roundRect(-14, -78, 28, 22, 5); x.fill(); }
+  else { x.fillStyle = o.battery === 'low' ? '#ff5a4a' : '#7ff3ff'; x.globalAlpha = o.battery === 'low' ? (.4 + .6 * (Math.sin((o.t || 0) * 8) > 0)) : .9; x.beginPath(); x.roundRect(-10, -74, 20, 14, 4); x.fill(); x.globalAlpha = 1; }
+  // 手臂
+  const a1 = o.arm ?? .25, a2 = o.arm2 ?? .25; x.fillStyle = body;
+  x.save(); x.translate(-36, -90); x.rotate(a1); x.beginPath(); x.roundRect(-8, 0, 16, 42, 8); x.fill(); x.restore();
+  x.save(); x.translate(36, -90); x.rotate(-a2); x.beginPath(); x.roundRect(-8, 0, 16, 42, 8); x.fill();
+  if (o.holding === 'core') glow(0, 46, 40, '#7ff3ff', .9); if (o.holding === 'rod') { x.strokeStyle = '#5a3d22'; x.lineWidth = 3; x.beginPath(); x.moveTo(0, 40); x.lineTo(90, -60); x.stroke(); }
+  x.restore();
+  // 头
+  const hg = x.createLinearGradient(-50, -180, 50, -100); hg.addColorStop(0, body); hg.addColorStop(1, shade); x.fillStyle = hg; x.beginPath(); x.roundRect(-50, -178, 100, 78, 22); x.fill();
+  x.fillStyle = '#16222b'; x.beginPath(); x.roundRect(-38, -164, 76, 48, 14); x.fill();
+  x.strokeStyle = shade; x.lineWidth = 4; x.beginPath(); x.moveTo(0, -178); x.lineTo(0, -200); x.stroke(); x.fillStyle = '#ff6b5b'; x.beginPath(); x.arc(0, -204, 6, 0, 7); x.fill();
+  // 眼睛
+  const gl = o.glow ?? 1, e = o.eyes || 'o'; x.fillStyle = `rgba(127,243,255,${gl})`; x.strokeStyle = `rgba(127,243,255,${gl})`; x.lineWidth = 5; x.lineCap = 'round';
+  const ey = o.eyes === 'up' ? -146 : -140;
+  for (const ex of [-15, 15]) {
+    if (e === 'off') continue;
+    if (e === 'o' || e === 'up') { x.beginPath(); x.ellipse(ex, ey, 6, 8, 0, 0, 7); x.fill(); }
+    else if (e === 'dim') { x.beginPath(); x.arc(ex, -140, 2.5, 0, 7); x.fill(); }
+    else if (e === '^') { x.beginPath(); x.moveTo(ex - 8, -136); x.lineTo(ex, -146); x.lineTo(ex + 8, -136); x.stroke(); }
+    else if (e === '-') { x.beginPath(); x.moveTo(ex - 7, -140); x.lineTo(ex + 7, -140); x.stroke(); }
+    else if (e === 'sad') { x.beginPath(); x.moveTo(ex - 7, ex < 0 ? -144 : -138); x.lineTo(ex + 7, ex < 0 ? -138 : -144); x.stroke(); x.beginPath(); x.ellipse(ex, -134, 5, 5, 0, 0, 7); x.fill(); }
+  }
+  if (gl > .1 && e !== 'off') { x.restore(); glow(px + 0 * s, py - 140 * s, 50 * s, '#7ff3ff', .35 * gl); return; }
+  x.restore();
+}
+
+/* ---------- 小满 · 船 · 海鸥 ---------- */
+function girl(px, py, s, o = {}) {
+  layer(1); x.save(); x.translate(px, py); x.scale(s * (o.face || 1), s); const amb = o.amb || '#ffffff';
+  const coat = mixc('#f2c230', amb, .1), dark = '#2a2a33';
+  if (o.kneel) { x.fillStyle = '#3a4a6a'; x.beginPath(); x.roundRect(-30, -40, 60, 40, 10); x.fill(); x.translate(0, 30); }
+  else { x.fillStyle = '#3a4a6a'; x.fillRect(-20, -70, 16, 70); x.fillRect(4, -70, 16, 70); x.fillStyle = dark; x.fillRect(-24, -8, 22, 8); x.fillRect(2, -8, 22, 8); }
+  x.fillStyle = coat; x.beginPath(); x.moveTo(-34, -160); x.lineTo(34, -160); x.lineTo(44, -62); x.lineTo(-44, -62); x.closePath(); x.fill();
+  x.fillStyle = mixc('#d9a520', amb, .1); x.fillRect(-2, -158, 4, 96);
+  // 手臂 + 画
+  x.save(); x.translate(26, -150); x.rotate(o.armUp ? -1.1 : .4); x.fillStyle = coat; x.beginPath(); x.roundRect(-8, 0, 16, 60, 8); x.fill(); x.restore();
+  if (o.drawing) { x.save(); x.translate(56, -120); x.rotate(-.15); x.fillStyle = '#fbf6ea'; x.fillRect(-30, -24, 60, 46); x.strokeStyle = '#c0392b'; x.lineWidth = 2; x.beginPath(); x.moveTo(-14, 4); x.lineTo(0, -10); x.lineTo(14, 4); x.stroke(); x.strokeRect(-10, 4, 20, 12); x.strokeStyle = '#2f6fd0'; x.beginPath(); x.moveTo(-26, 18); x.quadraticCurveTo(-13, 12, 0, 18); x.quadraticCurveTo(13, 24, 26, 18); x.stroke(); x.restore(); }
+  // 头 + 雨帽
+  x.fillStyle = mixc('#f1c8a8', amb, .15); x.beginPath(); x.arc(0, -186, 26, 0, 7); x.fill();
+  x.fillStyle = coat; x.beginPath(); x.arc(0, -192, 30, Math.PI, 0); x.lineTo(34, -184); x.lineTo(-34, -184); x.fill();
+  x.fillStyle = '#2b1d16'; x.fillRect(-26, -186, 10, 16);
+  if (o.smile) { x.strokeStyle = '#7a3b2a'; x.lineWidth = 2.5; x.beginPath(); x.arc(10, -180, 6, .2, Math.PI - .2); x.stroke(); }
+  x.restore();
+}
+function boat(px, py, s, t, o = {}) {
+  layer(o.f ?? 1); x.save(); x.translate(px, py + Math.sin(t * 2.2) * 6 * s); x.rotate(Math.sin(t * 1.7) * (o.rock || .08)); x.scale(s, s);
+  x.fillStyle = '#5a3d26'; x.beginPath(); x.moveTo(-70, -10); x.lineTo(70, -10); x.lineTo(50, 18); x.lineTo(-52, 18); x.closePath(); x.fill();
+  x.fillStyle = '#3a2716'; x.fillRect(-70, -12, 140, 5);
+  if (o.who) { x.fillStyle = '#f2c230'; x.beginPath(); x.roundRect(-14, -52, 28, 42, 8); x.fill(); x.beginPath(); x.arc(0, -60, 12, 0, 7); x.fill(); }
+  x.restore();
+  if (o.light) { const lx = px + (o.lx || 10) * s, ly = py - 50 * s + Math.sin(t * 2.2) * 6 * s; layer(o.f ?? 1); glow(lx, ly, 70 * s * 3, '#fff3c0', .7 * o.light); }
+}
+function gull(px, py, s, t) { layer(1); x.save(); x.translate(px, py); x.scale(s, s); const f = Math.sin(t * 8) * .5; x.strokeStyle = '#2a2a2a'; x.lineWidth = 3; x.beginPath(); x.moveTo(-18, -6 * f); x.quadraticCurveTo(-8, -10, 0, 0); x.quadraticCurveTo(8, -10, 18, -6 * f); x.stroke(); x.restore(); }
+
+/* ---------- 天气 ---------- */
+function rain(t, k, slant = .25) { if (k <= 0) return; screen(); x.strokeStyle = `rgba(190,210,235,${.35 * k})`; x.lineWidth = 1.4; x.beginPath(); const n = Math.floor(DROPS.length * k);
+  for (let i = 0; i < n; i++) { const [dx, dy, sp] = DROPS[i]; const yy = (dy + t * 1400 * sp) % (H + 60) - 30, xx = (dx + yy * slant) % W; x.moveTo(xx, yy); x.lineTo(xx + 14 * slant, yy + 34 * sp); } x.stroke(); }
+function bolt(seed, x0, y0, y1, a) { if (a <= 0) return; screen(); const r = rng(seed); x.save(); x.globalCompositeOperation = 'lighter'; x.strokeStyle = `rgba(220,230,255,${a})`; x.lineWidth = 3; x.shadowColor = '#c8d8ff'; x.shadowBlur = 30; x.beginPath(); let px = x0, py = y0; x.moveTo(px, py); while (py < y1) { px += (r() - .5) * 60; py += 20 + r() * 30; x.lineTo(px, py); } x.stroke(); x.restore(); }
+function flash(a, col = '#ffffff') { if (a <= 0) return; screen(); x.fillStyle = rgba(col, clamp(a)); x.fillRect(0, 0, W, H); }
+function waves(P, t, k) { layer(.7); x.fillStyle = P.sea2; for (let L = 0; L < 3; L++) { x.beginPath(); x.moveTo(-200, H + 200); for (let i = -200; i <= W + 200; i += 30) x.lineTo(i, WATER + 40 + L * 80 + Math.sin(i * .006 + t * (1.4 + L * .3) + L) * 46 * k + Math.sin(i * .017 - t * 2) * 12 * k); x.lineTo(W + 200, H + 200); x.fill();
+  x.strokeStyle = `rgba(220,235,255,${.18 * k})`; x.lineWidth = 3; x.beginPath(); for (let i = -200; i <= W + 200; i += 30) { const yy = WATER + 40 + L * 80 + Math.sin(i * .006 + t * (1.4 + L * .3) + L) * 46 * k + Math.sin(i * .017 - t * 2) * 12 * k; i === -200 ? x.moveTo(i, yy) : x.lineTo(i, yy); } x.stroke(); } }
+
+/* ---------- 后期：暗角、颗粒、黑边、字幕 ---------- */
+function post(t, fadeA = 0) {
+  screen();
+  const v = x.createRadialGradient(W / 2, H / 2, H * .35, W / 2, H / 2, H * 1.0); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.55)'); x.fillStyle = v; x.fillRect(0, 0, W, H);
+  x.globalAlpha = 1; x.drawImage(grains[Math.floor(t * 24) % 4], 0, 0, W, H);
+  if (fadeA > 0) { x.fillStyle = `rgba(0,0,0,${clamp(fadeA)})`; x.fillRect(0, 0, W, H); }
+  x.fillStyle = '#000'; x.fillRect(0, 0, W, BAR); x.fillRect(0, H - BAR, W, BAR);
+}
+const SUBS = [
+  [6.2, 10.0, '洪水过后的第一千个夜晚。'],
+  [13.0, 17.4, '每天天黑，小轨都会把这盏灯点亮。'],
+  [18.0, 23.6, '这是它和小主人的约定——灯亮着，就能找到回家的路。'],
+  [25.0, 29.6, '白天，它打捞漂来的东西。'],
+  [30.6, 35.6, '它唯一的邻居，是一台再也不会动的巨型机甲——「澜」。'],
+  [37.0, 40.6, '澜的能源，只剩最后一点。'],
+  [41.2, 45.6, '小轨的，也一样。'],
+  [46.6, 50.6, '第一千个夜晚，风暴来了。'],
+  [56.8, 59.6, '灯，灭了。'],
+  [61.0, 66.6, '漆黑的海上，有人在找回家的路。'],
+  [69.0, 72.4, '没有灯了。'],
+  [73.4, 77.8, '小轨只剩最后一个办法。'],
+  [88.6, 93.2, '光，一直照到了海的尽头。'],
+  [95.2, 99.4, '“我就知道……灯会一直亮着。”'],
+  [100.6, 103.6, '“早上好，小轨。”'],
+  [105.0, 109.4, '从那以后，这座沉没的城市，有了一座新的灯塔。'],
+];
+function subtitles(T) { screen(); for (const [a, b, s] of SUBS) { if (T < a || T > b) continue; const al = Math.min(sm(a, a + .35, T), 1 - sm(b - .35, b, T)); x.globalAlpha = al; x.font = `400 42px ${SERIF}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#f4efe6'; x.shadowColor = 'rgba(0,0,0,.8)'; x.shadowBlur = 8; x.fillText(s, W / 2, H - BAR / 2 + 2); x.shadowBlur = 0; x.globalAlpha = 1; } }
+function title(T, a, b, big, small, y = H / 2) { if (T < a || T > b) return; const al = Math.min(sm(a, a + 1.2, T), 1 - sm(b - 1.2, b, T)); screen(); x.globalAlpha = al; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#fbf3e4'; x.shadowColor = 'rgba(255,190,120,.6)'; x.shadowBlur = 30; x.font = `900 150px ${SERIF}`; const sp = big.split('').join(' '); x.fillText(sp, W / 2, y - 30); x.shadowBlur = 0; x.font = `400 30px ${SERIF}`; x.fillStyle = 'rgba(240,226,206,.85)'; x.fillText(small, W / 2, y + 90); x.globalAlpha = 1; }
+
+/* ============================================================
+ * 分镜
+ * ============================================================ */
+const SHOTS = [
+  [0, 10, s1], [10, 24, s2], [24, 30, s3a], [30, 36, s3b], [36, 46, s4], [46, 60, s5], [60, 68, s6], [68, 82, s7], [82, 94, s8], [94, 104, s9], [104, 116, s10],
+];
+const TOTAL = 116;
+
+function world(P, t, o) { // 共用的“楼顶 + 机甲”世界
+  sky(P, t, o.sunY, o.sunX); clouds(P, t, 3, o.cloudA ?? .55, 110, o.darkClouds);
+  cityBand(P, t, 21, HORIZON + 2, 1, .12, .55); cityBand(P, t, 33, HORIZON + 30, 1.5, .3, .35);
+  sea(P, t, o.rough || 0); if (o.waves) waves(P, t, o.waves);
+  mech(P, t, o.mech || {}); rooftop(P, t, o.roof || {});
+}
+function s1(t) { // 开场：黄昏远景
+  const P = PAL.dusk; setCam(lerp(1.0, 1.1, ease(t / 10)), lerp(960, 1000, t / 10), lerp(560, 560, t / 10));
+  world(P, t, { mech: { visor: 0 }, roof: { lamp: 0 } }); xiaogui(1000, ROOF.y - 2, .34, { pose: 'sit', amb: P.amb, eyes: 'o', glow: .8 });
+  gull(560 + t * 30, 300 - t * 4, 1.2, t); gull(620 + t * 26, 330 - t * 3, .9, t + 1);
+  title(t, 2.2, 7.6, '灯塔', 'THE LIGHTHOUSE', 360); post(t, 1 - sm(0, 2.2, t));
+}
+function s2(t) { // 点灯：夜幕降临，推近
+  const k = sm(0, 3, t), P = palMix('dusk', 'night', k), z = lerp(1.15, 2.6, ease(clamp((t - 1) / 7)));
+  setCam(z, lerp(980, 760, ease(clamp((t - 1) / 7))), lerp(560, 520, ease(clamp((t - 1) / 7))));
+  const on = sm(8, 8.5, t) * (t > 8 ? (.55 + .45 * (Math.sin((t - 8) * 3.2) > -0.3)) : 0);
+  world(P, t, { mech: { visor: 0 }, roof: { lamp: on, crank: t > 3 && t < 8 ? t * 6 : 0, tally: true } });
+  lampLight(t, on);
+  xiaogui(LAMP.x + 60, ROOF.y - 2, .36, { amb: P.amb, face: -1, arm: t > 3 && t < 8 ? .8 + Math.sin(t * 6) * .6 : .25, eyes: t > 8.3 ? '^' : 'o', bob: t > 3 && t < 8 ? Math.sin(t * 12) * 1.5 : 0 });
+  post(t);
+}
+function s3a(t) { // 白天：钓鱼（钓上来一只泰迪熊）
+  const P = PAL.day; setCam(2.4, 700, 600);
+  world(P, t, { sunY: 200, sunX: 1500, cloudA: .5, mech: {}, roof: { lamp: 0, tally: true } });
+  const pull = sm(2.4, 3.2, t), by = lerp(WATER + 30, ROOF.y - 70, pull);
+  layer(1); x.strokeStyle = 'rgba(40,40,40,.8)'; x.lineWidth = 1; x.beginPath(); x.moveTo(570, ROOF.y - 75); x.lineTo(565, by); x.stroke();
+  if (t > 2.4) { x.fillStyle = '#a0703c'; x.beginPath(); x.arc(565, by + 10, 10, 0, 7); x.arc(558, by + 1, 4, 0, 7); x.arc(572, by + 1, 4, 0, 7); x.fill(); x.beginPath(); x.ellipse(565, by + 26, 9, 12, 0, 0, 7); x.fill(); x.fillStyle = '#222'; x.fillRect(561, by + 9, 2, 2); x.fillRect(567, by + 9, 2, 2); }
+  xiaogui(640, ROOF.y - 2, .36, { pose: 'sit', face: -1, holding: 'rod', arm2: 1.2, eyes: t > 3.2 ? 'up' : 'o', amb: P.amb, glow: .7 });
+  if (t > 3.3) { layer(1); x.fillStyle = 'rgba(255,255,255,.9)'; x.font = `700 20px ${SERIF}`; x.textAlign = 'center'; x.fillText('!', 640, ROOF.y - 92); }
+  post(t);
+}
+function s3b(t) { // 白天：坐在机甲肩上
+  const P = PAL.day; setCam(lerp(1.5, 1.6, t / 6), 1280, 520);
+  world(P, t, { sunY: 200, sunX: 1500, cloudA: .5, mech: {}, roof: { lamp: 0, tally: true } });
+  xiaogui(1300, MECH.y + 52, .36, { pose: 'sit', face: -1, amb: P.amb, eyes: '^', glow: .6, panelGlint: .4 + .3 * Math.sin(t * 2) });
+  gull(1240, MECH.y + 70 + Math.sin(t * 2) * 2, 1, 0);
+  gull(400 + t * 40, 360, 1.2, t);
+  post(t);
+}
+function s4(t) { // 微光：擦拭面罩，闪了一下又灭了
+  const P = palMix('dusk', 'night', .7); setCam(lerp(2.6, 3.0, t / 10), 1430, 520);
+  const fl = t > 3 && t < 4.6 ? (Math.sin(t * 40) > .2 ? .7 : .1) * (1 - sm(4.2, 4.6, t)) : 0;
+  world(P, t, { mech: { visor: fl }, roof: { lamp: .8 } }); lampLight(t, .8);
+  xiaogui(1395, MECH.y + 52, .36, { pose: 'stand', face: -1, amb: P.amb, arm2: t < 3 ? 1.4 + Math.sin(t * 7) * .4 : .3, eyes: t > 5 ? 'sad' : 'o', battery: t > 5 ? 'low' : null, t, glow: t > 5 ? .6 : 1 });
+  post(t);
+}
+function s5(t) { // 风暴：雷击，灯灭
+  const k = sm(0, 4, t), P = palMix('night', 'storm', k), strike = 9, sh = t > strike && t < strike + 1.2 ? 9 * (1 - (t - strike) / 1.2) : 1.5 * k;
+  setCam(1.35, 930, 540, sh, t);
+  const tilt = t > strike ? Math.min(1.5, (t - strike) * 2.2) : 0, gone = t > strike + .9;
+  const lamp = t < strike ? .9 * (.55 + .45 * (Math.sin(t * 3.2) > -.3)) * (1 - sm(7.5, 8.8, t) * .5 * (Math.sin(t * 25) > 0)) : 0;
+  world(P, t, { darkClouds: true, cloudA: .9, rough: 1, waves: lerp(.3, 1, k), mech: { visor: 0 }, roof: { lamp, lampTilt: -tilt, lampGone: gone } });
+  lampLight(t, lamp);
+  xiaogui(900, ROOF.y - 2, .36, { amb: P.amb, face: -1, eyes: t > strike ? 'up' : 'o', glow: .8, arm: t > strike ? 2.4 : .3, arm2: t > strike ? 2.4 : .3 });
+  if (t > strike && t < strike + 1) { layer(1); for (let i = 0; i < 18; i++) { const a = i * 2.1, d = (t - strike) * 300; x.fillStyle = `rgba(255,220,140,${1 - (t - strike)})`; x.fillRect(LAMP.x + Math.cos(a) * d, LAMP.y + Math.sin(a) * d + (t - strike) ** 2 * 200, 4, 4); } }
+  rain(t, lerp(.2, 1, k), .3);
+  for (const [bt, sx] of [[3, 300], [6.5, 1500], [strike, LAMP.x]]) { const a = t > bt && t < bt + .35 ? 1 - (t - bt) / .35 : 0; bolt(Math.floor(bt * 10), bt === strike ? (LAMP.x - CAM.cx) * CAM.z + W / 2 : sx, 0, bt === strike ? (LAMP.y - CAM.cy) * CAM.z + H / 2 : 560, a); flash(a * .6, '#c8d4ff'); }
+  post(t, t > strike + 1.4 ? .35 : 0);
+}
+function s6(t) { // 海上：一条小船
+  const P = PAL.storm, lightning = (t > 2 && t < 2.3) || (t > 5.2 && t < 5.4); setCam(1, 960, 540, 2, t);
+  sky(P, t); clouds(P, t, 7, .95, 100, true); layer(.5); x.fillStyle = P.sea; x.fillRect(-400, HORIZON, W + 800, H);
+  waves(P, t * 1.2, 1.4);
+  const blink = (Math.sin(t * 5) > .3) ? 1 : .2; boat(960, 760, 1.6, t, { who: true, light: .9 * blink, rock: .22 });
+  // 前景大浪
+  layer(1); x.fillStyle = '#04070a'; x.beginPath(); x.moveTo(-200, H); for (let i = -200; i <= W + 200; i += 30) x.lineTo(i, 900 + Math.sin(i * .004 + t * 1.6) * 70); x.lineTo(W + 200, H); x.fill();
+  rain(t, 1, .35); flash(lightning ? .55 : 0, '#c8d4ff');
+  post(t, 1 - sm(0, .8, t));
+}
+function s7(t) { // 抉择：取出核心
+  const P = palMix('storm', 'night', .3); setCam(3.2, lerp(1000, 1300, sm(7, 11, t)), 520, .8, t);
+  world(P, t, { darkClouds: true, cloudA: .8, rough: .8, waves: .6, mech: { visor: 0, hatch: t > 9, core: t > 11.5 ? sm(11.5, 12.2, t) : 0 }, roof: { lampGone: true } });
+  const walk = sm(7, 11, t), px = lerp(1000, 1318, walk), out = t > 5.5;
+  xiaogui(px, walk >= 1 ? MECH.y + 52 : ROOF.y - 2, .36, { amb: P.amb, face: t < 2.8 ? -1 : 1, eyes: t < 2.8 ? 'o' : (out ? 'dim' : 'sad'), glow: out ? .5 : .9, coreOut: out && t < 11.6 ? true : out, holding: out && t < 11.6 ? 'core' : null, arm2: out && t < 11.6 ? 1.3 : .3, bob: walk > 0 && walk < 1 ? Math.abs(Math.sin(t * 9)) * -3 : 0 });
+  rain(t, .8, .3);
+  post(t);
+}
+function s8(t) { // 灯塔：机甲亮起
+  const P = palMix('storm', 'night', .6), ign = sm(0, 2.2, t), arm = sm(3, 7, t), wide = sm(4, 6.5, t);
+  setCam(lerp(2.6, 1.0, wide), lerp(1430, 980, wide), lerp(520, 545, wide), t < 2.4 ? 3 * ign : .8, t);
+  const vis = ign * (t < 2.4 ? (.6 + .4 * Math.sin(t * 30)) : 1);
+  world(P, t, { darkClouds: true, cloudA: .7, rough: .6, waves: .5, mech: { visor: vis, arm, hatch: true, core: 1 }, roof: { lampGone: true } });
+  const ang = lerp(-2.4, -3.06, arm); beam(t, ang, 2200, vis * lerp(.6, 1, arm));
+  boat(lerp(260, 420, sm(7, 12, t)), 640, .55, t, { who: true, light: .4, f: 1 });
+  xiaogui(1316, MECH.y + 52, .36, { amb: P.amb, eyes: 'off', glow: 0, pose: 'slump', coreOut: true });
+  rain(t, lerp(.6, .15, sm(6, 12, t)), .3);
+  flash(t > 2.1 && t < 2.6 ? 1 - (t - 2.1) / .5 : 0, '#d8ffff');
+  post(t);
+}
+function s9(t) { // 黎明：小满来了
+  const P = PAL.dawn; setCam(lerp(3.0, 3.3, t / 10), 1270, 560);
+  world(P, t, { sunY: lerp(640, 560, t / 10), sunX: 1180, cloudA: .5, mech: { visor: .5, arm: 1, hatch: true, core: .6 }, roof: { lampGone: true } });
+  boat(1160, WATER + 8, .55, t, { rock: .03 });
+  girl(1232, ROOF.y + 26, .34, { amb: P.amb, kneel: true, drawing: t < 6, face: 1, smile: t > 7.2 });
+  const on = sm(6.6, 7.2, t) * (Math.sin(t * 30) > -.6 || t > 7.3 ? 1 : .2);
+  xiaogui(1300, MECH.y + 52, .36, { amb: P.amb, pose: t < 6.6 ? 'slump' : 'sit', eyes: on > .1 ? (t > 8 ? '^' : 'o') : 'off', glow: on, coreOut: true, panelGlint: sm(4.5, 6.6, t) * (1 - sm(7, 8, t)) });
+  gull(900 + t * 30, 340, 1.1, t);
+  post(t);
+}
+function s10(t) { // 结尾：新的灯塔
+  const P = PAL.dawn; setCam(lerp(1.25, 1.05, ease(t / 12)), lerp(1250, 1000, ease(t / 12)), 545);
+  world(P, t, { sunY: 545, sunX: 1180, cloudA: .5, mech: { visor: .55, arm: 1, hatch: true, core: .6 }, roof: { lampGone: true, tally: true } });
+  beam(t, -3.06, 1600, .25);
+  xiaogui(1300, MECH.y + 52, .36, { amb: P.amb, pose: 'sit', face: -1, eyes: '^', glow: .8 });
+  girl(1265, MECH.y + 108, .3, { amb: P.amb, kneel: true, face: -1, drawing: true });
+  boat(1160, WATER + 8, .55, t, { rock: .03 });
+  gull(600 + t * 35, 300, 1.2, t); gull(660 + t * 30, 330, .9, t + .7);
+  title(t, 6, 12, '灯塔', '万象出品 · 全部原创', 360);
+  post(t, sm(10.8, 12, t));
+}
+
+window.render = (T) => {
+  screen(); x.clearRect(0, 0, W, H); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; x.filter = 'none';
+  for (const [a, b, f] of SHOTS) if (T >= a && T < b) { f(T - a); break; }
+  // 镜头切换：短暂黑场
+  for (const [a] of SHOTS) if (a > 0 && T >= a && T < a + .25) { screen(); x.fillStyle = `rgba(0,0,0,${1 - (T - a) / .25})`; x.fillRect(0, 0, W, H); }
+  subtitles(T);
+};
+window.TOTAL = TOTAL; window.SHOTS = SHOTS.map(s => s[0]);
+window.ready = document.fonts.ready.then(() => Promise.all(['400 40px "Noto Serif SC"', '900 150px "Noto Serif SC"'].map(f => document.fonts.load(f, '灯塔洪水过后的第一千个夜晚每天天黑小轨都会把这盏灯点亮约定主人回家路白天它打捞漂来东西唯一邻居台再也不动巨型机甲澜能源只剩最后点也样风暴灭漆黑海上有人在找没办法光直照到尽头我就知道早好从那以沉城市座新万象出品全部原创'))));
+</script></body></html>
