@@ -72,9 +72,9 @@ async function boot() {
     glass: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }),
     pave: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, map: paving, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }),
     brick: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, map: brickTexture() }),
-    win: glowMaterial({ day: "#7aa3c6", dayMix: 0.82, nightGain: 1.9 }),
+    win: glowMaterial({ day: "#7aa3c6", dayMix: 0.82, nightGain: 1.25 }),
     neon: glowMaterial({ dayGain: 1.0, nightGain: 2.3 }),
-    lamp: glowMaterial({ day: "#f2ead8", dayMix: 0.55, nightGain: 3.2 }),
+    lamp: glowMaterial({ day: "#f2ead8", dayMix: 0.55, nightGain: 2.4 }),
   };
   for (const k of ["std", "std2", "flat", "metal", "brick"]) mats[k].userData.cast = true;
   mats.pave.userData.worldUV = 1 / 3.2;
@@ -136,7 +136,7 @@ async function boot() {
   const composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera));
   composer.addPass(new ShaderPass(GuardShader));
-  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.7, 0.55, 0.82);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.6, mobile ? 0.18 : 0.45, mobile ? 1.0 : 0.92);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   let bloomAllowed = true, night = 0;
@@ -191,7 +191,7 @@ async function boot() {
     life.setNight(night);
     audio.setNight(night);
     if (ctx.jetU) ctx.jetU.uBright.value = lerp(1, 1.4, ng);
-    bloom.strength = lerp(0.35, 0.85, ng);
+    bloom.strength = lerp(0.3, 0.62, ng) * (mobile ? 0.5 : 1); // 竖屏手机上招牌占满画面，泛光要收一点
     refreshEnv(night);
     shadowDirty = true;
   }
@@ -267,8 +267,8 @@ async function boot() {
   let saved = null;
   try { saved = JSON.parse(sessionStorage.getItem("wx.park.pos") || "null"); } catch {}
   if (hashSpot) {
-    const d = hashSpot.door, o = hashSpot.exitPos;
-    player.teleport(o.x, o.z, yawTo(d.x, d.z, o.x, o.z));
+    const d = hashSpot.door, v = hashSpot.viewPos;
+    player.teleport(v.x, v.z, yawTo(v.x, v.z, d.x, d.z), 0.08);
     try { history.replaceState(null, "", location.pathname + location.search); } catch {}
   } else if (saved && Number.isFinite(saved.x) && player.walkable(saved.x, saved.z)) {
     player.teleport(saved.x, saved.z, saved.yaw || 0, saved.pitch || 0);

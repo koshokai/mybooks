@@ -13,7 +13,7 @@ const R = rng(77);
 function doorway(k, att, w, h, z = 0, frame = "#f3ead8", { arch = false } = {}) {
   k.box(w + 0.8, h + 0.5, 0.5, frame, 0, 0, z - 0.1);
   k.box(w + 0.1, 0.12, 0.62, "#ffffff", 0, h, z - 0.1, { key: "neon" });
-  k.sign(w, h, (c, W, H) => drawPortal(c, W, H, att.color, att.glyph, arch), 0, h / 2, z + 0.17, { px: 256, glow: 1.7 });
+  k.sign(w, h, (c, W, H) => drawPortal(c, W, H, att.color, att.glyph, arch), 0, h / 2, z + 0.17, { px: 256, glow: 1.3 });
 }
 const mixHex = (a, b, t) => "#" + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
 function drawPortal(c, W, H, color, glyph, arch) {
@@ -22,7 +22,7 @@ function drawPortal(c, W, H, color, glyph, arch) {
   if (arch) { c.moveTo(0, H); c.lineTo(0, W / 2); c.arc(W / 2, W / 2, W / 2, Math.PI, 0); c.lineTo(W, H); c.closePath(); } else c.rect(0, 0, W, H);
   c.clip();
   const g = c.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, mixHex(color, "#0b0a18", 0.6)); g.addColorStop(0.5, mixHex(color, "#0b0a18", 0.15)); g.addColorStop(1, mixHex(color, "#ffffff", 0.7));
+  g.addColorStop(0, mixHex(color, "#0b0a18", 0.6)); g.addColorStop(0.5, mixHex(color, "#0b0a18", 0.15)); g.addColorStop(1, mixHex(color, "#ffffff", 0.42));
   c.fillStyle = g; c.fillRect(0, 0, W, H);
   c.globalCompositeOperation = "lighter";
   for (let i = 0; i < 7; i++) {
@@ -31,7 +31,7 @@ function drawPortal(c, W, H, color, glyph, arch) {
     c.beginPath(); c.moveTo(x0, 0); c.lineTo(x0 + W * 0.07, 0); c.lineTo(W / 2 + (i - 3) * W * 0.05 + W * 0.02, H); c.lineTo(W / 2 + (i - 3) * W * 0.05, H); c.fill();
   }
   const rg = c.createRadialGradient(W / 2, H, 0, W / 2, H, H * 0.75);
-  rg.addColorStop(0, "rgba(255,255,255,.9)"); rg.addColorStop(1, "rgba(255,255,255,0)");
+  rg.addColorStop(0, "rgba(255,255,255,.55)"); rg.addColorStop(1, "rgba(255,255,255,0)");
   c.fillStyle = rg; c.fillRect(0, 0, W, H);
   for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(255,255,255,${0.3 + Math.random() * 0.5})`; c.beginPath(); c.arc(Math.random() * W, Math.random() * H * 0.8, 1 + Math.random() * 2.5, 0, 7); c.fill(); }
   c.globalCompositeOperation = "source-over";

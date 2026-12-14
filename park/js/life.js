@@ -335,7 +335,7 @@ export function createLife(scene, mats, ctx, opts) {
 
   /* ---------- 灯塔光束 / 塔吊 ---------- */
   if (ctx.lighthouse) {
-    const beamGeo = new THREE.ConeGeometry(3.2, 40, 16, 1, true).rotateZ(Math.PI / 2).translate(20, 0, 0);
+    const beamGeo = new THREE.ConeGeometry(1.8, 34, 16, 1, true).rotateZ(Math.PI / 2).translate(20, 0, 0);
     const beamMat = new THREE.MeshBasicMaterial({ color: "#fff2c0", transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: true });
     const beam = new THREE.Group();
     const b1 = new THREE.Mesh(beamGeo, beamMat), b2 = new THREE.Mesh(beamGeo, beamMat);
@@ -343,7 +343,7 @@ export function createLife(scene, mats, ctx, opts) {
     beam.add(b1, b2);
     beam.position.copy(ctx.lighthouse);
     scene.add(beam);
-    nightUpd.push((n) => { beamMat.opacity = Math.max(0, n - 0.3) * 0.22; beam.visible = n > 0.3; });
+    nightUpd.push((n) => { beamMat.opacity = Math.max(0, n - 0.3) * 0.13; beam.visible = n > 0.3; });
     updaters.push((dt) => { beam.rotation.y += dt * 0.6; });
   }
   if (ctx.crane) {

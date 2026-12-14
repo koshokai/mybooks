@@ -4,10 +4,11 @@
  * - 大文件与图片（three.js、实拍照片、图标等）：先用缓存秒开，同时在后台更新。
  * - 只处理本站的 GET 请求；画廊的博物馆接口、Google 字体等外站请求一律不拦截。
  */
-const VERSION = "wx-v1";
+const VERSION = "wx-v2";
 const PAGES = `${VERSION}-pages`;
 const STATIC = `${VERSION}-static`;
-const SHELL = ["./", "index.html", "hub/hub.css", "hub/hub.js", "shared/status.js", "icon.svg", "icon-192.png", "manifest.webmanifest"];
+// 首页就是 3D 乐园；园区导览（列表模式）在 hub/
+const SHELL = ["./", "index.html", "park/css/park.css", "park/js/audio.js", "park/js/buildings.js", "park/js/data.js", "park/js/life.js", "park/js/main.js", "park/js/player.js", "park/js/portal.js", "park/js/sky.js", "park/js/ui.js", "park/js/util.js", "park/js/world.js", "hub/index.html", "hub/hub.css", "hub/hub.js", "shared/status.js", "shared/arcade.js", "shared/perf.js", "icon.svg", "icon-192.png", "manifest.webmanifest"];
 const STATIC_MAX = 400;
 const NET_TIMEOUT = 8000;
 

@@ -255,9 +255,14 @@ export function createUI({ spots, player, onEnter, onTravel, onSound, mobile }) 
       const label = a.name.split(" · ")[0];
       bctx.font = `700 ${11 * dpr}px "PingFang SC","Microsoft YaHei",sans-serif`;
       const tw = bctx.measureText(label).width + 10 * dpr;
-      const ly = py + r + 10 * dpr;
-      bctx.fillStyle = "rgba(20,20,30,.72)"; roundRect(bctx, px - tw / 2, ly - 8 * dpr, tw, 16 * dpr, 8 * dpr); bctx.fill();
-      bctx.fillStyle = "#fff"; bctx.fillText(label, px, ly);
+      // 标签沿径向朝外摆放，避免北侧几个景点互相压字
+      const sx = Math.sin(a.a * Math.PI / 180), cz = Math.cos(a.a * Math.PI / 180);
+      let lx = px, ly;
+      if (Math.abs(sx) > 0.35 && cz < 0.6) { lx = px + Math.sign(sx) * (r + 4 * dpr + tw / 2); ly = py; }
+      else ly = cz < 0 ? py - r - 11 * dpr : py + r + 10 * dpr;
+      lx = Math.max(tw / 2 + 2, Math.min(W - tw / 2 - 2, lx));
+      bctx.fillStyle = "rgba(20,20,30,.72)"; roundRect(bctx, lx - tw / 2, ly - 8 * dpr, tw, 16 * dpr, 8 * dpr); bctx.fill();
+      bctx.fillStyle = "#fff"; bctx.fillText(label, lx, ly);
       s._map = [px, py];
     }
     // 你在这里
