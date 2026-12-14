@@ -2,56 +2,163 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#07070a" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#1d2a44" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="description" content="万象：互动电影序章、名画、星海、植物、传统色、水族箱、原创游戏与书房，选一个世界进入。" />
-  <title>万象 · 选择你的世界</title>
+  <meta name="description" content="万象乐园：第一人称 3D 主题乐园。走进潮汐码头、星海天文台、世界之树温室、水族馆、名画美术馆、染坊、霓虹游戏厅与万卷楼。" />
+  <title>万象乐园 · Wanxiang Park</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="icon" href="icon-192.png" type="image/png" sizes="192x192" />
   <link rel="apple-touch-icon" href="icon-180.png" />
   <link rel="manifest" href="manifest.webmanifest" />
-  <meta name="apple-mobile-web-app-title" content="万象" />
-  <!-- 分享预览（微信 / QQ / 社交平台） -->
+  <meta name="apple-mobile-web-app-title" content="万象乐园" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="万象" />
-  <meta property="og:title" content="万象 · 选择你的世界" />
-  <meta property="og:description" content="名画、星海、植物、传统色、原创游戏厅与书房——像选角色一样，挑一个世界进去。" />
+  <meta property="og:title" content="万象乐园 · Wanxiang Park" />
+  <meta property="og:description" content="一座可以走进去的 3D 乐园：互动电影、名画、星海、植物、传统色、水族馆、原创游戏厅与书房。" />
   <meta property="og:image" content="https://koshokai.github.io/mybooks/og.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
+  <script>
+    /* 乐园首页如果被嵌在景点的 iframe 里打开（某个返回链接漏网了），直接通知外层关闭景点 */
+    (function () {
+      try {
+        if (window.parent !== window && window.parent.__wxParkClose) {
+          window.parent.__wxParkClose();
+          window.__wxNested = true;
+          document.documentElement.style.background = "#1d2a44";
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <style>
+    /* 首屏：纯 HTML/CSS，不等任何脚本和字体 */
+    html, body { margin: 0; height: 100%; background: #1d2a44; overflow: hidden; }
+    #loader { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; color: #fff6e2; text-align: center;
+      background: radial-gradient(ellipse 120% 80% at 50% 115%, #f5a77a 0%, #9a6aa8 32%, #3c4a8a 60%, #1d2a44 100%);
+      font-family: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif; transition: opacity .8s ease, visibility .8s; }
+    #loader.gone { opacity: 0; visibility: hidden; }
+    #loader .emb { width: 128px; height: 128px; margin: 0 auto 18px; position: relative; }
+    #loader .emb i { position: absolute; inset: 0; border: 3px solid #e3b866; border-radius: 50%; }
+    #loader .emb i:nth-child(1) { animation: lspin 6s linear infinite; transform: rotateX(70deg); }
+    #loader .emb i:nth-child(2) { animation: lspin2 8s linear infinite; inset: 10px; border-color: #f2d08a; }
+    #loader .emb i:nth-child(3) { inset: 46px; background: radial-gradient(circle at 35% 35%, #bfe6ff, #3a8fd8 60%, #1a4f9a); border: 0; box-shadow: 0 0 30px #7ac8ff; }
+    @keyframes lspin { to { transform: rotateX(70deg) rotateZ(360deg); } }
+    @keyframes lspin2 { from { transform: rotateY(0) rotateZ(25deg); } to { transform: rotateY(360deg) rotateZ(25deg); } }
+    #loader h1 { margin: 0; font-size: 44px; font-weight: 900; letter-spacing: .32em; text-indent: .32em; text-shadow: 0 4px 30px rgba(255, 190, 120, .55); }
+    #loader .en { margin-top: 6px; font: 600 12px/1 "Cormorant Garamond", Georgia, serif; letter-spacing: .6em; text-indent: .6em; color: #f2d08a; }
+    #loader .bar { width: 200px; height: 3px; margin: 30px auto 10px; background: rgba(255,255,255,.18); border-radius: 3px; overflow: hidden; }
+    #loader .bar b { display: block; height: 100%; width: 4%; background: linear-gradient(90deg, #e3b866, #fff0c0); transition: width .4s ease; }
+    #loader .msg { font-size: 13px; letter-spacing: .2em; color: rgba(255, 246, 226, .75); min-height: 1.4em; }
+    #loader .alt { position: absolute; left: 0; right: 0; bottom: calc(26px + env(safe-area-inset-bottom)); font-size: 13px; letter-spacing: .12em; }
+    #loader .alt a { color: #f2d08a; text-decoration: none; border-bottom: 1px solid rgba(242, 208, 138, .4); padding-bottom: 2px; }
+    #loader.err .bar { display: none; }
+    #loader .btn { display: none; margin-top: 18px; padding: 10px 26px; border-radius: 999px; background: #e3b866; color: #1d2a44; font-weight: 700; text-decoration: none; letter-spacing: .2em; }
+    #loader.err .btn { display: inline-block; }
+  </style>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Serif+SC:wght@400;600;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-  <noscript><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Serif+SC:wght@400;600;900&display=swap" rel="stylesheet" /></noscript>
-  <link rel="stylesheet" href="hub/hub.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Noto+Serif+SC:wght@600;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <link rel="stylesheet" href="park/css/park.css" />
+  <script type="importmap">{"imports":{"three":"./shared/vendor/three/three.module.min.js","three/addons/":"./shared/vendor/three/addons/"}}</script>
 </head>
 <body>
-  <canvas id="fx" aria-hidden="true"></canvas>
-  <div class="ghost" id="ghost" aria-hidden="true"></div>
-
-  <header class="hub-top">
-    <div class="logo"><b>万象</b><span>WANXIANG</span></div>
-    <div class="headline">
-      <h1>选择你的世界</h1>
-      <p>CHOOSE YOUR WORLD</p>
+  <div id="loader" role="status" aria-live="polite">
+    <div>
+      <div class="emb" aria-hidden="true"><i></i><i></i><i></i></div>
+      <h1>万象乐园</h1>
+      <div class="en">WANXIANG PARK</div>
+      <div class="bar"><b id="loadBar"></b></div>
+      <div class="msg" id="loadMsg">正在开园…</div>
+      <a class="btn" href="hub/index.html">进入列表模式</a>
     </div>
-    <div class="count"><b id="idx">01</b> / <span id="total">06</span></div>
-  </header>
+    <div class="alt">设备比较吃力？试试 <a href="hub/index.html">列表模式 · 园区导览</a></div>
+  </div>
 
-  <main class="roster" id="roster" role="listbox" aria-label="世界列表"></main>
+  <canvas id="park" aria-label="万象乐园三维场景"></canvas>
 
-  <footer class="hub-foot">
-    <span class="keys"><kbd>←</kbd><kbd>→</kbd> 选择　<kbd>Enter</kbd> 进入</span>
-    <span class="touch">点选世界 · 再点一次进入</span>
-  </footer>
+  <div id="hud">
+    <header class="top">
+      <div class="brand"><b>万象乐园</b><span>WANXIANG PARK</span></div>
+      <div class="chips">
+        <button class="chip" id="dust" type="button" title="星尘（游戏厅共享账户）"><i>✦</i><b id="dustN">0</b></button>
+        <button class="chip" id="passBtn" type="button" title="园区护照"><i>印</i><b id="passN">0/8</b></button>
+        <button class="ibtn" id="mapBtn" type="button" title="导览图 (M)" aria-label="导览图"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14"/></svg></button>
+        <button class="ibtn" id="sndBtn" type="button" title="环境声" aria-label="环境声" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="w" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="x" d="m16 9 6 6m0-6-6 6"/></svg></button>
+        <a class="ibtn" id="listBtn" href="hub/index.html" title="列表模式 · 园区导览" aria-label="列表模式"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1.2"/><circle cx="4" cy="12" r="1.2"/><circle cx="4" cy="18" r="1.2"/></svg></a>
+      </div>
+    </header>
+    <canvas id="mini" title="打开导览图" aria-label="小地图"></canvas>
+    <div id="hint" aria-live="polite"></div>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <section id="card" aria-live="polite">
+      <i id="cardGlyph"></i>
+      <div class="txt">
+        <div class="row"><h3 id="cardName"></h3><em id="cardBadge" hidden></em></div>
+        <small id="cardSub"></small>
+        <p id="cardDesc"></p>
+      </div>
+      <button id="enterBtn" type="button">进入</button>
+    </section>
+    <button id="runBtn" type="button" aria-label="奔跑">奔跑</button>
+    <div id="joy" aria-hidden="true"><i id="knob"></i></div>
+  </div>
 
-  <div class="warp" id="warp" aria-hidden="true"><b id="warpGlyph"></b></div>
+  <div id="mapOv" class="ov" hidden>
+    <div class="panel map">
+      <header><h2>园区导览图</h2><small>点击景点即可前往</small><button class="x" id="mapClose" type="button" aria-label="关闭">×</button></header>
+      <canvas id="bigmap"></canvas>
+      <nav id="mapList"></nav>
+    </div>
+  </div>
+  <div id="passOv" class="ov" hidden>
+    <div class="panel pass">
+      <header><h2>园区护照</h2><small>第一次走进每个景点都会盖一枚章</small><button class="x" id="passClose" type="button" aria-label="关闭">×</button></header>
+      <div id="passGrid"></div>
+      <p id="passFoot"></p>
+    </div>
+  </div>
+  <div id="stamp" aria-live="polite"></div>
+
+  <div id="portal" hidden>
+    <button id="backBtn" type="button">← 回到乐园</button>
+  </div>
+  <div id="curtain" aria-hidden="true"><div><b id="curtainGlyph">园</b><span id="curtainText"></span></div></div>
 
   <script src="shared/status.js"></script>
-  <script src="hub/hub.js"></script>
+  <script src="shared/arcade.js"></script>
+  <script>
+    (function () {
+      var bar = document.getElementById("loadBar"), msg = document.getElementById("loadMsg"), loader = document.getElementById("loader");
+      function fail(text) {
+        loader.classList.remove("gone");
+        loader.classList.add("err");
+        msg.innerHTML = (text || "3D 乐园暂时打不开") + "<br>3 秒后自动进入列表模式";
+        try { sessionStorage.setItem("wx.park.fallback", "1"); } catch (e) {}
+        setTimeout(function () { location.href = "hub/index.html"; }, 3000);
+      }
+      window.__wxLoad = {
+        step: function (t, p) { msg.textContent = t; bar.style.width = Math.round(p * 100) + "%"; },
+        done: function () { bar.style.width = "100%"; setTimeout(function () { loader.classList.add("gone"); }, 250); },
+        fail: fail,
+      };
+      if (window.__wxNested) return;
+      // 不支持 import maps / WebGL 的旧浏览器：直接列表模式
+      var gl = null;
+      try { var c = document.createElement("canvas"); gl = c.getContext("webgl2") || c.getContext("webgl"); var lx = gl && gl.getExtension("WEBGL_lose_context"); if (lx) lx.loseContext(); } catch (e) {}
+      var maps = window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports("importmap");
+      if (!gl) { fail("你的设备暂时打不开 3D 画面"); return; }
+      if (!maps) { fail("浏览器版本较旧，暂时打不开 3D 乐园"); return; }
+      // 先把加载画面画出来，再加载 3D 模块
+      requestAnimationFrame(function () {
+        setTimeout(function () {
+          import("./park/js/main.js").catch(function (e) { console.error(e); fail("乐园加载失败，可能是网络不稳定"); });
+        }, 30);
+      });
+    })();
+  </script>
   <script>/* 离线缓存：第二次打开更快，断网也能看已打开过的世界 */
     if ("serviceWorker" in navigator && (location.protocol === "https:" || /[?&]sw\b/.test(location.search)))
       addEventListener("load", () => navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(() => {}));

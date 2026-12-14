@@ -12,6 +12,7 @@ window.WX_READY = {
   game: true,   // 游戏厅大厅
   books: true,
   aquarium: true,
+  mech: false,  // 机甲机库（乐园里显示「施工中」）
   // 游戏厅里的游戏
   quest: true,
   racing: true,

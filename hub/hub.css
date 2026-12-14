@@ -261,3 +261,8 @@ kbd { font-family: var(--latin); display: inline-block; min-width: 24px; padding
 .sc-tide .roof { bottom: 50%; width: 9%; background: #4a3654; opacity: .85; }
 .sc-tide .rain { inset: 0; background: repeating-linear-gradient(105deg, transparent 0 14px, rgba(220,240,255,.12) 14px 15px); animation: rainfall .6s linear infinite; }
 @keyframes rainfall { to { background-position: -30px 60px; } }
+
+/* 回到 3D 乐园 */
+.to-park { margin-right: 14px; font-family: var(--serif); font-size: 13px; letter-spacing: .12em; color: var(--accent); text-decoration: none; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 999px; padding: 4px 12px; vertical-align: middle; }
+.to-park:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+@media (max-width: 760px) { .to-park { margin-right: 8px; padding: 3px 9px; font-size: 12px; } }
