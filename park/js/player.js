@@ -151,10 +151,15 @@ export function createPlayer(camera, surface, cols, { enabled = () => true, joyE
     const p = { x: st.x, z: st.z };
     for (const c of cols.dyn) circ(p, c);
     if (walkable(p.x, p.z)) { st.x = p.x; st.z = p.z; }
-    st.bob += dt * st.speed * 2.1;
-    const bobY = Math.sin(st.bob) * 0.035 * Math.min(1, st.speed / WALK);
-    camera.position.set(st.x, EYE + bobY, st.z);
-    camera.rotation.set(st.pitch, st.yaw, 0, "YXZ");
+    // 走路时轻微的头部起伏：上下（每步一次）+ 左右（每两步一次）+ 极小的侧倾；幅度平滑地跟着速度变化
+    const want = Math.min(1.25, st.speed / WALK);
+    st.bobA = (st.bobA || 0) + (want - (st.bobA || 0)) * (1 - Math.exp(-dt * 5));
+    st.bob += dt * Math.max(st.speed, WALK * 0.6 * st.bobA) * 1.15;
+    const a = st.bobA;
+    const bobY = (Math.abs(Math.sin(st.bob)) - 0.6) * 0.055 * a;
+    const side = Math.cos(st.bob) * 0.028 * a;
+    camera.position.set(st.x + Math.cos(st.yaw) * side, EYE + bobY, st.z - Math.sin(st.yaw) * side);
+    camera.rotation.set(st.pitch, st.yaw, Math.cos(st.bob) * 0.0045 * a, "YXZ");
   }
 
   return {

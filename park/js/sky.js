@@ -3,15 +3,16 @@
  * 白天 / 黄昏 / 夜晚的天色、雾、阳光（夜里是月光）、星星、月亮、远山与云。
  */
 import * as THREE from "three";
+import { Sky } from "three/addons/objects/Sky.js";
 import { DEG, rng, lerp, clamp } from "./util.js";
 
 const K = [
   { h: 0, top: "#070b26", hor: "#24285a", fog: "#1d2148", sun: "#9fb0ff", sunI: 0.55, hs: "#5866a8", hg: "#1b1a2a", hI: 0.75, night: 1, el: 38, az: 200, exp: 1.0 },
   { h: 4.7, top: "#070b26", hor: "#24285a", fog: "#1d2148", sun: "#9fb0ff", sunI: 0.55, hs: "#5866a8", hg: "#1b1a2a", hI: 0.75, night: 1, el: 38, az: 120, exp: 1.0 },
   { h: 6.0, top: "#40609e", hor: "#f4a27c", fog: "#d4a294", sun: "#ffb27a", sunI: 1.3, hs: "#a9b9e2", hg: "#5c4a40", hI: 0.8, night: 0.35, el: 5, az: 105, exp: 1.0 },
-  { h: 7.6, top: "#3f86e0", hor: "#c9e4f8", fog: "#c8e0f0", sun: "#fff1d8", sunI: 2.7, hs: "#c4dcff", hg: "#6d5c48", hI: 0.95, night: 0, el: 32, az: 125, exp: 1.0 },
-  { h: 12.5, top: "#2f7de0", hor: "#cfe7fa", fog: "#cfe5f4", sun: "#fff6e6", sunI: 2.9, hs: "#c8e0ff", hg: "#6d5c48", hI: 1.0, night: 0, el: 55, az: 180, exp: 1.0 },
-  { h: 16.2, top: "#3a82df", hor: "#d6e6f2", fog: "#d4e2ec", sun: "#fff0d6", sunI: 2.6, hs: "#c4dcff", hg: "#6d5c48", hI: 0.95, night: 0, el: 30, az: 235, exp: 1.0 },
+  { h: 7.6, top: "#3f86e0", hor: "#c9e4f8", fog: "#c8e0f0", sun: "#ffe9cc", sunI: 2.7, hs: "#c4dcff", hg: "#6d5c48", hI: 0.95, night: 0, el: 32, az: 125, exp: 1.0 },
+  { h: 12.5, top: "#2f7de0", hor: "#cfe7fa", fog: "#cfe5f4", sun: "#ffefd9", sunI: 2.9, hs: "#c8e0ff", hg: "#6d5c48", hI: 1.0, night: 0, el: 55, az: 180, exp: 1.0 },
+  { h: 16.2, top: "#3a82df", hor: "#d6e6f2", fog: "#d4e2ec", sun: "#ffe8c8", sunI: 2.6, hs: "#c4dcff", hg: "#6d5c48", hI: 0.95, night: 0, el: 30, az: 235, exp: 1.0 },
   { h: 17.6, top: "#5577c8", hor: "#ffc690", fog: "#efbf98", sun: "#ffb366", sunI: 2.1, hs: "#b8c4e8", hg: "#6a4c3c", hI: 0.85, night: 0.08, el: 11, az: 250, exp: 1.0 },
   { h: 18.6, top: "#353c88", hor: "#ff8f6a", fog: "#b97c84", sun: "#ff7a50", sunI: 1.1, hs: "#8f8fc8", hg: "#4a3440", hI: 0.75, night: 0.5, el: 3, az: 262, exp: 1.02 },
   { h: 19.6, top: "#111a4c", hor: "#4f4a8c", fog: "#363a6c", sun: "#a6b4ff", sunI: 0.55, hs: "#6070b4", hg: "#201c30", hI: 0.75, night: 0.92, el: 34, az: 210, exp: 1.0 },
@@ -51,7 +52,7 @@ void main() {
 }`;
 const skyFrag = /* glsl */ `
 uniform vec3 uTop, uHor, uBot, uSunDir, uSunCol;
-uniform float uNight;
+uniform float uNight, uAlpha;
 varying vec3 vDir;
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 void main() {
@@ -62,20 +63,93 @@ void main() {
   float day = 1.0 - uNight;
   col += uSunCol * (pow(sd, 900.0) * 6.0 * day + pow(sd, 10.0) * 0.28 * day + pow(sd, 3.0) * 0.06);
   col += (hash(gl_FragCoord.xy) - 0.5) / 255.0;
-  gl_FragColor = vec4(max(col, vec3(0.0)), 1.0);
+  gl_FragColor = vec4(max(col, vec3(0.0)), uAlpha);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
 
-export function createSky(scene) {
+/** 物理天空（Preetham）：只改掉两处可能对负数取 pow / 除零的写法，并加一个亮度系数 */
+function physicalSky() {
+  const sky = new Sky();
+  const m = sky.material;
+  const rep = (from, to) => { if (!m.fragmentShader.includes(from)) throw new Error("Sky.js patch: " + from); m.fragmentShader = m.fragmentShader.replace(from, to); };
+  rep("return THREE_OVER_SIXTEENPI * ( 1.0 + pow( cosTheta, 2.0 ) );", "return THREE_OVER_SIXTEENPI * ( 1.0 + cosTheta * cosTheta );");
+  rep("float g2 = pow( g, 2.0 );", "float g2 = g * g;");
+  rep("float inverse = 1.0 / pow( 1.0 - 2.0 * g * cosTheta + g2, 1.5 );", "float inverse = 1.0 / pow( max( 1.0 - 2.0 * g * cosTheta + g2, 1e-4 ), 1.5 );");
+  rep("vec3 Lin = pow( vSunE * ( ( betaRTheta + betaMTheta ) / ( vBetaR + vBetaM ) ) * ( 1.0 - Fex ), vec3( 1.5 ) );", "vec3 Lin = pow( max( vSunE * ( ( betaRTheta + betaMTheta ) / ( vBetaR + vBetaM ) ) * ( 1.0 - Fex ), vec3( 0.0 ) ), vec3( 1.5 ) );");
+  rep("pow( vSunE * ( ( betaRTheta + betaMTheta ) / ( vBetaR + vBetaM ) ) * Fex, vec3( 1.0 / 2.0 ) )", "sqrt( max( vSunE * ( ( betaRTheta + betaMTheta ) / ( vBetaR + vBetaM ) ) * Fex, vec3( 0.0 ) ) )");
+  rep("vec3 retColor = pow( texColor, vec3( 1.0 / ( 1.2 + ( 1.2 * vSunfade ) ) ) );", "vec3 retColor = pow( max( texColor, vec3( 0.0 ) ), vec3( 1.0 / ( 1.2 + ( 1.2 * vSunfade ) ) ) );");
+  rep("gl_FragColor = vec4( retColor, 1.0 );", "float skyL = dot(retColor, vec3(0.2126, 0.7152, 0.0722));\n\tgl_FragColor = vec4( max(mix(vec3(skyL), retColor, skySat), vec3(0.0)) * skyGain, 1.0 );");
+  rep("uniform vec3 up;", "uniform vec3 up;\nuniform float skyGain;\nuniform float skySat;");
+  m.uniforms.skyGain = { value: 0.55 };
+  m.uniforms.skySat = { value: 1.35 };
+  m.uniforms.turbidity.value = 3.2;
+  m.uniforms.rayleigh.value = 1.35;
+  m.uniforms.mieCoefficient.value = 0.004;
+  m.uniforms.mieDirectionalG.value = 0.82;
+  m.depthWrite = false;
+  sky.scale.setScalar(1500);
+  sky.frustumCulled = false;
+  sky.renderOrder = -11;
+  return sky;
+}
+
+/** 柔软的云：画布上画出几朵积云（一张图集），排成一圈远景，合成一个网格 */
+function cloudLayer(R, count) {
+  const W = 1024, H = 512;
+  const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+  const x = cv.getContext("2d");
+  for (let c = 0; c < 4; c++) {
+    const ox = (c % 2) * 512, oy = Math.floor(c / 2) * 256;
+    const puffs = 26 + c * 4;
+    for (let i = 0; i < puffs; i++) {
+      const t = i / puffs;
+      const px = ox + 70 + R() * 372, base = oy + 190 - Math.sin(((px - ox - 70) / 372) * Math.PI) * (70 + R() * 30);
+      const py = base + R() * 30, r = 26 + R() * 44 * (1 - Math.abs(t - 0.5));
+      const g = x.createRadialGradient(px, py - r * 0.25, r * 0.1, px, py, r);
+      g.addColorStop(0, "rgba(255,255,255,0.95)"); g.addColorStop(0.55, "rgba(246,248,252,0.75)"); g.addColorStop(1, "rgba(230,236,245,0)");
+      x.fillStyle = g; x.beginPath(); x.arc(px, py, r, 0, 7); x.fill();
+    }
+    // 底部压一点灰（积云的阴影面）
+    x.globalCompositeOperation = "source-atop";
+    const sh = x.createLinearGradient(0, oy + 120, 0, oy + 240);
+    sh.addColorStop(0, "rgba(150,165,190,0)"); sh.addColorStop(1, "rgba(120,135,165,0.55)");
+    x.fillStyle = sh; x.fillRect(ox, oy, 512, 256);
+    x.globalCompositeOperation = "source-over";
+  }
+  const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
+  const pos = [], uv = [];
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2 + R() * 0.25, r = 560 + R() * 180, y = 95 + R() * 140;
+    const w = 210 + R() * 170, h = w * 0.5, c = Math.floor(R() * 4);
+    const cx = Math.cos(a) * r, cz = Math.sin(a) * r;
+    const tx = -Math.sin(a), tz = Math.cos(a); // 切线方向（面朝园区中心）
+    const u0 = (c % 2) * 0.5, v0 = 1 - Math.floor(c / 2) * 0.5;
+    const P = (s, t) => [cx + tx * (s - 0.5) * w, y + t * h, cz + tz * (s - 0.5) * w];
+    const q = [P(0, 0), P(1, 0), P(1, 1), P(0, 1)], qu = [[u0, v0 - 0.5], [u0 + 0.5, v0 - 0.5], [u0 + 0.5, v0], [u0, v0]];
+    for (const k of [0, 1, 2, 0, 2, 3]) { pos.push(...q[k]); uv.push(...qu[k]); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, opacity: 0.95 });
+  const mesh = new THREE.Mesh(g, mat);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -7;
+  return { mesh, mat };
+}
+
+export function createSky(scene, opts = {}) {
   const group = new THREE.Group();
   group.name = "sky";
   const u = {
     uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uBot: { value: new THREE.Color() },
-    uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uNight: { value: 0 },
+    uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uNight: { value: 0 }, uAlpha: { value: 1 },
   };
+  const phys = physicalSky();
+  group.add(phys);
   const dome = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), new THREE.ShaderMaterial({
-    uniforms: u, vertexShader: skyVert, fragmentShader: skyFrag, side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: u, vertexShader: skyVert, fragmentShader: skyFrag, side: THREE.BackSide, depthWrite: false, fog: false, transparent: true,
   }));
   dome.renderOrder = -10;
   dome.frustumCulled = false;
@@ -114,43 +188,31 @@ export function createSky(scene) {
   moon.renderOrder = -8;
   group.add(moon);
 
-  // 云（远处一圈，扁平的多面体团）
-  const cg = [];
-  const ico = new THREE.IcosahedronGeometry(1, 1);
-  for (let i = 0; i < 16; i++) {
-    const a = (i / 16) * Math.PI * 2 + R() * 0.3, r = 520 + R() * 160, y = 120 + R() * 110;
-    const n = 3 + Math.floor(R() * 4);
-    for (let j = 0; j < n; j++) {
-      const g = ico.clone();
-      const s = 22 + R() * 26;
-      g.scale(s * (1.3 + R() * 0.6), s * 0.45, s);
-      g.translate(Math.cos(a) * r + (j - n / 2) * 26 + R() * 10, y + R() * 10, Math.sin(a) * r + R() * 20);
-      const cnt = g.attributes.position.count, col = new Float32Array(cnt * 3);
-      for (let k = 0; k < cnt; k++) { const yy = g.attributes.position.getY(k) - y; const v = clamp(0.78 + yy / 40, 0.6, 1.05); col.set([v, v, v], k * 3); }
-      g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-      cg.push(g.index ? g.toNonIndexed() : g);
-    }
-  }
-  const cloudGeo = mergeSimple(cg);
-  const cloudMat = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, transparent: true, opacity: 0.92, depthWrite: false });
-  const clouds = new THREE.Mesh(cloudGeo, cloudMat);
-  clouds.renderOrder = -7;
-  clouds.frustumCulled = false;
+  // 云
+  const { mesh: clouds, mat: cloudMat } = cloudLayer(R, opts.clouds || 20);
   group.add(clouds);
 
   scene.add(group);
 
   return {
-    group, u, stars, moon, clouds,
+    group, u, stars, moon, clouds, phys, dome,
     apply(p) {
       u.uTop.value.copy(p.top); u.uHor.value.copy(p.hor); u.uBot.value.copy(p.bot);
+      // 白天用物理天空；入夜后叠上手绘的夜空（星星、月亮在它上面）
+      const nightA = clamp((p.night - 0.3) / 0.5, 0, 1);
+      u.uAlpha.value = nightA;
+      dome.visible = nightA > 0.001;
+      phys.visible = nightA < 0.999;
+      const sd = p.night < 0.6 ? p.sunDir.clone() : new THREE.Vector3(0.3, -0.25, -0.9).normalize();
+      phys.material.uniforms.sunPosition.value.copy(sd);
+      phys.material.uniforms.skyGain.value = lerp(0.55, 0.3, clamp(p.night * 2, 0, 1));
       u.uSunDir.value.copy(p.sunDir); u.uSunCol.value.copy(p.sun); u.uNight.value = p.night;
       starMat.opacity = clamp((p.night - 0.35) / 0.55, 0, 1);
       moon.material.opacity = clamp((p.night - 0.5) / 0.4, 0, 1);
       moon.position.copy(p.sunDir).multiplyScalar(700);
       const day = new THREE.Color("#ffffff"), dusk = new THREE.Color("#ffc2a8"), night = new THREE.Color("#2a3166");
       const c = p.night > 0.5 ? dusk.clone().lerp(night, clamp((p.night - 0.5) / 0.4, 0, 1)) : day.clone().lerp(dusk, clamp(p.night / 0.5, 0, 1) * (p.hour > 12 || p.hour < 7 ? 1 : 0));
-      cloudMat.color.copy(c);
+      cloudMat.color.copy(c).multiplyScalar(lerp(1.55, 1.0, clamp(p.night * 1.5, 0, 1)));
       cloudMat.opacity = 0.9 - p.night * 0.35;
     },
     follow(cam) { group.position.copy(cam.position); },
@@ -180,15 +242,16 @@ export function mergeSimple(list) {
 /** 远山（一圈低多边形的山，雾会把它们融进天际） */
 export function createHills(scene, mat) {
   const R = rng(11), list = [];
-  const dome = new THREE.SphereGeometry(1, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2);
+  const dome = new THREE.SphereGeometry(1, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2);
   for (let i = 0; i < 40; i++) {
     const a = (i / 40) * Math.PI * 2 + R() * 0.1;
     const r = 340 + R() * 140, h = 26 + R() * 46, w = 80 + R() * 80;
-    const g = dome.clone().toNonIndexed();
+    let g = dome.clone();
     g.scale(w, h, w * (0.6 + R() * 0.5));
     g.rotateY(R() * 3);
     g.translate(Math.cos(a) * r, -3, Math.sin(a) * r);
     g.computeVertexNormals();
+    g = g.toNonIndexed();
     const cnt = g.attributes.position.count, col = new Float32Array(cnt * 3);
     const base = new THREE.Color().setHSL(0.3 + R() * 0.1, 0.35, 0.34 + R() * 0.08);
     for (let k = 0; k < cnt; k++) {

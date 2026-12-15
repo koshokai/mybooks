@@ -33,16 +33,17 @@ export function createLife(scene, mats, ctx, opts) {
   for (let i = 0; i < NCAR; i++) {
     const lead = i === 0, tail = i === NCAR - 1;
     const g = buildGroup(mats, (k) => {
-      k.box(2.5, 2.3, CAR_L, "#f6f7f9", 0, 0, 0 - CAR_L / 2);
-      k.box(2.54, 0.3, CAR_L + 0.02, "#1fa0b0", 0, 0.45, -CAR_L / 2);
-      k.box(2.56, 0.12, CAR_L + 0.02, "#ff8a5a", 0, 0.8, -CAR_L / 2);
+      k.box(2.5, 2.3, CAR_L, "#f4f5f7", 0, 0, 0 - CAR_L / 2, { key: "paint", bevel: 0.18 });
+      k.box(2.54, 0.3, CAR_L + 0.02, "#1f9aab", 0, 0.45, -CAR_L / 2, { key: "paint", bevel: 0.05 });
+      k.box(2.56, 0.12, CAR_L + 0.02, "#ff8a5a", 0, 0.8, -CAR_L / 2, { key: "paint", bevel: false });
       k.box(2.56, 0.85, CAR_L - 1.0, "#ffe2a8", 0, 1.05, -CAR_L / 2, { key: "win" });
-      k.box(2.2, 0.25, CAR_L - 0.4, "#dfe4ea", 0, 2.3, -CAR_L / 2);
-      k.box(1.25, 0.9, CAR_L - 0.6, "#9aa6b2", 0, -0.75, -CAR_L / 2);
+      for (let i = 0; i < 5; i++) k.box(2.58, 0.85, 0.08, "#f4f5f7", 0, 1.05, -0.6 - i * (CAR_L - 1.2) / 4, { key: "paint", bevel: false });
+      k.box(2.2, 0.25, CAR_L - 0.4, "#dfe4ea", 0, 2.3, -CAR_L / 2, { key: "paint", bevel: 0.08 });
+      k.box(1.25, 0.9, CAR_L - 0.6, "#5d6873", 0, -0.75, -CAR_L / 2, { key: "metal" });
       if (lead || tail) {
         const z = lead ? CAR_L / 2 : -CAR_L / 2;
-        k.sphere(1.25, "#f6f7f9", 0, 1.15, z - CAR_L / 2 + (lead ? 0 : 0), { sxm: 1, sym: 0.92, szm: 1.6, w: 16, h: 10 });
-        k.sphere(1.0, "#2a3a4a", 0, 1.45, z - CAR_L / 2 + (lead ? 0.75 : -0.75), { sxm: 1, sym: 0.55, szm: 1.2, key: "win", w: 12, h: 8 });
+        k.sphere(1.25, "#f4f5f7", 0, 1.15, z - CAR_L / 2, { sxm: 1, sym: 0.92, szm: 1.6, w: 24, h: 16, key: "paint" });
+        k.sphere(1.0, "#2a3a4a", 0, 1.45, z - CAR_L / 2 + (lead ? 0.75 : -0.75), { sxm: 1, sym: 0.55, szm: 1.2, key: "win", w: 20, h: 12 });
       }
     });
     g.children.forEach((o) => o.position.z += CAR_L / 2);
@@ -61,48 +62,60 @@ export function createLife(scene, mats, ctx, opts) {
     }
   });
 
-  /* ---------- 人群 ---------- */
-  const N = mobile ? 72 : 130;
-  const bodyGeo = (() => {
-    const b = new Batcher(), k = new Kit({ batch: b, cols: { boxes: [], circles: [], walk: [] } });
-    k.box(0.14, 0.8, 0.18, "#6a6a72", -0.1, 0, 0);
-    k.box(0.14, 0.8, 0.18, "#6a6a72", 0.1, 0, 0);
-    k.cyl(0.2, 0.25, 0.68, "#ffffff", 0, 0.78, 0, { seg: 7 });
-    k.box(0.09, 0.6, 0.12, "#ffffff", -0.29, 0.86, 0, { rz: -0.08 });
-    k.box(0.09, 0.6, 0.12, "#ffffff", 0.29, 0.86, 0, { rz: 0.08 });
-    const g = new THREE.Group(); b.build({ std: { userData: {} } }, g);
-    return g.children[0].geometry;
-  })();
-  const headGeo = (() => {
-    const g = new THREE.SphereGeometry(0.15, 8, 6).toNonIndexed();
-    const n = g.attributes.position.count, col = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) { const y = g.attributes.position.getY(i), z = g.attributes.position.getZ(i); const hair = y > 0.03 || (z < -0.05 && y > -0.08); col.set(hair ? [0.18, 0.12, 0.1] : [1, 1, 1], i * 3); }
-    g.setAttribute("color", new THREE.BufferAttribute(col, 3));
-    g.translate(0, 1.62, 0);
-    return g;
-  })();
-  const pmat = new THREE.MeshLambertMaterial({ vertexColors: true });
-  const bodies = new THREE.InstancedMesh(bodyGeo, pmat, N + 1);
-  const heads = new THREE.InstancedMesh(headGeo, pmat, N + 1);
-  bodies.frustumCulled = heads.frustumCulled = false;
-  scene.add(bodies, heads);
-  const SHIRTS = ["#e85a5a", "#4a8fe8", "#f2c14a", "#5ac28a", "#b07ae8", "#ff8a5a", "#ffffff", "#3a4a6a", "#e86aa8", "#6ad0e0", "#8a5a3a", "#2a2a2a"];
-  const SKIN = ["#f3d2b5", "#e8bf9a", "#d9a982", "#c18d68", "#f6dcc4"];
+  /* ---------- 人群：比例正常的小人，四肢在着色器里摆动，每人衣服颜色不同 ---------- */
+  const N = opts.Q ? opts.Q.crowd : mobile ? 72 : 130;
+  const personGeo = buildPerson();
+  const pmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 });
+  const crowdU = { uTime: { value: 0 } };
+  pmat.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = crowdU.uTime;
+    sh.vertexShader = sh.vertexShader
+      .replace("void main() {", "attribute float aPart; attribute float aMat; attribute vec3 iShirt; attribute vec3 iPants; attribute vec3 iSkin; attribute vec3 iHair; attribute vec3 iAnim; uniform float uTime;\nvoid main() {")
+      .replace("#include <beginnormal_vertex>", `
+        float swg = sin(uTime * iAnim.x + iAnim.y) * iAnim.z;
+        float ang = 0.0, piv = 0.0;
+        if (aPart > 0.5 && aPart < 2.5) { ang = (aPart < 1.5 ? 0.75 : -0.75) * swg; piv = 1.5; }
+        else if (aPart > 2.5) { ang = (aPart < 3.5 ? -1.0 : 1.0) * swg; piv = 0.92; }
+        float cA = cos(ang), sA = sin(ang);
+        vec3 objectNormal = vec3(normal.x, normal.y * cA - normal.z * sA, normal.y * sA + normal.z * cA);
+        #ifdef USE_TANGENT
+        vec3 objectTangent = vec3(tangent.xyz);
+        #endif`)
+      .replace("#include <begin_vertex>", `
+        vec3 transformed = position; transformed.y -= piv;
+        transformed = vec3(transformed.x, transformed.y * cA - transformed.z * sA, transformed.y * sA + transformed.z * cA);
+        transformed.y += piv;`)
+      .replace("#include <color_vertex>", "vColor = aMat < 0.5 ? iShirt : aMat < 1.5 ? iPants : aMat < 2.5 ? iSkin : aMat < 3.5 ? iHair : vec3(0.06, 0.055, 0.05);");
+  };
+  pmat.customProgramCacheKey = () => "wxcrowd";
+  const bodies = new THREE.InstancedMesh(personGeo, pmat, N + 1);
+  bodies.frustumCulled = false;
+  bodies.castShadow = false;
+  bodies.receiveShadow = true;
+  scene.add(bodies);
+  const iShirt = new Float32Array((N + 1) * 3), iPants = new Float32Array((N + 1) * 3), iSkin = new Float32Array((N + 1) * 3), iHair = new Float32Array((N + 1) * 3), iAnim = new Float32Array((N + 1) * 3);
+  const SHIRTS = ["#d9534f", "#3f7fd6", "#f0c04a", "#4fb07e", "#9a72d6", "#f08a55", "#f6f3ee", "#2f3d5c", "#e06aa0", "#5cc2d6", "#8a5a3a", "#2a2a2c", "#c9b79a", "#7a9a6a", "#b0302f", "#e8e0d0", "#486a8c", "#f2a7a0"];
+  const PANTS = ["#2f3f5f", "#3b4f73", "#24262b", "#6b6258", "#c9b896", "#4a4a50", "#e9e4da", "#5a3f2c", "#2a3a52"];
+  const SKIN = ["#f1cdb0", "#e5b994", "#d6a37e", "#b98260", "#f5d9c0", "#8d5a3d"];
+  const HAIR = ["#1a1410", "#2a1c14", "#3b2a1e", "#120f0d", "#5a3c26", "#8a6a4a", "#b9b2a8", "#1a1410"];
+  const setCol = (arr, i, hex) => { _c.set(hex); arr[i * 3] = _c.r; arr[i * 3 + 1] = _c.g; arr[i * 3 + 2] = _c.b; };
+  const pick = (a) => a[Math.floor(R() * a.length)];
   const people = [];
   const BLVD = [[-5.5, 154], [-5.5, 133], [-11, 121], [-11, 100], [-5.5, 90], [-5.5, 58], [5.5, 58], [5.5, 90], [11, 100], [11, 121], [5.5, 133], [5.5, 154]];
   const BL = BLVD.map((a, i) => { const b = BLVD[(i + 1) % BLVD.length]; return Math.hypot(b[0] - a[0], b[1] - a[1]); });
   const blvdLen = BL.reduce((a, b) => a + b, 0);
   for (let i = 0; i < N; i++) {
-    const p = { s: 0.8 + R() * 0.3, speed: 0.9 + R() * 0.6, ph: R() * TAU, balloon: R() < 0.16 ? Math.floor(R() * 8) : -1 };
-    if (R() < 0.12) p.s *= 0.68; // 小朋友
+    const p = { s: 0.92 + R() * 0.16, speed: 0.9 + R() * 0.6, ph: R() * TAU, balloon: R() < 0.14 ? Math.floor(R() * 8) : -1 };
+    if (R() < 0.12) p.s *= 0.66; // 小朋友
     const t = R();
     if (i < 6) { p.type = "float"; p.off = (i + 1) * 1.4 + 3.5; p.lat = (i % 2 ? -1 : 1) * (0.8 + R() * 0.6); }
     else if (t < 0.55) { p.type = "ring"; p.r = R() < 0.65 ? 41.5 + R() * 7 : 52 + R() * 4; p.a = R() * TAU; p.dir = R() < 0.5 ? -1 : 1; }
     else if (t < 0.8) { p.type = "blvd"; p.u = R() * blvdLen; p.lat = (R() - 0.5) * 1.2; }
     else if (t < 0.92) { p.type = "plaza"; p.r = 10.5 + R() * 5; p.a = R() * TAU; p.dir = R() < 0.5 ? -1 : 1; }
     else { p.type = "idle"; const a = R() * TAU, r = 40.5 + R() * 1.5; p.x = Math.sin(a) * r; p.z = Math.cos(a) * r; p.yaw = Math.atan2(-Math.sin(a), -Math.cos(a)); p.speed = 0; }
-    bodies.setColorAt(i, _c.set(SHIRTS[Math.floor(R() * SHIRTS.length)]));
-    heads.setColorAt(i, _c.set(SKIN[Math.floor(R() * SKIN.length)]));
+    p.freq = p.type === "float" ? 5 : p.speed > 0 ? 6.5 * p.speed : 1.2;
+    setCol(iShirt, i, pick(SHIRTS)); setCol(iPants, i, pick(PANTS)); setCol(iSkin, i, pick(SKIN)); setCol(iHair, i, pick(HAIR));
+    iAnim.set([p.freq, p.ph, p.type === "float" ? 0.55 : p.speed > 0 ? 0.42 : 0.04], i * 3);
     people.push(p);
   }
   // 气球（有人手里拿着，也有气球小贩）
@@ -128,8 +141,36 @@ export function createLife(scene, mats, ctx, opts) {
   }
   ctx.cols.circles.push({ x: vendor.x, z: vendor.z, r: 0.6 });
   // 小贩本人：用一个固定的「idle」小人
-  people.push({ type: "fixed", x: vendor.x, z: vendor.z, yaw: Math.PI, s: 1, speed: 0, ph: 0, balloon: -1 });
-  bodies.setColorAt(N, _c.set("#e85a8a")); heads.setColorAt(N, _c.set(SKIN[0]));
+  people.push({ type: "fixed", x: vendor.x, z: vendor.z, yaw: Math.PI, s: 1, speed: 0, ph: 0, balloon: -1, freq: 1.2 });
+  setCol(iShirt, N, "#e85a8a"); setCol(iPants, N, "#2f3f5f"); setCol(iSkin, N, SKIN[0]); setCol(iHair, N, HAIR[0]);
+  iAnim.set([1.2, 0, 0.04], N * 3);
+  personGeo.setAttribute("iShirt", new THREE.InstancedBufferAttribute(iShirt, 3));
+  personGeo.setAttribute("iPants", new THREE.InstancedBufferAttribute(iPants, 3));
+  personGeo.setAttribute("iSkin", new THREE.InstancedBufferAttribute(iSkin, 3));
+  personGeo.setAttribute("iHair", new THREE.InstancedBufferAttribute(iHair, 3));
+  personGeo.setAttribute("iAnim", new THREE.InstancedBufferAttribute(iAnim, 3));
+
+  /* ---------- 接触阴影（贴地的柔和暗斑）：静态道具 + 跟着人走 ---------- */
+  const statics = ctx.blobs || [];
+  const blobTex = radialTexture(64, [[0, "rgba(255,255,255,1)"], [0.45, "rgba(255,255,255,0.55)"], [1, "rgba(255,255,255,0)"]]);
+  const blobMat = new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  blobMat.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n #ifdef USE_INSTANCING_COLOR\n diffuseColor.a *= vColor.r;\n #endif\n diffuseColor.rgb = vec3(0.0);");
+  };
+  blobMat.customProgramCacheKey = () => "wxblob";
+  const NBL = statics.length + N + 1;
+  const blobs = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), blobMat, NBL);
+  statics.forEach((b, i) => {
+    _m.compose(_p.set(b.x, (b.y || 0) + 0.05, b.z), _q.identity(), _s.set(b.r * 2, 1, b.r * 2));
+    blobs.setMatrixAt(i, _m);
+    blobs.setColorAt(i, _c.setRGB(b.o ?? 0.35, 0, 0));
+  });
+  for (let i = 0; i <= N; i++) blobs.setColorAt(statics.length + i, _c.setRGB(0.42, 0, 0));
+  blobs.frustumCulled = false;
+  blobs.renderOrder = 1;
+  scene.add(blobs);
+  _s.set(1, 1, 1);
+  nightUpd.push((n) => { blobMat.opacity = 1 - n * 0.35; });
 
   const floatState = { a: R() * TAU, r: 45.5 };
   const tmpPos = new THREE.Vector3();
@@ -172,14 +213,15 @@ export function createLife(scene, mats, ctx, opts) {
         yaw = Math.atan2(-Math.cos(a), Math.sin(a));
       } else { x = p.x; z = p.z; yaw = p.yaw; }
       const moving = p.speed > 0 || p.type === "float";
-      const ph = t * (p.type === "float" ? 5 : 6.5 * p.speed) + p.ph;
-      const bob = moving ? Math.abs(Math.sin(ph)) * 0.06 : Math.sin(t * 1.3 + p.ph) * 0.01;
-      const sway = moving ? Math.sin(ph) * 0.06 : 0;
+      const ph = t * p.freq + p.ph;
+      const bob = moving ? Math.abs(Math.cos(ph)) * 0.045 * p.s : 0;
+      const sway = moving ? Math.sin(ph) * 0.035 : 0;
       const jump = p.type === "float" ? Math.max(0, Math.sin(t * 3 + p.ph)) * 0.25 : 0;
       _q.setFromEuler(_e.set(0, yaw + (p.type === "float" ? Math.sin(t * 2 + p.ph) * 0.6 : 0), sway));
       _m.compose(_p.set(x, bob + jump, z), _q, _s.set(p.s, p.s, p.s));
       bodies.setMatrixAt(i, _m);
-      heads.setMatrixAt(i, _m);
+      _m.compose(_p.set(x, 0.055, z), _q.identity(), _s.set(0.95 * p.s, 1, 0.95 * p.s));
+      blobs.setMatrixAt(statics.length + i, _m);
       if (p.balloon >= 0) {
         const bx = x + Math.cos(yaw) * 0.3 * p.s, bz = z - Math.sin(yaw) * 0.3 * p.s;
         const by = 1.2 * p.s + 1.3 + Math.sin(t * 1.7 + p.ph) * 0.06;
@@ -198,21 +240,22 @@ export function createLife(scene, mats, ctx, opts) {
       strPos.set([bx, 1.3, bz, sx, sy - 0.36, sz], bi * 6);
       bi++;
     }
-    bodies.instanceMatrix.needsUpdate = heads.instanceMatrix.needsUpdate = balloons.instanceMatrix.needsUpdate = true;
+    bodies.instanceMatrix.needsUpdate = blobs.instanceMatrix.needsUpdate = balloons.instanceMatrix.needsUpdate = true;
+    crowdU.uTime.value = t;
     strGeo.attributes.position.needsUpdate = true;
   });
-  bodies.count = heads.count = Math.min(people.length, N + 1);
+  bodies.count = Math.min(people.length, N + 1);
 
   /* ---------- 锦鲤花车（沿环湖步道巡游） ---------- */
   const float = buildGroup(mats, (k) => {
-    k.box(3.4, 0.7, 6.4, "#c8423a", 0, 0.35, 0);
+    k.box(3.4, 0.7, 6.4, "#c8423a", 0, 0.35, 0, { key: "paint" });
     k.box(3.6, 0.18, 6.6, "#e3b866", 0, 1.05, 0, { key: "metal" });
-    for (const [sx, sz] of [[-1.5, -2.2], [1.5, -2.2], [-1.5, 2.2], [1.5, 2.2]]) k.cyl(0.42, 0.42, 0.3, "#333", sx, 0.42, sz, { seg: 10, rz: Math.PI / 2 });
+    for (const [sx, sz] of [[-1.5, -2.2], [1.5, -2.2], [-1.5, 2.2], [1.5, 2.2]]) k.cyl(0.42, 0.42, 0.3, "#2b2b2b", sx, 0.42, sz, { seg: 16, rz: Math.PI / 2, key: "paint" });
     // 锦鲤
-    k.sphere(1.4, "#ff7a2a", 0, 2.9, 0.2, { sxm: 0.85, sym: 0.95, szm: 2.1, w: 16, h: 12 });
-    k.sphere(0.8, "#ffffff", 0.55, 3.4, -0.6, { sxm: 0.7, szm: 1.4 });
-    k.sphere(0.7, "#ffffff", -0.5, 3.2, 1.0, { sxm: 0.7, szm: 1.3 });
-    k.sphere(0.55, "#d8321a", -0.3, 3.9, 0.3, { sxm: 0.8, szm: 1.3 });
+    k.sphere(1.4, "#ff7a2a", 0, 2.9, 0.2, { sxm: 0.85, sym: 0.95, szm: 2.1, w: 24, h: 16, key: "paint" });
+    k.sphere(0.8, "#ffffff", 0.55, 3.4, -0.6, { sxm: 0.7, szm: 1.4, key: "paint", w: 16, h: 10 });
+    k.sphere(0.7, "#ffffff", -0.5, 3.2, 1.0, { sxm: 0.7, szm: 1.3, key: "paint", w: 16, h: 10 });
+    k.sphere(0.55, "#d8321a", -0.3, 3.9, 0.3, { sxm: 0.8, szm: 1.3, key: "paint", w: 16, h: 10 });
     for (const sx of [-1, 1]) {
       k.sphere(0.16, "#ffffff", sx * 0.72, 3.2, 2.6, { w: 8, h: 6 });
       k.sphere(0.09, "#111", sx * 0.8, 3.22, 2.68, { w: 6, h: 4 });
@@ -263,13 +306,13 @@ export function createLife(scene, mats, ctx, opts) {
   for (let i = 0; i < 3; i++) {
     const c = ["#ffffff", "#ffd6e0", "#d6f0ff"][i];
     const b = buildGroup(mats, (k) => {
-      k.box(1.8, 0.6, 3.0, c, 0, -0.2, 0);
+      k.box(1.8, 0.6, 3.0, c, 0, -0.2, 0, { key: "paint", bevel: 0.1 });
       k.box(1.9, 0.12, 3.1, "#e3b866", 0, 0.38, 0, { key: "metal" });
-      k.cyl(0.18, 0.24, 1.6, c, 0, 0.3, 1.2, { seg: 8, rx: -0.3 });
-      k.sphere(0.32, c, 0, 2.0, 1.75, { w: 8, h: 6, szm: 1.3 });
+      k.cyl(0.18, 0.24, 1.6, c, 0, 0.3, 1.2, { seg: 12, rx: -0.3, key: "paint" });
+      k.sphere(0.32, c, 0, 2.0, 1.75, { w: 12, h: 8, szm: 1.3, key: "paint" });
       k.cone(0.12, 0.35, "#ff8a2a", 0, 1.9, 2.15, { seg: 6, rx: Math.PI / 2 });
       for (let j = 0; j < 2; j++) k.box(0.12, 1.2, 0.12, "#aaa", (j ? 1 : -1) * 0.7, 0.4, -0.6);
-      k.box(1.8, 0.08, 1.4, ["#ff6a8a", "#4ac2ff", "#ffd23a"][i], 0, 1.6, -0.6);
+      k.box(1.8, 0.08, 1.4, ["#ff6a8a", "#4ac2ff", "#ffd23a"][i], 0, 1.6, -0.6, { key: "paint" });
     });
     scene.add(b);
     boats.push({ g: b, a: (i / 3) * TAU, r: 15.5 + i * 1.6, sp: 0.06 + i * 0.012 });
@@ -348,11 +391,11 @@ export function createLife(scene, mats, ctx, opts) {
   }
   if (ctx.crane) {
     const jib = buildGroup(mats, (k) => {
-      k.box(1.0, 1.0, 24, "#ffb000", 0, 0, 6);
-      k.box(1.2, 1.0, 1.2, "#2a2a2a", 0, 1.0, 0);
-      k.box(2.4, 2.2, 3, "#6a6a6a", 0, -1.4, -5);
-      k.box(0.05, 9, 0.05, "#222", 0, -9, 14);
-      k.box(1.6, 1.0, 1.6, "#c0563f", 0, -10, 14);
+      k.box(1.0, 1.0, 24, "#ffb000", 0, 0, 6, { key: "paint" });
+      k.box(1.2, 1.0, 1.2, "#2a2a2a", 0, 1.0, 0, { key: "paint" });
+      k.box(2.4, 2.2, 3, "#6a6a6a", 0, -1.4, -5, { key: "std" });
+      k.box(0.05, 9, 0.05, "#222", 0, -9, 14, { key: "metal" });
+      k.box(1.6, 1.0, 1.6, "#c0563f", 0, -10, 14, { key: "paint" });
     });
     jib.position.copy(ctx.crane.pos);
     scene.add(jib);
@@ -483,5 +526,49 @@ function mergeTwo(a, b) {
   pos.set(A.attributes.position.array, 0); pos.set(B.attributes.position.array, A.attributes.position.array.length);
   g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   g.computeVertexNormals();
+  return g;
+}
+
+/** 一个小人（约 1.72 米）：aPart 0 身体 / 1 左臂 / 2 右臂 / 3 左腿 / 4 右腿；aMat 0 上衣 / 1 裤子 / 2 皮肤 / 3 头发 / 4 鞋 */
+function buildPerson() {
+  const parts = [];
+  const add = (geo, part, mat, x, y, z, o = {}) => {
+    let g = geo.index ? geo.toNonIndexed() : geo.clone();
+    for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal") g.deleteAttribute(k);
+    _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(o.rx || 0, 0, o.rz || 0)), _s.set(o.sx || 1, o.sy || 1, o.sz || 1));
+    g.applyMatrix4(_m);
+    const n = g.attributes.position.count;
+    g.setAttribute("aPart", new THREE.BufferAttribute(new Float32Array(n).fill(part), 1));
+    g.setAttribute("aMat", new THREE.BufferAttribute(new Float32Array(n).fill(mat), 1));
+    parts.push(g);
+  };
+  for (const [sx, part] of [[-1, 3], [1, 4]]) {
+    add(new THREE.BoxGeometry(0.11, 0.08, 0.25), part, 4, sx * 0.09, 0.04, 0.04);
+    add(new THREE.CylinderGeometry(0.078, 0.056, 0.86, 8), part, 1, sx * 0.09, 0.08 + 0.43, 0);
+  }
+  add(new THREE.BoxGeometry(0.31, 0.2, 0.19), 0, 1, 0, 0.95, 0);
+  add(new THREE.CylinderGeometry(0.2, 0.16, 0.54, 10), 0, 0, 0, 1.3, 0, { sz: 0.62 });
+  add(new THREE.SphereGeometry(0.2, 10, 4, 0, TAU, 0, Math.PI / 2), 0, 0, 0, 1.56, 0, { sy: 0.4, sz: 0.62 });
+  add(new THREE.CylinderGeometry(0.045, 0.05, 0.1, 8), 0, 2, 0, 1.63, 0);
+  add(new THREE.SphereGeometry(0.105, 12, 8), 0, 2, 0, 1.755, 0.005, { sx: 0.95, sy: 1.08 });
+  add(new THREE.SphereGeometry(0.113, 12, 5, 0, TAU, 0, Math.PI * 0.56), 0, 3, 0, 1.77, -0.012);
+  for (const [sx, part] of [[-1, 1], [1, 2]]) {
+    add(new THREE.CylinderGeometry(0.058, 0.05, 0.32, 8), part, 0, sx * 0.245, 1.4, 0, { rz: sx * 0.07 });
+    add(new THREE.CylinderGeometry(0.044, 0.038, 0.3, 8), part, 2, sx * 0.262, 1.1, 0, { rz: sx * 0.03 });
+    add(new THREE.SphereGeometry(0.046, 6, 4), part, 2, sx * 0.266, 0.92, 0.01);
+  }
+  const g = new THREE.BufferGeometry();
+  for (const a of ["position", "normal", "aPart", "aMat"]) {
+    const size = parts[0].attributes[a].itemSize;
+    let n = 0;
+    for (const p of parts) n += p.attributes[a].count;
+    const arr = new Float32Array(n * size);
+    let o = 0;
+    for (const p of parts) { arr.set(p.attributes[a].array, o); o += p.attributes[a].array.length; }
+    g.setAttribute(a, new THREE.BufferAttribute(arr, size));
+  }
+  // 着色器里用的是 aMat 选颜色；补一个占位的 color 属性
+  g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
+  g.computeBoundingSphere();
   return g;
 }

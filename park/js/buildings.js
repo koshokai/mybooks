@@ -4,14 +4,14 @@
  */
 import * as THREE from "three";
 import { TAU, DEG, rng, polar, drawSign, rr, fitText, FONT_SERIF, FONT_SANS } from "./util.js";
-import { tree } from "./world.js";
+import { chineseRoof, roofTrim, gableRoof, vaultGeo, flutedColumn, windowUnit, cornice, rockGeo, hedgeGeo, treeVariants } from "./detail.js";
 import { ATTRACTIONS, GAMES, FRONT_R, TRAD, RAIL_R } from "./data.js";
 
 const R = rng(77);
 
 /** 发光门洞 + 门框：门里是一块会发光的画布（渐变 + 光束 + 景点字） */
-function doorway(k, att, w, h, z = 0, frame = "#f3ead8", { arch = false } = {}) {
-  k.box(w + 0.8, h + 0.5, 0.5, frame, 0, 0, z - 0.1);
+function doorway(k, att, w, h, z = 0, frame = "#f3ead8", { arch = false, key = "marble" } = {}) {
+  k.box(w + 0.8, h + 0.5, 0.5, frame, 0, 0, z - 0.1, { key });
   k.box(w + 0.1, 0.12, 0.62, "#ffffff", 0, h, z - 0.1, { key: "neon" });
   k.sign(w, h, (c, W, H) => drawPortal(c, W, H, att.color, att.glyph, arch), 0, h / 2, z + 0.17, { px: 256, glow: 1.3 });
 }
@@ -57,13 +57,13 @@ function mainSign(k, att, w, h, x, y, z, opt = {}) {
   }), x, y, z, { px: opt.px || 1024, glow: opt.glowGain ?? 1.35, ry: opt.ry || 0 });
 }
 
-export function buildAttractions(ctx) {
+export function buildAttractions(ctx, mats) {
   const { Kit } = ctx;
   const out = [];
   for (const att of ATTRACTIONS) {
     const [x, z] = polar(att.a, FRONT_R);
     const k = new Kit(ctx).at(x, 0, z, att.a * DEG + Math.PI);
-    BUILDERS[att.id](k, att, ctx);
+    BUILDERS[att.id](k, att, ctx, mats);
     const ap = k.world(0, 0, att.front + 1.2);
     const out1 = k.world(0, 0, att.front + 5);
     const view = k.world(0, 0, att.front + 14.5);
@@ -82,24 +82,27 @@ export function buildAttractions(ctx) {
 
 /* ======================= 潮汐码头 · 沉没之后 ======================= */
 function tide(k, att, ctx) {
-  const W = 20, D = 15, H = 8.5;
-  k.box(W, H, D, "#2f5f6c", 0, 0, -D / 2);
-  for (let y = 0.8; y < H; y += 0.75) k.box(W + 0.06, 0.07, D + 0.06, "#244a55", 0, y, -D / 2); // 木板缝
-  k.box(W + 0.3, 0.8, D + 0.3, "#5a4a3a", 0, 0, -D / 2); // 石基
-  // 山墙屋顶（屋脊沿 z）
-  k.prism(W + 1.4, 5.2, D + 1.2, "#8f3b2c", 0, H, -D / 2, { key: "flat" });
-  k.prism(W - 1.5, 3.8, 0.2, "#2f5f6c", 0, H, 0.2);
-  k.cyl(1.0, 1.0, 0.15, "#ffd49a", 0, H + 1.8, 0.62, { seg: 16, rx: -Math.PI / 2, key: "win" });
-  k.put(new THREE.TorusGeometry(1.05, 0.12, 6, 20), "#d9c7a8", 0, H + 1.8, 0.7); // 山墙圆窗简化
-  // 门：大仓库门，琥珀色光
-  doorway(k, att, 5, 5.2, 0.15, "#d9c7a8");
-  // 两侧：电影海报灯箱 + 窗 + 救生圈
+  const W = 20, D = 15, H = 8.5, RH = 5.2;
+  k.box(W, H, D, "#3d6a76", 0, 0, -D / 2, { key: "wood" });                          // 漆过的木板墙
+  k.box(W + 0.3, 0.8, D + 0.3, "#7a6a58", 0, 0, -D / 2, { key: "stone" });            // 石基
+  for (const sx of [-1, 1]) k.box(0.4, H, 0.4, "#e7dcc6", sx * (W / 2 - 0.1), 0.8, 0.12, { key: "paint", bevel: 0.04 }); // 转角白边
+  k.box(W + 0.2, 0.28, 0.3, "#e7dcc6", 0, H - 0.28, 0.1, { key: "paint", bevel: 0.03 });
+  // 双坡瓦顶 + 两端山墙
+  k.put(gableRoof(W + 1.6, D + 1.4, RH), "#8f3b2c", 0, H, -D / 2, { key: "roof", keepUV: true });
+  for (const z of [0.05, -D + 0.25]) k.prism(W, RH * (W / (W + 1.6)), 0.3, "#3d6a76", 0, H, z - 0.15, { key: "wood" });
+  for (const sx of [-1, 1]) { // 博风板
+    const L = Math.hypot((W + 1.6) / 2, RH), a = Math.atan2(RH, (W + 1.6) / 2);
+    k.box(L, 0.36, 0.18, "#e7dcc6", sx * (W + 1.6) / 4, H + RH / 2 - 0.24, 0.78, { rz: -sx * a, key: "paint", bevel: false });
+  }
+  k.cyl(1.0, 1.0, 0.15, "#ffd49a", 0, H + 1.7, 0.08, { seg: 20, rx: -Math.PI / 2, key: "win" });
+  k.put(new THREE.TorusGeometry(1.05, 0.14, 8, 28), "#e7dcc6", 0, H + 1.7, 0.18, { key: "paint" });
+  for (let i = 0; i < 4; i++) k.box(2.0, 0.06, 0.08, "#e7dcc6", 0, H + 1.7, 0.2, { rz: (i * Math.PI) / 4, key: "paint", bevel: false });
+  doorway(k, att, 5, 5.2, 0.15, "#e7dcc6", { key: "paint" });
   for (const sx of [-1, 1]) {
-    k.box(2.9, 4.0, 0.25, "#1a1410", sx * 4.6, 1.2, 0.05);
+    k.box(2.9, 4.0, 0.25, "#1a1410", sx * 4.6, 1.2, 0.05, { key: "paint" });
     k.sign(2.6, 3.7, (c, Wc, Hc) => drawPoster(c, Wc, Hc, sx > 0), sx * 4.6, 3.2, 0.2, { px: 256, glow: 1.3 });
-    k.box(1.6, 2.0, 0.12, "#ffd59a", sx * 7.9, 3.0, 0.04, { key: "win" });
-    k.box(2.0, 0.18, 0.3, "#d9c7a8", sx * 7.9, 2.85, 0.1);
-    for (let q = 0; q < 4; q++) k.put(new THREE.TorusGeometry(0.55, 0.16, 6, 10, Math.PI / 2), q % 2 ? "#ffffff" : "#ff5a2a", sx * 7.9, 6.3, 0.2, { rz: (q * Math.PI) / 2 });
+    windowUnit(k, 1.6, 2.0, sx * 7.9, 3.0, 0.08, { frame: "#e7dcc6", glow: "#ffd59a", cols: 2, rows: 3, key: "paint" });
+    for (let q = 0; q < 4; q++) k.put(new THREE.TorusGeometry(0.55, 0.16, 8, 12, Math.PI / 2), q % 2 ? "#ffffff" : "#ff5a2a", sx * 7.9, 6.3, 0.2, { rz: (q * Math.PI) / 2, key: "paint" });
   }
   mainSign(k, att, 9.5, 2.0, 0, 6.6, 0.32, { bg: "#0d2430", accent: "#f2b86b", fg: "#ffe8c4" });
   // 「新剧场」悬浮徽章（动画：上下浮动）
@@ -115,20 +118,20 @@ function tide(k, att, ctx) {
   ctx.bobbers.push({ mesh: badge, base: badge.matrix.clone(), amp: 0.35, speed: 1.6 });
   // 码头吊车
   const cr = k.at(W / 2 + 3, 0, -3);
-  cr.box(1.2, 13, 1.2, "#d9a13a", 0, 0, 0);
-  for (let y = 1; y < 13; y += 1.6) cr.box(1.3, 0.1, 1.3, "#7a5a2a", 0, y, 0, { ry: 0.0 });
-  cr.box(9, 0.9, 0.9, "#d9a13a", -2.5, 12.2, 0, { ry: 0 });
-  cr.box(0.06, 5, 0.06, "#333", -6.2, 7.4, 0);
-  cr.box(1.4, 0.8, 1.4, "#c0563f", -6.2, 6.8, 0);
+  cr.box(1.2, 13, 1.2, "#d9a13a", 0, 0, 0, { key: "paint" });
+  for (let y = 1; y < 13; y += 1.6) cr.box(1.3, 0.1, 1.3, "#7a5a2a", 0, y, 0, { key: "paint" });
+  cr.box(9, 0.9, 0.9, "#d9a13a", -2.5, 12.2, 0, { key: "paint" });
+  cr.box(0.06, 5, 0.06, "#333", -6.2, 7.4, 0, { key: "metal" });
+  cr.box(1.4, 0.8, 1.4, "#c0563f", -6.2, 6.8, 0, { key: "paint" });
   k.colBox(1.6, 1.6, W / 2 + 3, -3);
   // 货箱、系缆桩、渔网
   const cc = ["#a86a3a", "#4a7a8c", "#c0563f", "#8c7a4a"];
   for (let i = 0; i < 7; i++) {
     const x = -W / 2 - 2.5 + (i % 3) * 1.3, z = -2 + Math.floor(i / 3) * 1.4, y = i >= 6 ? 1.2 : 0;
-    k.box(1.2, 1.2, 1.2, cc[i % 4], x, y, z, { ry: R() * 0.3 });
+    k.box(1.2, 1.2, 1.2, cc[i % 4], x, y, z, { ry: R() * 0.3, key: "wood", bevel: 0.04 });
   }
   k.colBox(4.2, 3.2, -W / 2 - 1.2, -0.6);
-  for (const sx of [-1, 1]) k.cyl(0.25, 0.3, 0.7, "#2b2b2b", sx * 4, 0, 2.2, { seg: 8 });
+  for (const sx of [-1, 1]) k.cyl(0.25, 0.3, 0.7, "#2b2b2b", sx * 4, 0, 2.2, { seg: 12, key: "paint" });
   k.colBox(W + 0.4, D, 0, -D / 2);
 
   // ---- 湖里：半淹的屋顶（沉没之后）、灯塔 ----
@@ -138,27 +141,28 @@ function tide(k, att, ctx) {
     const [x, z] = polar(a, r);
     const b = lk.at(x, 0, z, a * DEG + R() * 0.4);
     const wallC = ["#c9b8a0", "#9fb0b8", "#d4c0a8", "#b8a690"][Math.floor(R() * 4)];
-    b.box(w, top + 3, d, wallC, 0, -3, 0);
-    b.box(w + 0.3, 0.4, d + 0.3, "#7a7064", 0, top, 0);
-    b.box(w - 0.6, 0.5, d - 0.6, "#5d5850", 0, top - 0.1, 0);
-    for (let i = 0; i < Math.floor(w / 1.4); i++) b.box(0.7, 0.8, 0.08, "#ffcf8a", -w / 2 + 0.8 + i * 1.4, top - 1.1, d / 2 + 0.02, { key: "win" });
-    if (R() < 0.6) { b.cyl(0.8, 0.8, 1.6, "#7a8a90", w / 4, top + 0.4, -d / 4, { seg: 10 }); b.cone(0.9, 0.6, "#5a6a70", w / 4, top + 2.0, -d / 4, { seg: 10 }); }
-    if (R() < 0.5) b.box(0.06, 2.4, 0.06, "#444", -w / 3, top + 0.4, d / 4);
+    b.box(w, top + 3, d, wallC, 0, -3, 0, { key: "plaster" });
+    b.box(w + 0.3, 0.4, d + 0.3, "#7a7064", 0, top, 0, { key: "stone" });
+    b.box(w - 0.6, 0.5, d - 0.6, "#5d5850", 0, top - 0.1, 0, { key: "stone" });
+    for (let i = 0; i < Math.floor(w / 1.4); i++) windowUnit(b, 0.66, 0.8, -w / 2 + 0.8 + i * 1.4, top - 1.1, d / 2 + 0.06, { frame: "#e8e0d0", glow: "#ffcf8a", cols: 1, rows: 2, sill: null, key: "paint", depth: 0.1 });
+    if (R() < 0.6) { b.cyl(0.8, 0.8, 1.6, "#7a8a90", w / 4, top + 0.4, -d / 4, { seg: 14, key: "metal" }); b.cone(0.9, 0.6, "#5a6a70", w / 4, top + 2.0, -d / 4, { seg: 14, key: "metal" }); }
+    if (R() < 0.5) b.box(0.06, 2.4, 0.06, "#444", -w / 3, top + 0.4, d / 4, { key: "metal" });
   }
   // 一盏露出水面的老路灯
   const [lx, lz] = polar(168, 24);
-  lk.cyl(0.07, 0.09, 3.2, "#2c3a3e", lx, -0.6, lz, { seg: 6 });
+  lk.cyl(0.07, 0.09, 3.2, "#2c3a3e", lx, -0.6, lz, { seg: 8, key: "paint" });
   lk.sphere(0.25, "#ffd9a0", lx, 2.75, lz, { key: "lamp", w: 8, h: 6 });
   // 灯塔
   const [tx, tz] = polar(184, 23.5);
   const lh = lk.at(tx, 0, tz);
-  for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU; lh.ico(1.0 + R() * 0.9, "#7d7a70", Math.sin(a) * 2.4, -0.2, Math.cos(a) * 2.4, { sym: 0.7 }); }
-  lh.cyl(2.4, 2.8, 0.9, "#8a867a", 0, -0.5, 0, { seg: 10, key: "flat" });
+  for (let i = 0; i < 11; i++) { const a = (i / 11) * TAU, sc = 1.8 + R() * 1.6; lh.put(rockGeo(i + 3), "#8d877a", Math.sin(a) * 2.5, -0.3, Math.cos(a) * 2.5, { key: "rock", sx: sc, sy: sc * 0.7, sz: sc, ry: R() * TAU }); }
+  lh.cyl(2.4, 2.8, 0.9, "#8a867a", 0, -0.5, 0, { seg: 16, key: "stone" });
   const lhH = 13;
-  for (let i = 0; i < 5; i++) lh.cyl(1.55 - (i + 1) * 0.12, 1.55 - i * 0.12, lhH / 5, i % 2 ? "#c8423a" : "#f4f0e6", 0, 0.4 + (i * lhH) / 5, 0, { seg: 14 });
-  lh.cyl(1.25, 1.25, 0.3, "#333", 0, lhH + 0.4, 0, { seg: 14 });
-  lh.cyl(0.85, 0.85, 1.4, "#fff4c8", 0, lhH + 0.7, 0, { seg: 12, key: "lamp" });
-  lh.cone(1.15, 1.2, "#c8423a", 0, lhH + 2.1, 0, { seg: 12 });
+  for (let i = 0; i < 5; i++) lh.cyl(1.55 - (i + 1) * 0.12, 1.55 - i * 0.12, lhH / 5, i % 2 ? "#c8423a" : "#f4f0e6", 0, 0.4 + (i * lhH) / 5, 0, { seg: 24, key: "plaster" });
+  lh.cyl(1.45, 1.45, 0.3, "#2c2c2c", 0, lhH + 0.4, 0, { seg: 24, key: "paint" });
+  for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; lh.cyl(0.03, 0.03, 0.8, "#2c2c2c", Math.sin(a) * 1.4, lhH + 0.7, Math.cos(a) * 1.4, { seg: 4, key: "paint" }); }
+  lh.cyl(0.85, 0.85, 1.4, "#fff4c8", 0, lhH + 0.7, 0, { seg: 16, key: "lamp" });
+  lh.cone(1.15, 1.2, "#c8423a", 0, lhH + 2.1, 0, { seg: 16, key: "paint" });
   lh.sphere(0.18, "#e3b866", 0, lhH + 3.4, 0, { key: "metal", w: 6, h: 4 });
   ctx.lighthouse = lh.world(0, lhH + 1.4, 0);
 }
@@ -182,88 +186,126 @@ function drawPoster(c, W, H, alt) {
 }
 
 /* ======================= 星海天文台 ======================= */
+function panelDome(seg = 32, rows = 10, seed = 5) {
+  // 金属板拼成的圆顶：每块板颜色略有不同（板缝感）
+  const g = new THREE.SphereGeometry(0.5, seg, rows, 0, TAU, 0, Math.PI / 2).toNonIndexed();
+  const n = g.attributes.position.count, col = new Float32Array(n * 3);
+  const r = rng(seed);
+  for (let f = 0; f < n; f += 6) {
+    const v = 0.9 + r() * 0.16;
+    for (let i = f; i < Math.min(n, f + 6); i++) col.set([v * 0.86, v * 0.89, v * 0.95], i * 3);
+  }
+  g.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  return g;
+}
 function cosmos(k, att, ctx) {
   const r = 9, cz = -12.5;
-  k.cyl(r, r, 7, "#eef0f7", 0, 0, cz, { seg: 32 });
-  k.cyl(r + 0.25, r + 0.25, 0.6, "#2f3d7a", 0, 6.6, cz, { seg: 32 });
-  k.cyl(r + 0.4, r + 0.4, 0.8, "#c9cfdc", 0, 0, cz, { seg: 32 });
-  // 圆顶（金属感）
-  k.sphere(r, "#dfe6f3", 0, 7.2, cz, { geo: new THREE.SphereGeometry(0.5, 32, 12, 0, TAU, 0, Math.PI / 2), key: "metal" });
+  k.cyl(r + 0.5, r + 0.6, 0.8, "#c9c4b8", 0, 0, cz, { seg: 48, key: "stone" });
+  k.cyl(r, r, 6.2, "#eef0f5", 0, 0.8, cz, { seg: 48, key: "plaster" });
+  k.cyl(r + 0.3, r + 0.3, 0.6, "#2f3d7a", 0, 6.6, cz, { seg: 48, key: "paint" });
+  k.cyl(r + 0.42, r + 0.42, 0.12, "#c9a45a", 0, 7.1, cz, { seg: 48, key: "metal" });
+  // 圆顶：金属板 + 肋
+  k.put(panelDome(36, 10), null, 0, 7.2, cz, { key: "metal", sx: r * 2, sy: r * 2, sz: r * 2 });
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * TAU;
+    if (Math.abs(Math.sin(a)) < 0.15 && Math.cos(a) > 0) continue; // 观测缝的位置留空
+    k.put(new THREE.TorusGeometry(r + 0.03, 0.07, 4, 20, Math.PI / 2), "#8e99ab", 0, 7.2, cz, { ry: a + Math.PI / 2, key: "metal" });
+  }
+  for (const lat of [0.42, 0.85]) k.put(new THREE.TorusGeometry(r * Math.cos(lat) + 0.03, 0.06, 4, 64), "#8e99ab", 0, 7.2 + r * Math.sin(lat), cz, { rx: Math.PI / 2, key: "metal" });
   // 观测缝（深色窄楔）
-  k.sphere(r + 0.06, "#121a3a", 0, 7.2, cz, { geo: new THREE.SphereGeometry(0.5, 4, 12, Math.PI / 2 - 0.12, 0.24, 0, Math.PI / 2 * 0.96) });
+  k.sphere(r + 0.06, "#0e1430", 0, 7.2, cz, { geo: new THREE.SphereGeometry(0.5, 4, 12, Math.PI / 2 - 0.12, 0.24, 0, Math.PI / 2 * 0.96), key: "paint" });
   // 望远镜伸出观测缝
-  k.cyl(0.75, 0.9, 8, "#c9d2e6", 0, 9.5, cz + 2.0, { seg: 12, rx: 0.8 });
-  k.cyl(0.95, 0.95, 0.5, "#2f3d7a", 0, 9.5 + Math.cos(0.8) * 7.6, cz + 2.0 + Math.sin(0.8) * 7.6, { seg: 12, rx: 0.8 });
+  k.cyl(0.75, 0.9, 8, "#d7dce6", 0, 9.5, cz + 2.0, { seg: 20, rx: 0.8, key: "paint" });
+  k.cyl(0.95, 0.95, 0.5, "#2f3d7a", 0, 9.5 + Math.cos(0.8) * 7.6, cz + 2.0 + Math.sin(0.8) * 7.6, { seg: 20, rx: 0.8, key: "paint" });
+  // 鼓座上的竖窗
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * TAU + TAU / 24;
+    if (Math.cos(a) > 0.6) continue;
+    windowUnit(k.at(0, 0, cz, a), 0.9, 2.2, 0, 2.6, r + 0.05, { frame: "#dfe3ec", glow: "#bcd0ff", cols: 1, rows: 3, sill: null, key: "paint", arch: true });
+  }
   // 门廊
-  k.box(8, 5.6, 4.6, "#2f3d7a", 0, 0, -2.3);
-  k.box(8.6, 0.5, 5.0, "#e3e8f4", 0, 5.6, -2.3);
-  doorway(k, att, 3.2, 4.0, 0.1, "#e3e8f4");
-  mainSign(k, att, 10, 2.1, 0, 7.2, 0.4, { bg: "#0b1233", accent: "#86a8ff", fg: "#e8eeff" });
-  // 基座上的星点
+  k.box(8.4, 0.5, 5.0, "#c9c4b8", 0, 0, -2.3, { key: "stone" });
+  k.box(8, 5.6, 4.6, "#2f3d7a", 0, 0.5, -2.3, { key: "plaster" });
+  cornice(k, 8, 4.6, 6.0, "#e3e8f4", -2.3, "plaster", 0.6);
+  for (const sx of [-1, 1]) k.box(0.6, 5.6, 0.3, "#e3e8f4", sx * 3.7, 0.5, -0.05, { key: "plaster", bevel: 0.04 });
+  doorway(k, att, 3.2, 4.0, 0.1, "#e3e8f4", { key: "plaster" });
+  mainSign(k, att, 10, 2.1, 0, 7.75, 0.4, { bg: "#0b1233", accent: "#86a8ff", fg: "#e8eeff" });
+  // 鼓座上的星点
   for (let i = 0; i < 60; i++) {
     const a = (i / 60) * TAU + R() * 0.1, y = 1.2 + R() * 5;
     const [x, z] = [Math.sin(a) * (r + 0.03), Math.cos(a) * (r + 0.03)];
-    const s = 0.1 + R() * 0.16;
+    if (Math.cos(a) > 0.6) continue;
+    const s = 0.08 + R() * 0.12;
     k.box(s, s, 0.05, R() < 0.3 ? "#ffd98a" : "#bcd0ff", x, y, cz + z, { ry: a, key: "neon" });
   }
   // 门前：行星仪雕塑
   const o = k.at(7.5, 0, 5.5);
-  o.cyl(0.8, 1.0, 0.8, "#2f3d7a", 0, 0, 0, { seg: 12 });
-  o.cyl(0.08, 0.08, 3.4, "#c9923f", 0, 0.8, 0, { seg: 6, key: "metal" });
-  o.sphere(0.7, "#ffcf5a", 0, 4.4, 0, { key: "lamp" });
+  o.cyl(0.8, 1.0, 0.8, "#2f3d7a", 0, 0, 0, { seg: 20, key: "stone" });
+  o.cyl(0.08, 0.08, 3.4, "#c9923f", 0, 0.8, 0, { seg: 8, key: "metal" });
+  o.sphere(0.7, "#ffcf5a", 0, 4.4, 0, { key: "lamp", w: 20, h: 14 });
   [[1.6, "#9fb0c8", 0.25], [2.4, "#e3a86a", 0.35], [3.3, "#6aa8e8", 0.4], [4.2, "#d8644a", 0.3]].forEach(([d, c, s], i) => {
     const a = i * 1.7;
-    o.put(new THREE.TorusGeometry(d, 0.025, 4, 48), "#c9923f", 0, 4.4, 0, { rx: Math.PI / 2, key: "metal" });
-    o.sphere(s, c, Math.sin(a) * d, 4.4, Math.cos(a) * d, { w: 10, h: 8 });
+    o.put(new THREE.TorusGeometry(d, 0.03, 6, 64), "#c9923f", 0, 4.4, 0, { rx: Math.PI / 2, key: "metal" });
+    o.sphere(s, c, Math.sin(a) * d, 4.4, Math.cos(a) * d, { w: 16, h: 12, key: "paint" });
   });
   k.colCircle(1.2, 7.5, 5.5);
-  k.colCircle(r + 0.5, 0, cz);
+  k.colCircle(r + 0.6, 0, cz);
   k.colBox(8.6, 5, 0, -2.4);
 }
 
 /* ======================= 世界之树温室 ======================= */
-function flora(k, att, ctx) {
+function flora(k, att, ctx, mats) {
   const L = 16, r = 6.5, cz = -L / 2 - 1.5;
-  // 拱形玻璃廊（半圆柱，轴沿 z）
-  k.box(2 * r + 0.6, 0.6, L + 0.4, "#e8e4da", 0, 0, cz);
-  k.cyl(r, r, L, "#cfeee0", 0, 0.6, cz + L / 2, { seg: 16, theta0: -Math.PI / 2, theta: Math.PI, rx: -Math.PI / 2, key: "glass", open: true });
-  for (let i = 0; i <= 6; i++) {
-    const z = cz - L / 2 + (i * L) / 6;
-    k.put(new THREE.TorusGeometry(r + 0.05, 0.09, 4, 20, Math.PI), "#ffffff", 0, 0.6, z, { key: "std" });
+  const WHITE = "#f4f6f2";
+  // 拱形玻璃廊（半圆柱，轴沿 z）+ 白色钢架
+  k.box(2 * r + 0.6, 0.6, L + 0.4, "#ddd6c6", 0, 0, cz, { key: "stone" });
+  k.put(vaultGeo(r, L, 24), "#d9f2ea", 0, 0.6, cz, { key: "glass" });
+  for (let i = 0; i <= 8; i++) k.put(new THREE.TorusGeometry(r + 0.05, 0.08, 6, 28, Math.PI), WHITE, 0, 0.6, cz - L / 2 + (i * L) / 8, { key: "paint" });
+  for (let i = 0; i < 9; i++) { const a = (i / 8) * Math.PI; k.box(0.1, 0.1, L, WHITE, Math.cos(a) * (r + 0.05), 0.55 + Math.sin(a) * (r + 0.05), cz, { key: "paint", bevel: false }); }
+  // 廊里的植物
+  for (let i = 0; i < 14; i++) {
+    const sx = i % 2 ? 1 : -1, z = cz - L / 2 + 1.2 + (i >> 1) * 2.2;
+    k.put(hedgeGeo(1.4, 1.2 + R() * 0.8, 1.4, i), null, sx * (r - 2.0), 0.6, z, { key: "leaf", ry: R() * TAU });
   }
-  for (let i = 0; i < 7; i++) { const a = (i / 6) * Math.PI; k.box(0.12, 0.12, L, "#ffffff", Math.cos(a) * (r + 0.05), 0.6 + Math.sin(a) * (r + 0.05) - 0.06, cz); }
-  // 后部大圆顶
+  // 后部大圆顶：石座 + 玻璃鼓座 + 玻璃穹顶 + 肋
   const dz = cz - L / 2 - 4;
-  k.cyl(8.5, 8.5, 3, "#e8e4da", 0, 0, dz, { seg: 20 });
-  k.sphere(8.3, "#d6f2e4", 0, 3, dz, { geo: new THREE.SphereGeometry(0.5, 20, 10, 0, TAU, 0, Math.PI / 2), key: "glass" });
-  for (let i = 0; i < 10; i++) k.put(new THREE.TorusGeometry(8.35, 0.08, 4, 16, Math.PI), "#ffffff", 0, 3, dz, { ry: (i / 10) * Math.PI });
-  k.sphere(0.5, "#ffffff", 0, 11.3, dz, { w: 8, h: 6 });
-  // 世界之树（从圆顶里长出来）
-  const t = k.at(0, 3, dz);
-  t.cyl(0.9, 1.6, 9, "#6b4a2e", 0, 0, 0, { seg: 9, key: "flat" });
-  for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; t.cyl(0.25, 0.5, 4.5, "#6b4a2e", Math.sin(a) * 0.9, 6, Math.cos(a) * 0.9, { seg: 6, rx: Math.cos(a) * 0.8, rz: -Math.sin(a) * 0.8 }); }
-  const leaves = ["#5fbf6a", "#7ad17a", "#4aa860", "#f2a6c2", "#9be08a"];
-  for (let i = 0; i < 16; i++) {
-    const a = R() * TAU, d = 1.5 + R() * 4.5;
-    t.ico(2 + R() * 1.8, leaves[i % leaves.length], Math.sin(a) * d, 9 + R() * 4.5, Math.cos(a) * d, { sym: 0.75, detail: 1 });
-  }
+  k.cyl(8.7, 8.9, 0.6, "#ddd6c6", 0, 0, dz, { seg: 40, key: "stone" });
+  k.cyl(8.5, 8.5, 2.4, "#d6f2e4", 0, 0.6, dz, { seg: 40, open: true, key: "glass" });
+  for (let i = 0; i < 20; i++) { const a = (i / 20) * TAU; k.box(0.12, 2.4, 0.12, WHITE, Math.sin(a) * 8.5, 0.6, dz + Math.cos(a) * 8.5, { key: "paint", bevel: false }); }
+  k.cyl(8.6, 8.6, 0.18, WHITE, 0, 3.0, dz, { seg: 40, key: "paint", open: true });
+  k.sphere(8.5, "#d6f2e4", 0, 3, dz, { geo: new THREE.SphereGeometry(0.5, 32, 14, 0, TAU, 0, Math.PI / 2), key: "glass" });
+  for (let i = 0; i < 12; i++) k.put(new THREE.TorusGeometry(8.55, 0.08, 6, 24, Math.PI), WHITE, 0, 3, dz, { ry: (i / 12) * Math.PI, key: "paint" });
+  for (const lat of [0.45, 0.9]) k.put(new THREE.TorusGeometry(8.55 * Math.cos(lat), 0.07, 6, 48), WHITE, 0, 3 + 8.55 * Math.sin(lat), dz, { rx: Math.PI / 2, key: "paint" });
+  k.sphere(0.5, WHITE, 0, 11.5, dz, { w: 12, h: 8, key: "paint" });
+  // 世界之树：在玻璃穹顶里（透过玻璃看得见）
+  const tw = k.world(0, 0.6, dz);
+  const tg = treeVariants(0, 1, 1)[0];
+  const tm = new THREE.Mesh(tg, mats.leaf);
+  tm.position.copy(tw);
+  tm.scale.set(1.85, 1.55, 1.85);
+  tm.castShadow = tm.receiveShadow = true;
+  tm.matrixAutoUpdate = false;
+  tm.updateMatrix();
+  ctx.scene.add(tm);
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; k.put(hedgeGeo(1.6, 0.9, 1.2, i), null, Math.sin(a) * 6.2, 0.6, dz + Math.cos(a) * 6.2, { key: "leaf", ry: a }); }
   // 门厅
-  k.box(5.6, 4.6, 3.2, "#e8e4da", 0, 0, -1.6);
-  k.box(6.0, 0.3, 3.6, "#5fae7a", 0, 4.4, -1.6);
+  k.box(5.6, 4.6, 3.2, "#ece6d8", 0, 0, -1.6, { key: "plaster" });
+  k.box(6.0, 0.3, 3.6, "#4f9d6c", 0, 4.4, -1.6, { key: "paint" });
   k.prism(6.2, 1.6, 3.6, "#d8f2e4", 0, 4.6, -1.6, { key: "glass" });
-  for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) k.box(0.5, 3.4, 0.08, "#bfeee0", sx * (1.9 + i * 0.01), 0.6, 0.02, { key: "glass" });
-  doorway(k, att, 2.8, 3.4, 0.05, "#ffffff");
+  for (const sx of [-1, 1]) windowUnit(k, 0.9, 3.0, sx * 2.0, 0.6, 0.06, { frame: WHITE, glow: "#c9f0dc", cols: 1, rows: 4, key: "paint", sill: null });
+  doorway(k, att, 2.8, 3.4, 0.05, WHITE, { key: "paint" });
   mainSign(k, att, 7.6, 1.6, 0, 5.4, 0.35, { bg: "#0f2a1c", accent: "#86e3a9", fg: "#eafff0" });
-  // 两侧花坛
+  // 两侧花坛（石砌边）
   const fc = ["#ff7aa2", "#ffd34d", "#ffffff", "#c69cff", "#ff9a5a", "#7ad1ff"];
   for (const sx of [-1, 1]) {
-    k.box(4.4, 0.45, 3.2, "#5a3f2c", sx * 5.6, 0, 1.6);
-    for (let i = 0; i < 26; i++) k.sphere(0.16 + R() * 0.08, fc[Math.floor(R() * fc.length)], sx * 5.6 + (R() - 0.5) * 4, 0.6 + R() * 0.2, 1.6 + (R() - 0.5) * 2.9, { w: 5, h: 4 });
-    for (let i = 0; i < 10; i++) k.ico(0.28, "#4f8f40", sx * 5.6 + (R() - 0.5) * 4, 0.5, 1.6 + (R() - 0.5) * 2.9, { sym: 0.6 });
-    k.colBox(4.4, 3.2, sx * 5.6, 1.6);
+    k.box(4.8, 0.45, 3.6, "#cdbfa5", sx * 5.6, 0, 1.6, { key: "stone", bevel: 0.05 });
+    k.box(4.4, 0.5, 3.2, "#47331f", sx * 5.6, 0, 1.6, { bevel: false });
+    for (let i = 0; i < 34; i++) k.ico(0.12 + R() * 0.06, fc[Math.floor(R() * fc.length)], sx * 5.6 + (R() - 0.5) * 4, 0.72 + R() * 0.18, 1.6 + (R() - 0.5) * 2.9, { detail: 0 });
+    for (let i = 0; i < 10; i++) k.put(hedgeGeo(0.7, 0.45, 0.7, i), null, sx * 5.6 + (R() - 0.5) * 3.6, 0.45, 1.6 + (R() - 0.5) * 2.6, { key: "leaf" });
+    k.colBox(4.8, 3.6, sx * 5.6, 1.6);
   }
   k.colBox(2 * r + 0.6, L + 0.4, 0, cz);
-  k.colCircle(8.6, 0, dz);
+  k.colCircle(8.9, 0, dz);
   k.colBox(5.8, 3.4, 0, -1.6);
 }
 
@@ -274,21 +316,22 @@ function aquarium(k, att, ctx) {
   k.cyl(R0, R0, H, "#5cc4e6", 0, 0, cz, { seg: 24, theta0: -50 * DEG, theta: 100 * DEG, open: true, key: "glass" });
   // 内墙（深蓝，让玻璃后面有「水」的深度）
   k.cyl(R0 - 3, R0 - 3, H, "#0f4f74", 0, 0, cz, { seg: 24, theta0: -60 * DEG, theta: 120 * DEG, open: true, key: "std2" });
-  k.cyl(R0, R0, 0.6, "#e9f6fb", 0, 0, cz, { seg: 24, theta0: -50 * DEG, theta: 100 * DEG });
+  k.cyl(R0 + 0.15, R0 + 0.15, 0.6, "#e6efef", 0, 0, cz, { seg: 40, theta0: -50 * DEG, theta: 100 * DEG, key: "marble" });
   // 竖向白色肋
   for (let i = 0; i <= 10; i++) {
     const a = -50 * DEG + (i / 10) * 100 * DEG;
-    k.box(0.22, H, 0.3, "#f2fbff", Math.sin(a) * R0, 0, cz + Math.cos(a) * R0, { ry: a });
+    k.box(0.22, H, 0.3, "#f2fbff", Math.sin(a) * R0, 0, cz + Math.cos(a) * R0, { ry: a, key: "paint" });
   }
   // 波浪形屋顶
   for (let i = 0; i < 24; i++) {
     const a = -55 * DEG + (i / 23) * 110 * DEG;
     const y = H + 0.4 + Math.sin(i * 0.9) * 0.45;
-    k.box(2.3, 0.35, 5.2, "#f6fbff", Math.sin(a) * (R0 - 1.2), y, cz + Math.cos(a) * (R0 - 1.2), { ry: a });
+    k.box(2.3, 0.35, 5.2, "#f6fbff", Math.sin(a) * (R0 - 1.2), y, cz + Math.cos(a) * (R0 - 1.2), { ry: a, key: "paint" });
   }
-  k.box(26, H + 0.4, 10, "#2a6f8f", 0, 0, cz - 4); // 后部主体
+  k.box(26, H + 0.4, 10, "#3a7a96", 0, 0, cz - 4, { key: "plaster" }); // 后部主体
+  cornice(k, 26, 10, H + 0.4, "#eef6f8", cz - 4, "plaster", 0.5);
   // 门：白色拱门
-  k.box(6, 6.5, 1.6, "#f2fbff", 0, 0, -0.4);
+  k.box(6, 6.5, 1.6, "#f2f6f4", 0, 0, -0.4, { key: "marble" });
   doorway(k, att, 3.2, 4.5, 0.45, "#f2fbff", { arch: true });
   // 鱼形招牌
   k.sign(9, 4, (c, W, Hh) => {
@@ -317,7 +360,7 @@ function aquarium(k, att, ctx) {
     const sx = i < 5 ? -1 : 1;
     k.sphere(0.35 + R() * 0.55, "#bff0ff", sx * (5.5 + R() * 2), 0.5 + R() * 3.6, 2 + R() * 1.5, { key: "glass", w: 12, h: 8 });
   }
-  for (const sx of [-1, 1]) { k.cyl(0.9, 1.1, 0.5, "#e9f6fb", sx * 6.5, 0, 2.7, { seg: 14 }); k.colCircle(1.2, sx * 6.5, 2.7); }
+  for (const sx of [-1, 1]) { k.cyl(0.9, 1.1, 0.5, "#e9f0f0", sx * 6.5, 0, 2.7, { seg: 24, key: "marble" }); k.colCircle(1.2, sx * 6.5, 2.7); }
   ctx.fishTank = { center: k.world(0, 0, cz), r: R0 - 1.5, yaw: k.yaw };
   k.colCircle(R0 + 0.2, 0, cz);
   k.colBox(26, 10, 0, cz - 4);
@@ -326,32 +369,46 @@ function aquarium(k, att, ctx) {
 
 /* ======================= 名画美术馆 ======================= */
 function gallery(k, att, ctx) {
-  const W = 22;
-  for (let i = 0; i < 3; i++) k.box(W - i * 0.9, 0.22, 7.2 - i * 0.9, "#e8e0cc", 0, i * 0.22, -3.6 - i * 0.45);
+  const W = 22, MARBLE = "#efe9dc", STONE = "#e8dcc4";
+  for (let i = 0; i < 3; i++) k.box(W - i * 0.9, 0.22, 7.2 - i * 0.9, "#e4ddcf", 0, i * 0.22, -3.6 - i * 0.45, { key: "marble", bevel: 0.03 });
   const cz = -6.6;
-  // 柱廊
+  // 柱廊：凹槽柱身 + 柱础 + 多立克柱头
+  const shaft = flutedColumn(0.52, 7.1, 20);
   for (let i = 0; i < 6; i++) {
     const x = -8.5 + i * 3.4;
-    k.cyl(0.6, 0.6, 0.4, "#e6dcc6", x, 0.66, -3.6, { seg: 10 });
-    k.cyl(0.48, 0.55, 7.6, "#f1e9d6", x, 1.0, -3.6, { seg: 12 });
-    k.box(1.3, 0.4, 1.3, "#e6dcc6", x, 8.6, -3.6);
+    k.box(1.3, 0.3, 1.3, MARBLE, x, 0.66, -3.6, { key: "marble", bevel: 0.03 });
+    k.put(new THREE.TorusGeometry(0.56, 0.1, 8, 24), MARBLE, x, 1.06, -3.6, { rx: Math.PI / 2, key: "marble" });
+    k.put(shaft, MARBLE, x, 1.06, -3.6, { key: "marble" });
+    k.cyl(0.62, 0.46, 0.32, MARBLE, x, 8.16, -3.6, { seg: 24, key: "marble" });
+    k.box(1.4, 0.24, 1.4, MARBLE, x, 8.48, -3.6, { key: "marble", bevel: 0.03 });
   }
-  k.box(W, 1.5, 6.4, "#ece3cf", 0, 9.0, -4.6);
-  k.prism(W + 0.4, 3.4, 6.8, "#ece3cf", 0, 10.5, -4.6);
-  k.prism(W - 2.4, 2.4, 0.2, "#d8ccb0", 0, 10.85, -1.15);
-  k.box(W + 0.6, 0.3, 7, "#d8ccb0", 0, 10.5, -4.6);
-  // 主体
-  k.box(W - 2, 10.5, 14, "#efe7d4", 0, 0, cz - 7);
+  // 檐部：额枋、檐壁（三陇板）、檐口
+  k.box(W, 0.8, 6.4, STONE, 0, 8.72, -4.6, { key: "marble" });
+  k.box(W + 0.1, 0.7, 6.5, STONE, 0, 9.52, -4.6, { key: "marble" });
+  for (let i = 0; i < 13; i++) { const x = -9.6 + i * 1.6; if (Math.abs(x) > 6.5) k.box(0.5, 0.62, 0.1, "#d8ccb4", x, 9.56, -1.33, { key: "marble", bevel: false }); }
+  k.box(W + 0.8, 0.3, 7.0, "#f2ece0", 0, 10.22, -4.6, { key: "marble", bevel: 0.04 });
+  // 山花：三角楣 + 内凹的山花面 + 斜檐
+  const PH = 3.2;
+  k.prism(W + 0.6, PH, 6.8, STONE, 0, 10.52, -4.6, { key: "marble" });
+  k.prism(W - 2.4, PH - 0.9, 0.12, "#ddd0b6", 0, 10.85, -1.17, { key: "marble" });
+  const sl = Math.hypot((W + 0.6) / 2, PH), sa = Math.atan2(PH, (W + 0.6) / 2);
+  for (const sx of [-1, 1]) k.box(sl + 0.3, 0.32, 0.5, "#f2ece0", sx * (W + 0.6) / 4, 10.52 + PH / 2 - 0.16, -1.05, { rz: -sx * sa, key: "marble", bevel: false });
+  k.put(gableRoof(W + 1.4, 7.2, PH + 0.15), "#7d8a8c", 0, 10.52, -4.6, { key: "roof", keepUV: true });
+  // 主体：方整石块（砂岩）
+  k.box(W - 2, 10.5, 14, "#efe5d2", 0, 0.66, cz - 7, { key: "stone" });
+  k.box(W - 1.6, 0.66, 14.4, "#d9cdb6", 0, 0, cz - 7, { key: "stone" });
+  cornice(k, W - 2, 14, 11.16, "#f2ece0", cz - 7, "marble", 0.6);
   doorway(k, att, 3.4, 5.2, cz + 0.05, "#d8ccb0");
   for (const sx of [-1, 1]) {
-    k.box(1.6, 3.0, 0.1, "#ffe6b0", sx * 6.5, 2.4, cz + 0.02, { key: "win" });
+    windowUnit(k, 1.6, 3.0, sx * 6.5, 2.6, cz + 0.06, { frame: "#e9e0cc", glow: "#ffe6b0", cols: 2, rows: 3, key: "marble", arch: true });
     // 侧翼
-    k.box(8, 7.5, 12, "#e9dfca", sx * 14.5, 0, cz - 5);
-    k.box(8.4, 0.5, 12.4, "#d8ccb0", sx * 14.5, 7.5, cz - 5);
-    for (let i = 0; i < 2; i++) k.box(1.4, 3.2, 0.1, "#ffe6b0", sx * (12.5 + i * 4), 2.2, cz + 1.02, { key: "win" });
+    k.box(8, 7.5, 12, "#ebe0cb", sx * 14.5, 0, cz - 5, { key: "stone" });
+    cornice(k, 8, 12, 7.5, "#f2ece0", cz - 5, "marble", 0.5);
+    k.box(8.2, 0.6, 12.2, "#d9cdb6", sx * 14.5, 0, cz - 5, { key: "stone" });
+    for (let i = 0; i < 2; i++) windowUnit(k, 1.4, 3.2, sx * (12.5 + i * 4), 2.3, cz + 1.06, { frame: "#e9e0cc", glow: "#ffe6b0", cols: 2, rows: 3, key: "marble", arch: true });
     k.colBox(8, 12, sx * 14.5, cz - 5);
   }
-  mainSign(k, att, 12, 1.25, 0, 9.75, -1.38, { bg: "#ece3cf", fg: "#6a4a1a", accent: "#b38a3a", glow: 0, titleSize: 0.62, sub: "", border: false });
+  mainSign(k, att, 12, 1.25, 0, 9.55, -1.25, { bg: "#ece3cf", fg: "#6a4a1a", accent: "#b38a3a", glow: 0, titleSize: 0.62, sub: "", border: false });
   // 两幅垂幅（程序化「名画」）
   const banner = (x, style) => k.sign(2.2, 5.6, (c, Wc, Hc) => {
     const g = c.createLinearGradient(0, 0, 0, Hc);
@@ -371,10 +428,11 @@ function gallery(k, att, ctx) {
     c.fillText(style === 0 ? "星夜特展" : "睡莲特展", Wc / 2, Hc * 0.93);
   }, x, 5.2, -3.1, { px: 256, glow: 1.15 });
   banner(-5.1, 0); banner(5.1, 1);
-  // 门前石狮简化为两座方尖碑
+  // 门前两座方尖碑
   for (const sx of [-1, 1]) {
-    k.box(1.2, 0.8, 1.2, "#d8ccb0", sx * 9.8, 0, 1.4);
-    k.cone(0.45, 4.2, "#e6dcc6", sx * 9.8, 0.8, 1.4, { seg: 4, ry: Math.PI / 4 });
+    k.box(1.3, 0.9, 1.3, "#d8ccb0", sx * 9.8, 0, 1.4, { key: "marble" });
+    k.box(0.8, 0.2, 0.8, "#c99a45", sx * 9.8, 0.9, 1.4, { key: "metal", bevel: 0.03 });
+    k.cone(0.45, 4.2, "#ece4d4", sx * 9.8, 1.1, 1.4, { seg: 4, ry: Math.PI / 4, key: "marble" });
     k.colBox(1.2, 1.2, sx * 9.8, 1.4);
   }
   k.colBox(W, 7.2, 0, -3.6);
@@ -383,27 +441,31 @@ function gallery(k, att, ctx) {
 
 /* ======================= 书房 · 万卷楼 ======================= */
 function books(k, att, ctx) {
-  const W = 17, D = 12, H = 11;
-  const brick = "#9a4a35";
+  const W = 17, D = 12, H = 11, RH = 5.5;
+  const brick = "#a5543c", trim = "#ece2cc";
   k.box(W, H, D, brick, 0, 0, -D / 2, { key: "brick" });
-  k.box(W + 0.4, 0.9, D + 0.4, "#5a3a2a", 0, 0, -D / 2);
-  k.box(W + 0.5, 0.35, D + 0.5, "#e8dcc4", 0, 5.4, -D / 2);
-  k.box(W + 0.6, 0.45, D + 0.6, "#e8dcc4", 0, H, -D / 2);
-  // 木构山墙
-  k.prism(W + 0.6, 5.5, D + 0.8, "#3a3f4a", 0, H + 0.45, -D / 2, { key: "flat" });
-  k.prism(W - 1.6, 4.4, 0.3, "#efe2c6", 0, H + 0.45, 0.25);
-  for (const x of [-4, -1.4, 1.4, 4]) k.box(0.25, 4.4 - Math.abs(x) * 0.9, 0.12, "#4a2e1e", x, H + 0.45, 0.42);
-  k.box(2.4, 1.2, 0.15, "#ffd28a", 0, H + 1.6, 0.44, { key: "win" });
+  k.box(W + 0.4, 0.9, D + 0.4, "#8a8072", 0, 0, -D / 2, { key: "stone" });
+  k.box(W + 0.5, 0.35, D + 0.5, trim, 0, 5.4, -D / 2, { key: "marble", bevel: 0.04 });
+  cornice(k, W, D, H, trim, -D / 2, "marble", 0.6);
+  for (const sx of [-1, 1]) for (const x of [sx * (W / 2 - 0.35)]) k.box(0.7, H - 0.9, 0.2, "#8f4632", x, 0.9, 0.06, { key: "brick", bevel: 0.03 }); // 转角壁柱
+  // 石板瓦双坡顶 + 山墙
+  k.put(gableRoof(W + 1.4, D + 1.6, RH), "#4d535e", 0, H + 0.6, -D / 2, { key: "roof", keepUV: true });
+  for (const z of [0.0, -D]) k.prism(W, RH * (W / (W + 1.4)), 0.4, brick, 0, H + 0.6, z - 0.2, { key: "brick" });
+  k.prism(W - 2.4, 4.1, 0.2, "#efe2c6", 0, H + 0.6, 0.1, { key: "plaster" });
+  for (const x of [-4, -1.4, 1.4, 4]) k.box(0.25, 4.1 - Math.abs(x) * 0.85, 0.14, "#4a2e1e", x, H + 0.6, 0.24, { key: "wood", bevel: false });
+  for (const sx of [-1, 1]) {
+    const L = Math.hypot((W - 2.4) / 2, 4.1), a = Math.atan2(4.1, (W - 2.4) / 2);
+    k.box(L, 0.24, 0.16, "#4a2e1e", sx * (W - 2.4) / 4, H + 0.6 + 2.05 - 0.12, 0.25, { rz: -sx * a, key: "wood", bevel: false });
+  }
+  windowUnit(k, 2.4, 1.1, 0, H + 1.5, 0.28, { frame: "#4a2e1e", glow: "#ffd28a", cols: 3, rows: 1, sill: null, key: "wood" });
   // 拱窗（两层）
   for (const row of [0, 1]) for (const x of [-6, -3, 3, 6]) {
     const y = row ? 6.4 : 1.6;
-    k.box(1.6, 2.8, 0.12, "#ffcf7a", x, y, 0.02, { key: "win" });
-    k.cyl(0.8, 0.8, 0.12, "#ffcf7a", x, y + 2.8, 0.1, { seg: 10, theta0: -Math.PI / 2, theta: Math.PI, rx: -Math.PI / 2, key: "win" });
-    k.box(2.0, 0.2, 0.4, "#e8dcc4", x, y - 0.2, 0.15);
-    k.box(0.12, 2.8, 0.16, "#4a2e1e", x, y, 0.08);
+    windowUnit(k, 1.6, 2.8, x, y, 0.08, { frame: "#f2ead8", glow: "#ffcf7a", cols: 2, rows: 3, key: "paint", arch: true, sill: "#d8ccb0" });
+    k.box(0.5, 0.5, 0.2, trim, x, y + 3.55, 0.04, { key: "marble", bevel: false }); // 拱顶石
   }
   doorway(k, att, 3, 4.4, 0.05, "#4a2e1e", { arch: true });
-  k.cyl(2.0, 2.0, 0.5, "#4a2e1e", 0, 4.9, -0.25, { seg: 12, theta0: -Math.PI / 2, theta: Math.PI, rx: -Math.PI / 2 });
+  k.cyl(2.0, 2.0, 0.5, "#e8dcc4", 0, 4.9, -0.25, { seg: 20, theta0: -Math.PI / 2, theta: Math.PI, rx: -Math.PI / 2, key: "marble" });
   mainSign(k, att, 7.8, 1.5, 0, 9.0, 0.3, { bg: "#2a1a10", accent: "#d9b26a", fg: "#ffe9c0", title: "万卷楼", sub: "书房 · THE LIBRARY" });
   // 巨书堆雕塑
   const bk = k.at(-W / 2 - 2.6, 0, 1.5, 0.3);
@@ -412,50 +474,65 @@ function books(k, att, ctx) {
   for (let i = 0; i < 4; i++) {
     const w = 3.2 - i * 0.3, d = 2.3 - i * 0.15, h = 0.7;
     const ry = (R() - 0.5) * 0.5;
-    bk.box(w, h, d, covers[i], 0, y, 0, { ry });
-    bk.box(w - 0.15, h - 0.16, d + 0.04, "#f3ead6", 0.05, y + 0.08, 0, { ry });
+    bk.box(w, h, d, covers[i], 0, y, 0, { ry, key: "paint" });
+    bk.box(w - 0.15, h - 0.16, d + 0.04, "#f3ead6", 0.05, y + 0.08, 0, { ry, bevel: false });
     y += h;
   }
   k.colCircle(1.9, -W / 2 - 2.6, 1.5);
   // 门边的书报亭式长椅
-  for (const sx of [-1, 1]) { k.box(0.8, 0.9, 0.8, "#5a3a2a", sx * 3.2, 0, 1.0); k.box(0.9, 0.12, 0.9, "#d9b26a", sx * 3.2, 0.9, 1.0); k.colBox(0.8, 0.8, sx * 3.2, 1.0); }
+  for (const sx of [-1, 1]) { k.box(0.8, 0.9, 0.8, "#5a3a2a", sx * 3.2, 0, 1.0, { key: "wood" }); k.box(0.9, 0.12, 0.9, "#d9b26a", sx * 3.2, 0.9, 1.0, { key: "metal", bevel: 0.03 }); k.colBox(0.8, 0.8, sx * 3.2, 1.0); }
   k.colBox(W + 0.4, D + 0.4, 0, -D / 2);
 }
 
 /* ======================= 染坊 · 传统色 ======================= */
 function colors(k, att, ctx) {
-  const W = 15, D = 11;
-  k.box(W + 1.6, 0.7, D + 1.6, "#cfc6b4", 0, 0, -D / 2 - 0.6);
-  k.box(W - 2, 5.0, D - 2.5, "#efe3cc", 0, 0.7, -D / 2 - 1.2); // 墙
-  // 格窗
+  const W = 15, D = 11, RED = "#a3342a", TEAL = "#2d5f5a", GOLD = "#d4a54e";
+  k.box(W + 1.6, 0.7, D + 1.6, "#c9bfac", 0, 0, -D / 2 - 0.6, { key: "stone" });   // 台基
+  for (let i = 0; i < 3; i++) k.box(5 - i * 0.2, 0.23, 0.6, "#cfc5b2", 0, i * 0.23, 2.1 - i * 0.3 + 0.0, { key: "stone", bevel: 0.02 }); // 踏步
+  k.box(W - 2, 5.0, D - 2.5, "#efe3cc", 0, 0.7, -D / 2 - 1.2, { key: "plaster" });  // 墙
+  // 格窗（棂格）
   for (const x of [-4.5, 4.5]) {
     k.box(2.6, 2.4, 0.1, "#ffd9a0", x, 2.2, -2.42, { key: "win" });
-    for (let i = 0; i < 4; i++) k.box(0.06, 2.4, 0.14, "#6a2a20", x - 1 + i * 0.66, 2.2, -2.38);
-    for (let i = 0; i < 4; i++) k.box(2.6, 0.06, 0.14, "#6a2a20", x, 2.2 + i * 0.66, -2.38);
+    for (let i = 0; i < 5; i++) k.box(0.06, 2.4, 0.14, "#6a2a20", x - 1.3 + i * 0.65, 2.2, -2.36, { key: "paint", bevel: false });
+    for (let i = 0; i < 5; i++) k.box(2.6, 0.06, 0.14, "#6a2a20", x, 2.2 + i * 0.6, -2.36, { key: "paint", bevel: false });
+    k.box(2.9, 0.16, 0.2, "#6a2a20", x, 2.04, -2.34, { key: "paint", bevel: false });
   }
-  // 红柱
-  for (let i = 0; i < 4; i++) for (const z of [-1.3, -D + 0.3]) k.cyl(0.28, 0.3, 5.0, "#a8322a", -6.3 + i * 4.2, 0.7, z, { seg: 10 });
-  // 额枋 + 彩画
-  k.box(W, 0.7, 0.5, "#2f5b57", 0, 5.4, -1.3);
-  k.box(W, 0.18, 0.55, "#e3b866", 0, 5.3, -1.3, { key: "metal" });
-  // 重檐歇山（简化：两层四坡 + 翘角）
-  const roofC = "#3a3d44";
-  k.cone(11.6, 2.0, roofC, 0, 5.9, -D / 2 - 0.4, { seg: 4, ry: Math.PI / 4, sxm: 1.15, szm: 0.85, key: "flat" });
-  k.box(W - 3, 2.4, D - 4, "#a8322a", 0, 7.0, -D / 2 - 0.4);
-  k.cone(9.0, 3.6, roofC, 0, 9.2, -D / 2 - 0.4, { seg: 4, ry: Math.PI / 4, sxm: 1.2, szm: 0.8, key: "flat" });
-  k.sphere(0.35, "#e3b866", 0, 12.75, -D / 2 - 0.4, { key: "metal", w: 8, h: 6 });
+  // 红柱 + 柱础
+  for (let i = 0; i < 4; i++) for (const z of [-1.3, -D + 0.3]) {
+    k.cyl(0.42, 0.46, 0.3, "#cfc5b2", -6.3 + i * 4.2, 0.7, z, { seg: 16, key: "stone" });
+    k.cyl(0.28, 0.3, 4.7, RED, -6.3 + i * 4.2, 1.0, z, { seg: 16, key: "paint" });
+  }
+  // 额枋 + 彩画 + 斗拱层
+  k.box(W, 0.7, 0.5, TEAL, 0, 5.4, -1.3, { key: "paint" });
+  k.box(W, 0.18, 0.55, GOLD, 0, 5.3, -1.3, { key: "metal", bevel: false });
+  for (let i = 0; i < 12; i++) k.box(0.4, 0.35, 0.6, i % 2 ? TEAL : "#3f7a72", -6.6 + i * 1.2, 6.0, -1.25, { key: "paint", bevel: false });
+  k.box(W - 1, 0.5, D - 1.5, "#3b2a26", 0, 5.7, -D / 2 - 0.4, { key: "paint", bevel: false });
+  // 重檐歇山：下檐（四面坡的裙檐）+ 上层屋身 + 上檐
+  const cy = -D / 2 - 0.4;
+  const low = chineseRoof(W + 3.2, D + 2.6, 2.3, { lift: 0.75, flare: 0.55, sag: 1.5 });
+  k.put(low, "#3a3f46", 0, 6.0, cy, { key: "roof", keepUV: true });
+  k.box(W - 3, 3.2, D - 4, RED, 0, 6.6, cy, { key: "plaster" });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.cyl(0.2, 0.2, 3.2, "#7a2420", sx * (W - 3) / 2, 6.6, cy + sz * (D - 4) / 2, { seg: 10, key: "paint" });
+  k.box(W - 2.6, 0.5, D - 3.6, TEAL, 0, 9.85, cy, { key: "paint", bevel: false });
+  for (const x of [-4.3, 4.3]) k.box(2.0, 1.3, 0.1, "#ffd9a0", x, 7.8, cy + (D - 4) / 2 + 0.02, { key: "win" });
+  const up = chineseRoof(W - 0.2, D - 1.6, 3.6, { lift: 0.95, flare: 0.6, sag: 1.75 });
+  k.put(up, "#3a3f46", 0, 10.1, cy, { key: "roof", keepUV: true });
+  roofTrim(k.at(0, 0, cy), up, W - 0.2, D - 1.6, 3.6, 10.1, { ridge: "#25282c", lift: 0.95, flare: 0.6, ornament: GOLD });
   for (const [cx, cz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-    k.sphere(0.42, "#ff5a3a", cx * 7.6, 5.0, -D / 2 - 0.4 + cz * 5.0, { key: "lamp", sym: 1.25, w: 10, h: 8 });
+    const c = low.userData.hip(cx, cz, 0);
+    k.sphere(0.42, "#ff5a3a", c[0] * 0.96, 6.0 + c[1] - 0.75, cy + c[2] * 0.96, { key: "lamp", sym: 1.25, w: 12, h: 10 });
+    k.cyl(0.02, 0.02, 0.5, "#222", c[0] * 0.96, 6.0 + c[1] - 0.25, cy + c[2] * 0.96, { seg: 4, key: "paint" });
   }
-  doorway(k, att, 3, 4.2, -2.35, "#6a2a20");
-  // 牌匾
-  k.box(6.0, 1.5, 0.3, "#2a1a14", 0, 7.45, -2.35);
-  k.sign(5.6, 1.25, (c, Wc, Hc) => drawSign(c, Wc, Hc, { bg: "#2a1a14", fg: "#ffd98a", accent: "#e3b866", title: "染坊 · 传统色", titleSize: 0.56, glow: 10, radius: 0.08 }), 0, 8.2, -2.19, { px: 1024, glow: 1.3 });
+  doorway(k, att, 3, 4.2, -2.35, "#6a2a20", { key: "paint" });
+  // 牌匾（挂在上层屋身正面）
+  k.box(6.0, 1.5, 0.3, "#2a1a14", 0, 7.45, cy + (D - 4) / 2 + 0.1, { key: "paint" });
+  k.box(6.3, 1.8, 0.2, GOLD, 0, 7.3, cy + (D - 4) / 2 + 0.02, { key: "metal", bevel: false });
+  k.sign(5.6, 1.25, (c, Wc, Hc) => drawSign(c, Wc, Hc, { bg: "#2a1a14", fg: "#ffd98a", accent: "#e3b866", title: "染坊 · 传统色", titleSize: 0.56, glow: 10, radius: 0.08 }), 0, 8.2, cy + (D - 4) / 2 + 0.27, { px: 1024, glow: 1.3 });
   // 晾布架 + 布条（布条在 life.js 里动）
   for (const sx of [-1, 1]) {
     const cx = sx * 8.8, cz = 3.2;
-    for (const dx of [-2.6, 2.6]) k.cyl(0.09, 0.11, 6.4, "#8a7a4a", cx + dx, 0, cz, { seg: 6 });
-    k.cyl(0.07, 0.07, 5.6, "#8a7a4a", cx, 6.2, cz, { seg: 6, rz: Math.PI / 2 });
+    for (const dx of [-2.6, 2.6]) k.cyl(0.09, 0.11, 6.4, "#8a6a42", cx + dx, 0, cz, { seg: 8, key: "wood" });
+    k.cyl(0.07, 0.07, 5.6, "#8a6a42", cx, 6.2, cz, { seg: 8, rz: Math.PI / 2, key: "wood" });
     for (let i = 0; i < 5; i++) {
       const col = TRAD[(i + (sx > 0 ? 5 : 0)) % TRAD.length];
       ctx.cloth.push({ p: k.world(cx - 2.2 + i * 1.1, 6.15, cz), ry: k.yaw, color: col[1], h: 4.6 + R() * 0.8 });
@@ -464,8 +541,8 @@ function colors(k, att, ctx) {
     // 染缸
     for (let i = 0; i < 3; i++) {
       const x = cx + (i - 1) * 1.6, z = cz + 2.4;
-      k.cyl(0.6, 0.5, 0.9, "#5a4a3a", x, 0, z, { seg: 12 });
-      k.cyl(0.52, 0.52, 0.05, TRAD[(i * 4 + (sx > 0 ? 2 : 0)) % TRAD.length][1], x, 0.86, z, { seg: 12 });
+      k.cyl(0.6, 0.5, 0.9, "#4a3a2e", x, 0, z, { seg: 20, key: "paint" });
+      k.cyl(0.52, 0.52, 0.05, TRAD[(i * 4 + (sx > 0 ? 2 : 0)) % TRAD.length][1], x, 0.86, z, { seg: 20, key: "paint" });
       k.colCircle(0.65, x, z);
     }
   }
@@ -475,8 +552,9 @@ function colors(k, att, ctx) {
 /* ======================= 霓虹游戏厅 ======================= */
 function arcade(k, att, ctx) {
   const W = 22, D = 15, H = 11;
-  k.box(W, H, D, "#241338", 0, 0, -D / 2);
-  k.box(W + 0.4, 0.6, D + 0.4, "#160a24", 0, H, -D / 2);
+  k.box(W, H, D, "#2a1640", 0, 0, -D / 2, { key: "plaster" });
+  k.box(W + 0.3, 0.7, D + 0.3, "#1a0e28", 0, 0, -D / 2, { key: "stone" });
+  k.box(W + 0.4, 0.6, D + 0.4, "#160a24", 0, H, -D / 2, { key: "paint" });
   // 霓虹边线
   const neon = (w, h, d, c, x, y, z, o) => k.box(w, h, d, c, x, y, z, { ...o, key: "neon" });
   neon(W + 0.2, 0.18, 0.18, "#ff3fd8", 0, H - 0.2, 0.05);
@@ -489,7 +567,7 @@ function arcade(k, att, ctx) {
   for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) k.box(1.2, 1.2, 0.1, ["#ff6ad5", "#59f2ff", "#ffe14a"][(i + j) % 3], -8 + i * 3.2, 5.0 + j * 1.6, 0.03, { key: "neon" });
   doorway(k, att, 5, 4.4, 0.05, "#3a1f5a");
   // 大招牌（会闪）
-  k.box(15, 3.4, 0.4, "#12081e", 0, 7.7, 0.1);
+  k.box(15, 3.4, 0.4, "#12081e", 0, 7.7, 0.1, { key: "paint" });
   const s = k.sign(14.4, 3.0, (c, Wc, Hc) => {
     c.fillStyle = "#12081e"; rr(c, 0, 0, Wc, Hc, 30); c.fill();
     c.textAlign = "center"; c.textBaseline = "middle";
@@ -517,7 +595,7 @@ function arcade(k, att, ctx) {
     c.fillStyle = "#ffe14a"; c.shadowColor = "#ffb000"; c.shadowBlur = 30; c.fill();
     c.lineWidth = 10; c.strokeStyle = "#fff6c0"; c.stroke();
   }, 6.5, H + 3.4, -1.5, { px: 256, glow: 1.6, double: true });
-  k.box(0.2, 2.2, 0.2, "#333", 6.5, H + 0.6, -1.5);
+  k.box(0.2, 2.2, 0.2, "#333", 6.5, H + 0.6, -1.5, { key: "metal" });
   k.colBox(W, D, 0, -D / 2);
 }
 
@@ -525,25 +603,29 @@ function arcade(k, att, ctx) {
 function mech(k, att, ctx) {
   const r = 11, L = 22, cz = -L / 2 - 0.5;
   // 拱形机库（半圆柱，轴沿 z）
-  k.cyl(r, r, L, "#8d969e", 0, 0, cz + L / 2, { seg: 18, theta0: -Math.PI / 2, theta: Math.PI, rx: -Math.PI / 2, key: "std2", open: true });
-  for (let i = 0; i <= 11; i++) k.put(new THREE.TorusGeometry(r + 0.08, 0.14, 4, 18, Math.PI), "#6d767e", 0, 0, cz - L / 2 + (i * L) / 11);
-  // 正面山墙（半圆）+ 大门洞
-  const gable = new THREE.CircleGeometry(r, 24, 0, Math.PI);
-  k.put(gable, "#b9c0c6", 0, 0, cz + L / 2 + 0.05);
-  k.box(11, 9, 0.3, "#15171b", 0, 0, cz + L / 2 + 0.1);
-  // 半开的门板（黄黑警示条在招牌贴图里）
-  for (const sx of [-1, 1]) k.box(3.2, 9.4, 0.5, "#c7a43a", sx * 6.6, 0, cz + L / 2 + 0.4);
+  k.put(vaultGeo(r, L, 28), "#8f989f", 0, 0, cz, { key: "corr", keepUV: true });
+  for (let i = 0; i <= 11; i++) k.put(new THREE.TorusGeometry(r + 0.08, 0.16, 6, 28, Math.PI), "#5f686f", 0, 0, cz - L / 2 + (i * L) / 11, { key: "paint" });
+  k.box(2 * r + 1, 0.6, L + 0.6, "#8a8478", 0, 0, cz, { key: "stone" });
+  // 正面山墙（半圆，波纹板）+ 大门洞
+  const gable = new THREE.CircleGeometry(r, 32, 0, Math.PI);
+  k.put(gable, "#b3bac0", 0, 0, cz + L / 2 + 0.05, { key: "corr" });
+  k.box(11, 9, 0.3, "#15171b", 0, 0, cz + L / 2 + 0.1, { key: "paint" });
+  // 半开的门板
+  for (const sx of [-1, 1]) {
+    k.box(3.2, 9.4, 0.5, "#c7a43a", sx * 6.6, 0, cz + L / 2 + 0.4, { key: "corr" });
+    k.box(3.3, 0.3, 0.6, "#2a2a2a", sx * 6.6, 9.4, cz + L / 2 + 0.4, { key: "paint", bevel: false });
+  }
   // 门里：盖着篷布的巨大轮廓
-  k.box(4, 4, 3, "#3a4a3a", 0, 0, cz + 4);
-  k.box(5.2, 4.2, 3.4, "#44563f", 0, 4, cz + 4);
-  k.sphere(1.4, "#3a4a3a", 0, 9.4, cz + 4, { w: 8, h: 6 });
-  k.box(1.4, 4.2, 1.4, "#3a4a3a", -3.4, 3.8, cz + 4, { rz: 0.15 });
-  k.box(1.4, 4.2, 1.4, "#3a4a3a", 3.4, 3.8, cz + 4, { rz: -0.15 });
+  k.box(4, 4, 3, "#3a4a3a", 0, 0, cz + 4, { key: "std2" });
+  k.box(5.2, 4.2, 3.4, "#44563f", 0, 4, cz + 4, { key: "std2" });
+  k.sphere(1.4, "#3a4a3a", 0, 9.4, cz + 4, { w: 12, h: 8, key: "std2" });
+  k.box(1.4, 4.2, 1.4, "#3a4a3a", -3.4, 3.8, cz + 4, { rz: 0.15, key: "std2" });
+  k.box(1.4, 4.2, 1.4, "#3a4a3a", 3.4, 3.8, cz + 4, { rz: -0.15, key: "std2" });
   // 施工围挡 + 警示牌
   for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) {
     const x = sx * (2.0 + i * 2.2);
-    k.box(2.0, 1.1, 0.12, i % 2 ? "#ffd23a" : "#ff8a2a", x, 0, 2.2);
-    k.box(0.1, 1.2, 0.5, "#333", x - 1, 0, 2.2);
+    k.box(2.0, 1.1, 0.12, i % 2 ? "#ffd23a" : "#ff8a2a", x, 0, 2.2, { key: "paint" });
+    k.box(0.1, 1.2, 0.5, "#333", x - 1, 0, 2.2, { key: "paint" });
   }
   k.colBox(13.5, 0.6, 0, 2.2);
   k.sign(7, 2.0, (c, Wc, Hc) => {
@@ -557,23 +639,24 @@ function mech(k, att, ctx) {
   }, 0, 1.7, 2.3, { px: 512, glow: 1.2 });
   mainSign(k, att, 9, 1.9, 0, 10.1, cz + L / 2 + 0.4, { bg: "#20252b", accent: "#ffb000", fg: "#fff2cc", sub: "MECH HANGAR" });
   // 雪糕筒
-  for (let i = 0; i < 6; i++) { const x = -6 + i * 2.4 + R() * 0.4; k.cone(0.28, 0.75, "#ff6a1a", x, 0, 3.6, { seg: 8 }); k.box(0.62, 0.06, 0.62, "#ff6a1a", x, 0, 3.6); k.cyl(0.2, 0.23, 0.12, "#ffffff", x, 0.35, 3.6, { seg: 8 }); }
+  for (let i = 0; i < 6; i++) { const x = -6 + i * 2.4 + R() * 0.4; k.cone(0.28, 0.75, "#ff6a1a", x, 0, 3.6, { seg: 12, key: "paint" }); k.box(0.62, 0.06, 0.62, "#ff6a1a", x, 0, 3.6, { key: "paint" }); k.cyl(0.2, 0.23, 0.12, "#ffffff", x, 0.35, 3.6, { seg: 12, key: "paint" }); }
   // 脚手架（右侧）
   const sc = k.at(r + 2.2, 0, cz + 4);
-  for (let ix = 0; ix < 3; ix++) for (let iz = 0; iz < 4; iz++) sc.cyl(0.06, 0.06, 12, "#9aa4ae", ix * 1.8, 0, iz * 2.4, { seg: 5 });
+  for (let ix = 0; ix < 3; ix++) for (let iz = 0; iz < 4; iz++) sc.cyl(0.06, 0.06, 12, "#9aa4ae", ix * 1.8, 0, iz * 2.4, { seg: 6, key: "metal" });
   for (let lv = 1; lv <= 4; lv++) {
     const y = lv * 2.8;
-    for (let ix = 0; ix < 3; ix++) sc.box(0.08, 0.08, 7.2, "#9aa4ae", ix * 1.8, y, 3.6);
-    for (let iz = 0; iz < 4; iz++) sc.box(3.6, 0.08, 0.08, "#9aa4ae", 1.8, y, iz * 2.4);
-    sc.box(3.8, 0.08, 7.4, "#b0844a", 1.8, y + 0.08, 3.6);
-    sc.box(0.06, 3.0, 0.06, "#9aa4ae", 0.9, y - 2.8, 1.2 + (lv % 2) * 2.4, { rx: 0.7 });
+    for (let ix = 0; ix < 3; ix++) sc.box(0.08, 0.08, 7.2, "#9aa4ae", ix * 1.8, y, 3.6, { key: "metal" });
+    for (let iz = 0; iz < 4; iz++) sc.box(3.6, 0.08, 0.08, "#9aa4ae", 1.8, y, iz * 2.4, { key: "metal" });
+    sc.box(3.8, 0.08, 7.4, "#b0844a", 1.8, y + 0.08, 3.6, { key: "wood" });
+    sc.box(0.06, 3.0, 0.06, "#9aa4ae", 0.9, y - 2.8, 1.2 + (lv % 2) * 2.4, { rx: 0.7, key: "metal" });
   }
   k.colBox(4.6, 8.2, r + 4, cz + 7.6);
   // 塔吊（吊臂会慢慢转）
   const [cx, , czw] = [r + 8, 0, cz - 4];
-  k.box(1.4, 26, 1.4, "#ffb000", cx, 0, czw);
-  for (let y = 1.5; y < 26; y += 2.2) k.box(1.5, 0.12, 1.5, "#c88a00", cx, y, czw);
-  k.box(2.4, 2.0, 2.4, "#2a2a2a", cx, 26, czw);
+  k.box(1.4, 26, 1.4, "#ffb000", cx, 0, czw, { key: "paint" });
+  for (let y = 1.5; y < 26; y += 2.2) k.box(1.5, 0.12, 1.5, "#c88a00", cx, y, czw, { key: "paint" });
+  k.box(2.4, 2.0, 2.4, "#2a2a2a", cx, 26, czw, { key: "paint" });
+  k.box(3.0, 0.8, 3.0, "#8a8478", cx, 0, czw, { key: "stone" });
   k.colBox(2, 2, cx, czw);
   ctx.crane = { pos: k.world(cx, 28, czw) };
   k.colBox(2 * r + 0.6, L, 0, cz);
@@ -581,11 +664,11 @@ function mech(k, att, ctx) {
 
 /* ======================= 游戏亭 ======================= */
 function kiosk(k, g, ctx) {
-  k.box(2.4, 2.3, 1.8, "#1e1230", 0, 0, -0.9);
+  k.box(2.4, 2.3, 1.8, "#1e1230", 0, 0, -0.9, { key: "paint" });
   k.box(2.6, 0.2, 2.4, g.color, 0, 2.3, -0.8, { key: "neon" });
-  k.box(2.8, 0.25, 2.6, "#2a1a40", 0, 2.5, -0.8);
+  k.box(2.8, 0.25, 2.6, "#2a1a40", 0, 2.5, -0.8, { key: "paint" });
   k.box(1.6, 1.0, 0.08, g.color, 0, 1.05, 0.02, { key: "neon" });
-  k.box(1.9, 0.2, 0.5, "#3a2a50", 0, 0.85, 0.2);
+  k.box(1.9, 0.2, 0.5, "#3a2a50", 0, 0.85, 0.2, { key: "paint" });
   for (const sx of [-0.4, 0, 0.4]) k.cyl(0.07, 0.07, 0.12, ["#ff4a6a", "#ffe14a", "#4affb0"][Math.round(sx * 2.5 + 1)], sx, 1.05, 0.32, { seg: 6 });
   k.sign(1.5, 1.5, (c, W) => {
     c.beginPath(); c.arc(W / 2, W / 2, W * 0.46, 0, 7);

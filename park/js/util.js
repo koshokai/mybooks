@@ -61,9 +61,10 @@ const _c = new THREE.Color();
 const _v = new THREE.Vector3();
 export class Batcher {
   constructor() { this.lists = new Map(); this.count = 0; }
-  add(key, geo, matrix, color) {
+  /** keepUV：几何体自带以「米」为单位的 uv（屋瓦等），否则按世界坐标做盒式投影 */
+  add(key, geo, matrix, color, keepUV = false) {
     let g = geo.index ? geo.toNonIndexed() : geo.clone();
-    for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal" && k !== "color") g.deleteAttribute(k);
+    for (const k of Object.keys(g.attributes)) if (k !== "position" && k !== "normal" && k !== "color" && !(keepUV && k === "uv")) g.deleteAttribute(k);
     if (matrix) g.applyMatrix4(matrix);
     if (!g.attributes.normal) g.computeVertexNormals();
     const n = g.attributes.position.count;
@@ -73,6 +74,7 @@ export class Batcher {
       for (let i = 0; i < n; i++) { arr[i * 3] = _c.r; arr[i * 3 + 1] = _c.g; arr[i * 3 + 2] = _c.b; }
       g.setAttribute("color", new THREE.BufferAttribute(arr, 3));
     }
+    if (!keepUV || !g.attributes.uv) g.setAttribute("uv", new THREE.BufferAttribute(boxUV(g.attributes.position.array, g.attributes.normal.array), 2));
     g.computeBoundingBox();
     g.boundingBox.getCenter(_v);
     const k = `${key}|${chunkOf(_v.x, _v.z)}`;
@@ -86,14 +88,18 @@ export class Batcher {
     for (const [k, list] of this.lists) {
       const key = k.split("|")[0];
       const mat = mats[key];
+      if (!mat) throw new Error("no material " + key);
       let total = 0;
       for (const g of list) total += g.attributes.position.count;
       const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), col = new Float32Array(total * 3);
+      const sc = mat.userData.worldUV;
+      const uv = sc ? new Float32Array(total * 2) : null;
       let o = 0;
       for (const g of list) {
         pos.set(g.attributes.position.array, o * 3);
         nor.set(g.attributes.normal.array, o * 3);
         col.set(g.attributes.color.array, o * 3);
+        if (uv) { const a = g.attributes.uv.array; for (let i = 0; i < a.length; i++) uv[o * 2 + i] = a[i] * sc; }
         o += g.attributes.position.count;
         g.dispose();
       }
@@ -101,8 +107,7 @@ export class Batcher {
       geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
       geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
       geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
-      const sc = mat.userData.worldUV;
-      if (sc) geo.setAttribute("uv", new THREE.BufferAttribute(triplanarUV(pos, nor, sc), 2));
+      if (uv) geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
       geo.computeBoundingSphere();
       const mesh = new THREE.Mesh(geo, mat);
       mesh.castShadow = !!mat.userData.cast;
@@ -124,14 +129,19 @@ function chunkOf(x, z) {
   const a = (Math.atan2(x, z) + TAU) % TAU;
   return (r > 120 ? "far" : "s") + Math.floor(a / (TAU / 10));
 }
-function triplanarUV(pos, nor, sc) {
+/** 盒式投影 uv（单位：米）：按每个三角形的面法线选投影平面，盒子的每一面都不会被拉伸 */
+function boxUV(pos, nor) {
   const n = pos.length / 3, uv = new Float32Array(n * 2);
-  for (let i = 0; i < n; i++) {
-    const x = pos[i * 3], y = pos[i * 3 + 1], z = pos[i * 3 + 2];
-    const ax = Math.abs(nor[i * 3]), ay = Math.abs(nor[i * 3 + 1]), az = Math.abs(nor[i * 3 + 2]);
-    if (ay >= ax && ay >= az) { uv[i * 2] = x * sc; uv[i * 2 + 1] = z * sc; }
-    else if (ax >= az) { uv[i * 2] = z * sc; uv[i * 2 + 1] = y * sc; }
-    else { uv[i * 2] = x * sc; uv[i * 2 + 1] = y * sc; }
+  for (let f = 0; f + 2 < n; f += 3) {
+    const i = f * 3;
+    // 面法线 = 三个顶点法线之和（平滑过的曲面也能选对平面）
+    const ax = Math.abs(nor[i] + nor[i + 3] + nor[i + 6]), ay = Math.abs(nor[i + 1] + nor[i + 4] + nor[i + 7]), az = Math.abs(nor[i + 2] + nor[i + 5] + nor[i + 8]);
+    for (let v = 0; v < 3; v++) {
+      const j = (f + v) * 3, x = pos[j], y = pos[j + 1], z = pos[j + 2];
+      if (ay >= ax && ay >= az) { uv[(f + v) * 2] = x; uv[(f + v) * 2 + 1] = -z; }
+      else if (ax >= az) { uv[(f + v) * 2] = z; uv[(f + v) * 2 + 1] = y; }
+      else { uv[(f + v) * 2] = x; uv[(f + v) * 2 + 1] = y; }
+    }
   }
   return uv;
 }
@@ -155,9 +165,17 @@ export class Kit {
     _m.compose(_p.set(x, y, z), _q, _s.set(o.sx ?? 1, o.sy ?? 1, o.sz ?? 1));
     return _m.premultiply(this.m);
   }
-  put(geo, color, x = 0, y = 0, z = 0, o = {}) { this.ctx.batch.add(o.key || "std", geo, this.matrix(x, y, z, o), color); return this; }
-  /** 盒子：y 为底面高度 */
-  box(w, h, d, color, x = 0, y = 0, z = 0, o = {}) { return this.put(U.box, color, x, y, z, { ...o, sx: w, sy: h, sz: d }); }
+  put(geo, color, x = 0, y = 0, z = 0, o = {}) { this.ctx.batch.add(o.key || "std", geo, this.matrix(x, y, z, o), color, !!o.keepUV); return this; }
+  /** 盒子：y 为底面高度。够大的盒子自动做小倒角（边缘有一道高光，不再是「纸盒子」） */
+  box(w, h, d, color, x = 0, y = 0, z = 0, o = {}) {
+    const mn = Math.min(w, h, d), mx = Math.max(w, h, d);
+    const key = o.key || "std";
+    if (o.bevel !== false && !NO_BEVEL.has(key) && (o.bevel || (mn >= 0.3 && mx >= 1.0))) {
+      const r = o.bevel || clamp(mn * 0.08, 0.025, 0.08);
+      return this.put(roundedBox(w, h, d, r), color, x, y, z, o);
+    }
+    return this.put(U.box, color, x, y, z, { ...o, sx: w, sy: h, sz: d });
+  }
   cyl(rTop, rBot, h, color, x = 0, y = 0, z = 0, o = {}) {
     const seg = o.seg || 12;
     const key = `cyl:${rTop / Math.max(rBot, 1e-6)}:${seg}:${o.open ? 1 : 0}:${o.theta0 || 0}:${o.theta || ""}`;
@@ -201,6 +219,29 @@ export class Kit {
     this.ctx.redraws.push(ct.redraw);
     return mesh;
   }
+}
+const NO_BEVEL = new Set(["win", "neon", "lamp", "glass", "leaf", "flat"]);
+/** 倒角盒（底面在 y=0），按尺寸缓存 */
+export function roundedBox(w, h, d, r) {
+  const k = `rb${w.toFixed(3)}|${h.toFixed(3)}|${d.toFixed(3)}|${r.toFixed(3)}`;
+  return cache(k, () => {
+    // 每面 3×3 格：中间的格子是平的，外圈一格弯成半径 r 的圆角（法线 = 到内盒的方向）
+    const g = new THREE.BoxGeometry(w, h, d, 3, 3, 3);
+    const p = g.attributes.position, nr = g.attributes.normal, hw = w / 2, hh = h / 2, hd = d / 2;
+    const ix = hw - r, iy = hh - r, iz = hd - r;
+    const snap = (v, half, inner) => (Math.abs(v) > half * 0.99 ? Math.sign(v) * half : Math.abs(v) > 1e-6 ? Math.sign(v) * inner : 0);
+    for (let i = 0; i < p.count; i++) {
+      const gx = snap(p.getX(i), hw, ix), gy = snap(p.getY(i), hh, iy), gz = snap(p.getZ(i), hd, iz);
+      const qx = clamp(gx, -ix, ix), qy = clamp(gy, -iy, iy), qz = clamp(gz, -iz, iz);
+      let dx = gx - qx, dy = gy - qy, dz = gz - qz;
+      const L = Math.hypot(dx, dy, dz) || 1;
+      dx /= L; dy /= L; dz /= L;
+      p.setXYZ(i, qx + dx * r, qy + dy * r + hh, qz + dz * r);
+      nr.setXYZ(i, dx, dy, dz);
+    }
+    g.deleteAttribute("uv");
+    return g;
+  });
 }
 const nextPow2 = (v) => Math.pow(2, Math.round(Math.log2(Math.max(1, v))));
 
@@ -275,7 +316,7 @@ export function glowMaterial({ day = null, dayMix = 0, dayGain = 1, nightGain = 
  * 摆动的布 / 旗：MeshLambert + 顶点位移。几何体须是 x∈[0,1] 的平面（旗：左边固定；布条：上边固定）。
  */
 export function wavyMaterial({ mode = "flag", amp = 0.25, speed = 4 } = {}) {
-  const m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+  const m = new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.86, metalness: 0 });
   const u = { uTime: { value: 0 } };
   m.userData.u = u;
   m.onBeforeCompile = (s) => {
@@ -302,7 +343,7 @@ export function wavyMaterial({ mode = "flag", amp = 0.25, speed = 4 } = {}) {
   };
   m.onBeforeCompile = ((prev) => (sh) => {
     prev(sh);
-    sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.38;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * 0.12;");
   })(m.onBeforeCompile);
   m.customProgramCacheKey = () => "wxwavy" + mode;
   return m;

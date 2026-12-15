@@ -168,3 +168,14 @@ body.in-attraction #park, body.in-attraction #hud { visibility: hidden; }
 }
 @media (max-width: 360px) { .brand span { display: none; } #dust { display: none; } }
 @media (prefers-reduced-motion: reduce) { #stamp.go { animation-duration: 1.2s; } }
+
+/* 画质按钮 */
+.chip.q i { font-family: "Noto Serif SC", "Songti SC", serif; font-style: normal; font-weight: 900; font-size: 12px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: #3a4a6a; color: #e8eeff; }
+.chip.q b { font-size: 12px; }
+@media (max-width: 420px) {
+  .chip.q b { display: none; }
+  .chip.q { width: 34px; padding: 0; justify-content: center; }
+  .brand { flex-shrink: 0; }
+  .brand b { white-space: nowrap; letter-spacing: .06em; }
+  .brand span { letter-spacing: .18em; white-space: nowrap; }
+}
