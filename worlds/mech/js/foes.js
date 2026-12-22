@@ -15,14 +15,14 @@ export class Foe {
     this.G = G; this.type = type; this.rig = rig || createRig(model, { physical: false, dirt: 1.0, wearK: 1.5, glow: 3.2 }); this.o = o; this.g = this.rig.group; this.g.visible = false; this.p = this.g.position; this.v = new V(); this.on = false; this.spheres = o.spheres; if (!rig) G.scene.add(this.g); this.rig.mesh.receiveShadow = false;
     this.w = o.spheres.map(() => new V()); this.name = o.name; this.r = o.r; this.aim = new V(); this.big = !!o.big;
   }
-  spawn(x, y, z, yaw = 0, opt = {}) { this.on = true; this.dead = false; this.opt = opt; this.elite = !!opt.elite; this.hp = this.max = this.o.hp * (this.G.hard || 1) * (opt.hpK || 1) * (this.elite ? 1.8 : 1); this.p.set(x, y, z); this.v.set(0, 0, 0); this.yaw = yaw; this.g.rotation.set(0, yaw, 0); this.g.visible = true; this.t = 0; this.st = "in"; this.stT = 0; this.cd = rr(1.5, 3.5); this.fl = 0; this.kx = 0; this.kz = 0; this.poise = 0; this.rig.shared.uFlash.value = 0; this.rig.shared.uScan.value = 999; this.init && this.init(); return this; }
+  spawn(x, y, z, yaw = 0, opt = {}) { this.on = true; this.dead = false; this.opt = opt; this.elite = !!opt.elite; this.hp = this.max = this.o.hp * (this.G.hard || 1) * (this.G.foeK || 1) * (opt.hpK || 1) * (this.elite ? 1.8 : 1); this.p.set(x, y, z); this.v.set(0, 0, 0); this.yaw = yaw; this.g.rotation.set(0, yaw, 0); this.g.visible = true; this.t = 0; this.st = "in"; this.stT = 0; this.cd = rr(1.5, 3.5); this.fl = 0; this.kx = 0; this.kz = 0; this.poise = 0; this.rig.shared.uFlash.value = 0; this.rig.shared.uScan.value = 999; this.init && this.init(); return this; }
   set(s) { this.st = s; this.stT = 0; this.did = 0; }
   center(out = new V()) { return out.copy(this.w[0]); }
   upd() { this.g.updateMatrixWorld(true); this.spheres.forEach((s, i) => (s.b ? this.rig.bones[s.b].localToWorld(this.w[i].set(...s.o)) : this.g.localToWorld(this.w[i].set(...s.o)))); }
   /** 返回被打中的球（下标）或 -1 */
   hitSeg(a, b, r = 0) { let best = -1, bt = 2; t1.subVectors(b, a); const l2 = Math.max(1e-6, t1.lengthSq()); for (let i = 0; i < this.w.length; i++) { const s = this.spheres[i]; if (s.off) continue; const t = clamp(t2.subVectors(this.w[i], a).dot(t1) / l2, 0, 1); if (t3.copy(a).addScaledVector(t1, t).distanceTo(this.w[i]) < s.r + r && t < bt) { bt = t; best = i; } } this.ht = bt; return best; }
   damage(d, p, dir, melee) {
-    if (!this.on || this.dead) return 0; this.hp -= d; this.fl = melee ? 0.9 : 0.35; if (dir) { this.kx += dir.x * d * this.o.kb; this.kz += dir.z * d * this.o.kb; }
+    if (!this.on || this.dead) return 0; const G = this.G; if (d < 5000) { d *= G.dmgK; if (R() < G.crit) { d *= 1.8; this.crit = 1; } } this.hp -= d; this.fl = melee ? 0.9 : 0.35; if (dir) { this.kx += dir.x * d * this.o.kb; this.kz += dir.z * d * this.o.kb; }
     if (this.hp <= 0) { this.hp = 0; this.dead = true; this.die(melee); } return d;
   }
   base(dt) { this.t += dt; this.stT += dt; this.cd -= dt * ((this.G.aggr || 1) - 1); this.fl = Math.max(0, this.fl - dt * 5); this.rig.shared.uFlash.value = Math.min(this.big ? 0.16 : 0.42, this.fl); this.p.x += this.kx * dt; this.p.z += this.kz * dt; this.kx *= Math.exp(-dt * 6); this.kz *= Math.exp(-dt * 6); }

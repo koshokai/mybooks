@@ -204,6 +204,7 @@ export function createShow({ sfx = () => {} } = {}) {
         ${o.rank ? `<div class="rs-rk"><b>${esc(o.rank)}</b><span class="sw-m">Rank</span></div>` : ""}
         <div class="rs-rows">${(o.rows || []).map(([a, b], j) => `<div style="--i:${j}"><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join("")}</div>
         ${o.score != null ? `<div class="rs-sc"><span>得分</span><b>${o.best ? "<em>新纪录</em>" : ""}${esc(o.score)}</b></div>` : ""}${o.reward ? `<div class="rs-rw"><em>获得</em>${esc(o.reward)}</div>` : ""}
+        ${o.loot && o.loot.length ? `<div class="rs-lt">${o.loot.map((it, j) => `<i class="r${it.r}" style="--i:${j}" title="${esc(it.name)}"><img src="${it.img}" alt="${esc(it.name)}"></i>`).join("")}${o.more ? `<span>+${o.more}</span>` : ""}</div>` : ""}
         <div class="rs-bt">${bt.map(([a, t, pri]) => `<button class="sw-btn${pri ? " sw-pri" : ""}" data-a="${a}">${t}</button>`).join("")}</div></div></div>`);
       const row = focusRow([...node.querySelectorAll(".rs-bt .sw-btn")], 0);
       const done = (v) => { if (ctl.dead || performance.now() - ctl.t0 < 500) return; snd("ui"); pop(ctl).then(() => res(v)); };

@@ -17,13 +17,13 @@ export function tex(u, { srgb = false, repeat = false, aniso = 4, mip = true } =
   }, undefined, () => no(new Error("load " + u))));
 }
 
-const SKY_GLSL = `
+export const SKY_GLSL = `
 uniform sampler2D tSky; uniform vec4 uSkyV, uSkyT; // uSkyV: v0(地平线) , v1(天顶), 亮度, _
 vec3 dec(vec3 e){ e = pow(clamp(e, 0.0, 0.985), vec3(2.2)); e = e / (1.0 - e); return mix(e, dot(e, vec3(0.3, 0.6, 0.1)) * uSkyT.rgb, uSkyT.w); } // uSkyT：换色（夜、雨、雾），.w = 程度
 vec2 skyUV(vec3 d){ return vec2(atan(d.z, d.x) * 0.15915494 + 0.5, clamp((asin(clamp(d.y, -1.0, 1.0)) * 0.63661977 - uSkyV.x) / (1.0 - uSkyV.x), 0.003, 0.997)); }
 vec3 skyLod(vec3 d, float lod){ return dec(textureLod(tSky, skyUV(d), lod).rgb) * uSkyV.z; }
 `;
-const FOG_GLSL = `
+export const FOG_GLSL = `
 uniform vec4 uFog; uniform vec3 uCam; uniform vec3 uSun; // uFog: 密度, 高度衰减, 强度, 太阳光晕
 vec3 applyFog(vec3 c, vec3 wp){
   if (uFog.z < 0.001) return c;
@@ -236,7 +236,7 @@ export function createWater(W, mirror, wave, rip) {
         { vec3 q = uGlowP.xyz - vP; float dd = length(q); vec3 H = normalize(q / max(dd, 0.01) + V); c += uGlowC * (pow(max(dot(N, H), 0.0), 40.0) * 0.5 + 0.02) * exp(-dd * dd / (uGlowP.w * uGlowP.w * 2.0)); }
         gl_FragColor = vec4(applyFog(c, vP), 1.0); }`,
   });
-  const w = new THREE.Mesh(new THREE.PlaneGeometry(3600, 3600).rotateX(-Math.PI / 2), m); w.position.y = WATER_Y; w.frustumCulled = false; w.renderOrder = 2; return w;
+  const w = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), m); w.position.y = WATER_Y; w.frustumCulled = false; w.renderOrder = 2; return w;
 }
 
 const FAC = { F1: "F1", F2: "F2", F3: "F3", F4: "F4" };

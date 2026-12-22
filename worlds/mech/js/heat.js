@@ -1,18 +1,19 @@
 /*
- * 战场热度：飞鳞机群 + 炮击 + 回能 + 连破
+ * 战场热度：飞鳞机群 + 炮击 + 掉落 + 连破
  * 飞鳞 gnat：巴掌大的蚀化无人机，成群行动。你跑它追，你停它围，排成一线从你身上穿过去；一枪或一刀一架，推进时能直接撞碎。
  * 导演：set(数量, 炮火) 之后自动补机群、排炮击；cool() 让剩下的失控坠海。
- * 设计上：击破 = 能量和装甲，所以越往前打越能动；每一种攻击都有预警，靠移动就能躲开。
+ * 设计上：击破 = 金币和装甲，所以越往前打越能动；每一种攻击都有预警，靠移动就能躲开。
  */
 import * as THREE from "three";
 import { Foe, register } from "./foes.js";
+export const EYE = { p: null }; // 镜头位置：贴到镜头上的小怪缩掉，不挡画面
 
 const V = THREE.Vector3, PI = Math.PI, R = Math.random, rr = (a, b) => a + (b - a) * R(), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), ex = (dt, k) => 1 - Math.exp(-dt * k);
 const UP = new V(0, 1, 0), t1 = new V(), t2 = new V(), t3 = new V(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), S1 = new V(), Z0 = new THREE.Matrix4().makeScale(0, 0, 0), C0 = new THREE.Color();
 const CAP = 48, RED = [4.8, 0.7, 0.5];
 
 /** 机身：六棱梭形 + 后掠双翼 + 上下尾鳍，顶点色分出锈色装甲、深色骨架、亮边 */
-function bodyGeo() {
+export function bodyGeo() {
   const P = [], C = [], tri = (a, b, c, k) => { for (const v of [a, b, c]) { P.push(...v); C.push(...k); } }, quad = (a, b, c, d, k) => { tri(a, b, c, k); tri(a, c, d, k); };
   const rust = [0.34, 0.095, 0.04], rust2 = [0.5, 0.17, 0.06], dark = [0.035, 0.04, 0.05], edge = [0.55, 0.52, 0.48];
   const ring = [[2.9, 0.05, 0.05], [1.7, 0.46, 0.34], [0.2, 0.78, 0.56], [-1.3, 0.55, 0.44], [-2.2, 0.3, 0.26]], n = 6, pt = (i, j) => { const [z, x, y] = ring[i], a = ((j % n) / n) * 2 * PI + PI / 6; return [Math.cos(a) * x, Math.sin(a) * y, z]; };
@@ -25,7 +26,7 @@ function bodyGeo() {
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); return g;
 }
 /** 发光：独眼 + 尾喷 */
-function glowGeo() { const P = [], oct = (x, y, z, a, b, c) => { const v = [[a, 0, 0], [-a, 0, 0], [0, b, 0], [0, -b, 0], [0, 0, c], [0, 0, -c]].map((q) => [q[0] + x, q[1] + y, q[2] + z]); for (const [i, j, k] of [[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [2, 0, 5], [1, 2, 5], [3, 1, 5], [0, 3, 5]]) P.push(...v[i], ...v[j], ...v[k]); }; oct(0, 0.3, 1.5, 0.24, 0.16, 0.5); oct(0, 0, -2.5, 0.26, 0.22, 1.1); oct(0.62, 0.02, -0.1, 0.1, 0.1, 0.8); oct(-0.62, 0.02, -0.1, 0.1, 0.1, 0.8); const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); return g; }
+export function glowGeo() { const P = [], oct = (x, y, z, a, b, c) => { const v = [[a, 0, 0], [-a, 0, 0], [0, b, 0], [0, -b, 0], [0, 0, c], [0, 0, -c]].map((q) => [q[0] + x, q[1] + y, q[2] + z]); for (const [i, j, k] of [[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [2, 0, 5], [1, 2, 5], [3, 1, 5], [0, 3, 5]]) P.push(...v[i], ...v[j], ...v[k]); }; oct(0, 0.3, 1.5, 0.24, 0.16, 0.5); oct(0, 0, -2.5, 0.26, 0.22, 1.1); oct(0.62, 0.02, -0.1, 0.1, 0.1, 0.8); oct(-0.62, 0.02, -0.1, 0.1, 0.1, 0.8); const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); return g; }
 
 let inst = null;
 function makeInst(scene) {
@@ -45,7 +46,7 @@ export class Gnat extends Foe {
     const sv = Math.hypot(P.v.x, P.v.z);
     if (this.st === "chase") { // 你跑：咬在身后；你停：散开成环绕着飞
       const A = K.a + i * 0.62, run = clamp((sv - 18) / 20, 0, 1), rad = 27 + (i % 3) * 7, ox = Math.sin(A) * rad, oz = Math.cos(A) * rad, bx = sv > 1 ? -P.v.x / sv : 0, bz = sv > 1 ? -P.v.z / sv : 0, w = ((i % 5) - 2) * 6.5, back = 19 + Math.floor(i / 5) * 8;
-      t1.set(P.p.x + ox + (bx * back - bz * w - ox) * run, P.p.y + 9 + (i % 4) * 4 + Math.sin(this.t * 2.3 + this.seed) * 3, P.p.z + oz + (bz * back + bx * w - oz) * run); const d = t1.distanceTo(p); vm = (d > 90 ? 92 : 58 + Math.min(20, d * 0.4)) * G.pace; if (K.fire > 0) { gl = 0.8 + (1 - K.fire) * 3.4; }
+      t1.set(P.p.x + ox + (bx * back - bz * w - ox) * run, P.p.y + 9 + (i % 4) * 4 + Math.sin(this.t * 2.3 + this.seed) * 3, P.p.z + oz + (bz * back + bx * w - oz) * run); const d = t1.distanceTo(p); vm = (d > 90 ? 92 : 58 + Math.min(20, d * 0.4)) * G.pace * (P.jet ? 1.35 : 1); if (K.fire > 0) { gl = 0.8 + (1 - K.fire) * 3.4; }
     } else if (this.st === "line") { t1.copy(K.org).addScaledVector(K.side, ((i % 7) - 3) * 5.2); t1.y += (i % 2) * 3 + 2; k = 5; vm = 118 * G.pace; gl = 1 + this.stT * 3; }
     else if (this.st === "swirl") { const u = this.stT, A = K.a * 1 + u * 2.5 * K.s + i * (6.283 / Math.max(1, K.n0)), rad = 25 - u * 2.2; t1.set(P.p.x + Math.sin(A) * rad, P.p.y + 3 + ((i * 7) % 19), P.p.z + Math.cos(A) * rad); k = 7; vm = 110 * G.pace; gl = 0.8 + u * 1.2; }
     if (this.st === "dive") { // 锁死方向直线穿过去：碰到人伤人，碰到楼自己撞碎
@@ -60,7 +61,7 @@ export class Gnat extends Foe {
   }
   draw(dt) {
     const v = this.v, l = Math.hypot(v.x, v.z); if (l > 3 || Math.abs(v.y) > 3) t3.copy(v).normalize(); else t3.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); this.yaw = Math.atan2(t3.x, t3.z); const la = this.pv.x * v.z - this.pv.z * v.x; this.roll += (clamp((la / Math.max(60, l * l)) * 9, -1.2, 1.2) - this.roll) * ex(dt, 6); this.pv.copy(v);
-    M.lookAt(t3, S1.set(0, 0, 0), UP); Q.setFromRotationMatrix(M); Q.multiply(t4.setFromAxisAngle(ZA, this.roll + this.spin)); const s = 1.25 * this.o.sc; M.compose(this.p, Q, S1.set(s, s, s)); inst.b.setMatrixAt(this.i, M); inst.g.setMatrixAt(this.i, M); const f = this.gl; inst.g.setColorAt(this.i, C0.setRGB(2.6 * f + this.fl * 4, 0.55 * f + this.fl * 3, 0.28 * f + this.fl * 3)); inst.dirty = true; this.w[0].copy(this.p);
+    M.lookAt(t3, S1.set(0, 0, 0), UP); Q.setFromRotationMatrix(M); Q.multiply(t4.setFromAxisAngle(ZA, this.roll + this.spin)); const s = 1.25 * this.o.sc * Math.min(1, Math.max(0.0001, (EYE.p ? EYE.p.distanceTo(this.p) - 5 : 9) / 7)); M.compose(this.p, Q, S1.set(s, s, s)); inst.b.setMatrixAt(this.i, M); inst.g.setMatrixAt(this.i, M); const f = this.gl; inst.g.setColorAt(this.i, C0.setRGB(2.6 * f + this.fl * 4, 0.55 * f + this.fl * 3, 0.28 * f + this.fl * 3)); inst.dirty = true; this.w[0].copy(this.p);
   }
   upd() { this.w[0].copy(this.p); }
   gone() { this.on = false; if (inst) { inst.b.setMatrixAt(this.i, Z0); inst.g.setMatrixAt(this.i, Z0); inst.dirty = true; } }
@@ -79,9 +80,9 @@ export function createHeat(G, { fx, hud, low }) {
     set(n, g = 0) { want = Math.min(cap, Math.round(n * G.mass * 1.35)); guns = g * G.gunK; spT = Math.min(spT, 0.2); gunT = Math.min(Math.max(gunT, 1.2), 2.5); },
     /** 放一群：from = sea 海里窜出 / back 从背后 / sky 从天上 / front 正面 */
     pack(n, from) {
-      const P = G.pl; n = Math.min(n, cap - gnats().length); if (n < 1) return; from = from || ["sea", "back", "sky", "sea"][Math.floor(R() * 4)]; const a = from === "back" ? G.cam.yaw + PI + rr(-0.6, 0.6) : from === "front" ? G.cam.yaw + rr(-0.5, 0.5) : G.cam.yaw + rr(-1.4, 1.4), d = from === "back" ? 95 : 125, o = new V(P.p.x + Math.sin(a) * d, 0, P.p.z + Math.cos(a) * d), l = Math.hypot(o.x, o.z); if (l > G.R - 10) o.multiplyScalar((G.R - 10) / l); if (from !== "sky") G.world.push(o, 10, 2);
-      const K = { a: a + PI, s: R() < 0.5 ? 1 : -1, n0: n, L: [], cd: rr(1.6, 2.6), fire: 0, org: new V(), side: new V(), last: "" }; packs.push(K); if (from !== "sky") { fx.splash(o, 2); H.snd("screech", o, 0.5); } if (from === "back") hud.threat && hud.threat(P.p, o);
-      for (let i = 0; i < n; i++) q.push([G.time + i * 0.06, () => { const y = from === "sky" ? 95 + R() * 20 : 1.5, f = G.spawn("gnat", o.x + rr(-6, 6), y, o.z + rr(-6, 6), a + PI, { pack: K, slot: i }); f.v.set(-Math.sin(a) * 40 + rr(-14, 14), from === "sky" ? -20 : rr(26, 48), -Math.cos(a) * 40 + rr(-14, 14)); K.L.push(f); if (from !== "sky") fx.splash(f.p, 0.7); }]);
+      const P = G.pl; n = Math.min(n, cap - gnats().length); if (n < 1) return; from = P.p.y > 45 ? "air" : from || ["sea", "back", "sky", "sea"][Math.floor(R() * 4)]; const a = from === "back" ? G.cam.yaw + PI + rr(-0.6, 0.6) : from === "front" ? G.cam.yaw + rr(-0.5, 0.5) : G.cam.yaw + rr(-1.4, 1.4), d = from === "back" ? 95 : 125, o = new V(P.p.x + Math.sin(a) * d, 0, P.p.z + Math.cos(a) * d), l = Math.hypot(o.x, o.z); if (from === "air") o.addScaledVector(P.v, 1.2); else if (l > G.R - 10 && !P.far) o.multiplyScalar((G.R - 10) / l); const up = from === "sky" || from === "air"; if (!up) G.world.push(o, 10, 2);
+      const K = { a: a + PI, s: R() < 0.5 ? 1 : -1, n0: n, L: [], cd: rr(1.6, 2.6), fire: 0, org: new V(), side: new V(), last: "" }; packs.push(K); if (!up) { fx.splash(o, 2); H.snd("screech", o, 0.5); } if (from === "back") hud.threat && hud.threat(P.p, o);
+      for (let i = 0; i < n; i++) q.push([G.time + i * 0.06, () => { const y = from === "air" ? Math.max(20, P.p.y + rr(-25, 45)) : from === "sky" ? 95 + R() * 20 : 1.5, f = G.spawn("gnat", o.x + rr(-6, 6), y, o.z + rr(-6, 6), a + PI, { pack: K, slot: i }); f.v.set(-Math.sin(a) * 40 + rr(-14, 14), up ? -20 : rr(26, 48), -Math.cos(a) * 40 + rr(-14, 14)); K.L.push(f); if (!up) fx.splash(f.p, 0.7); }]);
     },
     // ———— 炮击 ————
     salvo(kind) {
@@ -95,16 +96,17 @@ export function createHeat(G, { fx, hud, low }) {
     /** 收工：剩下的失控坠海 */
     cool() { want = guns = 0; let i = 0; for (const f of gnats()) { const f0 = f; q.push([G.time + 0.1 + i++ * 0.05, () => { if (f0.on && !f0.dead) { f0.set("fall"); f0.passive = false; } }]); } },
     clear() { want = guns = 0; packs.length = orbs.length = q.length = 0; G.streak = 0; stT = 0; },
-    /** 击破回能：光点飞回机体 */
-    drop(p, n, en, hp) { for (let i = 0; i < n; i++) { if (orbs.length > 36) { gain(en, hp); continue; } orbs.push({ p: p.clone(), v: new V(rr(-1, 1), rr(0.2, 1), rr(-1, 1)).multiplyScalar(30), t: -R() * 0.15, en, hp }); } },
+    /** 击破修复：光点飞回机体；coins = 金币光点 */
+    drop(p, n, hp, g = 0) { for (let i = 0; i < n; i++) { if (orbs.length > 44) { gain(hp, g); continue; } orbs.push({ p: p.clone(), v: new V(rr(-1, 1), rr(0.2, 1), rr(-1, 1)).multiplyScalar(g ? 42 : 30), t: -R() * (g ? 0.35 : 0.15), hp, g }); } },
+    coins(p, n, g) { H.drop(p, n, 0, g); },
     kill(f) {
-      H.kills += f.light ? 1 : 0; G.streak = (G.streak || 0) + 1; G.maxStreak = Math.max(G.maxStreak || 0, G.streak); stT = 3.6; if (f.light) H.drop(f.w[0], 1, 6, 0.007); else H.drop(f.w[0], f.big ? 0 : 5, 7, 0.013);
+      H.kills += f.light ? 1 : 0; G.streak = (G.streak || 0) + 1; G.maxStreak = Math.max(G.maxStreak || 0, G.streak); stT = 3.6; if (f.light) H.drop(f.w[0], 1, 0.006); else H.drop(f.w[0], f.big ? 0 : 4, 0.013); if (G.U.uq.has("core") && G.streak % 25 === 0) { G.pl.mis = G.U.ms.n; G.pl.hp = Math.min(G.pl.max, G.pl.hp + G.pl.max * 0.1); hud.toast("共鸣 · 导弹全满", 1); }
       const m = { 10: "怒涛", 25: "狂澜", 50: "灭顶", 100: "潮神" }[G.streak]; if (m) { G.pl.tide = Math.min(100, G.pl.tide + 8); G.sfx("parry", null, 0.6); } hud.streak && hud.streak(G.streak, m);
     },
     update(dt) {
       for (let i = q.length - 1; i >= 0; i--) if (G.time >= q[i][0]) { const f = q[i][1]; q.splice(i, 1); if (G.mode === "play") f(); }
       if (inst && inst.dirty) { inst.dirty = false; inst.b.instanceMatrix.needsUpdate = inst.g.instanceMatrix.needsUpdate = true; inst.g.instanceColor.needsUpdate = true; }
-      const P = G.pl; for (let i = orbs.length - 1; i >= 0; i--) { const o = orbs[i]; o.t += dt; t1.set(P.p.x, P.p.y + 10, P.p.z).sub(o.p); const d = t1.length(); t1.multiplyScalar((60 + o.t * 260) / Math.max(1, d)); o.v.lerp(t1, ex(dt, 2 + o.t * 14)); t2.copy(o.p); o.p.addScaledVector(o.v, dt); const c = G.pc(2.6); fx.line(t2.addScaledVector(o.v, -0.03), o.p, 0.15, 0.75, c[0], c[1], c[2], 0); if (d < 6 || o.t > 1.6) { orbs.splice(i, 1); gain(o.en, o.hp); } }
+      const P = G.pl; for (let i = orbs.length - 1; i >= 0; i--) { const o = orbs[i]; o.t += dt; t1.set(P.p.x, P.p.y + 10, P.p.z).sub(o.p); const d = t1.length(); t1.multiplyScalar((60 + o.t * 260) / Math.max(1, d)); o.v.lerp(t1, ex(dt, 2 + o.t * 14)); t2.copy(o.p); o.p.addScaledVector(o.v, dt); const c = o.g ? GOLD : G.pc(2.6); if (P.jet) o.p.addScaledVector(P.v, dt * Math.min(1, o.t)); fx.line(t2.addScaledVector(o.v, -0.03), o.p, 0.15, o.g ? 0.9 : 0.75, c[0], c[1], c[2], 0); if (d < 6 || o.t > 1.6) { orbs.splice(i, 1); gain(o.hp, o.g); } }
       if (G.mode !== "play" || P.dead) return; if (stT > 0 && (stT -= dt) <= 0) { G.streak = 0; hud.streak && hud.streak(0); }
       // 补充机群
       spT -= dt; if (want > 0 && spT <= 0) { const n = gnats().length + q.length; if (n < want * 0.85) { const m = Math.min(Math.max(5, want - n), 11); H.pack(m); spT = 1.1 / G.aggr; } else spT = 0.3; }
@@ -126,7 +128,7 @@ export function createHeat(G, { fx, hud, low }) {
       if (H.on) { warT -= dt; if (warT <= 0) { warT = rr(0.35, 1.3) / (0.6 + guns); const a = R() * 6.28, d = rr(120, 260), x = P.p.x + Math.sin(a) * d, z = P.p.z + Math.cos(a) * d; if (Math.hypot(x, z) < G.R + 60) { t1.set(x, 1, z); if (R() < 0.6) { fx.boom(t1, rr(1.2, 2)); H.snd("boom", t1, 0.8); } else fx.line(t2.set(x, 4, z), t3.set(x + rr(-60, 60), 150, z + rr(-60, 60)), 0.4, 1.6, 3.4, 1.1, 0.3); } } } // 远处的战火
     },
   };
-  const gain = (en, hp) => { const P = G.pl; if (P.dead) return; P.en = Math.min(G.U.en, P.en + en); P.hp = Math.min(P.max, P.hp + P.max * hp); };
+  const GOLD = [4.4, 2.9, 0.7], gain = (hp, g) => { const P = G.pl; if (g) { G.loot.coin(g); H.snd("tick", null, 0.4); } if (P.dead || !hp) return; P.hp = Math.min(P.max, P.hp + P.max * hp); };
   const dive = (K, gap = 0.07) => { K.st = "dive"; K.t = 1.0 + K.L.length * gap; K.L.forEach((f, j) => { f.set("dive"); f.did = 0; f.lock = 0; f.wait = 0.1 + j * gap; }); H.snd("whoosh", K.L[0].p, 0.9); };
   const shell = ([x, z], T, r, dmg) => { const l = Math.hypot(x, z); if (l > G.R + 10) return; const a = Math.atan2(x, z + 400), o = new V(x * 0.35 + rr(-60, 60), 70, z - 260 + rr(-30, 30)); G.mortar(o, new V(x, 0.8, z), T, r, dmg, true); H.snd("mortar", null, 0.3); };
   return H;

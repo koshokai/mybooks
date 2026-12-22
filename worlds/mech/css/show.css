@@ -195,3 +195,7 @@ html[lang="ja"] :where(#show) .sw-s.sw-nf { font-family: "Noto Sans JP", "Hiragi
 html[lang="ja"] { line-break: strict; }
 html[lang="ja"] .sl-qt { font-size: 14px; letter-spacing: 0; } html[lang="ja"] #show p { text-wrap: pretty; }
 @media (max-height: 520px) and (min-aspect-ratio: 1/1) { html[lang="ja"] .ch-t { font-size: 25px; letter-spacing: .02em; } }
+
+/* 结算：这一趟带回来的装备 */
+.rs-lt { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; align-items: center; } .rs-lt i { width: 46px; height: 46px; background: color-mix(in srgb, var(--q) 30%, rgba(8, 12, 18, .7)); border-bottom: 3px solid var(--q); animation: swUp .3s both; animation-delay: calc(.6s + var(--i) * 50ms); } .rs-lt img { width: 100%; height: 100%; object-fit: contain; display: block; } .rs-lt span { font-size: 14px; color: var(--dim); }
+@media (max-height: 460px) { .rs-lt { margin-top: 5px; gap: 3px; } .rs-lt i { width: 32px; height: 32px; } }

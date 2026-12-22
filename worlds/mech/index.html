@@ -51,7 +51,8 @@
         <h3>涂装 <span class="dust">✦ <i id="dustN">0</i></span></h3>
         <div class="paints" id="paints"></div>
         <div class="go"><button id="bGo"><b>出击</b><span id="goSub"></span></button><button id="bChap"><b>章节</b><span id="chSub"></span></button></div>
-        <div class="go2"><button id="bEnd">夜巡<span id="best"></span></button><button id="bFree">自由驾驶</button><button id="bDiff">难度 <span id="diff"></span></button></div>
+        <button id="bShop"><b>改装厂</b><span><svg class="ic g" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 9.5q4-3 8 0M8 13q4-3 8 0M8 16.5q4-3 8 0"/></svg><i id="shG">0</i>　战力 <i id="shP">0</i></span><u class="nb"></u></button>
+        <div class="go2"><button id="bEnd">夜巡<span id="best"></span></button><button id="bFree">远海漫游<span>随便飞</span></button><button id="bDiff">难度 <span id="diff"></span></button></div>
       </div>
     </section>
 
@@ -61,27 +62,31 @@
       <div id="ring"><i></i><i></i><i></i><i></i><div class="rt"><b id="rName"></b><span id="rDist"></span><div id="rHp"><i></i></div></div></div>
       <div class="st">
         <div class="row"><span>装甲</span><div id="hp" class="bar"><i></i></div><b id="hpN">1000</b></div>
-        <div class="row"><span>推进</span><div id="en" class="bar"><i></i></div><b><i id="spd">000</i><small>km/h</small></b></div>
+        <div class="row"><span>导弹</span><div id="ms"></div><b><i id="spd">000</i><small>km/h</small></b></div>
+        <div id="gold" aria-label="金币"><svg class="ic g" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 9.5q4-3 8 0M8 13q4-3 8 0M8 16.5q4-3 8 0"/></svg><b>0</b></div>
       </div>
       <div class="rd"><canvas id="radar" width="132" height="132"></canvas><span>高度 <b id="alt">000</b></span></div>
       <div id="boss"><b>掘海者</b><div class="bar"><i></i><u></u></div></div>
       <div id="goal"></div>
+      <div id="scope"><b></b></div><div id="locks"></div><div id="marks"></div><div id="inc">导弹来袭</div><div id="loots"></div>
       <div id="combo"></div><div id="streak"></div>
       <div id="tut"></div>
       <div id="aset"></div>
       <div id="mag"><b id="magN">32</b><i></i></div>
       <div class="pads">
         <div id="stick"><div id="knob"></div></div>
-        <button class="b fire" data-b="fire"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg><span>射击</span></button>
+        <button class="b fire" id="bAtk" data-b="atk"><svg class="gn" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg><svg class="bl" viewBox="0 0 24 24"><path d="M20 3 9 14M6 13l5 5M8.5 15.5 4 20"/></svg><span>普攻</span></button>
         <button class="b melee" data-b="melee"><svg viewBox="0 0 24 24"><path d="M20 3 9 14M6 13l5 5M8.5 15.5 4 20"/></svg><span>潮刃</span></button>
         <button class="b boost" data-b="boost"><svg viewBox="0 0 24 24"><path d="M5 6l6 6-6 6M12 6l6 6-6 6"/></svg><span>推进</span></button>
         <button class="b jump" data-b="jump"><svg viewBox="0 0 24 24"><path d="M6 13l6-6 6 6M6 19l6-6 6 6"/></svg><span>跳跃</span></button>
+        <button class="b mis" id="bMis" data-b="mis"><svg viewBox="0 0 24 24"><path d="M19 5c-5 0-9 3-12 9l3 3c6-3 9-7 9-12zM7 14l-3 1 1-4 3-2M10 17l-1 3 4-1 2-3"/></svg><span>导弹</span><em></em></button>
+        <button class="b jet" id="bJet" data-b="jet"><svg viewBox="0 0 24 24"><path d="M12 2l2 8 8 5v2l-8-2-1 5 2 2H9l2-2-1-5-8 2v-2l8-5z"/></svg><span>变形</span></button>
         <button class="b tide" id="bTide" data-b="tide"><svg viewBox="0 0 24 24"><path d="M12 21V8M12 8 4 3M12 8l8-5M12 13 5 10M12 13l7-3M12 18l-5-2M12 18l5-2"/></svg><span>潮涌</span></button>
         <button class="b skill" id="bSkill" data-b="skill"><svg viewBox="0 0 24 24"><path d="M4 18 12 4l8 14M8 18l4-7 4 7"/></svg><span>技能</span><em></em></button>
         <button class="b guard" id="bGuard" data-b="guard"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/></svg><span>护盾</span></button>
       </div>
       <div class="tools"><button id="bLock" data-b="lock" title="锁定辅助（R / Tab / 中键）">锁定</button><button id="bView" data-b="view" title="驾驶舱视角（V）">视角</button></div>
-      <div class="keys" aria-hidden="true"><span><kbd>W A S D</kbd>移动</span><span><kbd>左键</kbd>射击</span><span><kbd>右键 / F</kbd>潮刃</span><span><kbd>空格</kbd>跳跃 · 悬停</span><span><kbd>Shift</kbd>推进</span><span><kbd>E</kbd>技能</span><span><kbd>C</kbd>护盾</span><span><kbd>Q</kbd>潮涌</span><span><kbd>V</kbd>驾驶舱</span></div>
+      <div class="keys" aria-hidden="true"><span><kbd>W A S D</kbd>移动</span><span><kbd>左键</kbd>射击</span><span><kbd>右键 / F</kbd>潮刃</span><span><kbd>空格</kbd>跳跃 · 悬停</span><span><kbd>Shift</kbd>推进</span><span><kbd>X</kbd>导弹</span><span><kbd>G</kbd>变形</span><span><kbd>E</kbd>技能</span><span><kbd>C</kbd>护盾</span><span><kbd>Q</kbd>潮涌</span><span><kbd>V</kbd>驾驶舱</span></div>
     </section>
 
     <div id="big"></div>

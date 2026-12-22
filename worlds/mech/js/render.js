@@ -80,7 +80,7 @@ export function createPipeline(canvas) {
         c = mix(c, mix(uImpCol, uImpHi, q), clamp(uImpact, 0.0, 1.0));
       }
       if (uMono > 0.001) { float m = dot(c, vec3(0.3, 0.6, 0.1)); c = mix(c, vec3(m * 0.85, m, m * 1.08), uMono); }
-      c = mix(c, vec3(0.75, 0.06, 0.02), uHurt * smoothstep(0.30, 0.85, length(e)) * 0.75);
+      c = mix(c, vec3(0.75, 0.06, 0.02), uHurt * smoothstep(0.52, 1.0, length(e)) * 0.6);
       c = mix(c, uFlash.rgb, uFlash.a);
       c += (h1(dot(gl_FragCoord.xy, vec2(0.0671, 0.0583)) + fract(uTime) * 3.7) - 0.5) * 0.009;
       if (uBars > 0.001) c *= step(uBars * 0.105, vUv.y) * step(vUv.y, 1.0 - uBars * 0.105);
