@@ -1,0 +1,180 @@
+/*
+ * 「澜」的动作系统（全部是程序化的，没有动画文件）
+ * 1. 每一帧先按状态混合出「目标姿势」：站立 / 步行 / 滑行 / 腾空 / 持枪 / 近战关键帧
+ * 2. 腿用两段 IK 反解：脚踩在地上，身体下沉膝盖自然弯；落地、受击只要推一下身体高度就行
+ * 3. 每个关节都有自己的弹簧（频率、阻尼不同），所以动作有起手、有过冲、有余震 —— 重量感从这里来
+ */
+import * as THREE from "three";
+
+const PI = Math.PI, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, sm = (t) => t * t * (3 - 2 * t);
+const EASE = { in: (t) => t * t * t, out: (t) => 1 - Math.pow(1 - t, 4), io: sm, hold: (t) => Math.min(1, t * 6), lin: (t) => t, back: (t) => { const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); } };
+
+// 腿的尺寸（来自模型骨骼）
+const HIP = [1.25, 9.9, 0], L1 = 4.15, L2 = 4.388, R1 = Math.atan2(-0.06, 4.15), R2 = Math.atan2(0.26, 4.38), ANK = [1.66, 1.37, -0.2];
+
+/* 近战：b = 骨骼姿势；root = [身体高度, 前倾, 转身]；feet = [左脚 x,z, 右脚 x,z]。t 为秒 */
+export const MOVES = {
+  slash1: { dur: 0.62, hit: [0.20, 0.36], cancel: 0.44, lunge: [0.10, 0.30], keys: [
+    { t: 0.0, e: "io", root: [-0.9, 0.18, -0.55], feet: [0.9, 1.4, 1.0, -1.8], b: { spine: [0.1, -0.45, 0], chest: [0.1, -0.55, 0.05], "upperarm.L": [-1.25, -0.2, -0.75], "forearm.L": [-1.25, 0, 0], "upperarm.R": [0.5, 0, -0.5], "forearm.R": [-0.6, 0, 0], head: [0, 0.7, 0] } },
+    { t: 0.20, e: "io", root: [-1.6, 0.28, -0.85], feet: [1.0, 0.6, 1.2, -2.6], b: { spine: [0.15, -0.55, 0], chest: [0.12, -0.7, 0.05], "upperarm.L": [-1.35, -0.3, -1.0], "forearm.L": [-1.45, 0, 0], "upperarm.R": [0.7, 0, -0.7], "forearm.R": [-0.7, 0, 0], head: [0, 0.95, 0] } },
+    { t: 0.33, e: "out", root: [-1.9, 0.34, 0.75], feet: [1.5, 3.4, 1.6, -3.0], b: { spine: [0.12, 0.45, 0], chest: [0.1, 0.6, -0.05], "upperarm.L": [-1.45, 0.25, 0.95], "forearm.L": [-0.08, 0, 0], "upperarm.R": [0.9, 0, -0.6], "forearm.R": [-0.5, 0, 0], head: [0, -0.7, 0] } },
+    { t: 0.62, e: "io", root: [-1.5, 0.25, 0.6], feet: [1.5, 3.2, 1.6, -2.8], b: { spine: [0.1, 0.32, 0], chest: [0.08, 0.42, 0], "upperarm.L": [-1.2, 0.35, 1.2], "forearm.L": [-0.25, 0, 0], "upperarm.R": [0.8, 0, -0.5], "forearm.R": [-0.6, 0, 0], head: [0, -0.8, 0] } },
+  ] },
+  slash2: { dur: 0.60, hit: [0.17, 0.33], cancel: 0.42, lunge: [0.08, 0.26], keys: [
+    { t: 0.0, e: "io", root: [-0.9, -0.05, 0.6], feet: [1.4, 1.8, 1.5, -2.2], b: { spine: [-0.1, 0.35, 0], chest: [-0.15, 0.4, 0], "upperarm.L": [-2.3, 0.2, 0.7], "forearm.L": [-0.6, 0, 0], "upperarm.R": [0.2, 0, -0.5], "forearm.R": [-0.8, 0, 0], head: [0.1, -0.6, 0] } },
+    { t: 0.17, e: "io", root: [-0.5, -0.12, 0.7], feet: [1.4, 0.6, 1.4, -2.0], b: { spine: [-0.18, 0.4, 0], chest: [-0.25, 0.45, 0.1], "upperarm.L": [-2.95, 0.2, 0.45], "forearm.L": [-0.75, 0, 0], "upperarm.R": [0.1, 0, -0.6], "forearm.R": [-0.9, 0, 0], head: [0.2, -0.7, 0] } },
+    { t: 0.29, e: "out", root: [-2.7, 0.5, -0.55], feet: [1.3, 3.8, 1.5, -3.2], b: { spine: [0.35, -0.3, 0], chest: [0.35, -0.4, 0], "upperarm.L": [-0.75, -0.1, -0.45], "forearm.L": [-0.05, 0, 0], "upperarm.R": [0.9, 0, -0.8], "forearm.R": [-0.4, 0, 0], head: [-0.4, 0.5, 0] } },
+    { t: 0.60, e: "io", root: [-2.3, 0.42, -0.6], feet: [1.3, 3.6, 1.5, -3.0], b: { spine: [0.3, -0.35, 0], chest: [0.3, -0.45, 0], "upperarm.L": [-0.45, -0.1, -0.55], "forearm.L": [-0.2, 0, 0], "upperarm.R": [0.8, 0, -0.7], "forearm.R": [-0.5, 0, 0], head: [-0.35, 0.6, 0] } },
+  ] },
+  slash3: { dur: 0.98, hit: [0.36, 0.60], cancel: 0.80, lunge: [0.22, 0.46], spin: [0.18, 0.52], keys: [
+    { t: 0.0, e: "io", root: [-2.4, 0.3, -0.7], feet: [1.0, 2.0, 1.3, -2.4], b: { spine: [0.2, -0.5, 0], chest: [0.15, -0.6, 0], "upperarm.L": [-0.9, -0.2, -0.95], "forearm.L": [-1.2, 0, 0], "upperarm.R": [0.4, 0, -0.9], "forearm.R": [-0.9, 0, 0], head: [0, 0.9, 0] } },
+    { t: 0.20, e: "io", root: [-2.9, 0.42, -0.95], feet: [0.9, 1.0, 1.1, -2.0], b: { spine: [0.28, -0.6, 0], chest: [0.2, -0.75, 0], "upperarm.L": [-1.0, -0.3, -1.15], "forearm.L": [-1.4, 0, 0], "upperarm.R": [0.5, 0, -1.1], "forearm.R": [-0.9, 0, 0], head: [0, 1.0, 0] } },
+    { t: 0.52, e: "io", root: [-1.6, 0.22, 0.4], feet: [1.8, 2.6, 1.9, -2.6], b: { spine: [0.1, 0.4, 0], chest: [0.05, 0.6, 0], "upperarm.L": [-1.5, 0.3, 1.1], "forearm.L": [-0.05, 0, 0], "upperarm.R": [0.3, 0, -1.3], "forearm.R": [-0.4, 0, 0], head: [0, -0.6, 0] } },
+    { t: 0.98, e: "out", root: [-1.9, 0.30, 0.45], feet: [1.9, 3.0, 1.9, -3.0], b: { spine: [0.15, 0.3, 0], chest: [0.1, 0.42, 0], "upperarm.L": [-1.25, 0.4, 1.35], "forearm.L": [-0.15, 0, 0], "upperarm.R": [0.4, 0, -1.2], "forearm.R": [-0.5, 0, 0], head: [0, -0.8, 0] } },
+  ] },
+  dive: { dur: 0.75, hit: [0.22, 0.60], cancel: 0.6, lunge: [0.1, 0.45], keys: [ // 空中下劈
+    { t: 0.0, e: "io", root: [0, -0.2, 0.3], b: { spine: [-0.25, 0.3, 0], chest: [-0.3, 0.3, 0], "upperarm.L": [-3.0, 0.2, 0.35], "forearm.L": [-0.7, 0, 0], "upperarm.R": [0.4, 0, -1.0], "forearm.R": [-0.7, 0, 0] } },
+    { t: 0.22, e: "io", root: [0, -0.3, 0.4], b: { spine: [-0.35, 0.35, 0], chest: [-0.4, 0.4, 0], "upperarm.L": [-3.2, 0.2, 0.3], "forearm.L": [-0.9, 0, 0], "upperarm.R": [0.5, 0, -1.2], "forearm.R": [-0.7, 0, 0] } },
+    { t: 0.36, e: "out", root: [0, 0.75, -0.3], b: { spine: [0.4, -0.2, 0], chest: [0.4, -0.3, 0], "upperarm.L": [-0.6, 0, -0.2], "forearm.L": [-0.05, 0, 0], "upperarm.R": [1.1, 0, -0.9], "forearm.R": [-0.3, 0, 0] } },
+    { t: 0.75, e: "io", root: [0, 0.6, -0.3], b: { spine: [0.35, -0.2, 0], chest: [0.35, -0.3, 0], "upperarm.L": [-0.4, 0, -0.2], "forearm.L": [-0.2, 0, 0], "upperarm.R": [1.0, 0, -0.8], "forearm.R": [-0.4, 0, 0] } },
+  ] },
+  tide: { dur: 1.7, keys: [ // 潮涌：蓄力 → 展翼
+    { t: 0.0, e: "io", root: [-1.2, 0.25, 0], feet: [1.3, 0.8, 1.3, -1.0], b: { spine: [0.35, 0, 0], chest: [0.35, 0, 0], head: [0.5, 0, 0], "upperarm.L": [-0.5, 0, -0.25], "forearm.L": [-1.5, 0, 0], "upperarm.R": [-0.5, 0, 0.25], "forearm.R": [-1.5, 0, 0] } },
+    { t: 0.42, e: "io", root: [-2.2, 0.32, 0], feet: [1.5, 1.0, 1.5, -1.2], b: { spine: [0.45, 0, 0], chest: [0.4, 0, 0], head: [0.6, 0, 0], "upperarm.L": [-0.6, 0, -0.35], "forearm.L": [-1.7, 0, 0], "upperarm.R": [-0.6, 0, 0.35], "forearm.R": [-1.7, 0, 0] } },
+    { t: 0.62, e: "out", root: [0.1, -0.16, 0], feet: [1.8, 0.9, 1.8, -0.9], b: { spine: [-0.2, 0, 0], chest: [-0.28, 0, 0], head: [-0.25, 0, 0], "upperarm.L": [0.25, 0, 1.05], "forearm.L": [-0.35, 0, 0], "upperarm.R": [0.25, 0, -1.05], "forearm.R": [-0.35, 0, 0] } },
+    { t: 1.7, e: "io", root: [-0.1, -0.10, 0], feet: [1.8, 0.9, 1.8, -0.9], b: { spine: [-0.15, 0, 0], chest: [-0.2, 0, 0], head: [-0.15, 0, 0], "upperarm.L": [0.15, 0, 0.9], "forearm.L": [-0.5, 0, 0], "upperarm.R": [0.15, 0, -0.9], "forearm.R": [-0.5, 0, 0] } },
+  ] },
+};
+// 起手姿势沿用上一段：把第一帧的权重交给弹簧去追
+
+export function createAnimator(rig) {
+  const B = rig.bones, names = Object.keys(B);
+  const T = {}, X = {}, Vv = {}; for (const n of names) { T[n] = [0, 0, 0]; X[n] = [0, 0, 0]; Vv[n] = [0, 0, 0]; }
+  const F = {}; for (const n of names) F[n] = /thigh|shin|foot|toe/.test(n) ? [9, 1] : /wing|w[123]/.test(n) ? [2.2, 0.55] : /skirt/.test(n) ? [2.6, 0.35] : /head|neck/.test(n) ? [3.2, 0.85] : /upperarm|clav/.test(n) ? [3.8, 0.72] : /forearm|hand/.test(n) ? [4.6, 0.7] : /pauldron|shield|calf/.test(n) ? [3.4, 0.4] : [3.4, 0.75];
+  const st = { phase: 0, dy: 0, vdy: 0, pitch: 0, vpitch: 0, roll: 0, vroll: 0, yaw: 0, vyaw: 0, feet: { L: { x: 0, z: 0, y: 0, p: 0 }, R: { x: 0, z: 0, y: 0, p: 0 } }, walk: 0, boost: 0, air: 0, aim: 0, spread: 0, power: 1, move: null, mt: 0, mw: 0, recoil: 0, vrec: 0, hitP: 0, hitR: 0, t: 0, ax: 0, az: 0, lvx: 0, lvz: 0, spin: 0, blade: 0, flap: 0, down: 0 };
+  const cb = { step: null };
+  const q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), v = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), m4 = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0);
+  const set = (n, x, y = 0, z = 0) => { const t = T[n]; t[0] = x; t[1] = y; t[2] = z; };
+  const mix = (n, x, y, z, w) => { const t = T[n]; t[0] += (x - t[0]) * w; t[1] += (y - t[1]) * w; t[2] += (z - t[2]) * w; };
+  const mixLR = (n, x, y, z, w) => { mix(n + ".L", x, y, z, w); mix(n + ".R", x, -y, -z, w); };
+
+  /** 一条腿：脚踝目标（相对髋关节，身体坐标），返回关节角 */
+  function leg(s, sx, f, drop, hp, hr) {
+    let x = f.x, y = ANK[1] + f.y - (HIP[1] + drop), z = ANK[2] + f.z; // 相对髋
+    const c = Math.cos(-hp), si = Math.sin(-hp), yy = y * c - z * si, zz = y * si + z * c; y = yy; z = zz;
+    const la = Math.atan2(x + 0.41 * 0, -y) - hr * sx; y = -Math.hypot(y, x);
+    const D = clamp(Math.hypot(y, z), 3.2, L1 + L2 - 0.03), phi = Math.atan2(-z, -y);
+    const al = Math.acos(clamp((L1 * L1 + D * D - L2 * L2) / (2 * L1 * D), -1, 1)), be = Math.acos(clamp((L2 * L2 + D * D - L1 * L1) / (2 * L2 * D), -1, 1));
+    const th = phi - al - R1, sh = phi + be - R2;
+    set("thigh" + s, th, 0, la * sx); set("shin" + s, sh - th, 0, 0); set("knee" + s, (sh - th) * 0.5, 0, 0); set("foot" + s, f.p - sh - hp, 0, -la * sx * 0.9); set("toe" + s, Math.max(0, -Math.min(0, -f.p)) * -0.7, 0, 0);
+  }
+
+  function sampleMove(m, t) {
+    const K = m.keys; let i = 0; while (i < K.length - 2 && t > K[i + 1].t) i++;
+    const a = K[i], b = K[i + 1], k = EASE[b.e](clamp((t - a.t) / (b.t - a.t), 0, 1)); return [a, b, k];
+  }
+
+  function update(dt, S) {
+    dt = Math.min(dt, 0.05); st.t += dt; const t = st.t, P = st.power;
+    const sp = Math.hypot(S.vx, S.vz), g = S.grounded ? 1 : 0, e = (cur, to, k) => cur + (to - cur) * (1 - Math.exp(-dt * k));
+    st.air = e(st.air, 1 - g, g ? 14 : 7); st.boost = e(st.boost, S.boost && g ? 1 : 0, 7); st.walk = e(st.walk, g && !S.boost ? clamp(sp / 9, 0, 1) : 0, 8); st.aim = e(st.aim, S.aim ? 1 : 0, S.aim ? 16 : 5);
+    st.spread = e(st.spread, S.spread ?? Math.max(st.boost * 0.55, st.air * 0.8), 5); st.blade = e(st.blade, S.blade ? 1 : 0, S.blade ? 26 : 8); st.down = e(st.down, S.down || 0, 6);
+    const ax = (S.vx - st.lvx) / Math.max(dt, 0.004), az = (S.vz - st.lvz) / Math.max(dt, 0.004); st.lvx = S.vx; st.lvz = S.vz; st.ax = e(st.ax, clamp(ax, -120, 120), 8); st.az = e(st.az, clamp(az, -120, 120), 8);
+
+    // —— 步态 ——
+    const T0 = lerp(1.32, 1.0, clamp(sp / 15, 0, 1)), old = st.phase; if (st.walk > 0.02) st.phase = (st.phase + (dt / T0) * clamp(sp / 4, 0.25, 1)) % 1; else st.phase = e(st.phase, st.phase > 0.5 ? 1 : 0.0, 3) % 1;
+    const ph = st.phase, W = st.walk, dirx = sp > 0.2 ? S.vx / sp : 0, dirz = sp > 0.2 ? S.vz / sp : 1, stance = 0.6, half = clamp(sp, 0, 15) * T0 * stance * 0.5;
+    const cross = (p) => (old <= ph ? old < p && ph >= p : old < p || ph >= p);
+    if (W > 0.35 && g) { if (cross(0.02)) { st.vdy -= 4.2 * W; cb.step && cb.step("L", W); } if (cross(0.52)) { st.vdy -= 4.2 * W; cb.step && cb.step("R", W); } }
+    const foot = (p) => { // p=0 落地；0..stance 踩地向后；之后抬脚向前
+      p = (p + 1) % 1; if (p < stance) { const k = p / stance; return [half * (1 - 2 * k), k > 0.72 ? sm((k - 0.72) / 0.28) * 0.9 : 0, k < 0.12 ? -0.22 * (1 - k / 0.12) : k > 0.7 ? sm((k - 0.7) / 0.3) * 0.5 : 0]; }
+      const k = (p - stance) / (1 - stance); return [half * (-1 + 2 * sm(k)), 0.9 * (1 - k) * (1 - k) + Math.sin(k * PI) * 2.0, lerp(0.5, -0.24, sm(clamp(k * 1.25, 0, 1)))];
+    };
+    const fl = foot(ph - 0.02), fr = foot(ph - 0.52), Ft = {};
+    const idleL = [0.30, 0.75, 0], idleR = [0.42, -0.75, 0];
+    for (const [s, w, id, bz, bx, bp] of [["L", fl, idleL, 2.7, 0.55, 0], ["R", fr, idleR, -3.1, 0.9, 0.42]]) {
+      const sx = s === "L" ? 1 : -1; let x = lerp(id[0], 0.05, W) + dirx * w[0] * W * sx, z = lerp(id[1], 0, W) + dirz * w[0] * W, y = w[1] * W, p = w[2] * W * (dirz >= -0.2 ? 1 : -0.6);
+      const sk = Math.sin(t * 2.1 + (s === "L" ? 0 : 1.7)) * 0.25; x = lerp(x, bx + sk * 0.3, st.boost); z = lerp(z, bz + sk, st.boost); y = lerp(y, s === "R" ? 0.55 : 0, st.boost); p = lerp(p, bp, st.boost);
+      Ft[s] = { x, y, z, p };
+    }
+    // —— 身体 ——
+    const br = Math.sin(t * 1.5) * P, bob = -Math.cos(ph * 4 * PI) * 0.28 * W;
+    let dy = lerp(-0.22, -0.95, W) + bob + br * 0.05, pitch = lerp(0.02, 0.10, W) * dirz, roll = Math.sin(ph * 2 * PI) * 0.035 * W, yaw = Math.sin(ph * 2 * PI) * 0.10 * W * dirz;
+    dy = lerp(dy, -2.15, st.boost); pitch = lerp(pitch, 0.34 * (dirz > -0.2 ? 1 : -0.5), st.boost); roll = lerp(roll, -dirx * 0.26 - clamp(st.ax * 0.0022, -0.2, 0.2), st.boost);
+    pitch = lerp(pitch, clamp(S.vz * 0.010, -0.35, 0.5) - clamp(S.vy * 0.006, -0.12, 0.15), st.air); roll = lerp(roll, -clamp(S.vx * 0.010, -0.4, 0.4), st.air); dy = lerp(dy, 0, st.air);
+    pitch += clamp(st.az * 0.0016, -0.16, 0.16); dy = lerp(dy, -4.6, st.down); pitch = lerp(pitch, 0.3, st.down);
+    const tw = S.twist || 0, pt = S.pitch || 0; // 上半身瞄准
+    for (const n of names) set(n, 0);
+    const sway = Math.sin(ph * 2 * PI) * W;
+    set("spine", 0.03 - pitch * 0.35 * st.boost + br * 0.012, tw * 0.45 - yaw * 0.9, -roll * 0.4); set("chest", 0.02 + br * 0.018 - pitch * 0.25 * st.boost, tw * 0.55 - yaw * 0.9, -roll * 0.4); set("neck", -pitch * 0.4, 0, 0); set("head", -pt * 0.55 - pitch * 0.3 + (1 - P) * 0.5, yaw * 0.5, -roll * 0.3);
+    const armS = sway * 0.42 * dirz;
+    set("upperarm.L", 0.05 - armS * -1, 0, 0.13 + br * 0.012); set("forearm.L", -0.22 - Math.max(0, armS) * 0.5 - W * 0.12); set("upperarm.R", 0.02 - armS, 0, -0.13 - br * 0.012); set("forearm.R", -0.34 - W * 0.1); set("hand.R", 0.32 + W * 0.1); // 枪口略朝下
+    for (const s of [".L", ".R"]) { set("f1" + s, s === ".L" ? -0.25 : 0); set("f2" + s, s === ".L" ? -0.35 : 0); }
+    // 滑行 / 腾空的手臂
+    mixLR("upperarm", 0.55, 0, 0.42, st.boost); mixLR("forearm", -0.55, 0, 0, st.boost);
+    mixLR("upperarm", 0.25, 0, 0.62, st.air); mixLR("forearm", -0.6, 0, 0, st.air);
+    // 持枪
+    if (st.aim > 0.01) { const a = st.aim; mix("upperarm.R", -1.12 - pt * 0.8, 0.10, -0.10, a); mix("forearm.R", -0.52, 0, 0.0, a); mix("upperarm.L", -0.55, 0, 0.12, a * (1 - st.boost * 0.4)); mix("forearm.L", -1.15, 0, 0, a * (1 - st.boost * 0.4)); mix("clav.R", 0, 0.12, 0, a); }
+    // 腾空的腿
+    const legAir = st.air;
+    let rootYaw = yaw, spin = 0;
+    // —— 近战 / 必杀关键帧 ——
+    st.mw = e(st.mw, st.move ? 1 : 0, st.move ? 30 : 7);
+    if (st.move) {
+      st.mt += dt * (S.moveRate ?? 1); const m = MOVES[st.move], [a, b, k] = sampleMove(m, st.mt), w = Math.min(1, st.mw * 1.15);
+      for (const n in b.b) { const p = a.b[n] || b.b[n], r = b.b[n]; mix(n, lerp(p[0], r[0], k), lerp(p[1], r[1], k), lerp(p[2], r[2], k), w); }
+      dy = lerp(dy, lerp(a.root[0], b.root[0], k), w * (1 - st.air)); pitch = lerp(pitch, lerp(a.root[1], b.root[1], k), w); rootYaw = lerp(rootYaw, lerp(a.root[2], b.root[2], k) * 0.45, w);
+      if (b.feet && a.feet) for (const [s, i] of [["L", 0], ["R", 2]]) { const f = Ft[s]; f.x = lerp(f.x, lerp(a.feet[i], b.feet[i], k) - 0.4, w); f.z = lerp(f.z, lerp(a.feet[i + 1], b.feet[i + 1], k), w); f.y = lerp(f.y, s === "R" ? 0.35 : 0, w); f.p = lerp(f.p, s === "R" ? 0.3 : 0, w); }
+      if (m.spin) { const u = clamp((st.mt - m.spin[0]) / (m.spin[1] - m.spin[0]), 0, 1); spin = sm(u) * PI * 2; }
+      if (st.mt >= m.dur) { st.move = null; }
+    }
+    st.spin = spin;
+    // 弹簧身体（落地下沉、受击后仰）
+    const spr = (x, vv, to, f, z) => { const w = 2 * PI * f, a = w * w * (to - x) - 2 * z * w * vv; vv += a * dt; return [x + vv * dt, vv]; };
+    const n = dt > 0.018 ? 2 : 1, h = dt / n, fast = st.move ? 6.5 : 2.6; const dt0 = dt; dt = h;
+    for (let i = 0; i < n; i++) { [st.dy, st.vdy] = spr(st.dy, st.vdy, dy, fast, 0.62); [st.pitch, st.vpitch] = spr(st.pitch, st.vpitch, pitch, fast, 0.7); [st.roll, st.vroll] = spr(st.roll, st.vroll, roll, 2.4, 0.7); [st.yaw, st.vyaw] = spr(st.yaw, st.vyaw, rootYaw, st.move ? 7 : 3, 0.8); [st.recoil, st.vrec] = spr(st.recoil, st.vrec, 0, 5.5, 0.55); }
+    dt = dt0; st.dy = clamp(st.dy, -5.2, 1.2);
+    // 腿
+    const D = st.dy * (1 - legAir);
+    for (const s of ["L", "R"]) leg("." + s, s === "L" ? 1 : -1, Ft[s], D, st.pitch, st.roll);
+    if (legAir > 0.01) {
+      const fall = clamp(-S.vy / 30, 0, 1), up = clamp(S.vy / 25, 0, 1), sw = Math.sin(t * 1.7) * 0.05;
+      const A = [["L", -0.55 + up * 0.35 - fall * 0.25, 0.85 - up * 0.5, 0.55], ["R", 0.12 + up * 0.15 - fall * 0.45, 0.70 - up * 0.2 + fall * 0.3, 0.6]];
+      for (const [s, a, b, c] of A) { const sx = s === "L" ? 1 : -1; mix("thigh." + s, a + sw * sx - st.pitch * 0.5, 0, 0.10 * sx, legAir); mix("shin." + s, b, 0, 0, legAir); mix("knee." + s, b * 0.5, 0, 0, legAir); mix("foot." + s, c - fall * 0.5, 0, 0, legAir); mix("toe." + s, 0.25, 0, 0, legAir); }
+    }
+    // 次级运动：裙甲被大腿顶起、肩甲晃、背翼张合
+    for (const s of ["L", "R"]) { const th = T["thigh." + s][0], sx = s === "L" ? 1 : -1; set("skirtF." + s, Math.min(0, th * 0.78 + 0.1) - Math.max(0, S.vz) * 0.002, 0, 0); set("skirtB." + s, Math.max(0, th * 0.6) + st.boost * 0.25 + st.air * 0.15, 0, 0); set("skirtS." + s, 0, 0, sx * (0.05 + Math.max(0, T["thigh." + s][2] * sx) * 0.8 + st.boost * 0.12 + st.air * 0.1)); set("pauldron." + s, T["upperarm." + s][0] * 0.12, 0, T["upperarm." + s][2] * 0.35); set("calf." + s, -0.10 * st.boost - 0.12 * st.air); set("shield." + s, 0, 0, sx * 0.05 * st.boost); }
+    const spd = clamp(st.spread, 0, 1.3), fl2 = Math.sin(t * 2.3) * 0.02 * (0.3 + spd) + st.flap;
+    st.flap *= Math.exp(-dt * 5);
+    for (const s of ["L", "R"]) { const sx = s === "L" ? 1 : -1; set("wing." + s, 0.10 * spd, sx * (-0.10 - 0.42 * spd), sx * (0.10 * spd)); set("w1." + s, 1.35 * spd + fl2); set("w2." + s, 0.92 * spd + fl2 * 1.2); set("w3." + s, 0.48 * spd + fl2 * 1.4); }
+
+    // —— 写回骨骼 ——
+    const snap = st.move ? 2.6 : 1;
+    for (const nm of names) {
+      if (nm === "root" || nm === "hips" || nm === "rifle" || nm === "blade") continue;
+      let [f, z] = F[nm]; if (snap > 1 && f < 9 && !/w[123]|wing|skirt/.test(nm)) { f *= snap; z = Math.max(z, 0.8); } else if (nm === "upperarm.R" || nm === "forearm.R") f *= 1 + st.aim * 1.2;
+      const w = 2 * PI * f, x = X[nm], vv = Vv[nm], tt = T[nm], nn = f > 7 ? 3 : 2, hh = dt / nn;
+      for (let j = 0; j < 3; j++) { for (let i = 0; i < nn; i++) { vv[j] += (w * w * (tt[j] - x[j]) - 2 * z * w * vv[j]) * hh; x[j] += vv[j] * hh; } if (!(Math.abs(x[j]) < 20)) { x[j] = tt[j]; vv[j] = 0; } }
+      if (nm[0] === "w" && nm[1] !== "i") B[nm].quaternion.setFromAxisAngle(rig.wingAxis[nm.slice(-1)], x[0]);
+      else B[nm].rotation.set(x[0], x[1], x[2]);
+    }
+    const hy = B.hips.userData.rest.y; B.hips.position.y = hy + st.dy; B.hips.rotation.set(st.pitch + st.hitP, st.yaw, st.roll + st.hitR); st.hitP *= Math.exp(-dt * 6); st.hitR *= Math.exp(-dt * 6);
+    B.root.rotation.y = spin; B.chest.rotation.x -= st.recoil * 0.05; B.chest.rotation.y -= st.recoil * 0.05; B["forearm.R"].rotation.x -= st.recoil * 0.10; B["upperarm.R"].position.z = B["upperarm.R"].userData.rest.z - st.recoil * 0.35;
+    B.blade.scale.set(st.blade > 0.02 ? 1 : 0.0001, Math.max(0.0001, st.blade), st.blade > 0.02 ? 1 : 0.0001);
+    // 枪口对准目标
+    if (st.aim > 0.02 && S.aimDir) {
+      rig.group.updateWorldMatrix(true, false); let o = B["hand.R"].parent; const chain = []; while (o && o !== rig.group) { chain.push(o); o = o.parent; } for (let i = chain.length - 1; i >= 0; i--) { chain[i].updateMatrix(); chain[i].matrixWorld.multiplyMatrices(chain[i].parent.matrixWorld, chain[i].matrix); }
+      v.copy(S.aimDir); v2.crossVectors(UP, v).normalize(); v3.crossVectors(v, v2); m4.makeBasis(v2, v3, v); q.setFromRotationMatrix(m4); B["forearm.R"].getWorldQuaternion(q2).invert(); q.premultiply(q2); B["hand.R"].quaternion.slerp(q, st.aim); X["hand.R"][0] = B["hand.R"].rotation.x * 0.5;
+    }
+  }
+
+  return {
+    st, cb, update,
+    play(name) { st.move = name; st.mt = 0; }, stop() { st.move = null; },
+    land(k) { st.vdy -= 16 + k * 30; st.vpitch += 0.8 * k; st.flap += 0.3 * k; },
+    recoil(k = 1) { st.vrec += 14 * k; },
+    hurt(k, lx, lz) { st.hitP -= clamp(lz, -1, 1) * 0.16 * k; st.hitR += clamp(lx, -1, 1) * 0.12 * k; st.vdy -= 3 * k; },
+    flap(k) { st.flap += k; },
+    reset() { for (const n of names) { X[n].fill(0); Vv[n].fill(0); } Object.assign(st, { dy: 0, vdy: 0, pitch: 0, vpitch: 0, roll: 0, vroll: 0, yaw: 0, move: null, mw: 0, walk: 0, boost: 0, air: 0, aim: 0, spread: 0, spin: 0, blade: 0, recoil: 0, vrec: 0 }); },
+  };
+}

@@ -1,0 +1,138 @@
+/*
+ * 特效：GPU 粒子（出生后全在显卡里算）、光束 / 弹道 / 导弹尾迹、推进尾焰、刀光、冲击球、碎片
+ * 爆炸走「动画作画」的路子：先一帧白球，再硬边火团，然后烟，最后是火星和水柱。
+ */
+import * as THREE from "three";
+
+const R = Math.random, rr = (a, b) => a + (b - a) * R();
+const NOISE = `float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y); }
+float fb(vec2 p){ return ns(p) * 0.55 + ns(p * 2.1 + 7.3) * 0.28 + ns(p * 4.3 + 1.7) * 0.17; }`;
+
+export const T = { GLOW: 0, FIRE: 1, SPARK: 2, MIST: 3, RING: 4, FLAT: 5, STAR: 6, SMOKE: 7 };
+
+export function createFX(scene, W, tierK = 1, layerHide = []) {
+  const uTime = { value: 0 }, add = (o) => { o.frustumCulled = false; scene.add(o); return o; };
+  const quad = new THREE.PlaneGeometry(2, 2);
+
+  // ———— 粒子 ————
+  const N = Math.round(2200 * tierK), at = {}, mk = (n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(N * n), n); a.setUsage(THREE.DynamicDrawUsage); return a; };
+  const pg = new THREE.InstancedBufferGeometry(); pg.index = quad.index; pg.setAttribute("position", quad.attributes.position); pg.setAttribute("uv", quad.attributes.uv);
+  for (const [k, n] of [["aP", 4], ["aV", 4], ["aC", 4], ["aS", 4], ["aG", 2]]) pg.setAttribute(k, (at[k] = mk(n)));
+  at.aP.array.fill(-1e3); pg.instanceCount = N;
+  const pm = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+    uniforms: { uTime, uSunC: { value: new THREE.Color(1.5, 0.95, 0.68) }, uAmb: { value: new THREE.Color(0.42, 0.36, 0.46) } },
+    vertexShader: `attribute vec4 aP, aV, aC, aS; attribute vec2 aG; uniform float uTime; varying vec2 vU; varying vec4 vC; varying vec4 vD;
+      void main(){ float age = uTime - aP.w, k = age / aV.w; vU = uv; vC = aC; float ty = floor(aS.z + 0.5); vD = vec4(k, ty, aS.w, age);
+        if (k < 0.0 || k >= 1.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
+        float dr = max(aG.y, 0.001); vec3 p = aP.xyz + aV.xyz * (1.0 - exp(-dr * age)) / dr - vec3(0.0, 0.5 * aG.x * age * age, 0.0);
+        float e = 1.0 - pow(1.0 - k, 3.0); float s = mix(aS.x, aS.y, (ty == 4.0 || ty == 5.0 || ty == 1.0 || ty == 7.0) ? e : k);
+        if (ty == 5.0) { vec3 q = p + vec3(position.x, 0.0, position.y) * s; gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.0); return; }
+        vec4 mv = viewMatrix * vec4(p, 1.0);
+        if (ty == 2.0) { vec3 v = aV.xyz * exp(-dr * age) - vec3(0.0, aG.x * age, 0.0); vec3 vv = (viewMatrix * vec4(v, 0.0)).xyz; vec2 d = normalize(vv.xy + vec2(1e-5)); float L = s * (1.0 + length(v) * 0.10); mv.xy += d * position.y * L + vec2(d.y, -d.x) * position.x * s * 0.34; }
+        else { float a = aS.w * 6.283 + (ty == 6.0 || ty == 0.0 ? 0.0 : age * (aS.w - 0.5) * 1.2); mat2 r = mat2(cos(a), sin(a), -sin(a), cos(a)); if (ty == 6.0) r = mat2(1.0, 0.0, 0.0, 1.0); mv.xy += r * position.xy * s; mv.z += (ty == 0.0 || ty == 6.0) ? 0.6 : 0.0; }
+        gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying vec2 vU; varying vec4 vC; varying vec4 vD; uniform vec3 uSunC, uAmb; uniform float uTime; ${NOISE}
+      void main(){ vec2 p = vU * 2.0 - 1.0; float r = length(p), k = vD.x, a = 0.0; vec3 c = vC.rgb; int ty = int(vD.y); float ad = vC.a;
+        if (ty == 0) { a = pow(max(1.0 - r, 0.0), 2.2) * (1.0 - k); ad = 1.0; }
+        else if (ty == 1) { float n = fb(p * 1.6 + vD.z * 37.0 + vec2(0.0, -vD.w * 0.8)); float ed = (1.0 - r) * 1.25 + n * 0.9 - 0.62 - k * k * 1.15; a = smoothstep(0.0, 0.07, ed); float ht = clamp(ed * 1.5 + (1.0 - k) * 0.9 - 0.45 - k * 0.8, 0.0, 1.0);
+          vec3 sm = mix(uAmb * 0.22, uSunC * 0.34, smoothstep(-0.6, 0.8, n * 1.4 - 0.5 + p.y * 0.5)); vec3 f = ht > 0.72 ? vec3(6.0, 4.4, 2.2) : ht > 0.42 ? vC.rgb * 3.6 : vC.rgb * 1.5; c = mix(sm, f, smoothstep(0.10, 0.20, ht)); ad = 0.0; }
+        else if (ty == 7) { float n = fb(p * 1.5 + vD.z * 41.0 - vec2(0.0, vD.w * 0.25)); float ed = (1.0 - r) * 1.2 + n - 0.70; a = smoothstep(0.0, 0.45, ed) * (1.0 - k) * smoothstep(0.0, 0.08, k) * 0.75; c = mix(uAmb, uSunC, smoothstep(0.25, 0.75, n + p.y * 0.25)) * vC.rgb; }
+        else if (ty == 2) { float w = abs(p.x), h = abs(p.y); a = smoothstep(1.0, 0.0, w) * smoothstep(1.0, 0.2, h); a *= a; a *= (1.0 - k * k); ad = 1.0; }
+        else if (ty == 3) { float n = fb(p * 2.4 + vD.z * 23.0); float ed = (1.0 - r) * 1.3 + n * 1.1 - 0.80 - k * 0.55; a = smoothstep(0.0, 0.22, ed) * (1.0 - k) * 0.72; c = mix(uAmb * 1.3, uSunC * 1.05, smoothstep(0.2, 0.75, n + p.y * 0.35)) * vC.rgb; }
+        else if (ty == 4) { float w = mix(0.22, 0.03, k); a = smoothstep(w, 0.0, abs(r - 1.0 + w)) * (1.0 - k) * (1.0 - k); ad = 1.0; }
+        else if (ty == 5) { float n = fb(p * 7.0 + vD.z * 9.0); float w = mix(0.30, 0.10, k); a = smoothstep(w, 0.0, abs(r - 1.0 + w)) * smoothstep(0.25, 0.65, n + (1.0 - k) * 0.3) * (1.0 - k); }
+        else { float s = max(0.0, 1.0 - abs(p.x) * 1.02) * exp(-abs(p.y) * 26.0) + max(0.0, 1.0 - abs(p.y) * 1.02) * exp(-abs(p.x) * 26.0) + exp(-r * r * 26.0) * 1.4; float q = 1.0 - k; a = s * q * smoothstep(0.0, 0.12, k + 0.05); ad = 1.0; }
+        if (a < 0.003) discard; a = min(a, 1.5); gl_FragColor = vec4(c * a, min(a, 1.0) * (1.0 - ad)); }`,
+  });
+  const pts = add(new THREE.Mesh(pg, pm)); pts.renderOrder = 20;
+  let cur = 0, lo = 1e9, hi = -1;
+  function emit(x, y, z, vx, vy, vz, life, s0, s1, type, r, g, b, { grav = 0, drag = 0.001, ad = 0, delay = 0 } = {}) {
+    const i = cur; cur = (cur + 1) % N; if (i < lo) lo = i; if (i > hi) hi = i; if (cur === 0) { lo = 0; hi = N - 1; }
+    at.aP.array.set([x, y, z, uTime.value + delay], i * 4); at.aV.array.set([vx, vy, vz, life], i * 4); at.aC.array.set([r, g, b, ad], i * 4); at.aS.array.set([s0, s1, type, R()], i * 4); at.aG.array.set([grav, drag], i * 2);
+  }
+
+  // ———— 线段（光束、弹道、尾迹）————
+  const LN = 520, la = {}, lk = (n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(LN * n), n); a.setUsage(THREE.DynamicDrawUsage); return a; };
+  const lg = new THREE.InstancedBufferGeometry(); lg.index = quad.index; lg.setAttribute("position", quad.attributes.position); lg.setAttribute("uv", quad.attributes.uv);
+  for (const [k, n] of [["aA", 4], ["aB", 4], ["aC", 4]]) lg.setAttribute(k, (la[k] = lk(n)));
+  const lm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: {},
+    vertexShader: `attribute vec4 aA, aB, aC; varying vec2 vU; varying vec4 vC; void main(){ vU = uv; vC = aC; vec4 a = viewMatrix * vec4(aA.xyz, 1.0), b = viewMatrix * vec4(aB.xyz, 1.0); if (a.z > -0.6 && b.z > -0.6) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
+      if (a.z > -0.6) a = mix(b, a, (b.z + 0.6) / (b.z - a.z)); if (b.z > -0.6) b = mix(a, b, (a.z + 0.6) / (a.z - b.z));
+      vec2 sa = a.xy / -a.z, sb = b.xy / -b.z; vec2 d = sb - sa; float l = length(d); d = l > 1e-5 ? d / l : vec2(0.0, 1.0); vec2 n = vec2(d.y, -d.x); float cap = aC.a > 0.5 ? 1.0 : 0.0;
+      vec4 m = uv.y > 0.5 ? b : a; float w = uv.y > 0.5 ? aB.w : aA.w; m.xy += n * position.x * w + d * (uv.y * 2.0 - 1.0) * w * cap; gl_Position = projectionMatrix * m; }`,
+    fragmentShader: `varying vec2 vU; varying vec4 vC; void main(){ float x = abs(vU.x * 2.0 - 1.0); float a = pow(max(1.0 - x, 0.0), 1.6); if (vC.a > 0.5) { float y = abs(vU.y * 2.0 - 1.0); a *= smoothstep(1.0, 0.55, y); } vec3 c = vC.rgb * a + vec3(1.0) * smoothstep(0.55, 0.95, a) * dot(vC.rgb, vec3(0.4)); gl_FragColor = vec4(c, 1.0); }` });
+  const lines = add(new THREE.Mesh(lg, lm)); lines.renderOrder = 21; let ln = 0;
+  const line = (a, b, wa, wb, r, g, bl, cap = 1) => { if (ln >= LN) return; la.aA.array.set([a.x, a.y, a.z, wa], ln * 4); la.aB.array.set([b.x, b.y, b.z, wb], ln * 4); la.aC.array.set([r, g, bl, cap], ln * 4); ln++; };
+
+  // ———— 推进尾焰 ————
+  const PN = 14, prof = [[0.0, 0], [0.55, 0], [0.85, 0.05], [1.0, 0.16], [0.82, 0.36], [0.45, 0.68], [0.0, 1]].map(([x, y]) => new THREE.Vector2(x, y));
+  const plG = new THREE.LatheGeometry(prof, 14); const plM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uTime, uCol: { value: new THREE.Color(0.3, 0.8, 1) } },
+    vertexShader: `varying vec3 vN, vV; varying vec2 vU; varying float vK; attribute float aK; uniform float uTime; void main(){ vU = vec2(uv.x, position.y); vK = aK; vec3 p = position; p.xz *= 1.0 + 0.10 * sin(uTime * 61.0 + position.y * 14.0 + aK * 40.0); p.y *= 0.92 + 0.10 * sin(uTime * 83.0 + aK * 91.0); vec4 w = instanceMatrix * vec4(p, 1.0); vec4 mv = modelViewMatrix * w; vN = normalize(mat3(modelViewMatrix) * mat3(instanceMatrix) * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `varying vec3 vN, vV; varying vec2 vU; varying float vK; uniform vec3 uCol; uniform float uTime; ${NOISE} void main(){ float f = abs(dot(normalize(vN), vV)); float y = vU.y; float n = ns(vec2(vU.x * 9.0, y * 5.0 - uTime * 16.0)); float a = pow(f, 1.6) * (1.0 - y) * (0.65 + 0.6 * n); float core = pow(f, 4.0) * smoothstep(0.62, 0.0, y); float mach = 0.7 + 0.5 * smoothstep(0.55, 1.0, sin(y * 34.0) * 0.5 + 0.5) * (1.0 - y); vec3 c = uCol * a * 3.2 + vec3(1.0, 0.97, 0.92) * core * 5.0 * mach; gl_FragColor = vec4(c * vK, 1.0); }` });
+  const plume = add(new THREE.InstancedMesh(plG, plM, PN)); const pk = new THREE.InstancedBufferAttribute(new Float32Array(PN), 1); plG.setAttribute("aK", pk); plume.renderOrder = 19;
+  const M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), V2 = new THREE.Vector3(), Z0 = new THREE.Matrix4().makeScale(0, 0, 0), Y = new THREE.Vector3(0, 1, 0);
+
+  // ———— 刀光 ————
+  const BN = 26, bg = new THREE.BufferGeometry(), bp = new Float32Array(BN * 6), bu = new Float32Array(BN * 4), bi = []; for (let i = 0; i < BN - 1; i++) bi.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+  bg.setAttribute("position", new THREE.BufferAttribute(bp, 3)); bg.setAttribute("uv", new THREE.BufferAttribute(bu, 2)); bg.setIndex(bi);
+  const bm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uTime, uCol: { value: new THREE.Color(0.3, 0.8, 1) }, uK: { value: 0 } }, vertexShader: "varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `varying vec2 vU; uniform vec3 uCol; uniform float uK, uTime; ${NOISE} void main(){ float a = vU.x, e = vU.y; float n = fb(vec2(a * 5.0, e * 9.0)); float body = smoothstep(a * 0.95, 1.0, e + n * 0.18) * (1.0 - a); float edge = smoothstep(0.86, 0.98, e) * (1.0 - a); float ink = step(0.5, body + n * 0.35 - 0.1); vec3 c = uCol * body * 1.9 + uCol * ink * (1.0 - a) * 0.9 + vec3(1.0) * edge * 4.0 + vec3(1.0) * pow(1.0 - a, 7.0) * body * 2.5; gl_FragColor = vec4(c * uK, 1.0); }` });
+  const blade = add(new THREE.Mesh(bg, bm)); blade.renderOrder = 22; blade.visible = false; const hist = [];
+
+  // ———— 冲击球 ————
+  const sph = new THREE.IcosahedronGeometry(1, 4), balls = []; for (let i = 0; i < 8; i++) { const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uCol: { value: new THREE.Color() }, uK: { value: 0 }, uSolid: { value: 0 } }, vertexShader: "varying vec3 vN, vV; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }", fragmentShader: "varying vec3 vN, vV; uniform vec3 uCol; uniform float uK, uSolid; void main(){ float f = abs(dot(normalize(vN), vV)); gl_FragColor = vec4(uCol * (pow(1.0 - f, 2.6) * 2.4 + uSolid * f) * uK, 1.0); }" }); const s = add(new THREE.Mesh(sph, m)); s.visible = false; s.renderOrder = 18; balls.push({ s, t: 9, d: 1, r0: 0, r1: 1, k: 1, solid: 0 }); }
+  let bc = 0;
+  const ball = (p, r0, r1, d, col, k = 1, solid = 0) => { const b = balls[bc]; bc = (bc + 1) % balls.length; Object.assign(b, { t: 0, d, r0, r1, k, solid }); b.s.position.copy(p); b.s.material.uniforms.uCol.value.set(...col); b.s.visible = true; };
+
+  // ———— 碎片 ————
+  const DN = Math.round(90 * tierK), dg = new THREE.IcosahedronGeometry(0.7, 0); { const p = dg.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * 1.5, p.getY(i) * 0.35, p.getZ(i)); dg.computeVertexNormals(); }
+  const deb = add(new THREE.InstancedMesh(dg, new THREE.MeshStandardMaterial({ color: 0x6b2c14, metalness: 0.5, roughness: 0.6 }), DN)); const ds = []; for (let i = 0; i < DN; i++) { ds.push({ on: false, p: new THREE.Vector3(), v: new THREE.Vector3(), a: new THREE.Vector3(), r: new THREE.Euler(), s: 1, t: 0 }); deb.setMatrixAt(i, Z0); } let dc = 0;
+
+  // ———— 地面预警圈 ————
+  const marks = []; for (let i = 0; i < 12; i++) { const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uK: { value: 0 }, uTime }, vertexShader: "varying vec2 vU; void main(){ vU = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: "varying vec2 vU; uniform float uK, uTime; void main(){ float r = length(vU); if (r > 1.0) discard; float e = smoothstep(0.90, 0.94, r) * smoothstep(1.0, 0.97, r); float f = smoothstep(uK, uK - 0.03, r) * 0.30; float a = atan(vU.y, vU.x); float d = step(0.5, fract(a * 3.8197 + uTime * 0.6)) * smoothstep(0.80, 0.82, r) * smoothstep(0.88, 0.86, r); vec3 c = vec3(3.6, 0.55, 0.16); gl_FragColor = vec4(c, clamp(e + f + d * 0.8 + 0.07, 0.0, 1.0) * 0.85); }" }); const q = add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), m)); q.visible = false; q.renderOrder = 4; marks.push({ q, t: 0, d: 1 }); }
+  let mc = 0;
+
+  const glow = { t: 9, d: 1, k: 0 };
+  const api = {
+    uTime, T, emit, line, ball, plumeCol: plM.uniforms.uCol, bladeCol: bm.uniforms.uCol, hide: [pts, lines, plume, blade, ...balls.map((b) => b.s)], light: null, ripples: null, water: 0.85, onWater: true,
+    flash(p, col, r = 34, d = 0.35, k = 1) { if (glow.t < glow.d && glow.k * (1 - glow.t / glow.d) > k * 1.2) return; Object.assign(glow, { t: 0, d, k }); W.uGlowP.value.set(p.x, p.y, p.z, r); glow.c = col; if (api.light) { api.light.position.copy(p); api.light.color.setRGB(...col); } },
+    spark(p, n, sp, col, dir, s = 0.5) { for (let i = 0; i < n * tierK; i++) { V.set(rr(-1, 1), rr(-0.6, 1.2), rr(-1, 1)).normalize(); if (dir) V.addScaledVector(dir, 1.2).normalize(); const q = sp * rr(0.4, 1.3); emit(p.x, p.y, p.z, V.x * q, V.y * q, V.z * q, rr(0.25, 0.8), s * rr(0.6, 1.4), 0.05, T.SPARK, ...col, { grav: 26, drag: 1.6 }); } },
+    hit(p, col = [1.2, 3.2, 4.5], k = 1, dir) { emit(p.x, p.y, p.z, 0, 0, 0, 0.14, 3.6 * k, 1.2 * k, T.STAR, ...col); emit(p.x, p.y, p.z, 0, 0, 0, 0.12, 2.6 * k, 3.4 * k, T.GLOW, ...col); api.spark(p, 9 * k, 38 * k, col, dir, 0.42 * k); },
+    boom(p, k = 1, col = [1.5, 0.42, 0.10], { quiet = false } = {}) {
+      emit(p.x, p.y, p.z, 0, 0, 0, 0.13, 5 * k, 9 * k, T.GLOW, 9, 8, 6); emit(p.x, p.y, p.z, 0, 0, 0, 0.42, 14 * k, 22 * k, T.STAR, 4, 2.6, 1.4); emit(p.x, p.y, p.z, 0, 0, 0, 0.45, 2 * k, 15 * k, T.RING, 3.2, 1.9, 1.0); ball(p, 1.5 * k, 7.5 * k, 0.20, [3, 2, 1.2], 1.2, 0.5);
+      for (let i = 0; i < Math.round(9 * tierK + 2); i++) { V.set(rr(-1, 1), rr(-0.5, 1), rr(-1, 1)).normalize(); const q = rr(5, 26) * k; emit(p.x + V.x * k, p.y + V.y * k, p.z + V.z * k, V.x * q, V.y * q + 3, V.z * q, rr(0.7, 1.5) * (0.7 + k * 0.3), rr(1.4, 2.6) * k, rr(3.8, 6.6) * k, T.FIRE, ...col, { drag: 3.4, grav: -2.5, delay: R() * 0.07 }); }
+      for (let i = 0; i < 5 * tierK; i++) emit(p.x + rr(-2, 2) * k, p.y + rr(-1, 2) * k, p.z + rr(-2, 2) * k, rr(-3, 3), rr(4, 9), rr(-3, 3), rr(1.8, 3.2), 3 * k, rr(7, 11) * k, T.SMOKE, 0.22, 0.20, 0.22, { drag: 1.0, delay: 0.12 });
+      api.spark(p, 26 * k, 52 * Math.sqrt(k), [4.5, 2.0, 0.6], null, 0.6 * Math.sqrt(k)); api.flash(p, [2.6, 1.3, 0.5], 30 * k, 0.5, k);
+      if (api.onWater && p.y < 14 * k) api.splash(p, 0.8 * k);
+    },
+    debris(p, n, sp) { for (let i = 0; i < n * tierK; i++) { const d = ds[dc]; dc = (dc + 1) % DN; d.on = true; d.t = 0; d.p.copy(p).add(V.set(rr(-2, 2), rr(-2, 2), rr(-2, 2))); d.v.set(rr(-1, 1), rr(0.1, 1.3), rr(-1, 1)).normalize().multiplyScalar(sp * rr(0.5, 1.3)); d.a.set(rr(-9, 9), rr(-9, 9), rr(-9, 9)); d.s = rr(0.6, 2.0); } },
+    splash(p, k = 1, dir) { // 水柱 + 水环
+      if (!api.onWater) { api.dust(p, k); return; } const y = api.water;
+      for (let i = 0; i < Math.round(15 * k * tierK + 3); i++) { const a = R() * 6.283, q = rr(2, 9) * Math.sqrt(k); emit(p.x + Math.cos(a) * k * 1.4, y + 0.2, p.z + Math.sin(a) * k * 1.4, Math.cos(a) * q + (dir ? dir.x * 12 : 0), rr(9, 27) * Math.sqrt(k), Math.sin(a) * q + (dir ? dir.z * 12 : 0), rr(0.7, 1.35), rr(0.7, 1.3) * k ** 0.6, rr(2.4, 4.4) * k ** 0.6, T.MIST, 1, 1, 1, { grav: 30, drag: 0.7 }); }
+      for (let i = 0; i < 12 * k * tierK; i++) { const a = R() * 6.283, q = rr(5, 18) * Math.sqrt(k); emit(p.x + Math.cos(a) * k, y + 0.3, p.z + Math.sin(a) * k, Math.cos(a) * q, rr(12, 32) * Math.sqrt(k), Math.sin(a) * q, rr(0.6, 1.3), 0.32, 0.12, T.SPARK, 0.75, 0.62, 0.55, { grav: 34, drag: 0.3 }); }
+      emit(p.x, y + 0.12, p.z, 0, 0, 0, 1.0, 2 * k, 13 * k, T.FLAT, 1.1, 0.95, 0.9); api.ripples && api.ripples.drop(p.x, p.z, 2.4 * k, -0.9);
+    },
+    dust(p, k = 1) { for (let i = 0; i < 10 * k; i++) { const a = R() * 6.283, q = rr(4, 12) * k; emit(p.x + Math.cos(a) * 2, 0.6, p.z + Math.sin(a) * 2, Math.cos(a) * q, rr(0.5, 2.5), Math.sin(a) * q, rr(0.8, 1.6), 1.2 * k, 4 * k, T.SMOKE, 0.55, 0.52, 0.5, { drag: 2.6 }); } },
+    spray(p, vx, vz, k = 1) { const y = api.water; for (let i = 0; i < 2; i++) emit(p.x + rr(-0.6, 0.6), y + 0.2, p.z + rr(-0.6, 0.6), vx * rr(0.1, 0.4) + rr(-5, 5), rr(5, 13) * k, vz * rr(0.1, 0.4) + rr(-5, 5), rr(0.45, 0.85), rr(0.5, 0.9), rr(1.8, 3.2) * k, T.MIST, 1, 1, 1, { grav: 24, drag: 1.0 }); },
+    /** 尾焰：m = 世界矩阵（喷口朝 +Y），k = 强度 0..1.4 */
+    setPlume(i, mat, r, len, k) { if (k < 0.02) { plume.setMatrixAt(i, Z0); pk.array[i] = 0; return; } M2.makeScale(r * (0.75 + 0.25 * k), len * k, r * (0.75 + 0.25 * k)); M.multiplyMatrices(mat, M2); plume.setMatrixAt(i, M); pk.array[i] = Math.min(1.3, 0.35 + k); },
+    bladeOn: false, bladeK: 0, bladePush(a, b) { hist.unshift([a.clone(), b.clone()]); if (hist.length > BN) hist.length = BN; }, bladeClear() { hist.length = 0; },
+    marker(p, r, d) { const m = marks[mc]; mc = (mc + 1) % marks.length; m.t = 0; m.d = d; m.q.visible = true; m.q.position.set(p.x, api.water + 0.18, p.z); m.q.scale.set(r, 1, r); },
+    lineReset() { ln = 0; },
+    update(dt, time) {
+      uTime.value = time; if (hi >= 0) { for (const k in at) { const a = at[k], n = a.itemSize; a.clearUpdateRanges(); a.addUpdateRange(lo * n, (hi - lo + 1) * n); a.needsUpdate = true; } lo = 1e9; hi = -1; }
+      lg.instanceCount = ln; lines.visible = ln > 0; for (const k in la) { la[k].clearUpdateRanges(); la[k].addUpdateRange(0, ln * 4); la[k].needsUpdate = true; }
+      plume.instanceMatrix.needsUpdate = true; pk.needsUpdate = true;
+      api.bladeK += ((api.bladeOn ? 1 : 0) - api.bladeK) * (1 - Math.exp(-dt * (api.bladeOn ? 40 : 9))); if (!api.bladeOn && hist.length) hist.length = Math.max(0, hist.length - 1);
+      blade.visible = hist.length > 2 && api.bladeK > 0.02; if (blade.visible) { const n = hist.length; for (let i = 0; i < BN; i++) { const h = hist[Math.min(i, n - 1)], u = Math.min(1, i / (n - 1)); bp.set([h[0].x, h[0].y, h[0].z, h[1].x, h[1].y, h[1].z], i * 6); bu.set([u, 0, u, 1], i * 4); } bg.attributes.position.needsUpdate = bg.attributes.uv.needsUpdate = true; bm.uniforms.uK.value = api.bladeK; }
+      for (const b of balls) if (b.s.visible) { b.t += dt; const k = b.t / b.d; if (k >= 1) { b.s.visible = false; continue; } const e = 1 - Math.pow(1 - k, 3); b.s.scale.setScalar(b.r0 + (b.r1 - b.r0) * e); b.s.material.uniforms.uK.value = (1 - k) * b.k; b.s.material.uniforms.uSolid.value = b.solid * (1 - k); }
+      for (const m of marks) if (m.q.visible) { m.t += dt; if (m.t >= m.d) m.q.visible = false; else m.q.material.uniforms.uK.value = m.t / m.d; }
+      let any = false; for (let i = 0; i < DN; i++) { const d = ds[i]; if (!d.on) continue; any = true; d.t += dt; d.v.y -= 36 * dt; d.p.addScaledVector(d.v, dt); d.r.x += d.a.x * dt; d.r.y += d.a.y * dt; d.r.z += d.a.z * dt; if (d.p.y < -2 || d.t > 5) { d.on = false; deb.setMatrixAt(i, Z0); continue; } if (d.p.y < api.water && d.p.y - d.v.y * dt >= api.water && api.onWater) { emit(d.p.x, api.water + 0.3, d.p.z, 0, rr(6, 12), 0, 0.7, 0.6, 2.2, T.MIST, 1, 1, 1, { grav: 22 }); api.ripples && api.ripples.drop(d.p.x, d.p.z, 1.3, -0.4); } M.makeRotationFromEuler(d.r).scale(V.setScalar(d.s)).setPosition(d.p); deb.setMatrixAt(i, M); }
+      deb.visible = any; if (any) deb.instanceMatrix.needsUpdate = true;
+      glow.t += dt; const g = glow.t < glow.d ? glow.k * (1 - glow.t / glow.d) : 0; const c = glow.c || [0, 0, 0]; W.uGlowC.value.setRGB(c[0] * g * 1.6, c[1] * g * 1.6, c[2] * g * 1.6); if (api.light) api.light.intensity = g * 900;
+    },
+  };
+  return api;
+}
