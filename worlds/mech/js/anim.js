@@ -183,7 +183,8 @@ export function createAnimator(rig) {
     for (const s of ["L", "R"]) { const th = T["thigh." + s][0], sx = s === "L" ? 1 : -1; set("skirtF." + s, Math.min(0, th * 0.78 + 0.1) - Math.max(0, S.vz) * 0.002, 0, 0); set("skirtB." + s, Math.max(0, th * 0.6) + st.boost * 0.25 + st.air * 0.15, 0, 0); set("skirtS." + s, 0, 0, sx * (0.05 + Math.max(0, T["thigh." + s][2] * sx) * 0.8 + st.boost * 0.12 + st.air * 0.1)); set("pauldron." + s, T["upperarm." + s][0] * 0.12, 0, T["upperarm." + s][2] * 0.35); set("calf." + s, -0.10 * st.boost - 0.12 * st.air); set("shield." + s, 0, 0, sx * 0.05 * st.boost); }
     const spd = clamp(st.spread, 0, 1.3), fl2 = Math.sin(t * 2.3) * 0.02 * (0.3 + spd) + st.flap;
     st.flap *= Math.exp(-dt * 5);
-    for (const s of ["L", "R"]) { const sx = s === "L" ? 1 : -1; set("wing." + s, 0.10 * spd, sx * (-0.10 - 0.42 * spd), sx * (0.10 * spd)); set("w1." + s, 1.35 * spd + fl2); set("w2." + s, 0.92 * spd + fl2 * 1.2); set("w3." + s, 0.48 * spd + fl2 * 1.4); }
+    const WG = (rig.ext && rig.ext.wing) || { root: [[0, -0.10, 0], [0.10, -0.42, 0.10]], w1: [0, 1.35], w2: [0, 0.92], w3: [0, 0.48], max: 1.3 }, wk = Math.min(Math.max(spd, (WG.slash || 0) * (st.blade || 0)), WG.max), wr = (i) => WG.root[0][i] + WG.root[1][i] * wk, wa = (n, f) => WG[n][0] + WG[n][1] * wk + fl2 * f;
+    for (const s of ["L", "R"]) { const sx = s === "L" ? 1 : -1; set("wing." + s, wr(0), sx * wr(1), sx * wr(2)); set("w1." + s, wa("w1", 1)); set("w2." + s, wa("w2", 1.2)); set("w3." + s, wa("w3", 1.4)); }
 
     // —— 写回骨骼 ——
     const snap = st.move ? 2.6 : 1;

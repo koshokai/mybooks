@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { Foe, register } from "./foes.js";
 import { createRig } from "./lan.js";
 import { createAnimator, MOVES } from "./anim.js";
+import { EYE } from "./heat.js";
 import { JetBody, Trail, face } from "./jet.js";
 
 const V = THREE.Vector3, PI = Math.PI, R = Math.random, rr = (a, b) => a + (b - a) * R(), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, ex = (dt, k) => 1 - Math.exp(-dt * k);
@@ -48,6 +49,7 @@ class Wing extends Foe {
     this.cd -= dt * G.aggr; if (this.gun && this.cd <= 0 && G.mode === "play") { this.burst = this.elite ? 9 : 6; this.cd = rr(1.6, 2.8); G.sfx("eshot", this.p, 0.7); }
     if (this.burst > 0) { this.gt -= dt; if (this.gt <= 0) { this.gt = 0.075; this.burst--; const s = this.burst % 2 ? 1 : -1; this.g.localToWorld(t1.set(s * 2.4, -0.4, 10)); t2.copy(G.lead(t1, 190, 0.85)); if (t2.dot(this.dir) < 0.8) t2.copy(this.dir); t2.x += rr(-1, 1) * 0.02; t2.y += rr(-1, 1) * 0.02; G.enemyShot(t1, t2.normalize(), 190, 0.9, 16, HOT); G.fx.hit(t1, HOT, 0.5); } }
     this.mt -= dt * G.aggr; if (this.mt <= 0 && G.mode === "play" && d > 90 && d < 330 && this.al > 0.8) { this.mt = rr(7, 12); const n = this.elite ? 3 : 1; for (let i = 0; i < n; i++) G.missile(this.g.localToWorld(new V(i % 2 ? 4 : -4, -1.5, 0)), t1.copy(this.dir).multiplyScalar(this.sp + 30).clone(), { sp: 168, turn: 1.15, dmg: 40, life: 4.6 }); G.sfx("missile", this.p, 0.8); }
+    if (EYE.p) this.g.scale.setScalar(clamp((EYE.p.distanceTo(this.p) - 10) / 12, 0.001, 1)); // 贴到镜头上就缩掉，不挡画面
     this.rig.setGlow(1.2 + (this.burst > 0 ? 1.5 : 0)); this.b.flame(G.fx, 0.9, [1.5, 0.5, 0.18]); if (d < 700) { this.b.tips(tp, 10); this.tr.push(dt, tp); this.tr.draw(G.fx, tp, [0.42, 0.3, 0.26], 0.45); }
   }
   die() { const G = this.G; G.fx.boom(this.w[0], 1.1); G.fx.debris(this.w[0], 6, 30); G.sfx("boom", this.w[0], 0.9); G.onKill(this); if (G.mode === "play" && R() < 0.6) { this.st = "fall"; this.stT = 0; this.v.multiplyScalar(0.8); } else this.gone(); }

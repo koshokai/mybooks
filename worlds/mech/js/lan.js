@@ -6,6 +6,8 @@
  */
 import * as THREE from "three";
 
+/** 离镜头多近开始变透明（0 = 关；只在第三人称战斗里开） */
+export const NEAR = { value: 0 };
 export const PAINTS = [
   { id: "yuebai", name: "月白", sub: "初始涂装", A: 0xd3dcde, A2: 0x93a5ad, B: 0x141d29, C: 0xf0700e, G: 0x4fd8ff, cost: 0 },
   { id: "xuanchi", name: "玄朱", sub: "玄色 × 朱砂", A: 0x1c1e24, A2: 0x343841, B: 0x08090b, C: 0xe2261a, G: 0xff5a2a, cost: 0 },
@@ -110,10 +112,11 @@ export function stylize(mat, shared, { mask, wear = 0.4, rim = 1, dirt = 0.35 } 
       .replace("#include <fog_vertex>", "#include <fog_vertex>\nvMk = uv; vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
       varying vec2 vMk; varying vec3 vWp;
-      uniform sampler2D tMask; uniform float uWear, uRim, uDirt, uFlash, uScan, uSunVis; uniform vec3 uRimCol, uRimDir, uFlashCol, uScanCol;`)
+      uniform sampler2D tMask; uniform float uWear, uRim, uDirt, uFlash, uScan, uSunVis, uNear; uniform vec3 uRimCol, uRimDir, uFlashCol, uScanCol;`)
       .replace("#include <color_fragment>", `#include <color_fragment>
       ${mask ? "vec3 mk = texture2D(tMask, vMk).rgb;" : "vec3 mk = vec3(1.0, 0.0, 0.5);"}
       if (uScan < 900.0 && vWp.y > uScan) discard;
+      { float nz_ = length(vViewPosition); if (nz_ < uNear && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(uNear * 0.45, uNear, nz_) + 0.04) discard; } // 贴近镜头：网点透明
       float cav = mk.r;
       float grime = smoothstep(0.45, 0.75, mk.b) * uDirt;
       diffuseColor.rgb *= mix(vec3(0.16, 0.20, 0.28), vec3(1.0), smoothstep(0.0, 0.85, cav));
@@ -140,7 +143,7 @@ export function stylize(mat, shared, { mask, wear = 0.4, rim = 1, dirt = 0.35 } 
 }
 
 export const makeShared = () => ({
-  uFlash: { value: 0 }, uFlashCol: { value: new THREE.Color(3, 3, 3) }, uScan: { value: 999 }, uScanCol: { value: new THREE.Color(0.6, 2.4, 3.2) }, uSunVis: { value: 1 },
+  uNear: NEAR, uFlash: { value: 0 }, uFlashCol: { value: new THREE.Color(3, 3, 3) }, uScan: { value: 999 }, uScanCol: { value: new THREE.Color(0.6, 2.4, 3.2) }, uSunVis: { value: 1 },
   uRimCol: { value: new THREE.Color(0.5, 0.7, 1.0) }, uRimDir: { value: new THREE.Vector3(0, 0.4, 0) },
 });
 

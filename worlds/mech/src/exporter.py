@@ -79,7 +79,9 @@ if RES>0:
     for s in M.material_slots: s.material=m
     bpy.ops.object.select_all(action='DESELECT'); M.select_set(True); bpy.context.view_layer.objects.active=M
     bpy.ops.object.bake(type='EMIT',margin=6); print('bake',time.time()-T0)
-    a=np.empty(RES*RES*4,np.float32); img.pixels.foreach_get(a); a=a.reshape(RES,RES,4)[::-1,:,:3]
+    a=np.empty(RES*RES*4,np.float32); img.pixels.foreach_get(a); a=a.reshape(RES,RES,4)[::-1]; hole=a[...,3]<.5; a=a[...,:3].copy()
+    from scipy.ndimage import distance_transform_edt
+    ix=distance_transform_edt(hole,return_distances=False,return_indices=True); a=a[ix[0],ix[1]]   # 没烤到的像素取最近的烘焙值：细倒角岛不再采到黑底
     from scipy.ndimage import median_filter,gaussian_filter
     a=np.nan_to_num(a); a[...,0]=gaussian_filter(median_filter(a[...,0],3),.6); a[...,1]=gaussian_filter(median_filter(a[...,1],3),.5)
     from PIL import Image
@@ -101,7 +103,9 @@ def place(name,p,d,up,w,bone,flip=False,nx=8,off=.014):
                 if r[0] and (best is None or r[3]<best[3]): best=r
             if best is None: miss.append((name,'miss')); return
             g.append((best[0]-d*off,best[1])); ds.append(best[3])
-    if max(ds)-min(ds)>w*.9: miss.append((name,p[:],'jump',round(max(ds)-min(ds),2)))
+    if max(ds)-min(ds)>w*.9: 
+        miss.append((name,p[:],'jump',round(max(ds)-min(ds),2)))
+        if max(ds)-min(ds)>w*1.5: return
     DEC.append(dict(bone=bone,nx=nx,ny=ny,g=g,uv=[x/1024,1-(y+H)/1024,(x+W)/1024,1-y/1024]))
 if NAME=='lan':
     F=(0,1,0); Bk=(0,-1,0); LX=(-1,0,0); RX=(1,0,0); UP=(0,0,1)
@@ -117,12 +121,10 @@ if NAME=='lan':
         place('n01',(0,-.35,8.55),ix,UP,.62,'thigh'+sd); place('team',(0,.05,7.2),ix,UP,.8,'thigh'+sd)
         place('hotW',(0,.25,4.35),ix,UP,.62,'shin'+sd); place('lan',(s*1.66,0,4.62),F,UP,.36,'shin'+sd) if False else None
         place('strip',(s*.95,0,9.05),F,(.0,0,1),.5,'skirtF'+sd); place('step',(s*.8,0,9.62),Bk,UP,.45,'skirtB'+sd)
-        nn=V((n.x*s,n.y,0)); w0=WR.copy(); w0.x*=s
-        along=V((-.20*s,-.10,1)).normalized()
-        c=w0-along*1.35+V((.84*s,.54,0)).normalized()*(-.02)
-        place('lan' ,c,-nn,V((.84*s,.54,0)) if s<0 else V((-.84*s,-.54,0)),1.55,'w3'+sd)
-    place('hot',(.55,0,13.0),Bk,UP,.55,'chest') if False else None
-    place('sealW',(-.86,0,15.0),Bk,UP,.5,'chest'); place('serW',(.86,0,14.85),Bk,UP,.5,'chest')
+        # 翼上的字：肩胛甲、w1 外段（从正后方打上去）
+        mx=lambda q: V((q[0]*s,q[1],q[2])); dn=mx(lan.WN)
+        for nm,a,off,r,sz,bn in (('sealW' if s<0 else 'serW',38,-1.4,-.95,.62,'wing'),('lan',25,-1.02,10.3,1.2,'w1')):
+            dd,ld=lan.wdir(a); q=V(lan.WINGROOT)+V((0,0,U))+lan.WN*off+dd*r; place(nm,mx(q),dn,mx(ld),sz,bn+sd)
     RO=OFF['rifle']; place('lan',RO+V((0,-.35,.3)),RX,UP,.95,'rifle'); place('lan',RO+V((0,-.35,.3)),LX,UP,.95,'rifle')
     place('strip',RO+V((0,1.5,.05)),RX,UP,.6,'rifle'); place('strip',RO+V((0,1.5,.05)),LX,UP,.6,'rifle')
 print('decals',len(DEC),'miss',miss)
@@ -174,7 +176,7 @@ for D in DEC:
         for i in range(nx): a=b0+j*(nx+1)+i; di+=[a,a+1,a+nx+2,a,a+nx+2,a+nx+1]
 meta['decal']=dict(v=dv,i=di)
 if NAME in UNITS and hasattr(unit,'EXT'):   # 附加信息（rifle / blade 骨骼本地、three 轴向）：枪口位置、刃的起止 y、各推进器喷口
-    X=unit.EXT; mz=X['muzzle']; meta['ext']=dict(muzzle=[round(x,3) for x in C(mz)],blade=[round(X['blade'][0],3),round(X['blade'][1],3)],noz=X.get('noz',[]))
+    X=unit.EXT; mz=X['muzzle']; meta['ext']=dict(muzzle=[round(x,3) for x in C(mz)],blade=[round(X['blade'][0],3),round(X['blade'][1],3)],noz=X.get('noz',[]),**({'wing':X['wing']} if 'wing' in X else {}))
 open('out/'+NAME+'.bin','wb').write(buf); json.dump(meta,open('out/'+NAME+'.json','w'),separators=(',',':'))
 print('verts',len(P),'tris',tri.size//3,'bin',len(buf),'groups',groups,'t',time.time()-T0)
 bpy.ops.wm.save_as_mainfile(filepath='out/'+NAME+'.blend')

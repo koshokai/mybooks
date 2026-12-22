@@ -6,6 +6,7 @@ import { eyesURL } from "./portraits.js";
 import { WATER_Y, SUN } from "./level.js";
 import { MOVES } from "./anim.js";
 import { makeFoe, SPECS } from "./foes.js";
+import { NEAR } from "./lan.js";
 import { EYE, createHeat } from "./heat.js";
 import { createJet } from "./jet.js";
 import { createSalvo } from "./salvo.js";
@@ -280,7 +281,7 @@ export function createGame(E) { // E: scene, camera, fx, rig, anim, hud, audio, 
     let b = null, bs = 1e9; const A = alive(); if (input.pressed("lock") && G.mode === "play") { G.lockOn = !G.lockOn; hud.lock(G.lockOn); hud.toast(G.lockOn ? "锁定辅助：开" : "锁定辅助：关"); }
     for (const f of A) { a1.copy(f.w[0]).sub(pl.p); const d = a1.length(); if (d > (pl.jet ? 620 : 300)) continue; const an = Math.abs(wrap(Math.atan2(a1.x, a1.z) - cam.yaw)); if (an > (G.lockOn ? 1.25 : 0.55)) continue; let s = d * 0.5 + an * 90 - (f === G.target ? 26 : 0); if (f.big) s += 20; if (f.light) s += G.boss && d > 34 ? 70 : 16; if (f.prio) s -= 60; if (f === G.rival) s -= 70; if (s < bs) { bs = s; b = f; } } if (!b && G.lockOn && A.length && input.idle > 0.6) { A.sort((x, y) => x.p.distanceToSquared(pl.p) - y.p.distanceToSquared(pl.p)); b = A[0]; } G.target = b; if (b !== lastTarget) { lastTarget = b; if (b) G.sfx("lock", null, 0.35); }
   }
-  G.camera = (dt, C) => { // 第三人称 / 驾驶舱
+  G.camera = (dt, C) => { NEAR.value = G.mode === "play" && cam.fp_ < 0.5 ? 12 : 0; // 第三人称 / 驾驶舱
     if (J.on) return J.camera(dt, C, G.lockOn && G.mode === "play");
     const port = C.aspect < 1, T = G.target;
     cam.yaw = wrap(cam.yaw - input.lx); cam.pitch = clamp(cam.pitch - input.ly, -0.75, 0.62); input.lx = input.ly = 0;
@@ -290,7 +291,7 @@ export function createGame(E) { // E: scene, camera, fx, rig, anim, hud, audio, 
     const dist = (port ? 34 : 26) + bo * 4.5 + near * (port ? 14 : 12) + cam.kick * 3; cam.dist += (dist - cam.dist) * ex(dt, 4); const z = G.zoom || 0, f0 = lerp((port ? 66 : 54) + bo * 13 + Math.max(0, cam.kick) * 8, port ? 44 : 32, z); cam.fov += (f0 - cam.fov) * ex(dt, 6);
     a1.set(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch)); a2.set(-Math.cos(cam.yaw), 0, Math.sin(cam.yaw));
     const near2 = T && G.mode === "play" && T.p.distanceTo(pl.p) < 46 && T.p.y < pl.p.y + 14 ? 1 : 0; cam.mel += (near2 - cam.mel) * ex(dt, 2.6); const h = (port ? 16 : 12.6) + near * 3 + cam.mel * 2.4; a3.set(pl.p.x, pl.p.y + h, pl.p.z).addScaledVector(a2, (port ? 2.6 : cam.side) + cam.mel * (port ? 1 : 2)); cam.tp = cam.tp || a3.clone(); cam.tp.x = a3.x; cam.tp.z = a3.z; cam.tp.y += (a3.y - cam.tp.y) * ex(dt, 11); a3.y = cam.tp.y;
-    a4.copy(a1).negate(); let D = G.world.ray(a3, a4, cam.dist + 2) - 2; D = clamp(D, 5, cam.dist); cam.d2 = cam.d2 === undefined ? D : D < cam.d2 ? D : cam.d2 + (D - cam.d2) * ex(dt, 4); C.position.copy(a3).addScaledVector(a4, cam.d2); C.position.y = Math.max(C.position.y, WATER_Y + 1.6);
+    a4.copy(a1).negate(); let D = G.world.ray(a3, a4, cam.dist + 2) - 2; D = clamp(D, 5, cam.dist); cam.d2 = cam.d2 === undefined ? D : D < cam.d2 ? D : cam.d2 + (D - cam.d2) * ex(dt, 4); C.position.copy(a3).addScaledVector(a4, cam.d2); if (cam.d2 < 13) C.position.y += (13 - cam.d2) * 0.55; C.position.y = Math.max(C.position.y, WATER_Y + 1.6);
     const lr = clamp(-(pl.v.x * a2.x + pl.v.z * a2.z) * 0.0011, -0.07, 0.07); cam.roll += (lr - cam.roll) * ex(dt, 4);
     if (cam.fp_ > 0.02) { const hb = rig.bones.chest; hb.localToWorld(qv.set(0, 3.0, 2.6)); const u = sm(cam.fp_); C.position.lerp(qv, u); }
     a2.copy(C.position).add(a1); C.up.set(0, 1, 0); C.lookAt(a2); C.rotateZ(cam.roll * (cam.fp ? 1.6 : 1)); C.fov = lerp(cam.fov, port ? 84 : 68, cam.fp_); G.applyShake(dt, C); C.updateProjectionMatrix();
