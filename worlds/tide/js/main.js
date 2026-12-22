@@ -62,11 +62,11 @@ const animeFX = new ShaderPass({
       vec4 c = texture2D(tDiffuse, vUv);
       vec3 add = vec3(0.0);
       if (uRays > 0.001 && uSunVis > 0.001) {
-        vec2 dlt = (vUv - uSun) * (0.85 / 24.0);
-        float jit = fract(sin(dot(vUv * 913.7, vec2(12.9898, 78.233))) * 43758.5453);
+        vec2 dlt = (vUv - uSun) * (0.85 / 28.0);
+        float jit = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); // 交错梯度噪声：比白噪声细腻，看不出颗粒
         vec2 uv = vUv - dlt * jit; float decay = 1.0; vec3 acc = vec3(0.0);
-        for (int i = 0; i < 24; i++) { uv -= dlt; vec3 s = texture2D(tDiffuse, clamp(uv, 0.0, 1.0)).rgb; float b = clamp(dot(s, LW) - 1.5, 0.0, 3.0); acc += s * b * decay; decay *= 0.93; }
-        add += acc * (0.032 * uRays * uSunVis) * vec3(1.05, 0.95, 0.8);
+        for (int i = 0; i < 28; i++) { uv -= dlt; vec3 s = min(texture2D(tDiffuse, clamp(uv, 0.0, 1.0)).rgb, vec3(2.6)); float b = clamp(dot(s, LW) - 1.4, 0.0, 0.9); acc += s * b * decay; decay *= 0.94; }
+        add += acc * (0.05 * uRays * uSunVis) * vec3(1.05, 0.95, 0.8);
         // 镜头光斑：沿太阳—画面中心的连线排几个淡淡的光圈
         vec2 axis = vec2(0.5) - uSun;
         for (int k = 0; k < 4; k++) {

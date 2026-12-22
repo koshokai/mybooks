@@ -57,13 +57,13 @@ body.nobars .sub, body.thin .sub { bottom: calc(var(--safe-b) + 108px); }
 @keyframes breathe { 50% { border-color: rgba(232, 197, 138, .75); } }
 
 /* 机舱小动作 */
-.acts { position: fixed; z-index: 15; right: 12px; bottom: calc(var(--bar) + var(--safe-b) + 92px); display: flex; flex-direction: column; gap: 10px; }
+.acts { position: fixed; z-index: 15; right: calc(12px + env(safe-area-inset-right, 0px)); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 10px; }
 .acts button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; width: 58px; padding: 8px 0 6px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, .16); background: rgba(12, 14, 18, .5); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); font-size: 11px; letter-spacing: .05em; }
 .acts svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
 .acts .dot { position: absolute; top: 6px; right: 12px; width: 8px; height: 8px; border-radius: 50%; background: #e2574c; box-shadow: 0 0 8px #e2574c; display: none; }
 .acts .dot.on { display: block; }
 .acts button.pulse { border-color: var(--gold); animation: breathe 1.6s infinite; }
-@media (min-width: 900px) { .acts { flex-direction: row; right: 50%; transform: translateX(50%); bottom: calc(var(--bar) + 96px); } }
+@media (max-height: 480px) { .acts { gap: 6px; } .acts button { width: 52px; padding: 5px 0 4px; } .acts svg { width: 18px; height: 18px; } }
 
 /* 手机 */
 .phone { position: fixed; z-index: 25; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .35); }

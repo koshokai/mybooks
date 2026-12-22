@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { clamp, lerp, damp, smooth, noise1, rng, canvasTex, FONT, GLSL_NOISE, disposeTree } from "./util.js";
 import { skyUniforms, makeSky, makeOcean, makeRain, makeBolt, waveAt, applyPalette } from "./ocean.js";
-import { makeSuitcase, upgradeSuitcase, ROOFTOP, CITY_LANDMARKS } from "./sea.js";
+import { makeSuitcase, upgradeSuitcase, ROOFTOP, CITY_LANDMARKS, CLOCK } from "./sea.js";
 import { loadTex, loadPBR, loadHDR, modelInstance, envFromHDR, tier } from "./assets.js";
 import { toonUniforms, toonify, outlineUniforms, addOutlines } from "./anime.js";
 
@@ -12,7 +12,7 @@ function cityMaterial(CU) {
   return new THREE.ShaderMaterial({
     uniforms: CU,
     vertexShader: /* glsl */ `
-      varying vec3 vW; varying vec3 vN; varying vec3 vC; varying vec3 vO;
+      varying vec3 vW; varying vec3 vN; varying vec3 vC; flat varying vec3 vO;
       void main(){
         mat4 m = modelMatrix;
         #ifdef USE_INSTANCING
@@ -34,7 +34,7 @@ function cityMaterial(CU) {
         float v = asin(clamp(max(d.y, 0.004), -1.0, 1.0)) * 0.3183099 + 0.5;
         return texture2D(tSky, vec2(fract(u), v)).rgb;
       }
-      varying vec3 vW; varying vec3 vN; varying vec3 vC; varying vec3 vO;
+      varying vec3 vW; varying vec3 vN; varying vec3 vC; flat varying vec3 vO;
       ${GLSL_NOISE}
       void main(){
         vec3 n = normalize(vN);
@@ -181,10 +181,29 @@ export function buildDawn({ renderer, lowEnd }) {
     const topM = new THREE.MeshStandardMaterial({ map: gravel, roughness: 0.95 });
     const top = new THREE.Mesh(new THREE.PlaneGeometry(RT.w - 0.5, RT.d - 0.5).rotateX(-Math.PI / 2), topM);
     top.receiveShadow = true;
-    loadPBR("tarred_gravel", [3.5, 3]).then((t) => { if (t.map) { Object.assign(topM, t); topM.color.set(0xb8b2aa); topM.roughness = 1; topM.needsUpdate = true; } });
+    loadPBR("tarred_gravel", [3.5, 3]).then((t) => { if (t.map) { Object.assign(topM, t); topM.color.setRGB(2.5, 2.4, 2.3); /* 贴图偏黑，提亮成日晒雨淋过的旧屋面 */ topM.roughness = 1; topM.needsUpdate = true; } });
     top.position.y = RY + 0.02; roofG.add(top);
-    const pudM = new THREE.MeshStandardMaterial({ color: 0x050607, roughness: 0.18, metalness: 0.0, envMapIntensity: 0.35, transparent: true, opacity: 0.85 });
-    for (const [x, z, r] of [[1.0, 0.6, 0.7], [-2.2, 3.6, 0.5], [3.8, -4.4, 0.45], [-5, -3.8, 0.6]]) { const pd = new THREE.Mesh(new THREE.CircleGeometry(r, 20).rotateX(-Math.PI / 2), pudM); pd.scale.set(1.4, 1, 0.8); pd.position.set(x, RY + 0.035, z); roofG.add(pd); }
+    // 昨夜的积水：不规则边缘，倒映天色
+    const pudM = new THREE.ShaderMaterial({
+      uniforms: { ...SU, uSeed: { value: 0 } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
+      vertexShader: "varying vec3 vW; varying vec2 vQ; void main(){ vQ = uv * 2.0 - 1.0; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
+      fragmentShader: `uniform vec3 uZen, uMid, uHor, uCloudLit, uCloudDark, uSunDir, uSunCol; uniform float uTime, uFlash; varying vec3 vW; varying vec2 vQ;
+        ${GLSL_NOISE}
+        void main(){
+          float e = length(vQ) + (fbm3(vW.xz * 1.6) - 0.5) * 0.9;
+          float a = smoothstep(0.78, 0.7, e), wet = smoothstep(1.0, 0.72, e);
+          vec3 v = normalize(cameraPosition - vW);
+          vec3 n = normalize(vec3((vnoise(vW.xz * 9.0 + uTime * 0.6) - 0.5) * 0.03, 1.0, (vnoise(vW.zx * 9.0 - uTime * 0.5) - 0.5) * 0.03));
+          vec3 r = reflect(-v, n); r.y = abs(r.y);
+          vec3 sky = mix(mix(uHor, uMid, smoothstep(-0.02, 0.3, r.y)), uZen, smoothstep(0.3, 0.9, r.y));
+          sky = mix(sky, mix(uCloudDark, uCloudLit, 0.6), smoothstep(0.5, 0.56, fbm3(r.xz / (r.y + 0.2) * 1.3 + 4.0)) * 0.75);
+          float f = 0.3 + 0.7 * pow(1.0 - max(dot(v, n), 0.0), 3.0);
+          float sp = max(dot(r, uSunDir), 0.0); sp *= sp; sp *= sp; sp *= sp; sp *= sp;
+          vec3 c = sky * f * 0.6 + uSunCol * sp * 0.8 + uFlash * vec3(0.2, 0.18, 0.3);
+          gl_FragColor = vec4(mix(vec3(0.01), c, a), max(a * 0.92, wet * 0.45));
+        }`,
+    });
+    for (const [x, z, r] of [[1.6, -0.2, 1.1], [-2.2, 3.6, 0.9], [3.8, -4.4, 0.8], [-5, -3.8, 0.9], [-0.6, 1.5, 0.6]]) { const pd = new THREE.Mesh(new THREE.PlaneGeometry(2 * r, 2 * r).rotateX(-Math.PI / 2), pudM); pd.scale.set(1.5, 1, 0.9); pd.position.set(x, RY + 0.03, z); pd.userData.noToon = pd.userData.noOutline = true; pd.userData.puddle = true; roofG.add(pd); }
     // 女儿墙（在消防梯那里留个口）
     const parM = new THREE.MeshStandardMaterial({ color: 0x8c857b, roughness: 0.9 });
     loadPBR("concrete_wall_008", [2, 0.5]).then((t) => { if (t.map) { Object.assign(parM, t); parM.color.set(0xd8d2c8); parM.needsUpdate = true; } });
@@ -215,12 +234,12 @@ export function buildDawn({ renderer, lowEnd }) {
     const door = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.9), new THREE.MeshStandardMaterial({ color: 0x3f4a52, roughness: 0.6 })); door.position.set(-3, RY + 0.95, -0.69); roofG.add(door);
   }
   const redL = new THREE.PointLight(0xff3020, 0, 26, 1.4); redL.position.set(-4.5, RY + 6.6, 3.5); scene.add(redL);
-  roofG.traverse((o) => { if (o.isMesh && o !== roofLamp) { o.castShadow = true; o.receiveShadow = true; } });
+  roofG.traverse((o) => { if (o.isMesh && o !== roofLamp && !o.userData.puddle) { o.castShadow = true; o.receiveShadow = true; } });
   // 消防梯（Poly Haven 模型，作为楼体侧面的装饰）
   modelInstance("modular_fire_escape").then((m) => { if (!m) return; m.scale.setScalar(1.0); m.position.set(-3.6, RY - 5.6, RT.d / 2 + 0.85); m.rotation.y = Math.PI; roofG.add(m); });
   // 箱子：我把它拖上了楼顶
   const suit = makeSuitcase(); upgradeSuitcase(suit);
-  suit.position.set(1.4, RY + 0.12, 3.9); suit.rotation.set(0, 2.6, 0); scene.add(suit);
+  suit.position.set(0.75, RY + 0.12, 2.35); suit.rotation.set(0, 2.6, 0); scene.add(suit);
 
   // ---------- 沉没的城市 ----------
   const buildings = [];
@@ -235,6 +254,12 @@ export function buildDawn({ renderer, lowEnd }) {
       if (R() < 0.05) h = 18 + R() * 22;
       if (z < -280 && R() < 0.35) h += 12 + R() * 20;
       buildings.push({ x, z, w: 7 + R() * 7, d: 7 + R() * 7, h, ry: (R() - 0.5) * 0.12 });
+    }
+    // 从楼顶望向钟楼的视线上不许有高楼；钟楼脚下也空出来
+    for (let i = buildings.length - 1; i >= 0; i--) {
+      const b = buildings[i], dx = b.x - 0.4, dz = b.z + 5.25, dist = Math.hypot(dx, dz);
+      if (Math.hypot(b.x - CLOCK[0], b.z - CLOCK[1]) < 13) { buildings.splice(i, 1); continue; }
+      if (dist < 70 && Math.abs(Math.atan2(-dx, -dz) - 0.36) < 0.1 + 7 / dist) b.h = Math.min(b.h, 4.5);
     }
     // 夜里在闪电下看见的那几栋（与海上的剪影一致）
     for (const [x, z, w, d, h] of CITY_LANDMARKS) buildings.push({ x, z, w, d, h, ry: 0 });
@@ -266,15 +291,15 @@ export function buildDawn({ renderer, lowEnd }) {
         if (R() < 0.4) for (let f = 1; f < floors && balc.length < 700; f++) for (let x = -b.w / 2 + 1.6; x < b.w / 2 - 1.2; x += 3.2) balc.push([...facadeAt(b, x, f * 3 + 0.55, 0.45), b.ry]);
       }
     }
+    const plainM = cityMaterial({ ...CU, uPlain: { value: 1 } });
     const rust = [[0.42, 0.28, 0.2], [0.55, 0.58, 0.6], [0.36, 0.38, 0.38], [0.5, 0.33, 0.22]];
     const tg = new THREE.CylinderGeometry(1, 1, 1, 12);
-    const ti = new THREE.InstancedMesh(tg, cityM, tanks.length);
+    const ti = new THREE.InstancedMesh(tg, plainM, tanks.length);
     tanks.forEach(([x, y, z, r], i) => { m4.compose(new THREE.Vector3(x, y + 1.6, z), q.identity(), new THREE.Vector3(r, 1.8, r)); ti.setMatrixAt(i, m4); const p = rust[i % 4]; ti.setColorAt(i, c.setRGB(p[0], p[1], p[2])); });
     ti.frustumCulled = false; scene.add(ti);
     const hi = new THREE.InstancedMesh(box, cityM, huts.length);
     huts.forEach(([x, y, z, s], i) => { m4.compose(new THREE.Vector3(x, y + 1.1, z), q.identity(), new THREE.Vector3(s, 2.2, s * 1.2)); hi.setMatrixAt(i, m4); hi.setColorAt(i, c.setRGB(0.55, 0.53, 0.5)); });
     hi.frustumCulled = false; scene.add(hi);
-    const plainM = cityMaterial({ ...CU, uPlain: { value: 1 } });
     const ai = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.08, 1, 5), plainM, ants.length);
     ants.forEach(([x, y, z, hh], i) => { m4.compose(new THREE.Vector3(x, y + hh / 2, z), q.setFromEuler(e.set((R() - 0.5) * 0.15, 0, (R() - 0.5) * 0.15)), new THREE.Vector3(1, hh, 1)); ai.setMatrixAt(i, m4); ai.setColorAt(i, c.setRGB(0.3, 0.3, 0.3)); });
     ai.frustumCulled = false; scene.add(ai);
@@ -289,7 +314,14 @@ export function buildDawn({ renderer, lowEnd }) {
   // 钟楼（停在 7:47——昨晚水漫进城、全城断电的那一刻）
   {
     const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(7, 34, 7), concrete); body.position.y = 7; g.add(body);
+    const brick = new THREE.MeshStandardMaterial({ color: 0xa8674a, roughness: 0.9 }), dark = new THREE.MeshStandardMaterial({ color: 0x23262e, roughness: 0.7 });
+    const put = (geo, m, x, y, z, ry = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.y = ry; g.add(o); return o; };
+    const body = new THREE.Mesh(new THREE.BoxGeometry(7, 34, 7), brick); body.position.y = 7; g.add(body);
+    // 转角壁柱、腰线、百叶长窗：别是一根光秃秃的方柱
+    const pil = new THREE.BoxGeometry(1.0, 34.2, 1.0); for (const x of [-3.3, 3.3]) for (const z of [-3.3, 3.3]) put(pil, concrete, x, 7.1, z);
+    for (const y of [3.2, 10.2, 16.4]) put(new THREE.BoxGeometry(7.9, 0.55, 7.9), concrete, 0, y, 0);
+    const slot = new THREE.BoxGeometry(0.8, 4.4, 0.25), sill = new THREE.BoxGeometry(1.3, 0.25, 0.5);
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2, sa = Math.sin(a), ca = Math.cos(a); for (const y of [6.7, 13.3]) for (const u of [-1.5, 0, 1.5]) { put(slot, dark, sa * 3.5 + ca * u, y, ca * 3.5 - sa * u, a); put(sill, concrete, sa * 3.55 + ca * u, y - 2.35, ca * 3.55 - sa * u, a); } put(new THREE.TorusGeometry(2.95, 0.22, 8, 40), concrete, sa * 3.55, 20.5, ca * 3.55, a); }
     const face = textPlate(256, 256, (c, w, h) => {
       c.fillStyle = "#efe6d2"; c.beginPath(); c.arc(w / 2, h / 2, 120, 0, Math.PI * 2); c.fill();
       c.strokeStyle = "#2c2a26"; c.lineWidth = 8; c.stroke();
@@ -297,11 +329,11 @@ export function buildDawn({ renderer, lowEnd }) {
       const hand = (a, len, wd) => { c.lineWidth = wd; c.lineCap = "round"; c.beginPath(); c.moveTo(w / 2, h / 2); c.lineTo(w / 2 + Math.sin(a) * len, h / 2 - Math.cos(a) * len); c.stroke(); };
       hand(((7 + 47 / 60) / 12) * Math.PI * 2, 58, 11); hand((47 / 60) * Math.PI * 2, 92, 7);
     });
-    const fm = new THREE.MeshStandardMaterial({ map: face, roughness: 0.6 });
-    for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.CircleGeometry(2.6, 32), fm); const a = i * Math.PI / 2; f.position.set(Math.sin(a) * 3.52, 20.5, Math.cos(a) * 3.52); f.rotation.y = a; g.add(f); }
+    const fm = new THREE.MeshStandardMaterial({ map: face, roughness: 0.6, emissive: 0xffffff, emissiveMap: face, emissiveIntensity: 0.12 });
+    for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.CircleGeometry(2.9, 40), fm); const a = i * Math.PI / 2; f.position.set(Math.sin(a) * 3.52, 20.5, Math.cos(a) * 3.52); f.rotation.y = a; g.add(f); }
     const cap = new THREE.Mesh(new THREE.BoxGeometry(8, 1, 8), concrete); cap.position.y = 24.5; g.add(cap);
     const roof = new THREE.Mesh(new THREE.ConeGeometry(5.6, 8, 4), new THREE.MeshStandardMaterial({ color: 0x3f5a57, roughness: 0.6, metalness: 0.3 })); roof.position.y = 29; roof.rotation.y = Math.PI / 4; g.add(roof);
-    g.position.set(-38, 0, -55); g.rotation.y = 0.35; scene.add(g);
+    g.position.set(CLOCK[0], 0, CLOCK[1]); g.rotation.y = 0.35; scene.add(g);
   }
   // 电视塔（塔顶的航标灯还在闪）
   let beacon;
@@ -478,16 +510,21 @@ export function buildDawn({ renderer, lowEnd }) {
   const dog = new THREE.Group();
   {
     const fur = new THREE.MeshStandardMaterial({ color: 0xc89a5a, roughness: 0.9 }), dark = new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 0.9 });
-    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.5, 4, 10), fur); body.rotation.z = Math.PI / 2; body.position.y = 0.55; dog.add(body);
-    const head = new THREE.Group(); head.position.set(0.48, 0.82, 0); dog.add(head);
-    const hd = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 10), fur); head.add(hd);
-    const snout = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.11, 0.13), fur); snout.position.set(0.17, -0.04, 0); head.add(snout);
-    for (const z of [-0.09, 0.09]) { const e = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.14, 6), dark); e.position.set(-0.02, 0.17, z); head.add(e); }
-    for (const [x, z] of [[0.28, 0.12], [0.28, -0.12], [-0.28, 0.12], [-0.28, -0.12]]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.38, 6), fur); l.position.set(x, 0.2, z); dog.add(l); }
-    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.3, 6), fur); tail.position.set(-0.5, 0.75, 0); tail.rotation.z = 0.8; dog.add(tail);
+    const cream = new THREE.MeshStandardMaterial({ color: 0xf1ddb8, roughness: 0.9 }), red = new THREE.MeshStandardMaterial({ color: 0xd2342c, roughness: 0.6 });
+    const add = (p, geo, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.scale.set(sx, sy, sz); p.add(o); return o; };
+    const sph = new THREE.SphereGeometry(1, 18, 14);
+    const body = add(dog, new THREE.CapsuleGeometry(0.19, 0.42, 6, 14), fur, 0, 0.52, 0); body.rotation.z = Math.PI / 2;
+    add(dog, sph, cream, 0.27, 0.49, 0, 0.17, 0.2, 0.17); add(dog, sph, fur, -0.24, 0.54, 0, 0.2, 0.21, 0.2);
+    const head = new THREE.Group(); head.position.set(0.44, 0.86, 0); dog.add(head);
+    add(head, sph, fur, 0, 0, 0, 0.19, 0.18, 0.175); add(head, sph, cream, 0.13, -0.05, 0, 0.13, 0.085, 0.09); add(head, sph, dark, 0.255, -0.02, 0, 0.03, 0.026, 0.032);
+    add(head, new THREE.TorusGeometry(0.13, 0.025, 8, 20), red, -0.08, -0.17, 0).rotation.set(Math.PI / 2, 0.5, 0);
+    for (const z of [-1, 1]) { add(head, sph, dark, 0.15, 0.045, z * 0.085, 0.024, 0.028, 0.02); const e = add(head, new THREE.ConeGeometry(0.07, 0.17, 8), fur, -0.04, 0.19, z * 0.1); e.rotation.x = z * 0.25; }
+    for (const [x, z] of [[0.26, 0.1], [0.26, -0.1], [-0.28, 0.1], [-0.28, -0.1]]) { add(dog, new THREE.CylinderGeometry(0.055, 0.042, 0.42, 8), fur, x, 0.22, z); add(dog, sph, cream, x + 0.025, 0.035, z, 0.065, 0.04, 0.05); }
+    const tail = new THREE.Group(); tail.position.set(-0.42, 0.64, 0); tail.rotation.z = 0.5; dog.add(tail);
+    add(tail, new THREE.CapsuleGeometry(0.04, 0.2, 4, 8), fur, 0, 0.13, 0); add(tail, sph, cream, 0, 0.28, 0, 0.05, 0.06, 0.05);
     dog.userData = { head, tail };
     dog.scale.setScalar(1.3);
-    dog.position.set(20, 4, -6); dog.rotation.y = 2.7; scene.add(dog);
+    dog.position.set(18.2, 4, -11.5); dog.rotation.y = 2.5; scene.add(dog);
   }
   // 水面倒影（平面反射，低端设备 / 夜里关闭）
   const reflRT = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType });
@@ -593,7 +630,7 @@ export function buildDawn({ renderer, lowEnd }) {
 
   // ---------- 相机 ----------
   const S = { focus: 0, focusT: 0, focusName: "sign", mode: "climb", t: 0, flash: 0, light: 0, lightT: 0, nextBolt: 1.2, portrait: false, climb: 0, climbT: 0, over: 0, overT: 0 };
-  const FOCUS = { sign: [0.3, -0.29], clock: [0.64, 0.2], dog: [-1.5, -0.14], tower: [-0.33, 0.28] };
+  const FOCUS = { sign: [0.3, -0.29], clock: [0.36, 0.2], dog: [-1.235, -0.15], tower: [-0.33, 0.28] };
   let time = 0;
   const cam = { pos: new THREE.Vector3(2.5, 0.8, 9), yaw: 0, pitch: 0, roll: 0 };
   const tmp = { h: 0, gx: 0, gz: 0 };
@@ -624,7 +661,7 @@ export function buildDawn({ renderer, lowEnd }) {
       SU.uTime.value = t; CU.uTime.value = t;
       S.light = damp(S.light, S.lightT, 0.8, dt);
       if ((toonTick -= dt) <= 0) { toonTick = 1; toonify(scene, TU); addOutlines(roofG, OU); addOutlines(suit, OU); addOutlines(dog, OU); for (const f of floaters) addOutlines(f.m, OU); }
-      TU.uKey.value = lerp(0.14, 0.75, S.light) + S.flash * 0.2;
+      TU.uKey.value = lerp(0.22, 0.75, S.light) + S.flash * 0.2;
       moon.intensity = 1.1 * (1 - S.light);
       if (S.mode === "climb" && S.light < 0.5) {
         S.nextBolt -= dt;

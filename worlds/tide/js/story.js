@@ -162,7 +162,7 @@ export const SCENES = [
     cues: [
       [2.8, (c) => { c.fx.fadeT = 0; c.fx.fadeK = 1.2; }],
       [3.4, (c) => { c.snd.chime(); c.after(1.0, () => c.snd.murmur(4.5)); c.sub(PA("各位旅客，我们正在穿过风暴区，请回到座位，系好安全带。"), "\"We are passing through the storm system. Please return to your seats and fasten your seatbelts.\"", 5.5);
-        c.tween(c.W.S, "storm", 0.4, 10); c.tween(c.W.S, "dusk", 0.95, 26); c.fx.shakeT = 0.18; c.W.S.cartT = -9; c.tween(c.W.S, "cupRip", 0.7, 4); c.snd.set("rumble", 0.25, 2); }],
+        c.tween(c.W.S, "storm", 0.4, 10); c.tween(c.W.S, "dusk", 0.95, 9); c.fx.shakeT = 0.18; c.W.S.cartT = -9; c.tween(c.W.S, "cupRip", 0.7, 4); c.snd.set("rumble", 0.25, 2); }],
       [5, (c) => c.dof(0.9, 0.5, 0.45)],
       [7.5, (c) => c.sub("杯子里的水，一圈一圈地晃起了波纹。", "Rings tremble across the water in the cup.", 4)],
       [11.5, (c) => { c.dof(0); c.W.setView("window", 0.9); c.tween(c.W.S, "storm", 0.85, 6); c.tween(c.W.S, "inCloud", 0.65, 5); c.W.S.flicker = 0.4; c.fx.shakeT = 0.35; c.snd.set("rumble", 0.5, 2); c.snd.setEngine(0.5);
@@ -377,8 +377,8 @@ export const SCENES = [
       [50, (c) => c.sub("水是昨夜才漫上来的。车、垃圾桶、雨伞，还漂在街上。", "The water only rose last night. Cars, bins and umbrellas still drift down the streets.", 4.8)],
       [55.5, (c) => { c.snd.heli(15); c.sub("远处传来直升机的声音……", "Somewhere far off, a helicopter…", 3.6); }],
       [60, (c) => c.sub("……又慢慢远了。", "…then it fades away.", 3.2)],
-      [63.8, (c) => { c.W.focusOn("dog"); c.after(1.2, () => { c.W.bark(); c.snd.bark(3); }); c.sub("对面楼顶上，一只小狗在叫。它也活下来了。", "On a roof across the way, a little dog is barking. It made it too.", 4.4); }],
-      [69, (c) => { c.W.focusOn("clock"); c.sub("钟楼的指针停在七点四十七分——昨晚，水漫进城的那一刻。", "The clock tower stopped at 7:47 — the moment the water came in last night.", 5); }],
+      [63.8, (c) => { c.W.focusOn("dog"); c.zoom(0.3, 0.55); c.after(1.2, () => { c.W.bark(); c.snd.bark(3); }); c.sub("对面楼顶上，一只小狗在叫。它也活下来了。", "On a roof across the way, a little dog is barking. It made it too.", 4.4); }],
+      [69, (c) => { c.W.focusOn("clock"); c.zoom(0.5, 0.45); c.sub("钟楼的指针停在七点四十七分——昨晚，水漫进城的那一刻。", "The clock tower stopped at 7:47 — the moment the water came in last night.", 5); }],
       [75, (c) => { c.W.focusOn("sign"); c.zoom(0.8, 0.35); c.sub("对面楼墙上的路牌写着：<i>灯塔街</i>。", "The street sign on the building opposite reads: Dengta Street.", 4.2); }],
       [79.6, (c) => c.sub("——箱子上的地址，就在这条街上。", "— the address on the suitcase is on this very street.", 4.4)],
       [84.5, (c) => { c.W.focusOn(null); c.zoom(1, 0.3); c.sub("我活下来了。", "I survived.", 3.2); }],

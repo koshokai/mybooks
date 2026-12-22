@@ -59,13 +59,18 @@ function makeCabinSky() {
         vec3 gap = mix(uMid * 0.45, uCloudDark * 0.8, 0.5);
         cl = mix(gap, cl, dens);
         cl = mix(cl, uHor * 0.9, 1.0 - exp(-t * 0.03));
-        vec2 ps = (p + flow * 3.0) * vec2(0.9, 0.35);
-        float w = fbm(ps);
-        vec3 sea = mix(vec3(0.02, 0.05, 0.1), vec3(0.08, 0.2, 0.3), smoothstep(0.4, 0.6, w));
-        sea += vec3(0.75, 0.85, 1.0) * smoothstep(0.74, 0.76, fbm(ps * 2.3 + 3.0));
+        // 风暴里的海：一道道涌浪 + 碎浪白沫（越远越细，淡成一片）
+        vec2 ps = (p + flow * 0.8) * vec2(3.2, 7.0);
+        ps += (vec2(vnoise(ps * 0.5), vnoise(ps * 0.5 + 9.0)) - 0.5) * 1.6;
+        float w = fbm(ps), far = exp(-t * 0.28);
+        float w2 = fbm(ps + vec2(0.12, 0.3));
+        vec3 sea = mix(vec3(0.015, 0.045, 0.09), vec3(0.09, 0.24, 0.34), smoothstep(0.36, 0.64, w));
+        sea = mix(sea, vec3(0.2, 0.42, 0.52), smoothstep(0.03, 0.06, w - w2) * 0.6 * far);
+        float foam = smoothstep(0.56, 0.6, w) * smoothstep(0.48, 0.56, fbm3(ps * 2.7 + 3.0));
+        sea += vec3(0.62, 0.74, 0.86) * foam * far;
         sea = mix(sea, uHor * 0.55, 1.0 - exp(-t * 0.04));
         // 海潮市的灯火与淹没它的水
-        vec2 gp = (p + flow * 3.0) * 0.9;
+        vec2 gp = (p + flow * 0.8) * 0.9 * 1.6;
         vec2 cc = fract(gp), ci = floor(gp);
         float edge = min(min(cc.x, 1.0 - cc.x), min(cc.y, 1.0 - cc.y));
         float street = 1.0 - smoothstep(0.0, 0.07, edge);
@@ -751,7 +756,8 @@ export function buildCabin({ renderer }) {
       if (girlVRM) girlVRM.ctl.update(dt, time, -S.showDrawing * 0.3, 0.35 - S.showDrawing * 0.3);
       // 新加载的贴图 / 材质也要赛璐璐化
       if ((toonTick -= dt) <= 0) { toonTick = 1; toonify(root, TU); }
-      TU.uKey.value = 0.42 * (1 - S.lightsOff * 0.6) + S.flash * 0.3;
+      const night = S.dusk * (1 - S.lightsOff); // 天黑以后，舱里只剩阅读灯和灯带
+      TU.uKey.value = 0.42 * (1 - night * 0.56) * (1 - S.lightsOff * 0.6) + S.flash * 0.3;
       // 天空
       const u = sky.uniforms;
       applyPalette(u, "sunset", "stormDusk", S.storm); u.uTime.value = time; u.uStorm.value = S.storm; u.uSea.value = S.sea; u.uInCloud.value = S.inCloud; u.uCity.value = S.city; u.uFlood.value = S.flood; u.uDusk.value = S.dusk;
@@ -763,7 +769,7 @@ export function buildCabin({ renderer }) {
       S.shade = damp(S.shade, S.shadeT, 5, dt);
       myShade.position.y = WIN_Y + (1 - S.shade) * WIN_RY * 2.2 * 1.02;
       const open = 1 - S.shade;
-      beamU.uI.value = open * (1 - S.storm) * (1 - S.lightsOff);
+      beamU.uI.value = open * (1 - S.storm) * (1 - S.lightsOff) * (1 - S.dusk);
       beam.userData.motes.material.opacity = 0.7 * beamU.uI.value;
       const mp = beam.userData.motes.geometry.attributes.position;
       for (let i = 0; i < mp.count; i++) { mp.array[i * 3 + 1] += Math.sin(time * 0.3 + i) * 0.00015; mp.array[i * 3] += 0.00003; if (mp.array[i * 3] > -1.42) mp.array[i * 3] = -1.72; }
@@ -772,10 +778,10 @@ export function buildCabin({ renderer }) {
       // 灯光：平静 → 闪烁 → 红色应急
       const flick = S.flicker > 0 ? (noise1(time * 23) > 0.35 - S.flicker * 0.5 ? 0.15 : 1) : 1;
       const on = (1 - S.lightsOff) * flick;
-      sun.intensity = 2.1 * open * (1 - S.storm) + S.flash * 3;
-      hemi.intensity = (0.95 - S.storm * 0.35) * (0.35 + 0.65 * on) + S.flash * 1.2;
-      hemi.color.setRGB(1, 0.94 - S.emergency * 0.5, 0.86 - S.emergency * 0.6);
-      lamp.intensity = 1.2 * on * (1 - S.emergency);
+      sun.intensity = 2.1 * open * (1 - S.storm) * (1 - S.dusk * 0.95) + S.flash * 3;
+      hemi.intensity = (0.95 - S.storm * 0.35) * (0.35 + 0.65 * on) * (1 - night * 0.34) + S.flash * 1.2;
+      hemi.color.setRGB(1 - night * 0.34, 0.94 - S.emergency * 0.5 - night * 0.16, 0.86 - S.emergency * 0.6 + night * 0.14);
+      lamp.intensity = (1.2 - night * 0.3) * on * (1 - S.emergency);
       M.strip.color.setRGB(1.6 * on + S.emergency * 0.9, 1.35 * on * (1 - S.emergency), 1.0 * on * (1 - S.emergency));
       M.wash.color.setRGB(1.1 * on + S.emergency, 0.95 * on * (1 - S.emergency), 0.78 * on * (1 - S.emergency));
       const pulse = S.emergency * (0.6 + 0.4 * Math.sin(time * 6));

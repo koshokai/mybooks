@@ -74,7 +74,7 @@ export const SKY_PALETTES = {
 };
 
 /* ---------- 赛璐璐着色：就地改造 MeshStandardMaterial ---------- */
-// 把漫反射光量化成 3 档，暗部偏蓝紫，加边缘光；贴图轻度色阶化。共享 uniforms，世界可随时调光。
+// 把漫反射光量化成 3 档，暗部偏蓝紫，加边缘光；贴图按亮度轻度色阶化（不改色相，暗色不会塌成纯黑）。共享 uniforms，世界可随时调光。
 export function toonUniforms(o = {}) {
   return {
     uToon: { value: 1 },
@@ -92,7 +92,7 @@ export function toonPatch(mat, U) {
     Object.assign(sh.uniforms, U);
     sh.fragmentShader = sh.fragmentShader
       .replace("void main() {", "uniform float uToon, uKey, uPost; uniform vec3 uShade, uRimCol;\nvoid main() {")
-      .replace("#include <map_fragment>", "#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, floor(diffuseColor.rgb * 7.0 + 0.5) / 7.0, uPost * uToon);")
+      .replace("#include <map_fragment>", "#include <map_fragment>\n { float dl = sqrt(max(luminance(diffuseColor.rgb), 1e-4)); float dq = max(floor(dl * 9.0 + 0.5) / 9.0, 0.7 * dl); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * (dq * dq) / (dl * dl), uPost * uToon); }")
       .replace("#include <opaque_fragment>", /* glsl */ `
         {
           vec3 dc = max(diffuseColor.rgb, vec3(0.02));
@@ -110,7 +110,7 @@ export function toonPatch(mat, U) {
         }
         #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => "toon1";
+  mat.customProgramCacheKey = () => "toon2";
   if (mat.metalness > 0.3) mat.metalness = 0.3;
   if (mat.normalMap) mat.normalScale.multiplyScalar(0.45);
   mat.needsUpdate = true;

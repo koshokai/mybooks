@@ -147,6 +147,7 @@ function makeFire() {
 
 /* ---------- 远处那片“黑影”：其实是一片露出水面的楼顶（与天亮后的城市一致）---------- */
 export const ROOFTOP = { w: 14, d: 12, h: 6 }; // 我们最后爬上去的那栋楼（以 ISLAND 为中心）
+export const CLOCK = [-21.4, -63.3]; // 钟楼：放在楼顶望出去没有遮挡的方向
 export const CITY_LANDMARKS = [
   // [x, z, w, d, h]  相对 ISLAND：周围的高楼
   [-2, -24, 20, 10, 4.6], [22, -8, 10, 12, 4], [-20, -6, 12, 10, 13], [17, -32, 12, 12, 22], [-27, -36, 14, 12, 30], [30, -70, 14, 14, 30], [-12, 14, 8, 8, 2.5], [18, 12, 9, 8, 1.6],
@@ -172,7 +173,7 @@ function makeIsland(mat) {
   const clock = new THREE.Group();
   const cb = new THREE.Mesh(new THREE.BoxGeometry(7, 34, 7), mat); cb.position.y = 7; clock.add(cb);
   const cr = new THREE.Mesh(new THREE.ConeGeometry(5.4, 8, 4), mat); cr.position.y = 28; cr.rotation.y = Math.PI / 4; clock.add(cr);
-  clock.position.set(-38, 0, -55); g.add(clock);
+  clock.position.set(CLOCK[0], 0, CLOCK[1]); g.add(clock);
   const tv = new THREE.Group();
   const sh = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 3, 120, 10), mat); sh.position.y = 50; tv.add(sh);
   const pod = new THREE.Mesh(new THREE.SphereGeometry(7, 16, 12), mat); pod.position.y = 86; pod.scale.y = 0.7; tv.add(pod);
