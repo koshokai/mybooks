@@ -9,18 +9,57 @@ import { ATTRACTIONS, GAMES, FRONT_R, TRAD, RAIL_R } from "./data.js";
 
 const R = rng(77);
 
-/** 发光门洞 + 门框：门里是一块会发光的画布（渐变 + 光束 + 景点字） */
+/* 实景图片：开园后再悄悄下载，到了就把用到它的招牌重画一遍；下不来就保持原来的画法 */
+const PICS = new Map();
+let picGate = null;
+function pic(url, redraw) {
+  let e = PICS.get(url);
+  if (!e) {
+    PICS.set(url, (e = { img: null, subs: [] }));
+    picGate = picGate || new Promise((r) => setTimeout(r, 2200));
+    picGate.then(() => { const im = new Image(); im.decoding = "async"; im.onload = () => { e.img = im; e.subs.splice(0).forEach((f) => f()); }; im.src = url; });
+  }
+  if (redraw && !e.img) e.subs.push(redraw);
+  return e;
+}
+/** 会自动换成实景的招牌：draw(c, W, H, img|null) */
+function picSign(k, url, w, h, draw, x, y, z, o) {
+  const e = pic(url);
+  const mesh = k.sign(w, h, (c, W, H) => draw(c, W, H, e.img), x, y, z, o);
+  if (!e.img) e.subs.push(k.ctx.redraws[k.ctx.redraws.length - 1]);
+  return mesh;
+}
+/** 等比铺满（kx, ky 是取景重心 0~1） */
+function cover(c, img, x, y, w, h, kx = 0.5, ky = 0.4) {
+  const s = Math.max(w / img.width, h / img.height), sw = w / s, sh = h / s;
+  c.drawImage(img, (img.width - sw) * kx, (img.height - sh) * ky, sw, sh, x, y, w, h);
+}
+
+/** 门洞 + 门框：门里直接看得见那个世界（图片没到之前是发光的渐变 + 景点字） */
 function doorway(k, att, w, h, z = 0, frame = "#f3ead8", { arch = false, key = "marble" } = {}) {
   k.box(w + 0.8, h + 0.5, 0.5, frame, 0, 0, z - 0.1, { key });
   k.box(w + 0.1, 0.12, 0.62, "#ffffff", 0, h, z - 0.1, { key: "neon" });
-  k.sign(w, h, (c, W, H) => drawPortal(c, W, H, att.color, att.glyph, arch), 0, h / 2, z + 0.17, { px: 256, glow: 1.3 });
+  const draw = (c, W, H, img) => drawPortal(c, W, H, att.color, att.glyph, arch, img, att.pic && att.pic[1]);
+  if (att.pic) picSign(k, att.pic[0], w, h, draw, 0, h / 2, z + 0.17, { px: 512, glow: 1.12 });
+  else k.sign(w, h, draw, 0, h / 2, z + 0.17, { px: 256, glow: 1.3 });
 }
 const mixHex = (a, b, t) => "#" + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString();
-function drawPortal(c, W, H, color, glyph, arch) {
+function drawPortal(c, W, H, color, glyph, arch, img, ky) {
+  c.clearRect(0, 0, W, H);
   c.save();
   c.beginPath();
   if (arch) { c.moveTo(0, H); c.lineTo(0, W / 2); c.arc(W / 2, W / 2, W / 2, Math.PI, 0); c.lineTo(W, H); c.closePath(); } else c.rect(0, 0, W, H);
   c.clip();
+  if (img) {
+    cover(c, img, 0, 0, W, H, 0.5, ky);
+    const v = c.createRadialGradient(W / 2, H * 0.45, Math.min(W, H) * 0.3, W / 2, H * 0.45, Math.max(W, H) * 0.72);
+    v.addColorStop(0, "rgba(8,6,16,0)"); v.addColorStop(1, "rgba(8,6,16,.5)"); c.fillStyle = v; c.fillRect(0, 0, W, H);
+    const b = c.createLinearGradient(0, H * 0.62, 0, H);
+    b.addColorStop(0, "rgba(8,6,16,0)"); b.addColorStop(1, mixHex(color, "#0b0a18", 0.55)); c.fillStyle = b; c.fillRect(0, H * 0.62, W, H * 0.38);
+    c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#fff"; c.shadowColor = "rgba(0,0,0,.8)"; c.shadowBlur = W * 0.03;
+    c.font = `800 ${Math.round(W * 0.075)}px ${FONT_SANS}`; c.fillText("入口 · ENTER", W / 2, H * 0.91);
+    c.shadowBlur = 0;
+  } else {
   const g = c.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, mixHex(color, "#0b0a18", 0.6)); g.addColorStop(0.5, mixHex(color, "#0b0a18", 0.15)); g.addColorStop(1, mixHex(color, "#ffffff", 0.42));
   c.fillStyle = g; c.fillRect(0, 0, W, H);
@@ -44,6 +83,7 @@ function drawPortal(c, W, H, color, glyph, arch) {
   c.font = `800 ${Math.round(W * 0.1)}px ${FONT_SANS}`;
   c.fillStyle = mixHex(color, "#1a1208", 0.7);
   c.fillText("入口 · ENTER", W / 2, H * 0.87);
+  }
   c.restore();
   c.lineWidth = W * 0.035; c.strokeStyle = "rgba(255,255,255,.85)";
   c.beginPath();
@@ -409,25 +449,15 @@ function gallery(k, att, ctx) {
     k.colBox(8, 12, sx * 14.5, cz - 5);
   }
   mainSign(k, att, 12, 1.25, 0, 9.55, -1.25, { bg: "#ece3cf", fg: "#6a4a1a", accent: "#b38a3a", glow: 0, titleSize: 0.62, sub: "", border: false });
-  // 两幅垂幅（程序化「名画」）
-  const banner = (x, style) => k.sign(2.2, 5.6, (c, Wc, Hc) => {
-    const g = c.createLinearGradient(0, 0, 0, Hc);
-    if (style === 0) { g.addColorStop(0, "#1c2a6a"); g.addColorStop(1, "#0a1030"); }
-    else { g.addColorStop(0, "#6aa08a"); g.addColorStop(1, "#2a5040"); }
-    c.fillStyle = g; c.fillRect(0, 0, Wc, Hc);
-    if (style === 0) { // 星夜漩涡
-      c.strokeStyle = "#ffd36a"; c.lineWidth = 6;
-      for (let i = 0; i < 7; i++) { c.beginPath(); c.arc(Wc * (0.3 + (i % 3) * 0.2), Hc * (0.15 + i * 0.07), 18 + i * 4, i, i + 4); c.stroke(); }
-      c.fillStyle = "#ffe8a0"; c.beginPath(); c.arc(Wc * 0.75, Hc * 0.12, 24, 0, 7); c.fill();
-      c.fillStyle = "#14301e"; c.beginPath(); c.moveTo(Wc * 0.15, Hc); c.quadraticCurveTo(Wc * 0.2, Hc * 0.45, Wc * 0.3, Hc * 0.4); c.quadraticCurveTo(Wc * 0.36, Hc * 0.6, Wc * 0.45, Hc); c.fill();
-    } else { // 睡莲池
-      for (let i = 0; i < 26; i++) { c.fillStyle = ["#e9a6c0", "#f6f0d8", "#8fc0a0", "#4f8a70"][i % 4]; c.beginPath(); c.ellipse(R() * Wc, R() * Hc * 0.85, 10 + R() * 18, 5 + R() * 8, 0, 0, 7); c.fill(); }
-    }
-    c.fillStyle = "rgba(0,0,0,.45)"; c.fillRect(0, Hc * 0.84, Wc, Hc * 0.16);
-    c.fillStyle = "#fff"; c.textAlign = "center"; c.font = `700 ${Wc * 0.13}px ${FONT_SERIF}`;
-    c.fillText(style === 0 ? "星夜特展" : "睡莲特展", Wc / 2, Hc * 0.93);
-  }, x, 5.2, -3.1, { px: 256, glow: 1.15 });
-  banner(-5.1, 0); banner(5.1, 1);
+  // 两幅垂幅：馆里真的在展的两张画（大都会博物馆 CC0）
+  const banner = (x, id, title, by, kx, bg) => picSign(k, `worlds/gallery/img/${id}_s.webp`, 2.2, 5.6, (c, Wc, Hc, img) => {
+    c.fillStyle = bg; c.fillRect(0, 0, Wc, Hc);
+    if (img) cover(c, img, 0, 0, Wc, Hc * 0.8, kx, 0.5);
+    c.fillStyle = "#f3e6c8"; c.fillRect(0, Hc * 0.8, Wc, Hc * 0.006);
+    c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#fff"; c.font = `900 ${Wc * 0.17}px ${FONT_SERIF}`; c.fillText(title, Wc / 2, Hc * 0.875);
+    c.fillStyle = "#e6d3a4"; c.font = `700 ${Wc * 0.085}px ${FONT_SANS}`; c.fillText(by, Wc / 2, Hc * 0.945);
+  }, x, 5.2, -3.1, { px: 256, glow: 1.12 });
+  banner(-5.1, 436535, "麦田与柏树", "梵高 · 1889", 0.88, "#2a3c6a"); banner(5.1, 45434, "神奈川冲浪里", "葛饰北斋 · 约1831", 0.18, "#1c3350");
   // 门前两座方尖碑
   for (const sx of [-1, 1]) {
     k.box(1.3, 0.9, 1.3, "#d8ccb0", sx * 9.8, 0, 1.4, { key: "marble" });
@@ -640,6 +670,11 @@ function kiosk(k, g, ctx) {
   k.box(2.6, 0.2, 2.4, g.color, 0, 2.3, -0.8, { key: "neon" });
   k.box(2.8, 0.25, 2.6, "#2a1a40", 0, 2.5, -0.8, { key: "paint" });
   k.box(1.6, 1.0, 0.08, g.color, 0, 1.05, 0.02, { key: "neon" });
+  picSign(k, g.pic[0], 1.5, 0.94, (c, W, H, img) => { // 屏幕：正在演示的实机画面
+    c.fillStyle = "#0c0716"; c.fillRect(0, 0, W, H);
+    if (img) cover(c, img, 0, 0, W, H, 0.5, g.pic[1]);
+    else { c.fillStyle = g.color; c.textAlign = "center"; c.textBaseline = "middle"; c.font = `900 ${H * 0.5}px ${FONT_SERIF}`; c.fillText(g.glyph, W / 2, H / 2); }
+  }, 0, 1.55, 0.075, { px: 256, glow: 1.2 });
   k.box(1.9, 0.2, 0.5, "#3a2a50", 0, 0.85, 0.2, { key: "paint" });
   for (const sx of [-0.4, 0, 0.4]) k.cyl(0.07, 0.07, 0.12, ["#ff4a6a", "#ffe14a", "#4affb0"][Math.round(sx * 2.5 + 1)], sx, 1.05, 0.32, { seg: 6 });
   k.sign(1.5, 1.5, (c, W) => {

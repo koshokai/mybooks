@@ -13,34 +13,35 @@ export const PLAZA = { x: 0, z: 110, r: 24 }; // 入口广场（浑天仪喷泉�
 export const GATE_Z = 134;        // 检票大门
 export const SPAWN = { x: 0, z: 157, yaw: 0 };
 
+// pic：门里和卡片上的实机画面 [路径, 取景纵向重心]
 export const ATTRACTIONS = [
-  { id: "arcade", ready: "game", a: 45, name: "霓虹游戏厅", sub: "WANXIANG ARCADE", glyph: "游", color: "#ff7ad9",
+  { id: "arcade", pic: ["worlds/arcade/shots/racing.webp", 0.6], ready: "game", a: 45, name: "霓虹游戏厅", sub: "WANXIANG ARCADE", glyph: "游", color: "#ff7ad9",
     href: "worlds/arcade/", desc: "五台原创游戏机：远征、竞速、星轨、暗域、星环列车，共用一个星尘账户。", foot: [22, 16], front: 0.6 },
-  { id: "aquarium", a: 82, name: "水族馆", sub: "AQUARIUM", glyph: "鱼", color: "#5fd6c4",
+  { id: "aquarium", pic: ["hub/img/aquarium.webp", 0.35], a: 82, name: "水族馆", sub: "AQUARIUM", glyph: "鱼", color: "#5fd6c4",
     href: "worlds/aquarium/", desc: "一缸会呼吸的 3D 水草缸：喂鱼、造景，关掉页面时间也照样流逝。", foot: [25, 16], front: 0.6 },
-  { id: "cosmos", a: 118, name: "星海天文台", sub: "STAR SEA OBSERVATORY", glyph: "星", color: "#86a8ff",
+  { id: "cosmos", pic: ["hub/img/cosmos.webp", 0.5], a: 118, name: "星海天文台", sub: "STAR SEA OBSERVATORY", glyph: "星", color: "#86a8ff",
     href: "worlds/cosmos/", desc: "从深空飞进太阳系，翻开每颗行星的角色档案。", foot: [19, 20], front: 0.6 },
-  { id: "flora", a: 150, name: "世界之树温室", sub: "WORLD TREE CONSERVATORY", glyph: "植", color: "#86e3a9",
+  { id: "flora", pic: ["hub/img/flora.webp", 0.3], a: 150, name: "世界之树温室", sub: "WORLD TREE CONSERVATORY", glyph: "植", color: "#86e3a9",
     href: "worlds/flora/", desc: "一棵随四季变换的世界之树，和十二种漂浮的植物。", foot: [16, 24], front: 0.6 },
-  { id: "tide", a: 180, name: "潮汐码头", sub: "沉没之后 · 序章", glyph: "潮", color: "#f2b86b", badge: "新剧场",
+  { id: "tide", pic: ["hub/img/tide.webp", 0.05], a: 180, name: "潮汐码头", sub: "沉没之后 · 序章", glyph: "潮", color: "#f2b86b", badge: "新剧场",
     href: "worlds/tide/", desc: "互动电影序章：风暴、漂流，醒来时那座岛并不是岛。约 5 分钟。", foot: [20, 16], front: 0.6 },
-  { id: "gallery", a: 210, name: "名画美术馆", sub: "THE OPEN GALLERY", glyph: "画", color: "#e3b866",
-    href: "worlds/gallery/", desc: "七个主题展厅、数百幅公有领域世界名画，还有你的私人收藏。", foot: [22, 18], front: 0.6 },
-  { id: "books", a: 242, name: "书房 · 万卷楼", sub: "THE LIBRARY", glyph: "书", color: "#d9b26a",
+  { id: "gallery", pic: ["hub/img/gallery.webp", 0.4], a: 210, name: "名画美术馆", sub: "THE OPEN GALLERY", glyph: "画", color: "#e3b866",
+    href: "worlds/gallery/", desc: "七个主题展厅、119 幅大都会博物馆开放授权的名画，还有你的私人收藏。", foot: [22, 18], front: 0.6 },
+  { id: "books", pic: ["hub/img/books.webp", 0.3], a: 242, name: "书房 · 万卷楼", sub: "THE LIBRARY", glyph: "书", color: "#d9b26a",
     href: "worlds/books/", desc: "一面像真的一样的书墙，六十多本好书。抽出一本，读一句。", foot: [18, 14], front: 0.6 },
-  { id: "colors", a: 278, name: "染坊 · 传统色", sub: "CHINESE COLORS", glyph: "色", color: "#e0685a",
+  { id: "colors", pic: ["hub/img/colors.webp", 0.6], a: 278, name: "染坊 · 传统色", sub: "CHINESE COLORS", glyph: "色", color: "#e0685a",
     href: "worlds/colors/", desc: "月白、天青、胭脂、黛蓝……每一种颜色都带着名字与出处。", foot: [18, 14], front: 0.6 },
-  { id: "mech", a: 315, name: "机甲机库", sub: "MECH HANGAR", glyph: "机", color: "#ffb000", badge: "新开放", ownBack: true,
+  { id: "mech", pic: ["worlds/mech/assets/door.webp", 0.4], a: 315, name: "机甲机库", sub: "MECH HANGAR", glyph: "机", color: "#ffb000", badge: "新开放", ownBack: true,
     href: "worlds/mech/", desc: "坐进十八米高的原创机甲「澜」，从机库弹射到黄昏的水上旧城，拦下失控的填海机械。", foot: [24, 24], front: 0.6 },
 ];
 
 /** 游戏厅门口的五台小亭子，直接进游戏（护照算在游戏厅） */
 export const GAMES = [
-  { id: "quest", glyph: "征", name: "远征", color: "#ff6b4a", href: "worlds/arcade/quest/", desc: "奇幻动作 RPG：选英雄，升级挑技能，打首领。" },
-  { id: "racing", glyph: "速", name: "星际竞速", color: "#4de8ff", href: "worlds/arcade/racing/", desc: "悬浮飞船在霓虹赛道上漂移、蓄力加速。" },
-  { id: "orbit", glyph: "轨", name: "星轨", color: "#ff7ad9", href: "worlds/game/", desc: "拉开、松手，借行星引力绕出完美弧线。" },
-  { id: "shadow", glyph: "影", name: "暗域", color: "#b48cff", href: "worlds/arcade/shadow/", desc: "漂流的废弃空间站里打着手电潜行。" },
-  { id: "metro", glyph: "驰", name: "星环列车", color: "#ffb547", href: "worlds/arcade/metro/", desc: "小机器人在环绕星球的轨道上狂奔飞跃。" },
+  { id: "quest", pic: ["worlds/arcade/shots/quest.webp", 0.5], glyph: "征", name: "远征", color: "#ff6b4a", href: "worlds/arcade/quest/", desc: "奇幻动作 RPG：选英雄，升级挑技能，打首领。" },
+  { id: "racing", pic: ["worlds/arcade/shots/racing.webp", 0.6], glyph: "速", name: "星际竞速", color: "#4de8ff", href: "worlds/arcade/racing/", desc: "悬浮飞船在霓虹赛道上漂移、蓄力加速。" },
+  { id: "orbit", pic: ["worlds/arcade/shots/orbit.webp", 0.4], glyph: "轨", name: "星轨", color: "#ff7ad9", href: "worlds/game/", desc: "拉开、松手，借行星引力绕出完美弧线。" },
+  { id: "shadow", pic: ["worlds/arcade/shots/shadow.webp", 0.5], glyph: "影", name: "暗域", color: "#b48cff", href: "worlds/arcade/shadow/", desc: "漂流的废弃空间站里打着手电潜行。" },
+  { id: "metro", pic: ["worlds/arcade/shots/metro.webp", 0.5], glyph: "驰", name: "星环列车", color: "#ffb547", href: "worlds/arcade/metro/", desc: "小机器人在环绕星球的轨道上狂奔飞跃。" },
 ];
 
 /** 传统色（染坊的布条、旗子用） */

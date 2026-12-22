@@ -170,6 +170,8 @@ export function createUI({ spots, player, onEnter, onTravel, onSound, mobile }) 
     const ready = spot.small ? true : isReady(a);
     card.style.setProperty("--c", a.soon ? "#ffb000" : a.color);
     cardGlyph.textContent = a.glyph;
+    cardGlyph.style.setProperty("--pic", a.pic ? `url("${new URL(a.pic[0], location.href.split(/[?#]/)[0]).href}")` : "none");
+    cardGlyph.classList.toggle("pic", !!a.pic);
     cardName.textContent = a.name;
     cardSub.textContent = a.sub || "";
     cardDesc.textContent = a.desc;
