@@ -17,3 +17,16 @@ The licence is available with a FAQ at https://openfontlicense.org
 The font may be used, studied, modified and redistributed freely as long as
 it is not sold by itself; derivative works must stay under the same licence
 and must not use the Reserved Font Name.
+
+
+tide-serif-jp-900.woff2
+=======================
+A subset (about 510 glyphs, weight 900) of Noto Serif JP, used for the Japanese title cards.
+Served in CSS under the alias "Tide Serif JP"; unmodified apart from glyph subsetting (src/font_ja.py).
+
+Font:       Noto Serif JP (Black / 900)
+Copyright:  (c) 2017-2024 Adobe (http://www.adobe.com/),
+            with Reserved Font Name 'Source'.
+Source:     npm package @fontsource/noto-serif-jp 5.3.2
+            (noto-serif-jp-japanese-900-normal.woff2)
+Licence:    SIL Open Font License, Version 1.1 (OFL-1.1)

@@ -1,13 +1,26 @@
-# 机甲机库 · 素材来源
+# 潮心防线（机甲机库）· 素材来源
 
 ## 原创
 以下内容全部为本项目原创，生成脚本在 `../src/`：
 
-- 机甲「澜 LAN-01」、哨母、锈蟹、掘海者：造型、模型、磨损遮罩、贴花
+- 机甲「澜」「燧」「霆」，敌人哨母、锈蟹、刺胆、剪鳐、盾鲎、缚潮塔，首领掘海者、潜蛟、归墟：造型、模型、磨损遮罩、贴花
+- 七章剧情、台词（中文 / 日文）、角色设定
 - 第七机库与水上旧城：模型、立面、招牌、光照烘焙
 - 天空、水面波纹、藤叶贴图
-- 音乐两首、全部音效：`audio.py` 用数学波形合成，没有采样任何录音
+- 全部音乐与音效：`audio.py` 用数学波形合成，没有采样任何录音
 - 所有特效、动画、界面
+
+## 角色立绘
+五位角色的立绘是渲染图，仓库里不含 3D 模型文件。做法：以下面几个开放授权的 VRoid 示例模型为底，重做发色与瞳色，驾驶服、耳麦、帽子、眼镜、胡须为本项目自行建模，再用自写的赛璐璐着色渲染（脚本在 `../src/cast/`）。授权内容以模型文件内嵌的许可信息为准：
+
+| 角色 | 底模 | 内嵌许可 |
+|---|---|---|
+| 沈知潮 | AvatarSample_A（VRoid Project） | 所有人可用；允许商用、修改、再分发；无需署名 |
+| 白霁 | AvatarSample_C（VRoid Project） | 同上 |
+| 岳燃、老灯 | VRoid Hub 示例模型（文件未注明标题与作者） | 同上 |
+| 阿汐 | VRM1_Constraint_Twist_Sample，© 2022 pixiv Inc. | VRM Public License 1.0：允许企业商用、修改与再分发；无需署名 |
+
+「蚀」为原创矢量图形。
 
 ## 第三方（CC0，无需署名，此处致谢）
 [Poly Haven](https://polyhaven.com/license) 的表面材质。`tex/` 里的 5 张法线贴图是原文件，`level/` 里的 conc / floor / panel / corr / cont / asph 是由其颜色贴图去色、归一化后得到的灰度细节：
@@ -21,4 +34,5 @@
 
 ## 代码与字体
 - [three.js](https://threejs.org/) r160（MIT）
-- 界面字体 Chakra Petch、Noto Sans SC（SIL OFL 1.1），由 Google Fonts 提供
+- 界面字体 Chakra Petch、Noto Sans SC、Noto Sans JP（SIL OFL 1.1），由 Google Fonts 提供
+- 标题字体「Tide Serif」「Tide Serif JP」：Noto Serif SC 900 与 Noto Serif JP 900 的字形子集（SIL OFL 1.1，见 `font/LICENSE.txt`）

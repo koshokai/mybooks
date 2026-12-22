@@ -195,3 +195,4 @@
 html[lang="ja"] #show { --sw-s: "Tide Serif JP", "Noto Serif JP", "Hiragino Mincho ProN", "Yu Mincho", serif; }
 html[lang="ja"] :where(#show) .sw-s.sw-nf { font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif; }
 html[lang="ja"] { line-break: strict; }
+html[lang="ja"] .sl-qt { font-size: 14px; letter-spacing: 0; } html[lang="ja"] #show p { text-wrap: pretty; }

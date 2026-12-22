@@ -84,7 +84,7 @@ export const CHAPTERS = [
     after: [["ji", "三号机，白霁。刚调来的。……海好讨厌。"], ["ran", "你一个开机甲的怕水？"], ["ji", "所以我飞得快。"]], unlockText: "叁号机「霆」加入",
   },
   {
-    id: 4, no: "第四章", title: "沉城", en: "SUNKEN CITY", place: "西区 · 沉没的闹市", time: "03:20", threat: 3, start: [-215, 20, -1.57], grade: "fog", music: "battle", par: 380, foes: ["jelly", "crab", "ray", "limu", "pylon"], unlock: "guard",
+    id: 4, no: "第四章", title: "沉城", en: "SUNKEN CITY", place: "西区 · 沉没的闹市", time: "03:20", threat: 3, start: [-225, -240, -0.48], grade: "fog", music: "battle", par: 380, foes: ["jelly", "crab", "ray", "limu", "pylon"], unlock: "guard",
     text: ["它会说话。它叫自己「蚀」。阿汐想知道声音从哪里来，得重启西区三座旧中继塔来定位。", "西区已经长满了它的东西：缚潮塔会用光束锁定你。光束停下不动的那一刻，就是它要开火了。"],
     goals: ["重启三座中继塔", "拔掉缚潮塔"],
     stages: [
@@ -122,7 +122,7 @@ export const CHAPTERS = [
     stages: [
       function* (K) {
         const G = K.G; K.tut("awaken"); K.goal("摧毁缚潮塔", "剩余 4 座"); K.say("ran", "我的妈呀，那么大一个，我们打那个？"); yield 1; const T = [[-92, -262], [96, -268], [-150, -345], [150, -350]].map(([x, z]) => G.spawn("pylon", x, 0, z, 0)); let n = 4, t = 0, w = 0;
-        while (true) { const a = T.filter((f) => f.on && !f.dead); if (a.length !== n) { n = a.length; K.goal("摧毁缚潮塔", `剩余 ${n} 座`); if (n === 3) K.say("xi", "护盾在掉！继续！"); if (n === 2) { K.say(mate(G), "左右都是，我替你压住一边！"); K.support(mate(G), 5); K.heal(0.35); } if (n === 1) K.say("shi", "不要……靠近……"); } if (!n) break; let b = a[0]; for (const f of a) if (f.p.distanceTo(G.pl.p) < b.p.distanceTo(G.pl.p)) b = f; G.way = { x: b.p.x, z: b.p.z, label: "缚潮塔" }; t += G.dt || 0.03; if (t > 4 && G.alive().length - n < 2 && w < 5) { t = -6; const W = [["ray", 2], ["crab", 2], ["limu", 1], ["urchin", 6], ["jelly", 4]][w++]; K.spawn(W[0], W[1], { elite: w === 2 }); } yield 0; } G.way = null; yield* K.clear(); K.heal(0.5);
+        while (true) { const a = T.filter((f) => f.on && !f.dead); if (a.length !== n) { n = a.length; K.goal("摧毁缚潮塔", `剩余 ${n} 座`); if (n === 3) { K.say("xi", "护盾在掉！继续！"); K.heal(0.25); } if (n === 2) { K.say(mate(G), "左右都是，我替你压住一边！"); K.support(mate(G), 5); K.heal(0.35); } if (n === 1) { K.say("shi", "不要……靠近……"); K.heal(0.3); } } if (!n) break; let b = a[0]; for (const f of a) if (f.p.distanceTo(G.pl.p) < b.p.distanceTo(G.pl.p)) b = f; G.way = { x: b.p.x, z: b.p.z, label: "缚潮塔" }; t += G.dt || 0.03; if (t > 4 && G.alive().length - n < 2 && w < 5) { t = -6; const W = [["ray", 2], ["crab", 2], ["limu", 1], ["urchin", 6], ["jelly", 4]][w++]; K.spawn(W[0], W[1], { elite: w === 2 }); } yield 0; } G.way = null; yield* K.clear(); K.heal(0.5);
       },
       function* (K) { K.G.music("boss"); K.heal(1, ""); yield* K.talk([["xi", "等等，海底又有一台站起来了。这个外形……"], ["ran", "掘海者？那台不是拆了吗？"], ["shi", "零件……我有很多。"]]); yield* K.boss("boss", 0, -250, { elite: true, hpK: 0.75, name: "掘海者·复" }); },
       function* (K) { K.G.music("calm"); yield* K.talk([["xi", "护盾没了。旧港的路开了。"], ["shi", "信标……快好了。它们……听得见……"], ["deng", "回来吃口热的。天亮之前，我们去把这事了了。"]]); },

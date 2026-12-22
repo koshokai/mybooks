@@ -32,7 +32,7 @@ export const ATTRACTIONS = [
   { id: "colors", pic: ["hub/img/colors.webp", 0.85], a: 278, name: "染坊 · 传统色", sub: "CHINESE COLORS", glyph: "色", color: "#e0685a",
     href: "worlds/colors/", desc: "月白、天青、胭脂、黛蓝……每一种颜色都带着名字与出处。", foot: [18, 14], front: 0.6 },
   { id: "mech", pic: ["worlds/mech/assets/door.webp", 0.4], a: 315, name: "机甲机库", sub: "MECH HANGAR", glyph: "机", color: "#ffb000", badge: "新开放", ownBack: true,
-    href: "worlds/mech/", desc: "坐进十八米高的原创机甲「澜」，从机库弹射到黄昏的水上旧城，拦下失控的填海机械。", foot: [24, 24], front: 0.6 },
+    href: "worlds/mech/", desc: "机甲战役《潮心防线》：三台原创机甲、七章主线，把熄灭四十年的灯塔重新点亮。中文 / 日本語。", foot: [24, 24], front: 0.6 },
 ];
 
 /** 游戏厅门口的五台小亭子，直接进游戏（护照算在游戏厅） */

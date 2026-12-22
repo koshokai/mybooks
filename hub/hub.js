@@ -26,8 +26,8 @@
     { id: "books", glyph: "书", name: "书房", en: "The Library", tag: "拟真书架 · 名家书单", color: "#d9b26a", deep: "#1c120a",
       desc: "一面像真的一样的书墙，六十多本好书，樊登读书与董宇辉推荐的书单。抽出一本，转一转，读一句。",
       stats: [["知识", 95], ["宁静", 90], ["温度", 86]], href: "../worlds/books/" },
-    { id: "mech", glyph: "机", name: "机甲机库", en: "Mech Hangar", tag: "驾驶机甲 · 首领战", color: "#ff9a4a", deep: "#0d141c",
-      desc: "坐进十八米高的原创机甲「澜」，从机库弹射到黄昏的水上旧城，拦下失控的填海机械。可以换涂装，也可以自由驾驶。",
+    { id: "mech", glyph: "机", name: "机甲机库", en: "Mech Hangar", tag: "潮心防线 · 七章战役", color: "#ff9a4a", deep: "#0d141c",
+      desc: "机甲战役《潮心防线》：三台原创机甲、七章主线，守住沉没之城最后的能量核心，把熄灭四十年的灯塔重新点亮。中文 / 日本語。",
       stats: [["热血", 99], ["爽快", 97], ["帅气", 98]], href: "../worlds/mech/" },
   ];
 
