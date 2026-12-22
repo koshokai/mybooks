@@ -11,8 +11,8 @@ const wrap = (a) => ((((a + PI) % (2 * PI)) + 2 * PI) % (2 * PI)) - PI;
 const t1 = new V(), t2 = new V(), t3 = new V();
 
 export class Foe {
-  constructor(G, type, model, o) {
-    this.G = G; this.type = type; this.rig = createRig(model, { physical: false, dirt: 1.0, wearK: 1.5, glow: 3.2 }); this.o = o; this.g = this.rig.group; this.g.visible = false; this.p = this.g.position; this.v = new V(); this.on = false; this.spheres = o.spheres; G.scene.add(this.g); this.rig.mesh.receiveShadow = false;
+  constructor(G, type, model, o, rig) {
+    this.G = G; this.type = type; this.rig = rig || createRig(model, { physical: false, dirt: 1.0, wearK: 1.5, glow: 3.2 }); this.o = o; this.g = this.rig.group; this.g.visible = false; this.p = this.g.position; this.v = new V(); this.on = false; this.spheres = o.spheres; if (!rig) G.scene.add(this.g); this.rig.mesh.receiveShadow = false;
     this.w = o.spheres.map(() => new V()); this.name = o.name; this.r = o.r; this.aim = new V(); this.big = !!o.big;
   }
   spawn(x, y, z, yaw = 0, opt = {}) { this.on = true; this.dead = false; this.opt = opt; this.elite = !!opt.elite; this.hp = this.max = this.o.hp * (this.G.hard || 1) * (opt.hpK || 1) * (this.elite ? 1.8 : 1); this.p.set(x, y, z); this.v.set(0, 0, 0); this.yaw = yaw; this.g.rotation.set(0, yaw, 0); this.g.visible = true; this.t = 0; this.st = "in"; this.stT = 0; this.cd = rr(1.5, 3.5); this.fl = 0; this.kx = 0; this.kz = 0; this.poise = 0; this.rig.shared.uFlash.value = 0; this.rig.shared.uScan.value = 999; this.init && this.init(); return this; }
@@ -25,22 +25,22 @@ export class Foe {
     if (!this.on || this.dead) return 0; this.hp -= d; this.fl = melee ? 0.9 : 0.35; if (dir) { this.kx += dir.x * d * this.o.kb; this.kz += dir.z * d * this.o.kb; }
     if (this.hp <= 0) { this.hp = 0; this.dead = true; this.die(melee); } return d;
   }
-  base(dt) { this.t += dt; this.stT += dt; this.fl = Math.max(0, this.fl - dt * 5); this.rig.shared.uFlash.value = Math.min(this.big ? 0.16 : 0.42, this.fl); this.p.x += this.kx * dt; this.p.z += this.kz * dt; this.kx *= Math.exp(-dt * 6); this.kz *= Math.exp(-dt * 6); }
+  base(dt) { this.t += dt; this.stT += dt; this.cd -= dt * ((this.G.aggr || 1) - 1); this.fl = Math.max(0, this.fl - dt * 5); this.rig.shared.uFlash.value = Math.min(this.big ? 0.16 : 0.42, this.fl); this.p.x += this.kx * dt; this.p.z += this.kz * dt; this.kx *= Math.exp(-dt * 6); this.kz *= Math.exp(-dt * 6); }
   gone() { this.on = false; this.g.visible = false; }
 }
 
 class Jelly extends Foe {
-  init() { this.a = R() * 6.28; this.R0 = rr(46, 74); this.H = rr(15, 30); this.dirS = R() < 0.5 ? 1 : -1; this.shots = 0; this.sp = rr(0.10, 0.2); }
+  init() { this.a = R() * 6.28; this.R0 = rr(36, 60); this.H = rr(11, 24); this.dirS = R() < 0.5 ? 1 : -1; this.shots = 0; this.sp = rr(0.24, 0.46); }
   update(dt) {
     this.base(dt); const G = this.G, P = G.pl, B = this.rig.bones; this.a += this.dirS * this.sp * dt;
     const tx = P.p.x + Math.cos(this.a) * this.R0, tz = P.p.z + Math.sin(this.a) * this.R0, ty = Math.max(12, P.p.y * 0.7) + this.H + Math.sin(this.t * 1.1 + this.a) * 2.5;
     const top = G.world.floor(this.p.x, this.p.z, 999, 7); const ay = this.p.y < top + 7 ? top + 12 : ty;
-    const k = this.st === "in" ? 0.8 : 1.3; t1.set((tx - this.p.x) * k, (ay - this.p.y) * 1.4, (tz - this.p.z) * k); const m = this.st === "in" ? 46 : 26; if (t1.length() > m) t1.setLength(m); this.v.lerp(t1, 1 - Math.exp(-dt * 1.8)); this.p.addScaledVector(this.v, dt); if (this.p.distanceTo(P.p) < 100 && this.st === "in") this.set("fly");
+    const k = this.st === "in" ? 0.8 : 1.3; t1.set((tx - this.p.x) * k, (ay - this.p.y) * 1.4, (tz - this.p.z) * k); const m = this.st === "in" ? 66 : 44; if (t1.length() > m) t1.setLength(m); this.v.lerp(t1, 1 - Math.exp(-dt * 1.8)); this.p.addScaledVector(this.v, dt); if (this.p.distanceTo(P.p) < 100 && this.st === "in") this.set("fly");
     this.yaw = Math.atan2(P.p.x - this.p.x, P.p.z - this.p.z); const lv = t2.copy(this.v).applyAxisAngle(t3.set(0, 1, 0), -this.yaw); this.g.rotation.set(clamp(lv.z * 0.018, -0.4, 0.4), this.yaw, clamp(-lv.x * 0.02, -0.45, 0.45), "YXZ"); B.body.scale.y = 1 + Math.sin(this.t * 3.2) * 0.03;
     let gl = 0.55 + Math.sin(this.t * 4) * 0.1; this.cd -= dt;
     if (this.st === "fly" && this.cd <= 0 && G.canAttack()) { this.set("charge"); G.sfx("charge", this.p, 0.5); }
-    if (this.st === "charge") { gl = 0.6 + this.stT * 2.6; if (this.stT > 0.95) { this.set("fire"); this.shots = 0; } }
-    if (this.st === "fire") { gl = 2.4; if (this.stT > this.shots * 0.2) { this.shots++; const o = this.w[0].clone(); o.y -= 1; G.enemyShot(o, G.lead(o, 66, 0.75), 66, 1.15, 48, [4.6, 0.8, 0.25]); G.sfx("eshot", this.p, 0.5); } if (this.shots >= 3) { this.set("fly"); this.cd = rr(2.8, 4.8); } }
+    if (this.st === "charge") { gl = 0.6 + this.stT * 2.6; if (this.stT > 0.8) { this.set("fire"); this.shots = 0; } }
+    if (this.st === "fire") { gl = 2.4; if (this.stT > this.shots * 0.2) { this.shots++; const o = this.w[0].clone(); o.y -= 1; const L = G.lead(o, 74, 0.75), fan = this.elite || G.aggr > 1.3 ? [-0.13, 0, 0.13] : this.shots % 2 ? [0] : [-0.1, 0.1]; for (const a of fan) G.enemyShot(o, a ? L.clone().applyAxisAngle(t3.set(0, 1, 0), a) : L, 74, 1.1, 34, [4.6, 0.8, 0.25]); G.sfx("eshot", this.p, 0.5); } if (this.shots >= 4) { this.set("fly"); this.cd = rr(2.0, 3.6); this.R0 = rr(32, 60); if (R() < 0.5) this.dirS *= -1; } }
     this.rig.setGlow(gl); if (R() < dt * 14) G.fx.emit(this.p.x + rr(-1, 1), this.p.y - 1.5, this.p.z + rr(-1, 1), 0, -7, 0, 0.5, 0.5, 1.4, 0, 1.4, 0.45, 0.15); this.upd();
   }
   die(m) { const G = this.G, c = this.w[0]; G.fx.boom(c, m ? 1.25 : 1.1); G.fx.debris(c, 9, 24); G.sfx("boom", c, 0.8); G.shake(0.35, c); G.onKill(this); this.gone(); }
@@ -53,12 +53,14 @@ class Crab extends Foe {
     let sp = 0; this.cd -= dt; let gl = 0.6;
     if (this.st === "in" && this.stT > 1.0) this.set("walk");
     if (this.st === "walk") {
-      sp = d > 60 ? 15 : d < 30 ? (d < 24 ? 0 : 9) : 6; const da = wrap(want - this.yaw); this.yaw += clamp(da, -1.1 * dt, 1.1 * dt);
-      if (this.cd <= 0 && G.canAttack()) { if (d < 27 && P.p.y < 8) { this.set("claw"); G.fx.marker(t1.set(P.p.x, 0, P.p.z), 9, 0.85); this.tx = P.p.x; this.tz = P.p.z; G.sfx("servo", this.p, 0.8); } else if (d < 170) { this.set("mortar"); this.shots = 0; } else this.cd = 1; }
+      sp = d > 60 ? 24 : d < 30 ? (d < 24 ? 0 : 12) : 13; const da = wrap(want - this.yaw); this.yaw += clamp(da, -1.6 * dt, 1.6 * dt);
+      if (this.cd <= 0 && G.canAttack()) { if (d < 27 && P.p.y < 8) { this.set("claw"); G.fx.marker(t1.set(P.p.x, 0, P.p.z), 9, 0.85); this.tx = P.p.x; this.tz = P.p.z; G.sfx("servo", this.p, 0.8); } else if (d > 34 && d < 120 && R() < 0.5) { this.set("rush"); G.sfx("spin", this.p, 0.8); G.threat(this.p); } else if (d < 170) { this.set("mortar"); this.shots = 0; } else this.cd = 1; }
     }
     let arm = 0, pinch = Math.sin(this.t * 2) * 0.08 + 0.1, dip = 0;
     if (this.st === "claw") { const k = this.stT / 0.85; arm = k < 1 ? -0.85 * sm(k) : 0.55; pinch = k < 1 ? 0.55 : 0; gl = 1.8; dip = k < 1 ? 0.8 * sm(k) : -0.6; if (k >= 1 && !this.did) { this.did = 1; this.kx += Math.sin(this.yaw) * 60; this.kz += Math.cos(this.yaw) * 60; t1.set(this.tx, 0, this.tz); G.fx.splash(t1, 1.7); G.shake(0.7, t1); G.sfx("slam", t1, 1); G.area(t1, 10, 95, 8); } if (this.stT > 1.5) { this.set("walk"); this.cd = rr(1.6, 2.6); } }
-    if (this.st === "mortar") { gl = 1.3; if (this.stT > 0.55 + this.shots * 0.32) { this.shots++; this.did = 0.22; const o = this.rig.bones.turret.localToWorld(new V(0, 1.4, 4.0)); const T = 1.75, q = new V(P.p.x + P.v.x * T * 0.55 + rr(-9, 9), 0.8, P.p.z + P.v.z * T * 0.55 + rr(-9, 9)); G.mortar(o, q, T, 8.5, 72); G.fx.hit(o, [3.5, 1.4, 0.4], 1.1); G.sfx("mortar", this.p, 0.8); if (this.shots >= 3) { this.set("walk"); this.cd = rr(3.4, 5.4); } } }
+    if (this.st === "rush") { // 冲锋：压低身子蓄 0.6 秒，然后贴着水面撞过来
+      if (this.stT < 0.6) { this.yaw += clamp(wrap(want - this.yaw), -3 * dt, 3 * dt); dip = 1.1; arm = -0.6; gl = 1 + this.stT * 5; const e = t2.set(this.p.x + Math.sin(this.yaw) * 95, 1.1, this.p.z + Math.cos(this.yaw) * 95); G.fx.line(t1.set(this.p.x, 1.1, this.p.z), e, 7, 7, 0.8, 0.12, 0.05, 0); } else { sp = 74; dip = 0.7; arm = -0.75; pinch = 0.5; gl = 3; this.yaw += clamp(wrap(want - this.yaw), -0.35 * dt, 0.35 * dt); if (R() < dt * 50) G.fx.splash(t1.set(this.p.x + rr(-4, 4), 0, this.p.z + rr(-4, 4)), 0.8); if (!this.did && d < 12 && P.p.y < 9) { this.did = 1; G.hurt(80, this.p, 1.2); } if (this.stT > 1.75 || (d < 9 && this.did)) { this.set("walk"); this.cd = rr(1, 2); } } }
+    if (this.st === "mortar") { gl = 1.3; if (this.stT > 0.45 + this.shots * 0.22) { this.shots++; this.did = 0.22; const o = this.rig.bones.turret.localToWorld(new V(0, 1.4, 4.0)); const T = 1.5, q = new V(P.p.x + P.v.x * T * (this.shots % 2 ? 0.75 : 0.35) + rr(-7, 7), 0.8, P.p.z + P.v.z * T * (this.shots % 2 ? 0.75 : 0.35) + rr(-7, 7)); G.mortar(o, q, T, 8.5, 60); G.fx.hit(o, [3.5, 1.4, 0.4], 1.1); G.sfx("mortar", this.p, 0.8); if (this.shots >= 5) { this.set("walk"); this.cd = rr(2.2, 3.8); } } }
     this.p.x += Math.sin(this.yaw) * sp * dt; this.p.z += Math.cos(this.yaw) * sp * dt; G.world.push(this.p, 6, 4); this.w0 += sp * dt * 0.62 + (this.st === "walk" ? Math.abs(wrap(want - this.yaw)) * dt * 2 : 0);
     if (sp > 1 && R() < dt * 9) G.fx.spray(this.p, Math.sin(this.yaw) * 10, Math.cos(this.yaw) * 10, 0.7); if (sp > 1 && G.fx.ripples && R() < dt * 10) G.fx.ripples.drop(this.p.x, this.p.z, 3, -0.16);
     this.g.rotation.y = this.yaw; B.body.position.y = B.body.userData.rest.y + Math.sin(this.w0 * 2) * 0.16 - dip; B.body.rotation.set(Math.cos(this.w0 * 2) * 0.02 + dip * 0.12, 0, Math.sin(this.w0) * 0.025);
@@ -97,7 +99,7 @@ class Boss extends Foe {
       case "dying": weak = 1; gl = R() < 0.5 ? 0.1 : 2; ps.body = [0.3 + this.stT * 0.05, 0, 0.1, -3 - this.stT * 1.4]; ps.r1 = [0.6, 0, 0]; ps.l1 = [0.6, 0, 0]; tw = 0; k = 3; break;
     }
     if (this.st !== "laser") this.laser = 0;
-    this.yaw += clamp(da, -turn * dt, turn * dt); this.p.x += Math.sin(this.yaw) * sp * dt; this.p.z += Math.cos(this.yaw) * sp * dt; const lim = Math.hypot(this.p.x, this.p.z); if (lim > 150) { this.p.x *= 150 / lim; this.p.z *= 150 / lim; } G.world.push(this.p, 13, 4);
+    this.yaw += clamp(da, -turn * dt, turn * dt); this.p.x += Math.sin(this.yaw) * sp * dt; this.p.z += Math.cos(this.yaw) * sp * dt; const lim = Math.hypot(this.p.x, this.p.z); if (lim > 300) { this.p.x *= 300 / lim; this.p.z *= 300 / lim; } G.world.push(this.p, 13, 4);
     const ow = this.w0; this.w0 += (Math.abs(sp) * 0.085 + turn * Math.min(1, Math.abs(da) * 2) * 0.9) * dt; if (Math.floor(ow / PI) !== Math.floor(this.w0 / PI)) { G.sfx("bigstep", this.p, 0.8); G.shake(0.32, this.p); for (const q of [[10.6, 6.6], [-10.6, 6.6], [10.6, -6.8], [-10.6, -6.8]]) if (R() < 0.5) G.fx.splash(this.g.localToWorld(t1.set(q[0], 0, q[1])), 0.8); }
     this.pose(ps, dt, k); this.wv += (tw - this.wv) * (1 - Math.exp(-dt * 3)); this.wheel += this.wv * dt; this.g.rotation.y = this.yaw; const b = this.body, A = this.arm;
     B.body.position.y = B.body.userData.rest.y + b[3] + Math.sin(this.w0 * 2) * 0.35; B.body.rotation.set(b[0] * 0.35, 0, b[2] + Math.sin(this.w0) * 0.02); B.upper.rotation.set(b[0] * 0.65, b[1], 0); B.armR1.rotation.set(...A.r1); B.armR2.rotation.set(...A.r2); B.armL1.rotation.set(...A.l1); B.armL2.rotation.set(...A.l2); B.wheel.rotation.x = this.wheel; const cl = this.st === "slam" && T < 1.15 ? 0.45 : 0.12; B.clawU.rotation.x = -cl; B.clawD.rotation.x = cl;

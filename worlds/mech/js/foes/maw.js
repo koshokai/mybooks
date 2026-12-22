@@ -112,7 +112,7 @@ class Maw extends Foe {
   damage(d, p, dir, melee) {
     if (!this.on || this.dead || this.dormant || this.st === "intro" || this.st === "collapse") return 0;
     let k = 0; if (p) { let bd = 1e9; for (let i = 0; i < this.w.length; i++) { const s = this.spheres[i]; if (s.off) continue; const q = this.w[i].distanceTo(p) - s.r; if (q < bd) { bd = q; k = i; } } }
-    const s = this.spheres[k]; if (s.core && this.weak <= 0.4) d *= 0.11; // 眼睑闭着：只进一成
+    const s = this.spheres[k]; if (s.core && this.weak <= 0.4) d *= this.arms.some((a) => a.alive) ? 0.25 : 0.6; // 眼睑闭着：先打手臂；手臂全断后护不住了
     d = Math.max(1, d); this.hp -= d; this.fl = melee ? 0.9 : 0.35; if (this.bc >= 0) this.bcD += d;
     if (s.arm !== undefined) { const a = this.arms[s.arm]; a.hp -= d; a.vel[3] += (R() - 0.5) * 0.6; if (a.hp <= 0 && a.alive) this.breakArm(a); }
     if (this.hp <= 0) { this.hp = 1; this.dead = true; this.set("dying"); this.bc = -1; this.rf = 0; this.laser = 0; this.G.onBossDown(this); return d; }

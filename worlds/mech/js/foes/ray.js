@@ -23,7 +23,11 @@ class Ray extends Foe {
     const P = G.pl, pv = P.v || Z0, hard = G.hard || 1, hk = 1 + (hard - 1) * 0.6, low = this.hp < this.max * 0.35, dx = P.p.x - this.p.x, dz = P.p.z - this.p.z, d = Math.hypot(dx, dz), toP = Math.atan2(dx, dz), lim = (G.R || 440) - 45;
     let want = this.yaw, spT = 52, hT = this.H + Math.max(0, P.p.y - 10) * 0.6, turn = 0.95, gl = 0.6 + Math.sin(this.t * 3 + this.wob) * 0.08, jaw = 0, wa = 0; this.cd -= dt;
     switch (this.st) {
-      case "in": want = toP; spT = 60; if (d < 170) this.set("cruise"); break;
+      case "flee": { // 逃跑的信使：沿路线低飞，边逃边往身后丢炸弹；离远了会慢下来，咬太近会猛冲一段
+        const L = this.opt.flee, w = L[this.wi = this.wi || 0]; if (!w) { this.esc = 1; hT = 130; spT = 120; if (this.p.y > 110) { this.gone(); return; } break; } want = Math.atan2(w[0] - this.p.x, w[1] - this.p.z); if (Math.hypot(w[0] - this.p.x, w[1] - this.p.z) < 42) this.wi++;
+        this.dash = Math.max(-3.2, (this.dash || 0) - dt); if (d < 34 && this.dash < -3) { this.dash = 1.1; G.sfx("screech", this.p, 0.8); } spT = (d > 150 ? 30 : d > 95 ? 40 : this.dash > 0 ? 84 : 50) * G.pace; turn = 1.7; hT = 16 + Math.sin(this.t * 1.3) * 4; gl = 1.8 + Math.sin(this.t * 9) * 0.8; wa = -0.6;
+        G.fx.emit(this.p.x + rr(-1, 1), this.p.y, this.p.z + rr(-1, 1), 0, 0, 0, 0.7, 2.6, 0.4, 0, 0.8, 2.6, 3.4); this.ft -= dt; if (this.ft <= 0 && d < 140) { this.ft = 0.75 / G.aggr; const o = this.rig.bones.body.localToWorld(t1.set(0, -1.1, -0.6)); G.mortar(o, t2.set(P.p.x + pv.x * 0.9 + rr(-9, 9), 0.8, P.p.z + pv.z * 0.9 + rr(-9, 9)), 1.15, 8, 45); G.sfx("mortar", this.p, 0.5); } break; }
+      case "in": if (this.opt.flee) { this.set("flee"); this.wi = this.esc = 0; break; } want = toP; spT = 60; if (d < 170) this.set("cruise"); break;
       case "cruise": { // 绕着目标兜圈：瞄着圆周上前方的一点飞
         const a = Math.atan2(-dx, -dz) + this.dirS * 0.6; want = Math.atan2(P.p.x + Math.sin(a) * this.R0 - this.p.x, P.p.z + Math.cos(a) * this.R0 - this.p.z); spT = 50 + 6 * Math.sin(this.t * 0.5 + this.wob);
         if (low) { want += Math.sin(this.t * 2.3 + this.wob) * 0.55 + Math.sin(this.t * 5.1) * 0.22; hT += Math.sin(this.t * 1.9 + this.wob) * 7; }
@@ -40,7 +44,7 @@ class Ray extends Foe {
           t2.set(this.qx + this.ax * u, this.qy + 0.4, this.qz + this.az * u).sub(o).normalize(); G.enemyShot(o, t2, 130, 1.0, 30, [4.6, 1.0, 0.3]); if (this.elite) for (const a of [-0.11, 0.11]) G.enemyShot(o, t3.copy(t2).applyAxisAngle(UP, a), 130, 1.0, 30, [4.6, 1.6, 0.3]);
           G.fx.emit(o.x, o.y, o.z, 0, 0, 0, 0.07, 2.4, 1, 0, 4.5, 1.4, 0.4); if (i % 2 === 0) G.sfx("eshot", this.p, 0.45); }
         if (al > -12 || this.stT > 4) { this.set("pull"); G.sfx("whoosh", this.p, 0.8); } break; }
-      case "pull": spT = 60; hT = this.H + 8; wa = 0.8 * (1 - this.stT / 1.3); turn = 0.3; if (this.stT > 1.3) this.back(rr(4.5, 7.5) / hk); break;
+      case "pull": spT = 60; hT = this.H + 8; wa = 0.8 * (1 - this.stT / 1.3); turn = 0.3; if (this.stT > 1.3) this.back(rr(2.6, 4.6) / hk); break;
       case "bombrun": { // 深水炸弹：对着目标飞，过顶前沿航向丢一排
         const n = this.elite ? 5 : 3; if (!this.did) { want = Math.atan2(dx + pv.x * 0.7, dz + pv.z * 0.7); turn = 1.25; spT = 55; gl = 0.7 + clamp((130 - d) / 80, 0, 1) * 1.6 + (d < 100 ? Math.max(0, Math.sin(this.t * 22)) * 0.9 : 0);
           if (d < 56 && Math.abs(wrap(toP - this.yaw)) < 0.6) { this.did = 1; this.shots = 0; this.stT = 0; this.ax = Math.sin(this.yaw); this.az = Math.cos(this.yaw); this.qx = P.p.x + pv.x * 0.5; this.qz = P.p.z + pv.z * 0.5; G.sfx("lock", this.p, 0.9); } else if (this.stT > 9) this.back(2); }
