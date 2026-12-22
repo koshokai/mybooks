@@ -1,6 +1,6 @@
 tide-serif-900.woff2
 ====================
-A subset (about 280 glyphs, weight 900) of Noto Serif SC, used for title cards.
+A subset (about 330 glyphs, weight 900) of Noto Serif SC, used for title cards.
 Served in CSS under the alias "Tide Serif"; the font file itself is unmodified
 apart from glyph subsetting (pyftsubset, fontTools).
 

@@ -35,7 +35,13 @@ const show = createShow({ sfx: (n) => audio.play({ card: "card", type: "type", u
 let H, city, water, floorGloss, ripples, rig, anim, fx, G, sky, envs = {}, wx, U = UNITS[0], K, run = { ch: null, free: false, stage: 0, tries: 0 }, mode = "load", time = 0, cine = null, sceneName = "hangar", paint = PAINTS[0], quality, prScale = 1, paused = false;
 
 // ———————————————— 载入 ————————————————
-const steps = 13; let done = 0; const tick = () => { done++; if (!$("#ldBar")) return; const k = Math.min(1, done / steps); $("#ldBar").style.transform = `scaleX(${k})`; $("#ldN").textContent = Math.round(k * 100) + "%"; };
+const BOOT = 14, gate = window.__gate, shell = (() => { try { return parent !== window && parent.__mechShell; } catch { return null; } })(); let done = 0, gated = 0; const tick = () => { done++; gate.p(Math.min(0.99, done / BOOT)); };
+/** 载入完：门后先画几帧把着色器编好，然后停下等玩家点启动；点火、开门，镜头从远处推进机库 */
+async function openGate() {
+  if (TEST && !/[?&]gate/.test(location.search)) return gate.skip(); gated = 1; document.body.classList.add("gated");
+  await gate.ready(); audio.unlock(); shell && shell.full(); audio.play("chargeup", 0.8); audio.play("alarm", 0.25);
+  await gate.open((n) => { if (n === 1) return audio.play("boot", 0.9); gated = 0; orbit.yaw = 1.15; orbit.dist = 58; audio.play("door", 1); audio.play("steam", 0.8); audio.play("tide", 0.5); }); document.body.classList.remove("gated");
+}
 async function boot() {
   audio.preload(); const pm = (n) => loadModel(n, "assets/lan/", tick);
   const [skyT, wave, h, lan] = await Promise.all([L.tex(`assets/level/sky${tier.name === "low" ? "_s" : ""}.webp`, { aniso: 1 }, tick), L.tex("assets/level/wave.webp", { repeat: true, aniso: tier.aniso }, tick), L.loadHangar(W, tier, tick), pm("lan")]);
@@ -44,7 +50,7 @@ async function boot() {
   fx = createFX(scene, W, tier.particles); fx.light = flash; fx.ripples = ripples; water = L.createWater(W, mirror, wave, ripples); cityG.add(water);
   applyPaint(savedPaint(U)); makeEnv(); wx = createWeather({ scene, W, fin, sky, sunL: sun, rimL, audio, tier, envs }); cockpit = createCockpit(envs.city); resize(); quality = autoQuality({ id: "mech", maxPR: Math.min(devicePixelRatio || 1, tier.pr), setPR: (p) => { prScale = p; resize(); }, setBloom: (b) => { P.bloomOn = b; fin.uBloom.value = b ? 0.5 : 0; } });
   G = createGame({ scene, camera, fx, rig, anim, unit: U, hud, audio, input, ripples, models, fin, sun, W, haptic: MOBILE, finisher, onFail, onPhase });
-  Object.assign(G, { I: input, bossIntro, music: (n) => audio.music(n), big: (a, b) => hud.big(a, b) }); K = makeKit(G, hud); G.easy = DIFF[diff][1]; enterHangar(true); buildHangarUI(); $("#load").classList.add("off"); setTimeout(() => $("#load").remove(), 900); requestAnimationFrame(loop);
+  Object.assign(G, { I: input, bossIntro, music: (n) => audio.music(n), big: (a, b) => hud.big(a, b) }); K = makeKit(G, hud); G.easy = DIFF[diff][1]; enterHangar(true); buildHangarUI(); openGate(); requestAnimationFrame(loop);
   cityP = (async () => { city = await L.loadCity(W, tier, tick); cityG.add(city); cityWorld = createWorld(city.userData.cols); if (sceneName === "city") G.world = cityWorld; cityReady = true; const n = nextCh(); await needModels(n.foes); audio.preloadBattle(); })(); cityP.catch((e) => { console.error(e); });
   const want = store.get("unit", "lan"); if (want !== "lan" && unitOpen(want)) setUnit(want).catch(() => {});
 }
@@ -99,7 +105,7 @@ function buildHangarUI() {
   box.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; const p = paintsOf(U).find((x) => x.id === b.dataset.p); if (!owned(p)) { if (AR.getStardust() < p.cost) { hud.toast(`星尘不够：「${p.name}」需要 ${p.cost}，出击可以赚星尘`); audio.play("empty", 0.6); return; } AR.spendStardust(p.cost); store.set("own", [...store.get("own", []), p.id]); audio.play("heal", 0.8); hud.toast(`已解锁涂装「${p.name}」`); } if (p !== paint && paintK > 1) { paintNext = p; paintK = 0; audio.play("servo", 0.5); } refreshUI(p); };
   $("#views").onclick = (e) => { const b = e.target.closest("button"); if (b) { setView(b.dataset.v); audio.play("ui", 0.6); } };
   $("#bGo").onclick = () => sortie(nextCh()); $("#bFree").onclick = () => launch({ free: true }); $("#bEnd").onclick = () => { if (!chDone(3)) return hud.toast("打完第三章「掘海者」后开放夜巡"); launch({ endless: true }); }; $("#bChap").onclick = pickChapter; $("#bUnit").onclick = pickUnit; $("#bDiff").onclick = () => { diff = (diff + 1) % 3; store.set("diff", diff); G.easy = DIFF[diff][1]; audio.play("ui", 0.7); refreshUI(); }; $("#bSkip").onclick = () => (skipOut ? skipOut() : cine && cine.skip && cine.skip());
-  $("#bLang").textContent = JA ? "中文" : "日本語"; $("#bLang").lang = JA ? "zh" : "ja"; $("#bLang").onclick = () => setLang(JA ? "zh" : "ja"); $("#bMute").onclick = () => { audio.unlock(); audio.setMuted(!audio.muted); refreshUI(); }; $("#bPause").onclick = () => pause(true); $("#pGo").onclick = () => pause(false); $("#pQuit").onclick = () => { pause(false); toHangar(); }; $("#pRe").onclick = () => { pause(false); again(run.stage); }; refreshUI();
+  $("#bLang").textContent = JA ? "中文" : "日本語"; $("#bLang").lang = JA ? "zh" : "ja"; if (shell) try { parent.document.title = document.title; } catch {} if (shell) document.querySelectorAll("a.back").forEach((a) => (a.onclick = (e) => { e.preventDefault(); shell.home(); })); $("#bLang").onclick = () => setLang(JA ? "zh" : "ja"); $("#bMute").onclick = () => { audio.unlock(); audio.setMuted(!audio.muted); refreshUI(); }; $("#bPause").onclick = () => pause(true); $("#pGo").onclick = () => pause(false); $("#pQuit").onclick = () => { pause(false); toHangar(); }; $("#pRe").onclick = () => { pause(false); again(run.stage); }; refreshUI();
 }
 let uiUnit = null; const hex = (n) => "#" + n.toString(16).padStart(6, "0");
 function refreshUI(sel = paint) {
@@ -132,20 +138,7 @@ const cam = (p, l, fov, roll = 0) => { camera.up.set(0, 1, 0); camera.position.s
 const mix3 = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
 const line = (id, s) => { const e = $("#boot"); if (s === null) { e.classList.remove("on"); e.innerHTML = ""; return; } e.classList.add("on"); const d = document.createElement("div"); d.innerHTML = html(">" + s + "<").slice(1, -1); e.append(d); while (e.children.length > 7) e.firstChild.remove(); };
 
-/** 手机竖着出击时，提示转成横屏。能锁方向的浏览器（安卓）一键全屏并转过去；不能的（iPhone）等人自己转。转好自动继续；选过「就竖着玩」以后不再问 */
-let rotBusy = false;
-async function askLandscape() {
-  const port = () => innerWidth < innerHeight; if (!document.body.classList.contains("touch") || !port() || store.get("port", 0)) return true; if (rotBusy) return false; rotBusy = true;
-  const S = $("#rot"), go = $("#rotGo"), root = document.documentElement, can = !!(document.fullscreenEnabled && root.requestFullscreen && screen.orientation && screen.orientation.lock); go.hidden = !can; $("#rotP").textContent = tr("把手机转过来，视野更宽，操作更顺手。转好会自动出击。"); audio.unlock(); overlay(true); S.classList.add("on");
-  await new Promise((ok) => {
-    const end = () => { removeEventListener("resize", chk); go.onclick = $("#rotNo").onclick = null; ok(); }, chk = () => { if (!port()) end(); }; addEventListener("resize", chk);
-    $("#rotNo").onclick = () => { store.set("port", 1); audio.play("ui", 0.7); end(); };
-    go.onclick = async () => { audio.play("ui", 0.7); try { if (!document.fullscreenElement) await root.requestFullscreen({ navigationUI: "hide" }); await screen.orientation.lock("landscape"); } catch { go.hidden = true; $("#rotP").textContent = tr("这个浏览器不能自动转，请把手机横过来；没反应就先关掉系统的「方向锁定」。"); } };
-  });
-  S.classList.remove("on"); overlay(false); rotBusy = false; return true;
-}
 async function launch(o) {
-  if (!(await askLandscape())) return;
   const go0 = () => drop(o);
   if (mode !== "hangar") return; audio.unlock(); mode = "cine"; document.body.dataset.mode = "cine"; if (paintNext) { applyPaint(paintNext); paintNext = null; } bars(1); audio.play("ui", 0.8); input.enabled = false; const go = () => { line(0, null); go0(); };
   const S = G.S; let q = 0; const once = (n, f) => { if (q < n) { q = n; f(); } };
@@ -300,6 +293,6 @@ function step(raw) {
   bars.v += (bars.g - bars.v) * ex(raw, 6); fin.uBars.value = bars.v < 0.01 ? 0 : bars.v; const fu = fin.uFade; fu.value += clamp(fadeG - fu.value, -raw * fadeS, raw * fadeS); if (wo > 0) fin.uFlash.value.w = Math.max(0, fin.uFlash.value.w - raw * wo); fin.uTime.value = time; input.endFrame();
 }
 let padO = 0; function padNav() { const g = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean); if (!g) return; const b = (i) => g.buttons[i] && g.buttons[i].pressed, L = [["left", b(14) || g.axes[0] < -0.6], ["right", b(15) || g.axes[0] > 0.6], ["up", b(12) || g.axes[1] < -0.6], ["down", b(13) || g.axes[1] > 0.6], ["ok", b(0)], ["back", b(1)]]; let m = 0; L.forEach(([n, v], i) => { if (v) { m |= 1 << i; if (!(padO & (1 << i))) show.nav(n); } }); padO = m; }
-let lastT = 0; function loop(t) { requestAnimationFrame(loop); if (TEST && window.__hold) return; const raw = Math.min(0.1, (t - lastT) / 1000 || 0.016); const real = (t - lastT) / 1000; lastT = t; step(Math.min(raw, 0.05)); if (!paused) render(raw); quality && mode !== "load" && quality.tick(real); }
+let lastT = 0; function loop(t) { requestAnimationFrame(loop); if ((TEST && window.__hold) || (gated && ++gated > 6)) { lastT = t; return; } const raw = Math.min(0.1, (t - lastT) / 1000 || 0.016); const real = (t - lastT) / 1000; lastT = t; step(Math.min(raw, 0.05)); if (!paused) render(raw); quality && mode !== "load" && quality.tick(real); }
 boot().catch((e) => { console.error(e); $("#ldT").textContent = tr("载入失败，请检查网络后刷新"); });
 if (TEST) window.__m = { get G() { return G; }, get mode() { return mode; }, get city() { return cityReady; }, launch, drop, begin, toHangar, enterHangar, setView, P, input, hud, camera, rig: () => rig, anim: () => anim, applyPaint, PAINTS, result, finisher: () => finisher(G.boss), bossIntro, sortie, setUnit, show, wx: () => wx, CH: CHAPTERS, runs: () => run, K: () => K, models, onPhase, outro, finale, store, pickUnit, pickChapter, run(n, dt = 1 / 30, r = true) { for (let i = 0; i < n; i++) step(dt); if (r) render(dt); }, get cine() { return cine; }, tier: P.tierName, setCockpit, needCity, W, fin };

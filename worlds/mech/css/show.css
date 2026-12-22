@@ -1,13 +1,11 @@
 /* 潮汐机关 · 演出层（标题卡 / 机体选择 / 简报 / 无线电 / 结算 / 片尾）。只用 transform 与 opacity 做动画。 */
-@font-face { font-family: "Tide Serif"; src: url("../assets/font/tide-serif-900.woff2") format("woff2"); font-weight: 700 900; font-style: normal; font-display: swap; }
-@font-face { font-family: "Tide Serif JP"; src: url("../assets/font/tide-serif-jp-900.woff2") format("woff2"); font-weight: 700 900; font-style: normal; font-display: swap; }
 
 #show { position: fixed; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; color: var(--moon); font-family: var(--sw-f); font-size: 15px; line-height: 1.5; -webkit-user-select: none; user-select: none; text-align: left;
   --ink: #06090d; --moon: #e8eef0; --sig: #f0700e; --tide: #4fd8ff; --ac: #f0700e; --dim: rgba(232, 238, 240, .64); --hair: rgba(232, 238, 240, .17);
   --sw-f: "Chakra Petch", "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --sw-s: "Tide Serif", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", serif;
   --sw-m: "Chakra Petch", "DIN Alternate", "Bahnschrift", "Roboto Condensed", "Arial Narrow", sans-serif;
-  --pl: max(18px, env(safe-area-inset-left)); --pr: max(18px, env(safe-area-inset-right)); --pt: max(12px, env(safe-area-inset-top)); --pb: max(14px, env(safe-area-inset-bottom)); }
+  --pl: max(18px, var(--safe-l, env(safe-area-inset-left))); --pr: max(18px, var(--safe-r, env(safe-area-inset-right))); --pt: max(12px, var(--safe-t, env(safe-area-inset-top))); --pb: max(14px, var(--safe-b, env(safe-area-inset-bottom))); }
 :where(#show) *, :where(#show) *::before, :where(#show) *::after { box-sizing: border-box; margin: 0; padding: 0; }
 :where(#show) button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 :where(#show) :is(b, h1, h2, h3, h4) { font-weight: 700; } :where(#show) :is(i, em) { font-style: normal; }

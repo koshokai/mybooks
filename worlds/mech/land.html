@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#05080d" /><meta name="robots" content="noindex" />
+  <meta name="apple-mobile-web-app-capable" content="yes" /><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>潮心防线 · 机甲战役</title>
+  <!-- 手机外壳：游戏放在一个始终横着的框里。手机竖着拿时框转 90°，横过来时归位，游戏本身不用知道，也不会重新载入。 -->
+  <style>html, body { margin: 0; height: 100%; overflow: hidden; background: #05080d; touch-action: none; overscroll-behavior: none; } #f { position: fixed; left: 0; top: 0; border: 0; display: block; transform-origin: 0 0; background: #05080d; } #safe { position: fixed; visibility: hidden; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); } .back { display: none; }</style>
+</head>
+<body>
+  <a class="back" href="../../index.html" tabindex="-1" aria-hidden="true"></a><i id="safe"></i>
+  <script>
+    (function () {
+      var f = document.createElement("iframe"), d = document, root = d.documentElement; f.id = "f"; f.title = "潮心防线"; f.setAttribute("allow", "autoplay; fullscreen; gamepad"); f.setAttribute("allowfullscreen", "");
+      function fit() {
+        var w = innerWidth, h = innerHeight, r = w < h, s = f.style; s.width = (r ? h : w) + "px"; s.height = (r ? w : h) + "px"; s.transform = r ? "translateX(" + w + "px) rotate(90deg)" : "none";
+        var c = getComputedStyle(d.getElementById("safe")), t = c.paddingTop, R = c.paddingRight, b = c.paddingBottom, l = c.paddingLeft; // 刘海：竖着拿时，屏幕顶边是画面左边
+        try { var e = f.contentDocument.documentElement.style, m = r ? { l: t, t: R, r: b, b: l } : { l: l, t: t, r: R, b: b }; for (var k in m) e.setProperty("--safe-" + k, m[k]); } catch (x) {}
+      }
+      window.__mechShell = {
+        lang: function (l) { try { var u = new URL(location.href); u.searchParams.set("lang", l); history.replaceState(history.state, "", u); } catch (e) {} },
+        home: function () { try { if (d.fullscreenElement) d.exitFullscreen(); } catch (e) {} d.querySelector(".back").click(); },
+        /** 能全屏的浏览器（安卓）收起地址栏并锁横屏；不能的（iPhone）照样横着玩 */
+        full: function () { try { if (!root.requestFullscreen || d.fullscreenElement) return; root.requestFullscreen({ navigationUI: "hide" }).then(function () { return screen.orientation.lock("landscape"); }).catch(function () {}); } catch (e) {} }
+      };
+      f.onload = function () { fit(); try { d.title = f.contentDocument.title; f.contentWindow.focus(); } catch (e) {} };
+      addEventListener("resize", fit); addEventListener("orientationchange", function () { setTimeout(fit, 250); }); addEventListener("focus", function () { try { f.contentWindow.focus(); } catch (e) {} });
+      f.src = "index.html" + location.search + location.hash; try { history.replaceState(history.state, "", "./" + location.search + location.hash); } catch (e) {}
+      d.body.appendChild(f); fit();
+    })();
+  </script>
+</body>
+</html>

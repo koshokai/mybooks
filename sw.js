@@ -4,7 +4,7 @@
  * - 大文件与图片（three.js、实拍照片、图标等）：先用缓存秒开，同时在后台更新。
  * - 只处理本站的 GET 请求；画廊的博物馆接口、Google 字体等外站请求一律不拦截。
  */
-const VERSION = "wx-v7";
+const VERSION = "wx-v8";
 const PAGES = `${VERSION}-pages`;
 const STATIC = `${VERSION}-static`;
 // 首页就是 3D 乐园；园区导览（列表模式）在 hub/

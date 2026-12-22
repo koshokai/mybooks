@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#0a0f16" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <script>/* 手机：套上横屏外壳（land.html），竖着拿也是横屏画面 */(function () { try { if (parent !== window && parent.__mechShell) return; } catch (e) {} if (/[?&]test/.test(location.search) && !/[?&]gate/.test(location.search)) return; if (matchMedia("(pointer: coarse)").matches || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) location.replace("land.html" + location.search + location.hash); })();</script>
   <title>潮心防线 · 机甲战役</title>
   <meta name="description" content="三台原创机甲，七章主线。守住沉没之城最后的能量核心，把熄灭四十年的灯塔重新点亮。" />
   <meta property="og:title" content="潮心防线 · 机甲战役" />
@@ -23,11 +24,14 @@
 <body data-mode="load">
   <canvas id="c" aria-label="机甲机库三维场景"></canvas>
 
-  <div id="load"><div class="ldart" aria-hidden="true"></div>
-    <div class="ldin"><h1>潮心<br>防线</h1><p>TIDE HEART　潮汐机关</p><div class="ldb"><i id="ldBar"></i></div><div class="ldr"><span id="ldT">正在唤醒机库</span><b id="ldN">0%</b></div></div>
+  <div id="load"><i class="gt-l"></i><i class="gt-r"></i><i class="gt-seam"></i>
+    <div class="gt-em" aria-hidden="true"><i class="gt-glow"></i><img class="gt-ring" src="assets/gate/ring.webp" alt=""><img class="gt-gear" src="assets/gate/gear.webp" alt=""><img class="gt-core" src="assets/gate/core.webp" alt=""><img class="gt-lit" src="assets/gate/lit.webp" alt=""><i class="gt-flash"></i></div>
+    <div id="gtSay" aria-live="polite"></div>
+    <div class="gt-ft"><div class="gt-ld"><span id="ldT">正在接入潮心</span><b id="ldN">0%</b></div><button id="gtGo" tabindex="-1"><b>点击启动</b></button></div>
   </div>
 
-  <script>/* 日语版：载入画面先换好字，正文由 js/i18n.js 接手 */(function () { var q = /[?&]lang=(ja|zh)/.exec(location.search), l = null; try { l = localStorage.getItem("wx.mech.lang"); } catch (e) {} l = q ? q[1] : l || (/^ja/i.test(navigator.language || "") ? "ja" : "zh"); if (l !== "ja") return; document.documentElement.lang = "ja"; document.querySelector("#load h1").innerHTML = "潮心<br>防衛線"; document.querySelector("#load p").textContent = "TIDE HEART　潮汐機関"; document.getElementById("ldT").textContent = "格納庫を起動中"; var k = document.createElement("link"); k.rel = "stylesheet"; k.href = "https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap"; document.head.append(k); })();</script>
+  <script>/* 日语版：载入画面先换好字，正文由 js/i18n.js 接手 */(function () { var q = /[?&]lang=(ja|zh)/.exec(location.search), l = null; try { l = localStorage.getItem("wx.mech.lang"); } catch (e) {} l = q ? q[1] : l || (/^ja/i.test(navigator.language || "") ? "ja" : "zh"); if (l !== "ja") return; document.documentElement.lang = "ja"; var k = document.createElement("link"); k.rel = "stylesheet"; k.href = "https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap"; document.head.append(k); })();</script>
+  <script src="js/gate.js"></script>
 
   <div id="ui">
     <div id="touch"></div>
@@ -90,7 +94,6 @@
     <div class="sys"><button id="bMute" aria-label="声音开关"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="m" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button><button id="bPause" aria-label="暂停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
   </div>
 
-  <section id="rot" class="sheet" role="dialog" aria-labelledby="rotH"><div><svg class="ph" viewBox="0 0 120 120" aria-hidden="true"><rect x="38" y="14" width="44" height="92" rx="8"/><path d="M54 97h12"/></svg><h2 id="rotH">横过来更好玩</h2><p id="rotP">把手机转过来，视野更宽，操作更顺手。转好会自动出击。</p><button id="rotGo" class="pri">横屏出击</button><button id="rotNo">就竖着玩</button></div></section>
   <section id="pause" class="sheet"><div><h2>暂停</h2><p>机体已自动悬停。</p><button id="pGo" class="pri">继续</button><button id="pRe">从本阶段重来</button><button id="pQuit">返回机库</button><a class="back" href="../../index.html">返回乐园</a></div></section>
 
   <script>

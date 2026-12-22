@@ -36,3 +36,5 @@
 - [three.js](https://threejs.org/) r160（MIT）
 - 界面字体 Chakra Petch、Noto Sans SC、Noto Sans JP（SIL OFL 1.1），由 Google Fonts 提供
 - 标题字体「Tide Serif」「Tide Serif JP」：Noto Serif SC 900 与 Noto Serif JP 900 的字形子集（SIL OFL 1.1，见 `font/LICENSE.txt`）
+
+- 启动大门与灯塔徽章（assets/gate）：本站自制，`src/gate.py`（Blender）渲染。
