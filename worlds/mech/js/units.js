@@ -4,7 +4,7 @@
  */
 export const UNITS = [
   {
-    id: "lan", model: "lan", code: "TD-01", no: "壹号机", name: "澜", en: "LAN", role: "均衡 · 剑与枪", accent: "#f0700e",
+    id: "lan", model: "lan", code: "TD-01", no: "壹号机", name: "澜", latin: "LAN", role: "均衡 · 剑与枪", accent: "#f0700e",
     paint: null, // 用涂装系统
     hp: 1000, armor: 1, speed: 1, dash: 78, dashCost: 9, en: 100, regen: 1, jump: 23, melee: 1, rate: 1, tideK: 1, kb: 1,
     gun: { name: "光束步枪「汐」", dmg: 15, cd: 0.125, mag: 32, reload: 1.3, sp: 330, spread: 0.004, sfx: "shot", vol: 0.5, w: 1, recoil: 1, len: 7.5, home: 14 },
@@ -15,7 +15,7 @@ export const UNITS = [
     stats: { hp: 3, armor: 3, speed: 3, fire: 3, melee: 4, energy: 3 }, weapons: ["光束步枪「汐」", "潮刃"],
   },
   {
-    id: "sui", model: "sui", code: "TD-02", no: "贰号机", name: "燧", en: "SUI", role: "重装 · 火力压制", accent: "#e2261a",
+    id: "sui", model: "sui", code: "TD-02", no: "贰号机", name: "燧", latin: "SUI", role: "重装 · 火力压制", accent: "#e2261a",
     paint: { id: "sui", name: "燧", A: 0xb4221a, A2: 0x33363d, B: 0x15161a, C: 0xe8c27a, G: 0xffa23a, metal: 0 },
     hp: 1500, armor: 0.78, speed: 0.84, dash: 64, dashCost: 11, en: 90, regen: 0.85, jump: 20, melee: 1.35, rate: 0.86, tideK: 1, kb: 0.4,
     gun: { name: "重炮「震」", dmg: 82, cd: 0.62, mag: 8, reload: 2.0, sp: 250, spread: 0.002, sfx: "cannon", sfx2: "boom", vol: 0.8, w: 2.4, recoil: 2.6, len: 11, splash: [10, 38], shake: 0.3, home: 5 },
@@ -26,8 +26,8 @@ export const UNITS = [
     stats: { hp: 5, armor: 5, speed: 2, fire: 5, melee: 4, energy: 2 }, weapons: ["重炮「震」", "热斧"],
   },
   {
-    id: "ting", model: "ting", code: "TD-03", no: "叁号机", name: "霆", en: "TING", role: "高机动 · 一击脱离", accent: "#f4d43a",
-    paint: { id: "ting", name: "霆", A: 0x3a2f8f, A2: 0xe9e4d2, B: 0x111326, C: 0xf4d43a, G: 0x9fe8ff, metal: 0 },
+    id: "ting", model: "ting", code: "TD-03", no: "叁号机", name: "霆", latin: "TING", role: "高机动 · 一击脱离", accent: "#f4d43a",
+    paint: { id: "ting", name: "霆", A: 0x2b2944, A2: 0xeae6da, B: 0x0f1120, C: 0xf4d43a, G: 0x9fe8ff, metal: 0 },
     hp: 720, armor: 1.12, speed: 1.2, dash: 94, dashCost: 6, en: 130, regen: 1.25, jump: 26, melee: 0.82, rate: 1.32, tideK: 1.2, kb: 1.2,
     gun: { name: "双联速射铳", dmg: 8.5, cd: 0.062, mag: 60, reload: 1.0, sp: 360, spread: 0.014, sfx: "smg", sfx2: "shot", vol: 0.34, w: 0.7, recoil: 0.45, len: 5.5, chain: 6, home: 14 },
     skill: { id: "blink", name: "瞬步", desc: "闪到目标身后斩一刀，可连用两次", cd: 5, charges: 2, key: "E" },

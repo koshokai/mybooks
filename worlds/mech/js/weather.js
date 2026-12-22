@@ -1,16 +1,17 @@
 /* 天色与天气：同一座城，用曝光 / 换色 / 雾 / 太阳强度做出黄昏、正午、浓雾、暴雨、深夜、黎明；还有雨、闪电、灯塔的光束。 */
 import * as THREE from "three";
 const V = THREE.Vector3, ex = (dt, k) => 1 - Math.exp(-dt * k);
+// sc = 太阳（月亮）颜色，st = 天空换成的颜色，sd = 换色程度；duo 只是最后一点点统一色调，太大机体会发灰
 export const GRADES = {
-  dusk: { exp: 0.92, cool: 1, tint: [1, 1, 1], duo: 0, sky: 1, sun: 1, amb: 1, fog: 0.00135, disc: 1, rain: 0, bolt: 0 },
-  noon: { exp: 1.0, cool: 0.6, tint: [0.96, 1.03, 1.08], duo: 0.6, sky: 1.0, sun: 1.05, amb: 1.25, fog: 0.0012, disc: 0.35, rain: 0, bolt: 0 },
-  fog: { exp: 0.95, cool: 1, tint: [0.86, 1.02, 1.10], duo: 0.72, sky: 0.55, sun: 0.28, amb: 0.85, fog: 0.0042, disc: 0, rain: 0, bolt: 0 },
-  storm: { exp: 1.0, cool: 1, tint: [0.80, 0.99, 1.18], duo: 0.78, sky: 0.36, sun: 0.26, amb: 0.62, fog: 0.0028, disc: 0, rain: 1, bolt: 1 },
-  night: { exp: 1.05, cool: 1, tint: [0.72, 0.94, 1.30], duo: 0.74, sky: 0.22, sun: 0.24, amb: 0.46, fog: 0.0019, disc: 0, rain: 0.45, bolt: 0.3 },
-  dawn: { exp: 1.06, cool: 0.7, tint: [1.12, 0.99, 0.90], duo: 0.18, sky: 1.25, sun: 1.25, amb: 1.3, fog: 0.0011, disc: 1, rain: 0, bolt: 0 },
+  dusk: { exp: 0.92, cool: 1, tint: [1, 1, 1], duo: 0, st: [1, 1, 1], sd: 0, sc: [7.2, 3.35, 1.25], sky: 1, sun: 1, amb: 1, fog: 0.00135, disc: 1, rain: 0, bolt: 0 },
+  noon: { exp: 0.98, cool: 0.5, tint: [0.97, 1.02, 1.06], duo: 0.12, st: [0.74, 1.0, 1.34], sd: 0.86, sc: [6.4, 5.7, 4.6], sky: 0.98, sun: 1, amb: 1.2, fog: 0.0012, disc: 0.12, rain: 0, bolt: 0 },
+  fog: { exp: 0.98, cool: 1, tint: [0.86, 1.02, 1.10], duo: 0.22, st: [0.74, 1.02, 1.12], sd: 0.94, sc: [2.4, 2.9, 3.1], sky: 0.52, sun: 0.7, amb: 0.8, fog: 0.0040, disc: 0, rain: 0, bolt: 0 },
+  storm: { exp: 1.0, cool: 1, tint: [0.80, 0.99, 1.18], duo: 0.2, st: [0.62, 0.98, 1.28], sd: 0.95, sc: [1.5, 2.1, 2.8], sky: 0.34, sun: 0.8, amb: 0.6, fog: 0.0026, disc: 0, rain: 1, bolt: 1 },
+  night: { exp: 1.06, cool: 1, tint: [0.72, 0.94, 1.30], duo: 0.16, st: [0.48, 0.88, 1.50], sd: 0.95, sc: [1.1, 1.8, 3.0], sky: 0.22, sun: 0.9, amb: 0.44, fog: 0.0018, disc: 0, rain: 0.45, bolt: 0.3 },
+  dawn: { exp: 1.04, cool: 0.7, tint: [1.12, 0.99, 0.90], duo: 0.08, st: [1.1, 0.95, 0.9], sd: 0.12, sc: [8.0, 4.4, 2.0], sky: 1.25, sun: 1.1, amb: 1.3, fog: 0.0011, disc: 1, rain: 0, bolt: 0 },
 };
-export function createWeather({ scene, W, fin, sky, sunL, rimL, audio, tier }) {
-  let g = { ...GRADES.dusk, tint: [1, 1, 1] }, to = GRADES.dusk, k = 1, boltT = 6, fl = 0, on = false, pin = 0, pinOn = false; const f0 = new THREE.Vector4();
+export function createWeather({ scene, W, fin, sky, sunL, rimL, audio, tier, envs }) {
+  const cp = (q) => ({ ...q, tint: [...q.tint], st: [...q.st], sc: [...q.sc] }); let g = cp(GRADES.dusk), to = GRADES.dusk, k = 1, boltT = 6, fl = 0, on = false, pin = 0, pinOn = false; const f0 = new THREE.Vector4();
   // 雨：跟着镜头的一盒子线段，全部在显卡上动
   const n = Math.round(2600 * tier.particles), pos = new Float32Array(n * 6), tip = new Float32Array(n * 2); for (let i = 0; i < n; i++) { const x = Math.random(), y = Math.random(), z = Math.random(); pos.set([x, y, z, x, y, z], i * 6); tip[i * 2 + 1] = 1; }
   const rg = new THREE.BufferGeometry(); rg.setAttribute("position", new THREE.BufferAttribute(pos, 3)); rg.setAttribute("tip", new THREE.BufferAttribute(tip, 1));
@@ -29,13 +30,13 @@ export function createWeather({ scene, W, fin, sky, sunL, rimL, audio, tier }) {
     /** 灯塔：off | spin（日常转动）| pin（照住目标） */
     lamp(m) { beacon.visible = m !== "off"; pinOn = m === "pin"; arms[1].visible = !pinOn; pin = pinOn ? 0 : 1; },
     update(dt, cam, sunVis) {
-      const e = k > 100 ? 1 : ex(dt, k); for (const key in g) if (key === "tint") for (let i = 0; i < 3; i++) g.tint[i] += (to.tint[i] - g.tint[i]) * e; else g[key] += (to[key] - g[key]) * e; if (!on) return;
+      const e = k > 100 ? 1 : ex(dt, k); for (const key in g) if (Array.isArray(g[key])) for (let i = 0; i < 3; i++) g[key][i] += (to[key][i] - g[key][i]) * e; else g[key] += (to[key] - g[key]) * e; if (!on) return;
       fl = Math.max(0, fl - dt * 3.4); if (g.bolt > 0.05 && (boltT -= dt) < 0) { boltT = (5 + Math.random() * 9) / g.bolt; fl = 1; setTimeout(() => audio.play("boom2", 0.35 * g.bolt, Math.random() - 0.5, 0.5), 500 + Math.random() * 900); } const b = fl > 0.72 || (fl < 0.55 && fl > 0.3) ? fl * 1.5 : fl * 0.3;
-      W.uSkyV.value.z = g.sky * (1 + b * 1.6); W.uAmb.value = g.amb * (1 + b * 1.2); W.uFog.value.set(g.fog, 0.006, 1, g.disc * g.sun); W.uSunCol.value.setRGB(7.2 * g.sun, 3.35 * g.sun, 1.25 * g.sun); sky.material.uniforms.uDisc.value = g.disc; fin.uExp.value = g.exp; fin.uCool.value = g.cool; fin.uTint.value.setRGB(...g.tint); fin.uDuo.value = g.duo;
-      sunL.intensity = 6.2 * (0.14 + 0.86 * sunVis) * (0.35 + 0.65 * g.sun) * Math.min(1, 0.3 + g.sun); rimL.intensity = 1.3 + (1 - g.sun) * 1.7 + b * 3; scene.environmentIntensity = Math.max(0.34, Math.pow(g.sky, 0.7)) * (1 + b);
+      W.uSkyV.value.z = g.sky * (1 + b * 1.6); W.uAmb.value = g.amb * (1 + b * 1.2); W.uFog.value.set(g.fog, 0.006, 1, g.disc * g.sun); W.uSkyT.value.set(...g.st, g.sd); W.uSunCol.value.setRGB(g.sc[0] * g.sun, g.sc[1] * g.sun, g.sc[2] * g.sun); sky.material.uniforms.uDisc.value = g.disc; fin.uExp.value = g.exp; fin.uCool.value = g.cool; fin.uTint.value.setRGB(...g.tint); fin.uDuo.value = g.duo;
+      const m = Math.max(...g.sc), pw = Math.max(0.42, (m * g.sun) / 7.2); sunL.color.setRGB(g.sc[0] / m, (g.sc[1] / m) * 1.29, Math.min(1, (g.sc[2] / m) * 1.9)); sunL.intensity = 6.2 * (0.14 + 0.86 * sunVis) * pw; rimL.intensity = 1.3 + (1 - pw) * 2.2 + b * 3; scene.environment = g.sd > 0.5 ? envs.cool : envs.city; scene.environmentIntensity = Math.max(0.40, Math.pow(g.sky, 0.6)) * (1 + b);
       rain.visible = g.rain > 0.04; if (rain.visible) { rm.uniforms.uC.value.copy(cam.position); rm.uniforms.uK.value = g.rain * (1 + b * 2); }
       if (beacon.visible) { if (pinOn) { pin = Math.min(1, pin + dt / 1.6); q.copy(target).sub(beacon.position); beacon.rotation.set(0, Math.atan2(-q.z, q.x), 0); beacon.rotation.order = "YXZ"; arms[0].rotation.z = Math.asin(q.y / q.length()); bm.uniforms.uK.value = 3.4 * pin; } else { beacon.rotation.set(0, W.uTime.value * 0.5, 0); arms[0].rotation.z = 0; bm.uniforms.uK.value = 1; } }
     },
-    off() { fin.uDuo.value = 0; fin.uTint.value.setRGB(1, 1, 1); W.uSkyV.value.z = 1; W.uAmb.value = 1; scene.environmentIntensity = 1; sky.material.uniforms.uDisc.value = 1; rain.visible = false; },
+    off() { fin.uDuo.value = 0; fin.uTint.value.setRGB(1, 1, 1); W.uSkyV.value.z = 1; W.uSkyT.value.w = 0; W.uAmb.value = 1; scene.environmentIntensity = 1; sky.material.uniforms.uDisc.value = 1; rain.visible = false; },
   };
 }

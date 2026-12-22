@@ -3,16 +3,19 @@ from lib import *; import lan, post, time, json, numpy as np
 from mathutils.bvhtree import BVHTree
 T0=time.time()
 NAME,RES,SPP=sys.argv[1],int(sys.argv[2]),int(sys.argv[3])
-if NAME=='lan':
+UNITS=('lan','sui','ting')   # 三台可操纵机体：同一套骨架，外形各自一个模块
+if NAME in UNITS:
+    import importlib; unit=lan if NAME=='lan' else importlib.import_module(NAME)
     reset()
-    for f in lan.BUILD: f()
-    lan.rifle(); lan.blade(); post.stretch()
+    for f in unit.BUILD: f()
+    unit.rifle(); unit.blade(); post.stretch()
     OFF={'rifle':V((-9,0,8)),'blade':V((9,0,9))}
     for o in PARTS:
         if o['bone'] in OFF:
             for v in o.data.vertices: v.co+=OFF[o['bone']]
     J=post.joint; U=1.6
     n=V((.84,.54,0)).normalized().cross(V((-.20,-.10,1))).normalized(); WR=V(lan.WINGROOT)+V((0,0,U))
+    if hasattr(unit,'WING_AXIS'): n=V(unit.WING_AXIS).normalized()   # 燧 / 霆 的背部挂件各有自己的转轴
     hs=lambda z: 8.05-(8.05-z)*1.22+U
     BONES=[('root',None,(0,0,0)),('hips','root',(0,0,8.7+U)),('spine','hips',(0,0,9.3+U)),('chest','spine',(0,0,10.8+U)),('neck','chest',(0,-.05,13.75+U)),('head','neck',(0,-.05,14.25+U)),
      ('clav.L','chest',(1.5,0,12.95+U)),('pauldron.L','clav.L',(2.1,0,13.15+U)),('upperarm.L','clav.L',(2.78,0,12.75+U)),('forearm.L','upperarm.L',(3.0,.05,10.42+U)),('hand.L','forearm.L',(3.05,0,8.02+U)),
@@ -49,6 +52,8 @@ bm=bmesh.new(); bm.from_mesh(right.data); sl=bm.faces.layers.int['side']; bmesh.
 # ---------- 烘焙：R=环境遮蔽 G=边缘磨损 B=竖向流痕 ----------
 if RES>0:
     sc=bpy.context.scene; sc.render.engine='CYCLES'; sc.cycles.samples=SPP; sc.cycles.use_denoising=False
+    import os
+    if os.environ.get('THREADS'): sc.render.threads_mode='FIXED'; sc.render.threads=int(os.environ['THREADS'])   # 共用机器时限制线程，不影响结果
     img=bpy.data.images.new('mask',RES,RES,float_buffer=True); img.colorspace_settings.name='Non-Color'
     m=bpy.data.materials.new('bake'); m.use_nodes=True; nt=m.node_tree; N=nt.nodes; N.clear(); L=nt.links.new
     def nd(t,**k):
@@ -168,6 +173,8 @@ for D in DEC:
     for j in range(ny):
         for i in range(nx): a=b0+j*(nx+1)+i; di+=[a,a+1,a+nx+2,a,a+nx+2,a+nx+1]
 meta['decal']=dict(v=dv,i=di)
+if NAME in UNITS and hasattr(unit,'EXT'):   # 附加信息（rifle / blade 骨骼本地、three 轴向）：枪口位置、刃的起止 y、各推进器喷口
+    X=unit.EXT; mz=X['muzzle']; meta['ext']=dict(muzzle=[round(x,3) for x in C(mz)],blade=[round(X['blade'][0],3),round(X['blade'][1],3)],noz=X.get('noz',[]))
 open('out/'+NAME+'.bin','wb').write(buf); json.dump(meta,open('out/'+NAME+'.json','w'),separators=(',',':'))
 print('verts',len(P),'tris',tri.size//3,'bin',len(buf),'groups',groups,'t',time.time()-T0)
 bpy.ops.wm.save_as_mainfile(filepath='out/'+NAME+'.blend')

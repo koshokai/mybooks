@@ -113,7 +113,7 @@
 .tk-bd { flex: 1; min-width: 0; } .tk-nm { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; } .tk-nm b { font-size: 14px; letter-spacing: .12em; color: var(--ac); } .tk-nm .sw-m { font-size: 9px; color: var(--dim); }
 .tk-tx { font-size: 16px; line-height: 1.5; min-height: 3em; text-shadow: 0 1px 2px #000; } .tk-tx span { opacity: 0; animation: tkC .06s forwards; } @keyframes tkC { to { opacity: 1; } }
 .touch .sw-talk { bottom: auto; top: calc(var(--pt) + 50px); width: min(400px, 46vw); } .touch .tk { padding: 6px 10px 6px 6px; gap: 9px; } .touch .tk-pt { width: 48px; height: 48px; } .touch .tk-tx { font-size: 13.5px; min-height: 0; } .touch .tk-nm b { font-size: 12px; }
-.port.touch .sw-talk { top: calc(var(--pt) + 178px); left: var(--pl); width: calc(100vw - 132px - var(--pl)); transform: none; }
+.port.touch .sw-talk { top: calc(var(--pt) + 206px); left: var(--pl); width: calc(100vw - 132px - var(--pl)); transform: none; }
 [data-mode="cine"] .sw-talk { bottom: 13%; top: auto; }
 
 /* ── 限制器解除 ── */
@@ -182,6 +182,8 @@
   .sw-talk { width: min(600px, calc(100vw - 2 * var(--pl))); } .en-ln { bottom: 20%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #show .sw-scr *, #show .sw-unlock * { animation-name: swIn !important; animation-duration: .3s !important; }
-  .sw-card.out .cd-bg i { animation: swOut .3s both !important; } .sw-unlock { animation: ulFade 2.6s both; } @keyframes ulFade { 0%, 100% { opacity: 0; } 8%, 90% { opacity: 1; } } .roll .en-ri { animation: enRoll var(--rd, 20s) linear both !important; } .lg-a { animation: lgA 1.35s steps(1) both !important; } .tk-tx span { animation: none; opacity: 1; }
+  #show .sw-scr *, #show .sw-unlock * { animation-name: swIn !important; animation-duration: .3s !important; animation-iteration-count: 1 !important; }
+  #show .sw-scr.out, #show .sw-scr.out * { animation-name: swOut !important; animation-delay: 0s !important; }
+  #show .sw-unlock { animation: ulFade 2.6s both; } @keyframes ulFade { 0%, 100% { opacity: 0; } 8%, 90% { opacity: 1; } }
+  #show .roll .en-ri { animation: enRoll var(--rd, 20s) linear both !important; } #show .sw-scr .lg-a { animation: lgA 1.35s steps(1) both !important; } #show .tk-tx span { animation: none; opacity: 1; }
 }

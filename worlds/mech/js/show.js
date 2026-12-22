@@ -91,7 +91,7 @@ export function createShow({ sfx = () => {} } = {}) {
         <div class="sl-right"><div class="sl-code"><span class="sw-m"></span><b class="sw-s"></b></div><div class="sl-name"><h2></h2><div><span class="sw-m"></span><span></span></div></div>
           <div class="sl-stats">${STATS.map(([k, n]) => `<div class="sl-st" data-k="${k}"><span>${n}</span><div class="sl-seg"><i></i><i></i><i></i><i></i><i></i></div><b></b></div>`).join("")}</div>
           <div class="sl-arms"><div class="sw-cap">武装<span class="sw-m">Arms</span></div><p></p></div><div><div class="sw-cap">技能<span class="sw-m">Skills</span></div><div class="sl-sk"></div></div></div>
-        <div class="sl-bot"><button class="sw-btn" data-a="back">返回</button><div class="sl-tabs" role="tablist">${units.map((u, j) => `<button class="sl-tab" role="tab" data-i="${j}" style="--tc:${esc(u.accent || "#f0700e")}"><span class="sw-m">${esc(num(u, j))}</span><span><b class="${sf(u.name)}">${esc(u.name)}</b><small>${esc(u.no || u.code || "")}</small></span>${u.locked ? ICO.lock : ""}</button>`).join("")}</div><button class="sw-btn sw-pri" data-a="go">确认出击</button></div></div>`);
+        <div class="sl-bot"><button class="sw-btn" data-a="back">返回</button><div class="sl-tabs" role="tablist">${units.map((u, j) => `<button class="sl-tab" role="tab" data-i="${j}" style="--tc:${esc(u.accent || "#f0700e")}"><span class="sw-m">${esc(num(u, j))}</span><span><b class="${sf(u.name)}">${esc(u.name)}</b><small>${esc(u.no || u.code || "")}</small></span>${u.locked ? ICO.lock : ""}</button>`).join("")}</div><button class="sw-btn sw-pri" data-a="go">确认机体</button></div></div>`);
       const $ = (s) => node.querySelector(s), L = $(".sl-left"), R = $(".sl-right"), go = $('[data-a="go"]'), tabs = [...node.querySelectorAll(".sl-tab")], pts = {};
       const render = (dir) => {
         const u = units[i], p = u.pilot || {}; node.style.setProperty("--ac", u.accent || "#f0700e"); node.classList.toggle("lk", !!u.locked);
@@ -105,7 +105,7 @@ export function createShow({ sfx = () => {} } = {}) {
         const sk = u.skills || [["技能", u.skill], ["终结", u.finisher], ["必杀", u.ult]].filter((x) => x[1]).map(([tag, s]) => ({ tag, ...s }));
         $(".sl-sk").innerHTML = sk.map((s) => `<div><em>${esc(s.tag || "技能")}</em><b>${esc(s.name)}</b><span>${esc(s.desc || "")}</span></div>`).join("");
         tabs.forEach((t, j) => { t.classList.toggle("on", j === i); t.setAttribute("aria-selected", j === i); });
-        go.classList.toggle("sw-off", !!u.locked); go.textContent = u.locked ? "尚未解锁" : "确认出击";
+        go.classList.toggle("sw-off", !!u.locked); go.textContent = u.locked ? "尚未解锁" : "确认机体";
         if (dir) { const a = dir > 0 ? "sw-anR" : "sw-anL"; for (const x of [L, R]) { x.classList.remove("sw-anL", "sw-anR"); void x.offsetWidth; x.classList.add(a); } }
         if (onPreview) try { onPreview(u.id); } catch (e) { console.error(e); }
       };

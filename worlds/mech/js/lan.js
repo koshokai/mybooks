@@ -182,7 +182,7 @@ export function createRig(c, { physical = true, glow = 6, dirt = 0.35, wearK = 1
     group, mesh, bones: B, mats, shared,
     wingAxis: { L: new THREE.Vector3(...wa), R: new THREE.Vector3(wa[0], -wa[1], -wa[2]) }, // 镜像后的旋转轴（伪矢量）
     rest: Object.fromEntries(c.bones.map((b) => [b.name, new THREE.Vector3(...b.pos)])),
-    glowColor: new THREE.Color(), glowPower: glow, paint: null,
+    glowColor: new THREE.Color(), glowPower: glow, paint: null, ext: c.meta.ext || null, // ext：枪口、刀尖、喷口（燧、霆各有自己的）
     setPaint(p) {
       api.paint = p;
       for (const s of ["A", "A2", "B", "C"]) {

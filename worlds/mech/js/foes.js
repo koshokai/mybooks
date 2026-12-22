@@ -104,7 +104,7 @@ class Boss extends Foe {
     for (const s of ["L", "R"]) { const sx = s === "L" ? 1 : -1; for (let i = 0; i < 2; i++) { const ph = this.w0 + (i ? PI : 0) + (s === "R" ? PI : 0), up = Math.max(0, Math.sin(ph)) * Math.min(1, Math.abs(sp) / 6 + 0.35); B[`legA${i}.${s}`].rotation.set(0, Math.cos(ph) * 0.14 * sx, sx * (up * 0.16 - b[3] * 0.055)); B[`legB${i}.${s}`].rotation.z = sx * (-up * 0.06 + b[3] * 0.03); B[`legC${i}.${s}`].rotation.z = sx * (-up * 0.10 + b[3] * 0.025); } }
     this.weak += (weak - this.weak) * (1 - Math.exp(-dt * 8)); this.rig.setGlow(gl + this.weak * 1.6 * (0.7 + 0.3 * Math.sin(this.t * 14))); this.upd();
   }
-  vent() { this.set("vent"); this.G.sfx("steam", this.p, 1); if (!this.told) { this.told = 1; this.G.say("阿汐", "它在散热！两侧的炉子亮起来了，打那里，伤害加倍。"); } }
+  vent() { this.set("vent"); this.G.sfx("steam", this.p, 1); if (!this.told) { this.told = 1; this.G.say("xi", "它在散热！两侧的炉子亮起来了，打那里，伤害加倍。"); } }
   choose(d, a) { const o = []; if (d < 46) o.push("sweep", "slam"); else o.push("missile", "slam", "charge"); if (d > 70) o.push("missile", "charge"); if (this.phase === 2) o.push("laser", d > 40 ? "laser" : "sweep"); let c = o[Math.floor(R() * o.length)]; if (c === this.last) c = o[Math.floor(R() * o.length)]; this.last = c; this.set(c); }
   die() { this.hp = 1; this.dead = true; this.set("dying"); this.G.onBossDown(this); }
 }

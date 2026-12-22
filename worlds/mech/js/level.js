@@ -18,8 +18,8 @@ export function tex(u, { srgb = false, repeat = false, aniso = 4, mip = true } =
 }
 
 const SKY_GLSL = `
-uniform sampler2D tSky; uniform vec4 uSkyV; // uSkyV: v0(地平线) , v1(天顶), 亮度, _
-vec3 dec(vec3 e){ e = pow(clamp(e, 0.0, 0.985), vec3(2.2)); return e / (1.0 - e); }
+uniform sampler2D tSky; uniform vec4 uSkyV, uSkyT; // uSkyV: v0(地平线) , v1(天顶), 亮度, _
+vec3 dec(vec3 e){ e = pow(clamp(e, 0.0, 0.985), vec3(2.2)); e = e / (1.0 - e); return mix(e, dot(e, vec3(0.3, 0.6, 0.1)) * uSkyT.rgb, uSkyT.w); } // uSkyT：换色（夜、雨、雾），.w = 程度
 vec2 skyUV(vec3 d){ return vec2(atan(d.z, d.x) * 0.15915494 + 0.5, clamp((asin(clamp(d.y, -1.0, 1.0)) * 0.63661977 - uSkyV.x) / (1.0 - uSkyV.x), 0.003, 0.997)); }
 vec3 skyLod(vec3 d, float lod){ return dec(textureLod(tSky, skyUV(d), lod).rgb) * uSkyV.z; }
 `;
@@ -30,13 +30,13 @@ vec3 applyFog(vec3 c, vec3 wp){
   vec3 v = wp - uCam; float d = length(v); vec3 dir = v / max(d, 0.001);
   float f = 1.0 - exp(-pow(d * uFog.x, 1.35)); f *= mix(1.0, exp(-max(wp.y, 0.0) * uFog.y), 0.6);
   vec3 fc = skyLod(normalize(vec3(dir.x, 0.055, dir.z)), 5.0);
-  float s = max(dot(dir, uSun), 0.0); fc += vec3(1.0, 0.52, 0.20) * pow(s, 12.0) * 0.30 * uFog.w;
+  float s = max(dot(dir, uSun), 0.0); fc += mix(vec3(1.0, 0.52, 0.20), uSkyT.rgb * 0.5, uSkyT.w) * pow(s, 12.0) * 0.30 * uFog.w;
   return mix(c, fc, clamp(f, 0.0, 1.0) * uFog.z);
 }`;
 
 export function createWorldUniforms() {
   return {
-    tSky: { value: null }, uSkyV: { value: new THREE.Vector4(-0.06, 1, 1, 0) }, uFog: { value: new THREE.Vector4(0.00135, 0.006, 1, 1) }, uAmb: { value: 1 }, uCam: { value: new THREE.Vector3() }, uSun: { value: SUN.clone() },
+    tSky: { value: null }, uSkyV: { value: new THREE.Vector4(-0.06, 1, 1, 0) }, uSkyT: { value: new THREE.Vector4(1, 1, 1, 0) }, uFog: { value: new THREE.Vector4(0.00135, 0.006, 1, 1) }, uAmb: { value: 1 }, uCam: { value: new THREE.Vector3() }, uSun: { value: SUN.clone() },
     uSunCol: { value: new THREE.Color(7.2, 3.35, 1.25) }, uTime: { value: 0 }, uGlow: { value: 0 }, uGlowP: { value: new THREE.Vector4(0, 0, 0, 30) }, uGlowC: { value: new THREE.Color(1, 0.5, 0.2) },
   };
 }
@@ -93,9 +93,9 @@ void main(){
     vec3 e = texture2D(tLM, vUv1).rgb; ind = e * e * uLMk; sv = 0.0;
     vec3 s2 = texture2D(tSunV, vUv1).rgb; ind += s2 * s2 * uLMk * uSunK;
   #elif LM == 2
-    vec3 e = texture2D(tLM, vUv1).rgb; ind = e * e * uLMk * uAmb; sv = texture2D(tSunV, vUv1).r;
+    vec3 e = texture2D(tLM, vUv1).rgb; ind = e * e * uLMk * uAmb; ind = mix(ind, dot(ind, vec3(0.3, 0.6, 0.1)) * uSkyT.rgb, uSkyT.w * 0.85); sv = texture2D(tSunV, vUv1).r;
   #else
-    ind = mix(vec3(0.30, 0.20, 0.26), vec3(0.34, 0.40, 0.62), N.y * 0.5 + 0.5) * 0.9 * uAmb; sv = vTint.a;
+    ind = mix(vec3(0.30, 0.20, 0.26), vec3(0.34, 0.40, 0.62), N.y * 0.5 + 0.5) * 0.9 * uAmb; ind = mix(ind, dot(ind, vec3(0.3, 0.6, 0.1)) * uSkyT.rgb, uSkyT.w * 0.85); sv = vTint.a;
   #endif
   float dyn = getShadowMask();
   #ifdef LEAF
@@ -232,7 +232,7 @@ export function createWater(W, mirror, wave, rip) {
         float lum = dot(rf, vec3(0.3, 0.6, 0.1)); vec3 R = reflect(-V, N); c += uSunCol * pow(max(dot(R, uSun), 0.0), 380.0) * 3.0 * smoothstep(0.35, 1.2, lum);
         float ft = texture2D(tW, p * 0.23 + n * 0.1).b * 0.6 + texture2D(tW, p * 0.61 - uTime * 0.02).b * 0.4; foam = smoothstep(0.42, 0.80, min(foam, 1.15) * (0.12 + ft * 1.15)); // 泡沫要碎成一片一片，不能是一整块白板
 
-        c = mix(c, vec3(0.62, 0.52, 0.52) + uSunCol * 0.03, foam * 0.62);
+        c = mix(c, mix(vec3(0.62, 0.52, 0.52), vec3(0.55), uSkyT.w) * (0.22 + 0.78 * min(uSkyV.z, 1.0)) + uSunCol * 0.03, foam * 0.62);
         { vec3 q = uGlowP.xyz - vP; float dd = length(q); vec3 H = normalize(q / max(dd, 0.01) + V); c += uGlowC * (pow(max(dot(N, H), 0.0), 40.0) * 0.5 + 0.02) * exp(-dd * dd / (uGlowP.w * uGlowP.w * 2.0)); }
         gl_FragColor = vec4(applyFog(c, vP), 1.0); }`,
   });
