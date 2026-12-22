@@ -98,3 +98,5 @@ html[lang="ja"] { --f: "Chakra Petch", "Noto Sans JP", "Hiragino Sans", "Yu Goth
 #hangar .top { display: flex; gap: 8px; } .back.lang { padding: 0 16px; border: 0; color: inherit; font-family: inherit; }
 html[lang="ja"] #cut b { font-family: "Tide Serif JP", serif; }
 @media (max-aspect-ratio: 1/1) { #cut i { top: calc(50% - 24vw); height: 48vw; } #cut img { width: 118vw; height: 40vw; object-position: 50% 60%; } #cut b { top: calc(50% + 27vw); } }
+/* 日文更长：提示条避开右侧按键，泵站标签不折行 */
+.touch:not(.port) #tut { left: 46%; max-width: 46vw; white-space: normal; text-align: center; font-size: 14px; } html[lang="ja"] #aset div { grid-template-columns: 72px 82px; } html[lang="ja"] #aset b { white-space: nowrap; font-size: 12px; } html[lang="ja"] .port #aset div { grid-template-columns: 1fr; }

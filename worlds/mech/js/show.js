@@ -9,6 +9,8 @@ export const CAST = deep({
   zhi: { name: "沈知潮", role: "TD-01 PILOT", ac: "#f0700e" }, ran: { name: "岳燃", role: "TD-02 PILOT", ac: "#e2261a" }, ji: { name: "白霁", role: "TD-03 PILOT", ac: "#f4d43a" },
   xi: { name: "阿汐", role: "OPERATOR", ac: "#4fd8ff" }, deng: { name: "老灯", role: "COMMAND", ac: "#d7a23c" }, shi: { name: "「蚀」", role: "UNKNOWN SIGNAL", ac: "#ff4a1c" },
 });
+/** 没指定表情时按台词猜：喊话张嘴，轻松的几句带笑 */
+const SMILE = /灯亮了。$|天要亮了|所以我飞得快|报到|跑快点就行|想看看那盏灯|灯は点いた|夜が明ける|だから速く|着任|走りゃ|あの灯を見て/;
 const BY_NAME = { 沈知潮: "zhi", 知潮: "zhi", 岳燃: "ran", 白霁: "ji", 阿汐: "xi", 老灯: "deng", 蚀: "shi", "「蚀」": "shi" };
 const STATS = deep([["hp", "耐久"], ["armor", "装甲"], ["speed", "机动"], ["fire", "火力"], ["melee", "格斗"], ["energy", "能源"]]);
 const KEYS = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", Enter: "ok", NumpadEnter: "ok", Space: "ok", Escape: "back", Backspace: "back" };
@@ -172,9 +174,9 @@ export function createShow({ sfx = () => {} } = {}) {
   const tStop = () => { clearTimeout(tT); clearTimeout(tS); clearInterval(tY); if (tFace) tFace.classList.remove("pt-speak"); };
   function tNext() {
     tStop(); const l = tq.shift(); if (!l) { tOn = false; tk.classList.remove("on"); return; } tOn = true;
-    l.text = tr(l.text || ""); const id = CAST[l.who] ? l.who : BY_NAME[l.who], c = CAST[id], chars = [...String(l.text || "")], step = RM() ? 0 : 26, typing = chars.length * step;
+    l.text = tr(l.text || ""); if (!l.mood) l.mood = SMILE.test(l.text) ? "smile" : /！|ッ/.test(l.text) ? "shout" : undefined; const id = CAST[l.who] ? l.who : BY_NAME[l.who], c = CAST[id], chars = [...String(l.text || "")], step = RM() ? 0 : 26, typing = chars.length * step;
     tk.style.setProperty("--ac", c ? c.ac : "#e8eef0"); tk.classList.toggle("np", !c); tkNm.textContent = c ? c.name : String(l.who || ""); tkRole.textContent = c ? c.role : "";
-    if (c) { tFace = tkFaces[id] = tkFaces[id] || makePortrait(id, { size: "100%", crop: "face" }); tFace.setMood(l.mood === "talk" ? "calm" : l.mood); if (tkPt.firstChild !== tFace) tkPt.replaceChildren(tFace); if (typing && (!l.mood || l.mood === "calm" || l.mood === "talk")) { tFace.classList.add("pt-speak"); tS = setTimeout(() => tFace.classList.remove("pt-speak"), typing); } } else tFace = null;
+    if (c) { tFace = tkFaces[id] = tkFaces[id] || makePortrait(id, { size: "100%", crop: "face" }); tFace.setMood(l.mood === "talk" ? "calm" : l.mood); if (tkPt.firstChild !== tFace) tkPt.replaceChildren(tFace); if (typing && l.mood !== "hurt") { tFace.classList.add("pt-speak"); tS = setTimeout(() => tFace.classList.remove("pt-speak"), typing); } } else tFace = null;
     tkTx.innerHTML = chars.map((ch, i) => `<span style="animation-delay:${i * step}ms">${esc(ch)}</span>`).join(""); tk.classList.add("on");
     if (typing) { let n = 0; const max = Math.ceil(typing / 80); snd("type"); tY = setInterval(() => { if (++n >= max) clearInterval(tY); else snd("type"); }, 80); }
     tT = setTimeout(tNext, Math.max(typing + 1100, (l.dur || 2.2 + chars.length * 0.11) * 1000));
