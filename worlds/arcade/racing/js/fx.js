@@ -21,7 +21,7 @@ export class Sparks {
       uniforms: { uScale: { value: 380 * dpr } },
       vertexShader: /* glsl */`
         attribute float aSize; varying vec3 vC; uniform float uScale;
-        void main() { vC = color; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(aSize * uScale / -mv.z, 0.0, 64.0); }`,
+        void main() { vec4 mv = modelViewMatrix * vec4(position, 1.0); vC = color * smoothstep(3.0, 10.0, -mv.z); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(aSize * uScale / -mv.z, 0.0, 64.0); }`,
       fragmentShader: /* glsl */`
         varying vec3 vC; void main() { float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.05, d); gl_FragColor = vec4(vC * a, 1.0); }`,
       vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,

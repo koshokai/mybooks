@@ -838,6 +838,7 @@ function updateNameTags() {
   if (!show) { if (box.childElementCount) { box.innerHTML = ''; tagEls.clear(); } return; }
   const cam = world.camera, W = world.w, H = world.h;
   cam.updateMatrixWorld();
+  const shown = [];
   for (const r of race.racers) {
     if (r === race.player) continue;
     let el = tagEls.get(r);
@@ -853,12 +854,21 @@ function updateNameTags() {
     TAGV.project(cam);
     const vis = TAGV.z < 1 && d < 150 && d > 7 && Math.abs(TAGV.x) < 1.1 && Math.abs(TAGV.y) < 1.1;
     const op = vis ? Math.min(1, (150 - d) / 50) * Math.min(1, (d - 7) / 6) : 0;
-    el.style.opacity = op.toFixed(2);
+    if (op <= 0) el.style.opacity = '0';
     if (op > 0) {
-      el.style.transform = `translate3d(${((TAGV.x * 0.5 + 0.5) * W).toFixed(1)}px, ${((-TAGV.y * 0.5 + 0.5) * H).toFixed(1)}px, 0) translate(-50%, -100%)`;
+      const px = (TAGV.x * 0.5 + 0.5) * W, py = (-TAGV.y * 0.5 + 0.5) * H;
+      shown.push({ el, d, op, px, py, hw: 26 + r.name.length * 7 });
+      el.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-50%, -100%)`;
       const pl = String(r.place);
       if (el._pl !== pl) { el._pl = pl; el.lastChild.textContent = 'P' + pl; }
     }
+  }
+  // 挤在一起时只留最近的一块名牌，避免叠成一团
+  shown.sort((a, b) => a.d - b.d);
+  for (let i = 0; i < shown.length; i++) {
+    const a = shown[i];
+    for (let j = 0; j < i && !a.hide; j++) { const b = shown[j]; a.hide = !b.hide && Math.abs(a.px - b.px) < a.hw + b.hw && Math.abs(a.py - b.py) < 24; }
+    a.el.style.opacity = a.hide ? '0' : a.op.toFixed(2);
   }
 }
 
@@ -897,7 +907,7 @@ $('#cam-toggle').addEventListener('click', () => { director.far = !director.far;
 $('#m-help').addEventListener('click', (e) => { if (e.target.id === 'm-help') $('#m-help').classList.remove('show'); });
 if (!coarse) $$('.btn').forEach((b) => b.addEventListener('pointerenter', () => audio.hover()));
 
-input.bindTouch($('#touch'), $('#t-drift'), $('#t-boost'), (sd) => {
+input.bindTouch($('#touch'), document.querySelectorAll('.tbtn-drift'), document.querySelectorAll('.tbtn-boost'), (sd) => {
   $('.tz-l').classList.toggle('on', sd.l);
   $('.tz-r').classList.toggle('on', sd.r);
 });

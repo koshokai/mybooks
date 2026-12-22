@@ -74,7 +74,10 @@ const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0x000000, 50, 330);
 const hemi = new THREE.HemisphereLight(0xffffff, 0x222233, 1);
 const key = new THREE.DirectionalLight(0xffffff, 2);
-scene.add(hemi, key, key.target);
+// 从镜头一侧补光：货柜、灯柱朝向玩家的一面不再是剪影
+const fill = new THREE.DirectionalLight(0xffffff, 1);
+fill.position.set(-4, 9, 24);
+scene.add(hemi, key, key.target, fill, fill.target);
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.3, 440);
 
 // ———————————————————— 等字体，再画贴图 ————————————————————
@@ -219,6 +222,7 @@ function showBanner(i, first) {
   BANNER.style.setProperty('--bc', B.deckLine);
   BANNER.classList.remove('show'); void BANNER.offsetWidth; BANNER.classList.add('show');
 }
+const WHITE = new THREE.Color(1, 1, 1);
 function envUpdate(dt) {
   let target = TITLE_BIOME;
   if (G.mode !== 'title' && G.mode !== 'loading') target = sim.biomeIndex() % BIOMES.length;
@@ -232,6 +236,7 @@ function envUpdate(dt) {
   blendFrom(G.env.from, G.env.b, smooth(G.env.w));
   hemi.color.copy(MIX.hemiSky); hemi.groundColor.copy(MIX.hemiGround); hemi.intensity = MIX.hemiInt;
   key.color.copy(MIX.keyCol); key.intensity = MIX.keyInt; key.position.copy(MIX.keyDir).multiplyScalar(30);
+  fill.color.copy(MIX.hemiSky).lerp(WHITE, 0.55); fill.intensity = 0.75 + MIX.hemiInt * 0.6;
   scene.fog.color.copy(MIX.haze);
   renderer.toneMappingExposure = MIX.exposure;
   bloom.strength = MIX.bloom;
@@ -434,7 +439,7 @@ function acceptRevive() {
   ach('revive', '重启核心');
 }
 function gameOver() {
-  G.mode = 'over';
+  G.mode = 'over'; G.overAt = performance.now();
   UI.mRevive.classList.remove('show');
   sound.stopLoops();
   commitMotes();
@@ -559,6 +564,8 @@ addEventListener('keydown', (e) => {
   const code = e.code;
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(k)) e.preventDefault();
   if (G.mode === 'title' && (k === 'Enter' || k === ' ')) { beginFromTitle(); return; }
+  // 刚结束的一瞬间常常还在连按跳跃，先让结算卡停一下
+  if (G.mode === 'over' && (e.repeat || performance.now() - G.overAt < 800)) return;
   if (G.mode === 'over' && (k === 'Enter' || k === ' ' || k === 'r' || k === 'R')) { startRun(false); return; }
   if (G.mode === 'revive' && k === 'Enter') { acceptRevive(); return; }
   if (k === 'Escape' || k === 'p' || k === 'P') { if (G.mode === 'run' || G.mode === 'countdown') pause(); else if (G.mode === 'paused') resume(); return; }

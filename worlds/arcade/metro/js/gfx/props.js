@@ -75,8 +75,8 @@ export class Props {
   constructor(scene, atlas) {
     this.scene = scene;
     this.atlas = atlas;
-    const paint = bend(new THREE.MeshStandardMaterial({ map: atlas, vertexColors: true, roughness: 0.55, metalness: 0.25 }));
-    const frame = bend(new THREE.MeshStandardMaterial({ map: atlas, vertexColors: true, roughness: 0.6, metalness: 0.45 }));
+    const paint = bend(new THREE.MeshStandardMaterial({ map: atlas, vertexColors: true, roughness: 0.5, metalness: 0.08 }));
+    const frame = bend(new THREE.MeshStandardMaterial({ map: atlas, vertexColors: true, roughness: 0.6, metalness: 0.15 }));
     const glow = bend(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: new THREE.Color(1.7, 1.7, 1.7) }));
     this.glowMat = glow;
     this.blinkMat = bend(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: new THREE.Color(3, 3, 3) }));

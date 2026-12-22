@@ -145,8 +145,8 @@ body.muted .sound-btn .snd-off { display: inline; }
 .ch-count b { color: var(--gold); font-family: var(--latin); font-size: 15px; }
 .ch-desc { font-size: 13px; color: var(--dim); margin-top: 6px; letter-spacing: .08em; }
 .ch-map { position: relative; height: 150px; margin-top: 6px; }
-.ch-map svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.ch-map svg path { fill: none; stroke: hsla(var(--h), 80%, 75%, .35); stroke-width: 1.5; stroke-dasharray: 3 6; }
+.ch-map > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ch-map > svg path { fill: none; stroke: hsla(var(--h), 80%, 75%, .35); stroke-width: 1.5; stroke-dasharray: 3 6; }
 .node {
   position: absolute; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%;
   display: grid; place-items: center; font-family: var(--latin); font-size: 21px; font-weight: 600;
@@ -297,6 +297,29 @@ body.muted .sound-btn .snd-off { display: inline; }
   .glyph { font-size: 90px; }
   .game-sub { display: none; }
   .actions { margin-top: 18px; flex-direction: row; justify-content: center; }
+}
+/* 矮屏（手机横放）：弹窗横向展开，按钮始终在屏内 */
+@media (max-height: 480px) {
+  .hud { padding-top: calc(6px + var(--safe-t)); padding-left: calc(14px + env(safe-area-inset-left, 0px)); padding-right: calc(14px + env(safe-area-inset-right, 0px)); }
+  .modal { padding: 10px; }
+  .card { width: min(560px, 100%); padding: 20px 26px 18px; }
+  .card h2 { font-size: 23px; }
+  .card-eyebrow { margin-bottom: 4px; }
+  .card-sub { margin-top: 6px; line-height: 1.6; }
+  .stars3 { margin-top: 8px; height: 54px; }
+  .stars3 i { width: 44px; height: 44px; }
+  .stars3 i:nth-child(2) { width: 54px; height: 54px; }
+  .dust-gain { margin-top: 4px; }
+  .big-num { font-size: 54px; margin-top: 2px; }
+  .row-btns { margin-top: 14px; }
+  #m-pause .card { padding-top: 20px; }
+  #m-pause .col-btns { grid-template-columns: repeat(3, 1fr); margin-top: 18px; }
+  #m-pause .col-btns .btn { padding: 0 10px; }
+  #m-pause .col-btns .btn-text { grid-column: 1 / -1; }
+  .banner { top: 24%; }
+  .tip { bottom: calc(14px + var(--safe-b)); }
+  .recall { bottom: calc(12px + var(--safe-b)); }
+  .ch-map { height: 128px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }

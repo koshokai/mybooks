@@ -350,11 +350,12 @@
     $('#btn-pause').addEventListener('click', () => UI.pause());
     $('#btn-reroll').addEventListener('click', () => Q.game.reroll());
     $('#m-pause').addEventListener('click', (e) => {
+      if (e.target.closest('.back-in')) { Q.game.settle(); return; }
       const a = e.target.closest('[data-act]');
       if (!a) return;
       const act = a.dataset.act;
       if (act === 'resume') UI.resume();
-      else if (act === 'restart') { $('#m-pause').classList.remove('show'); Q.game.quit(); startRun(G.hero.id, G.mode); }
+      else if (act === 'restart') { $('#m-pause').classList.remove('show'); Q.game.settle(); Q.game.quit(); startRun(G.hero.id, G.mode); }
       else if (act === 'quit') { $('#m-pause').classList.remove('show'); G.state = 'play'; Q.game.endRun(false); }
     });
     $('#m-help').addEventListener('click', (e) => { if (e.target.closest('[data-act="close"]') || e.target.id === 'm-help') $('#m-help').classList.remove('show'); });

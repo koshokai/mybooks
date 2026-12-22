@@ -42,7 +42,7 @@ export class Input {
   }
 
   /** 绑定触屏：zoneEl 覆盖全屏，按钮单独处理 */
-  bindTouch(zoneEl, driftEl, boostEl, onVisual) {
+  bindTouch(zoneEl, driftEls, boostEls, onVisual) {
     const zoneOf = (x) => (x < window.innerWidth / 2 ? 'left' : 'right');
     const vis = () => onVisual && onVisual(this.touchSteerSides());
     zoneEl.addEventListener('pointerdown', (e) => {
@@ -62,8 +62,10 @@ export class Input {
     zoneEl.addEventListener('pointerup', up);
     zoneEl.addEventListener('pointercancel', up);
     zoneEl.addEventListener('lostpointercapture', up);
+    // 横屏时左右拇指各有一组按键，同名按键共用计数
+    const pressed = this.pressed = { drift: new Set(), boost: new Set() };
     const bindBtn = (el, name) => {
-      const ids = new Set();
+      const ids = pressed[name];
       el.addEventListener('pointerdown', (e) => {
         if (!this.enabled) return;
         e.preventDefault(); e.stopPropagation();
@@ -73,14 +75,14 @@ export class Input {
         el.classList.add('on');
         try { el.setPointerCapture(e.pointerId); } catch (_) {}
       });
-      const rel = (e) => { if (ids.delete(e.pointerId)) { this.btn[name] = ids.size; if (!ids.size) el.classList.remove('on'); } };
+      const rel = (e) => { if (ids.delete(e.pointerId)) { this.btn[name] = ids.size; el.classList.remove('on'); } };
       el.addEventListener('pointerup', rel);
       el.addEventListener('pointercancel', rel);
       el.addEventListener('lostpointercapture', rel);
       el.addEventListener('contextmenu', (e) => e.preventDefault());
     };
-    bindBtn(driftEl, 'drift');
-    bindBtn(boostEl, 'boost');
+    for (const el of driftEls) bindBtn(el, 'drift');
+    for (const el of boostEls) bindBtn(el, 'boost');
   }
 
   touchSteerSides() {
@@ -89,7 +91,10 @@ export class Input {
     return { l, r };
   }
 
-  reset() { this.held.clear(); this.zone.clear(); this.btn.drift = this.btn.boost = 0; this.driftTap = false; }
+  reset() {
+    if (this.pressed) { this.pressed.drift.clear(); this.pressed.boost.clear(); }
+    this.held.clear(); this.zone.clear(); this.btn.drift = this.btn.boost = 0; this.driftTap = false;
+  }
 
   /** 写入赛车输入（左正右负） */
   apply(inp) {

@@ -2,6 +2,7 @@
   "use strict";
   const A = window.WXArcade;
   const $ = (s) => document.querySelector(s);
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const isReady = (g) => (window.WX_READY || {})[g.id] !== false;
 
   const GAMES = [
@@ -32,7 +33,7 @@
     <article class="cab ${isReady(g) ? "" : "soon"}" style="--c:${g.color};animation-delay:${0.08 * i}s" data-i="${i}" tabindex="0" aria-label="${g.name}">
       <div class="marquee"><b>${g.glyph}</b><span>${g.en}</span></div>
       <div class="bezel">
-        <canvas class="screen" width="320" height="240"></canvas>
+        <div class="screen"><img class="shot" src="shots/${g.id}.webp" width="640" height="780" alt="" decoding="async"><img class="shot s2" data-src="shots/${g.id}-2.webp" width="640" height="780" alt="" decoding="async"></div>
         <div class="scan"></div>
         <div class="screen-ui">
           <div class="genre">${g.genre}</div>
@@ -50,7 +51,7 @@
   $("#dots").innerHTML = GAMES.map((g, i) => `<i style="--c:${g.color}" data-i="${i}"></i>`).join("");
   const dots = [...$("#dots").children];
 
-  let sel = 0;
+  let sel = 0, loaded = document.readyState === "complete";
   try { sel = Math.min(GAMES.length - 1, +localStorage.getItem("wx.arcade.sel") || 0); } catch {}
   function select(i, scroll) {
     sel = (i + GAMES.length) % GAMES.length;
@@ -58,6 +59,7 @@
     dots.forEach((d, k) => d.classList.toggle("on", k === sel));
     document.documentElement.style.setProperty("--accent", GAMES[sel].color);
     try { localStorage.setItem("wx.arcade.sel", sel); } catch {}
+    if (loaded) attract(sel);
     if (scroll) cabs[sel].scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
   }
 
@@ -133,106 +135,16 @@
   $("#wallet").addEventListener("click", openDrawer);
   $("#drawer").addEventListener("click", (e) => { if (e.target.closest("[data-close]")) closeDrawer(); });
 
-  /* ---------- 屏幕里的小动画（每台机器一个） ---------- */
-  const scenes = {
-    quest(x, t, W, H, c) {
-      x.fillStyle = "#14070a"; x.fillRect(0, 0, W, H);
-      const cx = W / 2, cy = H / 2;
-      for (let i = 0; i < 14; i++) { // 怪潮
-        const a = i / 14 * 6.283 + t * 0.3, r = 95 - ((t * 18 + i * 9) % 60);
-        x.fillStyle = i % 4 ? "#7a2a3a" : "#c24a2a";
-        x.beginPath(); x.arc(cx + Math.cos(a) * r * 1.4, cy + Math.sin(a) * r, 6, 0, 6.283); x.fill();
-      }
-      x.globalCompositeOperation = "lighter";
-      for (let i = 0; i < 3; i++) { // 星弹
-        const a = t * 3 + i * 2.09;
-        x.fillStyle = c; x.shadowColor = c; x.shadowBlur = 14;
-        x.beginPath(); x.arc(cx + Math.cos(a) * 34, cy + Math.sin(a) * 26, 4, 0, 6.283); x.fill();
-      }
-      const nova = (t * 0.7) % 1;
-      x.strokeStyle = `rgba(255,140,90,${1 - nova})`; x.lineWidth = 3;
-      x.beginPath(); x.arc(cx, cy, nova * 120, 0, 6.283); x.stroke();
-      x.shadowBlur = 0; x.globalCompositeOperation = "source-over";
-      x.fillStyle = "#ffe0c8"; x.beginPath(); x.arc(cx, cy, 8, 0, 6.283); x.fill();
-    },
-    racing(x, t, W, H, c) {
-      const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#020611"); g.addColorStop(1, "#06243a");
-      x.fillStyle = g; x.fillRect(0, 0, W, H);
-      const hy = H * 0.42, cx = W / 2 + Math.sin(t * 0.8) * 30;
-      x.strokeStyle = c; x.lineWidth = 2; x.shadowColor = c; x.shadowBlur = 10;
-      x.beginPath(); x.moveTo(cx - 8, hy); x.lineTo(-40, H); x.moveTo(cx + 8, hy); x.lineTo(W + 40, H); x.stroke();
-      for (let i = 0; i < 9; i++) { // 赛道横线
-        const p = ((i / 9 + t * 0.9) % 1) ** 2, y = hy + p * (H - hy), w = 16 + p * (W + 80);
-        x.globalAlpha = p; x.beginPath(); x.moveTo(cx - w / 2 + (W / 2 - cx) * p, y); x.lineTo(cx + w / 2 + (W / 2 - cx) * p, y); x.stroke();
-      }
-      x.globalAlpha = 1; x.shadowBlur = 0;
-      for (let i = 0; i < 30; i++) { // 速度线
-        const a = i * 2.4, p = (t * 1.6 + i * 0.13) % 1;
-        x.strokeStyle = `rgba(200,250,255,${p * 0.6})`; x.lineWidth = 1;
-        x.beginPath(); x.moveTo(W / 2 + Math.cos(a) * p * 200, hy + Math.sin(a) * p * 140); x.lineTo(W / 2 + Math.cos(a) * (p * 200 + 18), hy + Math.sin(a) * (p * 140 + 13)); x.stroke();
-      }
-      x.fillStyle = "#e9fdff"; x.shadowColor = c; x.shadowBlur = 20; // 飞船
-      x.beginPath(); x.moveTo(W / 2, H - 70); x.lineTo(W / 2 - 34, H - 34); x.lineTo(W / 2 + 34, H - 34); x.closePath(); x.fill();
-      x.shadowBlur = 0;
-    },
-    orbit(x, t, W, H, c) {
-      x.fillStyle = "#0b0410"; x.fillRect(0, 0, W, H);
-      const px = W * 0.52, py = H * 0.5;
-      const g = x.createRadialGradient(px - 8, py - 8, 4, px, py, 34); g.addColorStop(0, "#ffd0f2"); g.addColorStop(0.5, c); g.addColorStop(1, "#3a0a30");
-      x.fillStyle = g; x.beginPath(); x.arc(px, py, 30, 0, 6.283); x.fill();
-      x.globalCompositeOperation = "lighter";
-      for (let k = 0; k < 26; k++) { // 彗星尾迹
-        const a = t * 2 - k * 0.06, r = 70 + Math.sin(a * 2) * 8;
-        x.fillStyle = `rgba(255,170,230,${(1 - k / 26) * 0.8})`;
-        x.beginPath(); x.arc(px + Math.cos(a) * r * 1.5, py + Math.sin(a) * r * 0.75, 4 - k * 0.12, 0, 6.283); x.fill();
-      }
-      for (let i = 0; i < 5; i++) { const a = i * 1.3 + 0.4; x.fillStyle = `rgba(255,240,180,${0.5 + 0.5 * Math.sin(t * 4 + i)})`; x.beginPath(); x.arc(px + Math.cos(a) * 125, py + Math.sin(a) * 70, 3, 0, 6.283); x.fill(); }
-      x.globalCompositeOperation = "source-over";
-    },
-    shadow(x, t, W, H, c) {
-      x.fillStyle = "#050308"; x.fillRect(0, 0, W, H);
-      x.strokeStyle = "#1c1426"; x.lineWidth = 6;
-      for (let i = 0; i < 5; i++) { x.strokeRect(20 + i * 62, 30, 46, 180); }
-      const px = W * 0.3 + Math.sin(t * 0.6) * 40, py = H * 0.6, a = Math.sin(t * 0.9) * 0.6 - 0.2;
-      const g = x.createRadialGradient(px, py, 4, px, py, 170); g.addColorStop(0, "rgba(255,240,210,.55)"); g.addColorStop(1, "rgba(255,240,210,0)");
-      x.fillStyle = g; x.beginPath(); x.moveTo(px, py); x.arc(px, py, 170, a - 0.35, a + 0.35); x.closePath(); x.fill();
-      x.fillStyle = "#ffe9c4"; x.beginPath(); x.arc(px, py, 5, 0, 6.283); x.fill();
-      const blink = Math.sin(t * 1.3) > -0.85; // 猎手的眼
-      const ex = W * 0.78 + Math.sin(t * 0.4) * 12, ey = H * 0.32;
-      if (blink) { x.fillStyle = c; x.shadowColor = c; x.shadowBlur = 24; x.beginPath(); x.ellipse(ex, ey, 7, 4, 0, 0, 6.283); x.fill(); x.shadowBlur = 0; }
-      x.fillStyle = `rgba(120,40,140,${0.15 + 0.1 * Math.sin(t * 8)})`; x.fillRect(0, 0, W, H);
-    },
-    metro(x, t, W, H, c) {
-      const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#1a0d24"); g.addColorStop(0.5, "#7a3a2a"); g.addColorStop(1, "#1b1008");
-      x.fillStyle = g; x.fillRect(0, 0, W, H);
-      x.fillStyle = "rgba(255,200,130,.25)"; x.beginPath(); x.arc(W * 0.7, H * 0.2, 60, 0, 6.283); x.fill();
-      const hx = W / 2, hy = H * 0.38;
-      x.strokeStyle = "#ffd7a0"; x.lineWidth = 2;
-      for (const l of [-1, -0.33, 0.33, 1]) { x.beginPath(); x.moveTo(hx + l * 6, hy); x.lineTo(hx + l * 200, H); x.stroke(); }
-      for (let i = 0; i < 10; i++) { const p = ((i / 10 + t * 1.2) % 1) ** 2, y = hy + p * (H - hy); x.strokeStyle = `rgba(255,181,71,${p})`; x.beginPath(); x.moveTo(hx - 6 - p * 194, y); x.lineTo(hx + 6 + p * 194, y); x.stroke(); }
-      const lane = Math.round(Math.sin(t * 1.1)) , bx = hx + lane * 60, jump = Math.max(0, Math.sin(t * 3)) * 18;
-      x.fillStyle = c; x.shadowColor = c; x.shadowBlur = 16; x.fillRect(bx - 12, H - 62 - jump, 24, 26); x.shadowBlur = 0;
-      x.fillStyle = "#fff"; x.fillRect(bx - 6, H - 56 - jump, 12, 6);
-    },
-  };
-  const canvases = cabs.map((c) => c.querySelector("canvas"));
-  const ctxs = canvases.map((cv) => cv.getContext("2d"));
-  let run = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-  document.addEventListener("visibilitychange", () => { run = !document.hidden; if (run) requestAnimationFrame(loop); });
-  const t0 = performance.now();
-  function loop(now) {
-    if (!run) return;
-    const t = Math.max(0, now - t0) / 1000 + 1;
-    GAMES.forEach((g, i) => {
-      // 选中的机台每帧刷新，其余降频，省电
-      if (i !== sel && Math.floor(t * 60) % 4) return;
-      const x = ctxs[i];
-      x.save(); scenes[g.id](x, t, 320, 240, g.color); x.restore();
-    });
-    requestAnimationFrame(loop);
+  /* ---------- 屏幕画面：都是游戏里截下来的实景 ---------- */
+  // 第一张随页面加载；第二张等机台被选中才取，取到后两张慢慢交替（见 arcade.css 的 .duo）
+  function attract(i) {
+    const im = cabs[i].querySelector(".s2");
+    if (still || !im || im.src) return;
+    im.onload = () => cabs[i].classList.add("duo");
+    im.src = im.dataset.src;
   }
-  if (run) requestAnimationFrame(loop);
-  else GAMES.forEach((g, i) => scenes[g.id](ctxs[i], 1, 320, 240, g.color));
+  hall.querySelectorAll(".shot").forEach((im) => im.addEventListener("error", () => im.remove()));
+  addEventListener("load", () => { loaded = true; setTimeout(() => attract(sel), 600); });
 
   select(sel);
   if (!fine) setTimeout(() => cabs[sel].scrollIntoView({ inline: "center", block: "nearest" }), 50);

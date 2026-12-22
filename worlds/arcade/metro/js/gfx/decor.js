@@ -69,12 +69,12 @@ export class Decor {
         }`,
     });
     const frame = new GB();
-    frame.box(0.25, 9, 0.25, { x: -3.6, y: 0.5, color: 0x2a3040 });
-    frame.box(0.25, 9, 0.25, { x: 3.6, y: 0.5, color: 0x2a3040 });
-    frame.box(7.6, 0.18, 0.3, { y: 6.0, color: 0x2a3040 });
-    frame.box(7.6, 0.18, 0.3, { y: 4.1, color: 0x2a3040 });
+    frame.box(0.25, 9, 0.25, { x: -3.6, y: 0.5, color: 0x505b76 });
+    frame.box(0.25, 9, 0.25, { x: 3.6, y: 0.5, color: 0x505b76 });
+    frame.box(7.6, 0.18, 0.3, { y: 6.0, color: 0x505b76 });
+    frame.box(7.6, 0.18, 0.3, { y: 4.1, color: 0x505b76 });
     const frameGeo = frame.build();
-    const frameMat = bend(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.5 }));
+    const frameMat = bend(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.15 }));
     for (let i = 0; i < 3; i++) {
       const grp = new THREE.Group();
       const f = new THREE.Mesh(frameGeo, frameMat); f.frustumCulled = false;
@@ -90,12 +90,12 @@ export class Decor {
     // —— 信标塔（远处两侧，每 90 米） ——
     {
       const t = new GB(), gl = new GB();
-      t.box(0.7, 26, 0.7, { y: -6, color: 0x2a3040 });
-      t.box(2.4, 0.3, 2.4, { y: 7, color: 0x3a4252 });
-      for (let k = 0; k < 6; k++) t.box(1.6, 0.12, 0.12, { y: -16 + k * 4, ry: k * 0.8, color: 0x3a4252 });
+      t.box(0.7, 26, 0.7, { y: -6, color: 0x505b76 });
+      t.box(2.4, 0.3, 2.4, { y: 7, color: 0x66718c });
+      for (let k = 0; k < 6; k++) t.box(1.6, 0.12, 0.12, { y: -16 + k * 4, ry: k * 0.8, color: 0x66718c });
       gl.sphere(0.32, 10, 8, { y: 7.6, color: new THREE.Color(1, 0.2, 0.15) });
       gl.box(0.08, 18, 0.08, { x: 0.38, y: -4, color: new THREE.Color('#ffb547') });
-      const tm = bend(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.5 }));
+      const tm = bend(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.15 }));
       this.towerGlow = bend(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: new THREE.Color(3, 3, 3) }));
       const n = 8;
       this.towers = new THREE.InstancedMesh(t.build(), tm, n);

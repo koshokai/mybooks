@@ -178,7 +178,7 @@ export class World {
       const k = Math.random();
       c.copy(k < 0.6 ? c1 : k < 0.8 ? c2 : c3).lerp(c1, 0.4);
       const b = Math.pow(Math.random(), 6);
-      const bright = 0.5 + b * 5.5;
+      const bright = 0.5 + b * 3.4;
       col[i * 3] = c.r * bright; col[i * 3 + 1] = c.g * bright; col[i * 3 + 2] = c.b * bright;
       size[i] = 1.2 + b * 3.4 + Math.random() * 0.6;
     }

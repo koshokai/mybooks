@@ -526,6 +526,71 @@
       g.fillStyle = rnd() < 0.5 ? `rgba(0,0,0,${0.12 + rnd() * 0.2})` : Q.rgba(B.ground3, 0.3 + rnd() * 0.4);
       g.fillRect(x, y, s, s);
     }
+    /* 石板：把一块无缝砖切成不规则的多边形板块，板缝里透出地底的光 */
+    const plates = (P) => {
+      const n = P.n, cs = T / n, seeds = [];
+      for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) seeds.push([(x + 0.5 + (rnd() - 0.5) * 0.86) * cs, (y + 0.5 + (rnd() - 0.5) * 0.86) * cs]);
+      const all = [];
+      for (const ox of [-T, 0, T]) for (const oy of [-T, 0, T]) for (const s of seeds) all.push([s[0] + ox, s[1] + oy]);
+      const polys = seeds.map((s) => {
+        let pg = [[s[0] - T / 2, s[1] - T / 2], [s[0] + T / 2, s[1] - T / 2], [s[0] + T / 2, s[1] + T / 2], [s[0] - T / 2, s[1] + T / 2]];
+        for (const o of all) {
+          const dx = o[0] - s[0], dy = o[1] - s[1], L = Math.hypot(dx, dy);
+          if (L < 0.01 || L > cs * 4) continue;
+          const ux = dx / L, uy = dy / L, lim = L / 2 - P.gap / 2, out = [];
+          for (let i = 0; i < pg.length; i++) {
+            const a = pg[i], b = pg[(i + 1) % pg.length];
+            const da = (a[0] - s[0]) * ux + (a[1] - s[1]) * uy - lim, db = (b[0] - s[0]) * ux + (b[1] - s[1]) * uy - lim;
+            if (da <= 0) out.push(a);
+            if ((da < 0 && db > 0) || (da > 0 && db < 0)) { const t = da / (da - db); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+          }
+          pg = out;
+        }
+        return pg;
+      });
+      // 板缝底色与透出的光
+      g.fillStyle = P.seam; g.globalAlpha = 0.8; g.fillRect(0, 0, T, T); g.globalAlpha = 1;
+      for (let i = 0; i < P.hot; i++) {
+        const x = rnd() * T, y = rnd() * T, R = 46 + rnd() * 70, col = rnd() < 0.86 ? B.crack : B.crack2;
+        wrap(x, y, R, (X, Y) => { g.fillStyle = rad(g, X, Y, 0, R, [[0, Q.rgba(col, P.hotA)], [0.5, Q.rgba(col, P.hotA * 0.45)], [1, Q.rgba(col, 0)]]); g.fillRect(X - R, Y - R, R * 2, R * 2); });
+      }
+      polys.forEach((pg, i) => {
+        if (pg.length < 3) return;
+        const s = seeds[i], tone = rnd(), a = P.a * (0.72 + rnd() * 0.28), tilt = rnd() * TAU;
+        const face = tone < 0.45 ? B.ground2 : tone < 0.8 ? B.ground3 : B.ground;
+        wrap(s[0], s[1], cs * 1.5, (X, Y) => {
+          const ox = X - s[0], oy = Y - s[1];
+          const path = () => {
+            g.beginPath();
+            for (let k = 0; k < pg.length; k++) {
+              const p = pg[(k + pg.length - 1) % pg.length], q = pg[k], r = pg[(k + 1) % pg.length];
+              const la = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1, lb = Math.hypot(r[0] - q[0], r[1] - q[1]) || 1, t = Math.min(P.rad, la / 2, lb / 2);
+              const ax = q[0] + (p[0] - q[0]) / la * t + ox, ay = q[1] + (p[1] - q[1]) / la * t + oy;
+              if (!k) g.moveTo(ax, ay); else g.lineTo(ax, ay);
+              g.quadraticCurveTo(q[0] + ox, q[1] + oy, q[0] + (r[0] - q[0]) / lb * t + ox, q[1] + (r[1] - q[1]) / lb * t + oy);
+            }
+            g.closePath();
+          };
+          path(); g.fillStyle = Q.rgba(face, a); g.fill();
+          const R = cs * 0.75, lg = g.createLinearGradient(X - Math.cos(tilt) * R, Y - Math.sin(tilt) * R, X + Math.cos(tilt) * R, Y + Math.sin(tilt) * R);
+          lg.addColorStop(0, Q.rgba(P.hi, P.hiA)); lg.addColorStop(0.5, Q.rgba(P.hi, 0)); lg.addColorStop(1, 'rgba(0,0,0,.26)');
+          g.fillStyle = lg; g.fill();
+          // 受光的上沿与背光的下沿
+          g.save(); g.clip();
+          g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.42)'; g.translate(-0.9, -1.1); path(); g.stroke();
+          g.lineWidth = 2.2; g.strokeStyle = Q.rgba(P.hi, P.edgeA); g.translate(1.8, 2.2); path(); g.stroke();
+          g.restore();
+        });
+      });
+    };
+    if (B.amb === 'ember') plates({ n: 6, gap: 5, rad: 9, seam: '#0b0504', hot: 9, hotA: 0.6, a: 0.96, hi: '#ffb48a', hiA: 0.07, edgeA: 0.2 });
+    else if (B.amb === 'snow') plates({ n: 5, gap: 4.2, rad: 12, seam: '#061019', hot: 6, hotA: 0.3, a: 0.9, hi: '#d8f2ff', hiA: 0.1, edgeA: 0.24 });
+    else plates({ n: 6, gap: 4.6, rad: 7, seam: '#05030d', hot: 10, hotA: 0.5, a: 0.95, hi: '#d6b4ff', hiA: 0.07, edgeA: 0.2 });
+    for (let i = 0; i < 700; i++) {
+      const x = rnd() * T, y = rnd() * T, s = 0.5 + rnd() * 1.3;
+      g.fillStyle = rnd() < 0.55 ? `rgba(0,0,0,${0.1 + rnd() * 0.22})` : Q.rgba(B.ground3, 0.35 + rnd() * 0.45);
+      g.fillRect(x, y, s, s);
+    }
     const crack = (n, col, w, glowA, segLen) => {
       for (let i = 0; i < n; i++) {
         const pts = []; let x = rnd() * T, y = rnd() * T, a = rnd() * TAU;

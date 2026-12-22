@@ -104,9 +104,11 @@ export class Track {
           // 迎面来车警示：本车道红色箭头向玩家涌来
           float wv = li == 0 ? uWarn.x : li == 1 ? uWarn.y : uWarn.z;
           if (wv > 0.001) {
-            float chev = step(0.55, fract((s + abs(lx) * 0.9) / 3.2 + uTime * 2.6));
-            glow += vec3(1.0, 0.16, 0.1) * chev * inLane * (1.0 - sleeper * 0.5) * wv * 1.6;
-            lit = mix(lit, lit * vec3(1.4, 0.55, 0.5), wv * inLane * 0.6);
+            float cp = fract((s + abs(lx) * 1.15) / 2.6 + uTime * 2.6), cw = fwidth(s) / 2.6 + 0.015;
+            float chev = smoothstep(0.52 - cw, 0.52 + cw, cp) * (1.0 - smoothstep(0.84 - cw, 0.84 + cw, cp)) * (1.0 - smoothstep(0.74, 0.8, abs(lx)));
+            chev *= 1.0 - smoothstep(0.2, 0.5, cw);
+            lit = mix(lit, vec3(0.16, 0.012, 0.01), wv * inLane * 0.62);
+            glow = mix(glow, vec3(1.0, 0.1, 0.06), chev * wv * 0.95);
           }
           vec3 c = lit + glow;
           float haze = smoothstep(55.0, 245.0, vFog) * uHazeAmt;
@@ -201,16 +203,16 @@ export class Track {
 
     // —— 路灯（左每 30 米、右错开 15 米） ——
     const lp = new GB();
-    lp.box(0.16, 4.6, 0.16, { y: 2.3, color: 0x2a3140 });
-    lp.box(0.12, 0.12, 1.5, { y: 4.55, z: 0, x: 0.6, ry: Math.PI / 2, color: 0x2a3140 });
-    lp.box(0.5, 0.2, 0.3, { y: 4.45, x: 1.3, color: 0x1c212c });
-    lp.box(0.42, 0.5, 0.42, { y: 0.25, color: 0x3a4252 });
+    lp.box(0.16, 4.6, 0.16, { y: 2.3, color: 0x556079 });
+    lp.box(0.12, 0.12, 1.5, { y: 4.55, z: 0, x: 0.6, ry: Math.PI / 2, color: 0x556079 });
+    lp.box(0.5, 0.2, 0.3, { y: 4.45, x: 1.3, color: 0x3c4458 });
+    lp.box(0.42, 0.5, 0.42, { y: 0.25, color: 0x6a758e });
     const lpGeo = lp.build();
     const lh = new GB();
     lh.box(0.42, 0.06, 0.24, { y: 4.33, x: 1.3, color: 0xffffff });
     lh.sphere(0.07, 8, 6, { y: 4.62, color: 0xffffff });
     const lhGeo = lh.build();
-    const lpMat = bend(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.5 }));
+    const lpMat = bend(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.15 }));
     this.lampMat = bend(new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false, color: new THREE.Color(3, 3, 3) }));
     const NL = 22;
     this.posts = new THREE.InstancedMesh(lpGeo, lpMat, NL);

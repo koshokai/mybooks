@@ -81,7 +81,9 @@
     VW = window.innerWidth; VH = window.innerHeight;
     DPR = Math.min(2, window.devicePixelRatio || 1);
     cv.width = Math.round(VW * DPR); cv.height = Math.round(VH * DPR);
-    const top = 62, bottom = 12, side = 8;
+    // 矮屏时顶栏只占两角，让战场上移、放大
+    const short = VH < 480 && VW > VH;
+    const top = short ? 24 : 62, bottom = short ? 8 : 12, side = 8;
     const aw = VW - side * 2, ah = VH - top - bottom;
     const sP = Math.min(aw / C.W, ah / C.H), sR = Math.min(aw / C.H, ah / C.W);
     view.rot = sR > sP * 1.08;

@@ -20,7 +20,7 @@ export class HUD {
     this.msg = $('#h-msg'); this.count = $('#h-count');
     this.delta = $('#h-delta');
     this.tagSlip = $('#tag-slip'); this.tagDrift = $('#tag-drift');
-    this.boostN = $('#t-boost-n'); this.tBoost = $('#t-boost');
+    this.tBoosts = [...document.querySelectorAll('.tbtn-boost')].map((el) => [el, el.querySelector('em')]);
     this.map = $('#minimap');
     this.mapCtx = this.map.getContext('2d');
     this.cache = {};
@@ -117,8 +117,7 @@ export class HUD {
       if (this.cache[key] !== v) { this.cache[key] = v; this.energy[i].style.setProperty('--f', (v / 100).toFixed(2)); this.energy[i].classList.toggle('full', v >= 100); }
     }
     const nE = Math.floor(p.energy);
-    this.set('bn', this.boostN, String(nE));
-    this.cls('tb', this.tBoost, 'ready', nE > 0);
+    this.tBoosts.forEach(([el, n], i) => { this.set('bn' + i, n, String(nE)); this.cls('tb' + i, el, 'ready', nE > 0); });
     this.cls('slip', this.tagSlip, 'on', p.slip > 0.5);
     this.cls('drift', this.tagDrift, 'on', !!p.drifting);
     if (p.drifting) this.set('dl', this.tagDrift, '漂移 ' + p.driftT.toFixed(1) + 's');

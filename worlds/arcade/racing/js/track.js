@@ -218,7 +218,7 @@ export class Track {
             // 向前流动的能量脉冲
             float ph = fract((s - uTime * 58.0) / 96.0);
             float pulse = smoothstep(0.0, 0.012, ph) * (1.0 - smoothstep(0.012, 0.08, ph));
-            col += mix(uEdge, uEdge2, 0.35) * pulse * (0.1 + 0.9 * e);
+            col += mix(uEdge, uEdge2, 0.35) * pulse * (0.012 + 0.988 * e);
             // 星空倒影（假光泽）
             vec3 V = normalize(vWorld - cameraPosition);
             vec3 N = normalize(vN);

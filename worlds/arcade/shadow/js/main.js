@@ -601,6 +601,8 @@
     miniT -= dt;
     if (miniOn && miniT <= 0) { miniT = 0.12; R.drawMinimap(el.mini, g, now); }
     // 提示计时
+    // 触屏上提示不能点掉：开始移动后让它早点收起
+    if (hintBusy && touchMode && g.player.speed > 0.6 && hintTimer > 2.4) hintTimer -= dt * 1.5;
     if (hintBusy) { hintTimer -= dt; if (hintTimer <= 0) { el.hint.classList.remove('show'); hintBusy = false; setTimeout(nextHint, 350); } }
     fx.heardT = Math.max(0, (fx.heardT || 0) - dt);
   }

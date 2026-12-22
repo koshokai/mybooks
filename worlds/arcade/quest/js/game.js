@@ -1932,7 +1932,7 @@
     if (G.state === 'won') { G.wonT -= rdt * G.dbg.speed; if (G.wonT <= 0) endRun(true); }
   }
 
-  function endRun(victory) {
+  function endRun(victory, silent) {
     if (G.ended) return;
     G.ended = true; G.state = 'end';
     Q.audio.duck(false);
@@ -1967,7 +1967,7 @@
       skillLv: G.skillLv, ach: G.newAch.slice(), unlocked, bestCombo: G.bestCombo,
     };
     G.result = res;
-    if (Q.ui) Q.ui.summary(res);
+    if (Q.ui && !silent) Q.ui.summary(res);
   }
 
   function srcName(src) {
@@ -1986,6 +1986,8 @@
     choose, reroll,
     pause() { if (G.state === 'play') { G.state = 'pause'; Q.audio.duck(true); return true; } return false; },
     resume() { if (G.state === 'pause') { G.state = 'play'; Q.audio.duck(false); P.inv = Math.max(P.inv, 0.3); } },
+    /** 中途离开：照常结算星尘与战绩，不弹结算页 */
+    settle() { if (!G.ended && G.t > 5) endRun(false, true); },
     quit() { G.state = 'off'; G.ended = true; Q.audio.duck(false); },
     describe, srcName, skillCd: () => (st ? skillCd() : 1), endRun, hit, hurt, spawnEnemy, spawnPos, startBoss, kill, dropGem, dropItem, addXp, applyUpgrade, recalc, rollChoices, openChoices,
     get eAct() { return eAct; }, get pAct() { return pAct; }, get ebAct() { return ebAct; }, get gemAct() { return gemAct; },

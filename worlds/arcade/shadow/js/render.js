@@ -59,7 +59,7 @@
     R.cv.height = Math.round(R.ch * R.dpr);
     const portrait = R.ch > R.cw;
     const short = Math.min(R.cw, R.ch), long = Math.max(R.cw, R.ch);
-    R.TS = U.clamp(Math.min(short / (portrait ? 10.8 : 13), long / 19), 26, 88);
+    R.TS = U.clamp(Math.min(short / (portrait ? 9.8 : 11), long / 17.5), 26, 88);
     const want = U.clamp(Math.round((R.TS * R.dpr) / 8) * 8, 24, R.mobile ? 56 : 72);
     if (want !== R.S) { R.S = want; R.chunks.clear(); }
     R.light.width = Math.max(2, Math.round(R.cw * Q.ls));
@@ -80,6 +80,13 @@
     R.chunks.clear();
     R.vis = new Uint32Array(M.N);
     R.stamp = 1;
+    // 「记忆」亮度图：一格一个像素，走过的地方留下微光（放大时自然虚化）
+    R.memCv = document.createElement('canvas');
+    R.memCv.width = M.W; R.memCv.height = M.H;
+    R.memCtx = R.memCv.getContext('2d');
+    R.memImg = R.memCtx.createImageData(M.W, M.H);
+    R.memK = new Float32Array(M.N);
+    for (let i = 3; i < R.memImg.data.length; i += 4) R.memImg.data[i] = 255;
     R.buildMemEdges();
     // 信标灯光多边形（静态，只算一次）
     for (const r of M.relays) {
@@ -1048,7 +1055,7 @@
       viewer = { x: w.x, y: w.y, r: 15 };
       // 让它出现在标题文字旁边，而不是被字挡住
       const portrait = R.ch > R.cw;
-      const offX = portrait ? 0 : (R.cw * 0.27) / R.TS, offY = portrait ? (R.ch * 0.3) / R.TS : 0;
+      const offX = portrait || R.ch < 480 ? 0 : (R.cw * 0.27) / R.TS, offY = portrait ? (R.ch * 0.3) / R.TS : 0;
       camT = { x: w.x + Math.cos(w.face) * 1.2 - offX, y: w.y + Math.sin(w.face) * 1.2 - offY };
     } else if (p.hidden && p.hidden.cx != null) {
       const L = p.hidden;
@@ -1185,14 +1192,15 @@
     }
     ctx.globalAlpha = 1;
     if (!attract) drawPlayer(ctx, p, t, g);
-    if (w.state !== 'gone') drawWarden(ctx, w, t, g);
+    // 看不见它的时候不画（否则会在「记忆」微光里露出轮廓）
+    if (w.state !== 'gone' && (attract || seen(w.x, w.y) || seen(w.x + 0.4, w.y) || seen(w.x - 0.4, w.y) || seen(w.x, w.y + 0.4) || seen(w.x, w.y - 0.4))) drawWarden(ctx, w, t, g);
 
     /* ---- 光照图 ---- */
     const L = R.lctx, lw = R.light.width, lh = R.light.height;
     const ls = TS * Q.ls;
     L.setTransform(1, 0, 0, 1, 0, 0);
     L.globalCompositeOperation = 'source-over';
-    L.fillStyle = attract ? 'rgb(14,15,24)' : 'rgb(9,10,17)';
+    L.fillStyle = attract ? 'rgb(58,60,92)' : 'rgb(50,52,80)';
     L.fillRect(0, 0, lw, lh);
     L.setTransform(ls, 0, 0, ls, lw / 2 + (R.cam.sx * Q.ls) - R.cam.x * ls, lh / 2 + (R.cam.sy * Q.ls) - R.cam.y * ls);
     L.globalCompositeOperation = 'lighter';
@@ -1255,7 +1263,7 @@
     // 工程师：宇航服灯 + 手电
     if (!attract) {
       if (!p.hidden && !p.vent) {
-        L.fillStyle = radial(L, p.x, p.y, 2.5, [130, 120, 210], 0.42, 0.4);
+        L.fillStyle = radial(L, p.x, p.y, 3.6, [140, 132, 220], 0.5, 0.42);
         fillPoly(L, R.losBuf, losN, false);
       } else if (p.hidden && p.hidden.cx != null) {
         L.fillStyle = radial(L, viewer.x, viewer.y, 1.6, [90, 80, 150], 0.3, 0.4);
@@ -1281,6 +1289,11 @@
     if (viewer.cone != null) fillPoly(L, R.losBuf, losN, true, viewer.x, viewer.y);
     else fillPoly(L, R.losBuf, losN, false);
     L.globalCompositeOperation = 'destination-over';
+    if (!attract) {
+      updateMemory(explored, dt, opts.snap);
+      L.imageSmoothingEnabled = true;
+      L.drawImage(R.memCv, 0, 0, M.W, M.H);
+    }
     L.setTransform(1, 0, 0, 1, 0, 0);
     L.fillStyle = '#000';
     L.fillRect(0, 0, lw, lh);
@@ -1296,6 +1309,12 @@
       ctx.drawImage(R.light, 0, 0, R.cv.width, R.cv.height);
       ctx.globalAlpha = 1;
     }
+    // 未知区域：淡淡的方位网格，让移动看得出来，也不再是一整片死黑
+    if (!R.voidPat) R.voidPat = ctx.createPattern(makeVoid(), 'repeat');
+    ctx.globalCompositeOperation = 'lighten';
+    ctx.setTransform(k / 32, 0, 0, k / 32, ox, oy);
+    ctx.fillStyle = R.voidPat;
+    ctx.fillRect(vx0 * 32, vy0 * 32, (vx1 - vx0) * 32, (vy1 - vy0) * 32);
     ctx.globalCompositeOperation = 'source-over';
 
     /* ---- 记忆中的轮廓 ---- */
@@ -1315,7 +1334,7 @@
             }
           }
         }
-        ctx.strokeStyle = pass ? 'rgba(170,150,240,0.11)' : 'rgba(150,140,220,0.22)';
+        ctx.strokeStyle = pass ? 'rgba(170,150,240,0.2)' : 'rgba(150,140,220,0.42)';
         ctx.lineWidth = 0.05;
         ctx.stroke();
       }
@@ -1566,6 +1585,35 @@
     R.post(g, dt, now, viewer, opts);
     R.workAvg += (performance.now() - t0 - R.workAvg) * 0.05;
   };
+
+  // 把走过的格子慢慢点亮成微光
+  function updateMemory(explored, dt, snap) {
+    const K = R.memK, d = R.memImg.data, st = snap ? 1 : dt * 2.2;
+    let dirty = false;
+    for (let i = 0; i < K.length; i++) {
+      if (!explored[i] || K[i] >= 1) continue;
+      const v = (K[i] = Math.min(1, K[i] + st)), o = i * 4;
+      d[o] = 36 * v; d[o + 1] = 36 * v; d[o + 2] = 62 * v;
+      dirty = true;
+    }
+    if (dirty) R.memCtx.putImageData(R.memImg, 0, 0);
+  }
+
+  // 未知区域的网格（每 4 格一个循环，32 像素 = 1 格）
+  function makeVoid() {
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const x = c.getContext('2d');
+    x.fillStyle = '#05050b';
+    x.fillRect(0, 0, 128, 128);
+    x.fillStyle = '#090913';
+    for (let i = 0; i < 4; i++) { x.fillRect(i * 32, 0, 1, 128); x.fillRect(0, i * 32, 128, 1); }
+    x.fillStyle = '#121021';
+    x.fillRect(0, 0, 1.5, 128); x.fillRect(0, 0, 128, 1.5);
+    x.fillStyle = '#221f3a';
+    x.fillRect(0, 0, 7, 2); x.fillRect(0, 0, 2, 7); x.fillRect(121, 0, 7, 2); x.fillRect(0, 121, 2, 7);
+    return c;
+  }
 
   function drawDiamond(c, x, y, s, col, a, filled) {
     c.beginPath();

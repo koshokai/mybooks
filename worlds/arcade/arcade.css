@@ -50,11 +50,11 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .dust-ico { width: 16px; height: 16px; background: radial-gradient(circle, #fff 0 18%, #ffd36b 30%, transparent 70%); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); filter: drop-shadow(0 0 6px #ffcf5c); }
 
 /* ---------- 机台 ---------- */
-.hall { position: relative; z-index: 2; flex: 1; display: flex; justify-content: center; align-items: center; gap: 22px; padding: 26px 28px 10px; }
+.hall { position: relative; z-index: 2; flex: 1; display: flex; justify-content: center; align-items: center; gap: clamp(12px, 1.6vw, 22px); padding: 26px 28px 10px; }
 .cab {
   --c: #fff;
-  position: relative; width: 236px; flex: none; display: flex; flex-direction: column; align-items: center; cursor: pointer; outline: none;
-  transition: transform .5s cubic-bezier(.2,.8,.2,1), filter .5s; filter: saturate(.55) brightness(.7);
+  position: relative; width: min(236px, calc((100vw - 112px) / 5)); flex: none; display: flex; flex-direction: column; align-items: center; cursor: pointer; outline: none;
+  transition: transform .5s cubic-bezier(.2,.8,.2,1), filter .5s; filter: saturate(.8) brightness(.78);
   animation: rise .8s cubic-bezier(.2,.8,.2,1) both;
 }
 @keyframes rise { from { opacity: 0; transform: translateY(40px); } }
@@ -71,16 +71,23 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .marquee b { font-size: 40px; font-weight: 900; color: #fff; text-shadow: 0 0 8px var(--c), 0 0 24px var(--c); }
 .marquee span { font-family: var(--latin); font-style: italic; font-size: 15px; color: color-mix(in srgb, var(--c) 60%, #fff); max-width: 110px; line-height: 1.1; }
 .bezel {
-  position: relative; width: 100%; aspect-ratio: 236 / 300; margin-top: 6px; border-radius: 10px; overflow: hidden;
+  position: relative; width: 100%; aspect-ratio: 236 / 336; margin-top: 6px; border-radius: 10px; overflow: hidden;
   background: #000; border: 10px solid #17111d; box-shadow: inset 0 0 0 2px #2a2233, 0 0 0 2px #0b080e, 0 18px 40px rgba(0,0,0,.6);
 }
-.screen { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.scan { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55)); }
-.screen-ui { position: absolute; left: 0; right: 0; bottom: 0; padding: 60px 14px 14px; background: linear-gradient(transparent, rgba(5,2,8,.92) 45%); }
-.genre { font-size: 11px; letter-spacing: .2em; color: var(--c); }
+.screen { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(circle at 50% 35%, color-mix(in srgb, var(--c) 40%, #0a0610), #06030b 70%); }
+.shot { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 25%; transform: scale(1.03); transform-origin: 50% 36%; }
+.s2 { opacity: 0; }
+/* 选中的机台：镜头缓缓推近，两张实景交替 */
+.cab.on .shot { animation: drift 16s ease-in-out infinite alternate; }
+.cab.on.duo .s2 { animation: drift 16s ease-in-out infinite alternate-reverse, swap 14s linear infinite; }
+@keyframes drift { from { transform: scale(1.03) translate(-.8%, 0); } to { transform: scale(1.15) translate(1.2%, -1.6%); } }
+@keyframes swap { 0%, 40% { opacity: 0; } 48%, 92% { opacity: 1; } 100% { opacity: 0; } }
+.scan { position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, rgba(0,0,0,.14) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,.45)); }
+.screen-ui { position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 14px 14px; background: linear-gradient(transparent, rgba(5,2,8,.6) 19%, rgba(5,2,8,.86) 38%, rgba(5,2,8,.95) 60%); }
+.genre { font-size: 11px; letter-spacing: .2em; color: color-mix(in srgb, var(--c) 82%, #fff); text-shadow: 0 0 4px #000, 0 1px 8px #000; }
 .screen-ui h2 { font-size: 26px; font-weight: 900; letter-spacing: .1em; margin: 2px 0 4px; text-shadow: 0 0 14px color-mix(in srgb, var(--c) 60%, transparent); }
 .screen-ui p, .rec, .play { max-height: 0; opacity: 0; overflow: hidden; transition: all .45s; }
-.screen-ui p { font-size: 12.5px; line-height: 1.7; color: #d9d0e6; }
+.screen-ui p { font-size: 12.5px; line-height: 1.6; color: #d9d0e6; }
 .rec { font-size: 11px; color: #ffe39a; letter-spacing: .05em; margin-top: 6px; }
 .play {
   display: flex; align-items: center; justify-content: center; gap: 8px; height: 40px; margin-top: 10px; border-radius: 10px; text-decoration: none;
@@ -141,26 +148,79 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 @keyframes zoomin { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 1; left: 0; top: 0; width: 100vw; height: 100vh; border-radius: 0; } }
 
 /* ---------- 手机：横向滑动选择 ---------- */
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
   .top { grid-template-columns: auto 1fr auto; padding: calc(14px + env(safe-area-inset-top)) 14px 0; gap: 8px; }
   .sign-zh { font-size: 30px; letter-spacing: .18em; }
   .sign-en { font-size: 10px; letter-spacing: .35em; }
   .back { padding: 7px 11px; font-size: 13px; }
   .wallet { padding: 7px 12px 7px 10px; }
   .wallet small { display: none; }
-  .hall { justify-content: flex-start; overflow-x: auto; scroll-snap-type: x mandatory; padding: 22px calc(50vw - 37vw) 16px; gap: 16px; scrollbar-width: none; }
+  .hall { justify-content: flex-start; overflow-x: auto; scroll-snap-type: x mandatory; padding: 22px calc(50vw - min(37vw, 165px)) 16px; gap: 16px; scrollbar-width: none; }
   .hall::-webkit-scrollbar { display: none; }
   .cab { width: 74vw; max-width: 330px; scroll-snap-align: center; }
   .cab.on { transform: translateY(-6px) scale(1.02); }
   .marquee { height: 70px; }
-  .bezel { aspect-ratio: 3 / 3.4; }
+  .bezel { aspect-ratio: 3 / 3.7; }
   .screen-ui p { font-size: 13px; }
   .dots { display: flex; }
   .per { grid-template-columns: repeat(3, 1fr); }
 }
-@media (max-height: 760px) and (min-width: 901px) {
-  .cab { width: 206px; }
-  .base { height: 40px; }
+@media (max-height: 800px) and (min-width: 1101px) {
+  .hall { padding-top: 16px; }
+  .cab { width: min(224px, calc((100vw - 112px) / 5)); }
+  .marquee { height: 60px; }
+  .marquee b { font-size: 34px; }
+  .bezel { aspect-ratio: 224 / 322; }
+  .screen-ui { padding-bottom: 12px; }
+  .screen-ui p { font-size: 12px; line-height: 1.55; }
+  .play { height: 38px; margin-top: 8px; }
+  .panel { height: 48px; }
+  .stick { top: 8px; } .btn { top: 14px; } .b2 { top: 8px; }
+  .base { height: 32px; }
+  .base span { font-size: 17px; }
+  .tip { padding: 12px 16px 14px; }
+}
+@media (min-width: 1500px) and (min-height: 860px) {
+  .cab { width: 284px; }
+  .marquee { height: 84px; }
+  .screen-ui { padding: 48px 18px 18px; }
+  .screen-ui h2 { font-size: 30px; }
+  .screen-ui p { font-size: 14px; }
+}
+@media (max-width: 480px) { .tip { font-size: 11px; letter-spacing: .03em; padding-top: 12px; } }
+/* 矮屏手机：机台收短，招牌和底座都看得全 */
+@media (max-width: 1100px) and (max-height: 740px) {
+  .hall { padding-top: 14px; padding-bottom: 8px; }
+  .marquee { height: 52px; }
+  .marquee b { font-size: 30px; }
+  .bezel { aspect-ratio: 3 / 3.45; margin-top: 4px; }
+  .panel { height: 44px; }
+  .stick { top: 7px; } .btn { top: 13px; } .b2 { top: 7px; }
+  .base { height: 28px; }
+  .base span { font-size: 15px; }
+}
+
+/* ---------- 横着拿的手机：宽屏卡片，左边文字、右边画面 ---------- */
+@media (max-height: 560px) {
+  .top { grid-template-columns: 1fr auto 1fr; padding: calc(8px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 0 calc(16px + env(safe-area-inset-left)); }
+  .sign-zh { font-size: 24px; letter-spacing: .24em; }
+  .sign-en { display: none; }
+  .back { padding: 6px 12px; font-size: 13px; }
+  .wallet { padding: 5px 12px 5px 10px; }
+  .hall { justify-content: flex-start; overflow-x: auto; scroll-snap-type: x mandatory; padding: 12px calc(50vw - min(31vw, 270px)) 10px; gap: 18px; scrollbar-width: none; }
+  .hall::-webkit-scrollbar { display: none; }
+  .cab { width: min(62vw, 540px); max-width: none; height: 100%; scroll-snap-align: center; }
+  .cab.on { transform: none; }
+  .marquee, .panel, .base, .glow { display: none; }
+  .bezel { aspect-ratio: auto; height: 100%; min-height: 230px; margin-top: 0; border-width: 7px; }
+  .cab.on .bezel { box-shadow: inset 0 0 0 2px #2a2233, 0 0 0 2px color-mix(in srgb, var(--c) 70%, #000), 0 0 26px color-mix(in srgb, var(--c) 40%, transparent); }
+  .screen { left: 34%; }
+  .shot { object-position: 50% 34%; }
+  .screen-ui { top: 0; right: auto; width: 62%; padding: 14px 0 14px 18px; display: flex; flex-direction: column; justify-content: center; background: linear-gradient(90deg, #07030c 54%, rgba(7,3,12,.75) 72%, transparent); }
+  .screen-ui p { padding-right: 24px; }
+  .play { width: 180px; flex: none; }
+  .dots { display: flex; padding: 0 0 calc(10px + env(safe-area-inset-bottom)); }
+  .tip { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
