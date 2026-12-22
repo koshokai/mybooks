@@ -5,3 +5,4 @@ import "./pylon.js";
 import "./ray.js";
 import "./urchin.js";
 import "./maw.js";
+import "./eel.js";

@@ -186,6 +186,7 @@ function* story(c, from) { for (let i = from; i < c.stages.length; i++) { run.st
 // ———————————————— 首领登场 / 终结 ————————————————
 function bossIntro(type = "boss", x = 20, z = 40, opt = {}) {
   const P0 = G.pl.p; { const [dx, dz, l] = near({ x, z }, 0); if (type === "boss" && l < 52) { x = P0.x + dx * 60; z = P0.z + dz * 60; } } if (type === "boss") { const w = new V(x, 0, z); G.world.push(w, 13, 2); x = w.x; z = w.z; }
+  if (opt.arena) { const [ax, az, ar] = opt.arena, l = Math.hypot(P0.x - ax, P0.z - az); if (l > ar * 0.8) { P0.x = ax + ((P0.x - ax) / l) * ar * 0.7; P0.z = az + ((P0.z - az) / l) * ar * 0.7; P0.y = 0; } } // 首领场地在开阔水面：人离得远就带到场边
   const b = G.spawnBoss(type, x, z, opt), I = SPECS[type].intro, nm = opt.name || b.name; cineIn(); hud.sayClear(); const f = b.yaw, ff = new V(Math.sin(f), 0, Math.cos(f)), sd = new V(Math.cos(f), 0, -Math.sin(f)); let q = 0; const once = (n, fn) => { if (q < n) { q = n; fn(); } }; G.pl.v.set(0, 0, 0); G.pl.body = f + Math.PI; const pt = (a, s, y) => [b.p.x + ff.x * a + sd.x * s, y, b.p.z + ff.z * a + sd.z * s];
   const back = (after) => () => { after && after(); cineOut(); G.cam.yaw = Math.atan2(b.p.x - P0.x, b.p.z - P0.z); G.cam.pitch = 0.05; hud.boss(b); hud.goal("首领 · " + nm, SPECS[type].tip || "它散热时两侧炉子会亮，打那里"); };
   if (I) { const r = I(b, { G, fx, hud, cam, pt, lerp, sm, out, once, rig, V }); play(r.shots, back(r.end), back(r.end)); return; }
@@ -206,8 +207,14 @@ function onPhase(b) {
     { d: 3.0, in: () => { lit(); audio.duck(1); G.sfx("alien", null, 1.2); G.sfx("burst", null, 1); fin.uImpact.value = 1; }, at: (k) => { G.shake(0.35); cam([M[0] + lerp(110, 88, k), lerp(20, 34, k), M[1] + 160], [b.p.x, 40, b.p.z], 54, -0.05); } },
   ], end, end);
 }
+/** 终结演出要从首领身边冲过去：挑一个跑道和机位都没有楼挡着的方向（空旷程度相同时尽量不转向） */
+function clearDir(c, f0) {
+  const P = [[18, 24], [-46, 6], [-35, 5], [-30, 26], [-12, 26], [6, 26], [44, 5], [54, 7]]; for (let a = -52; a <= 48; a += 10) P.push([a, 0]); let best = f0, bs = 1e9; const q = new V();
+  for (let i = 0; i < 24; i++) { const f = f0 + ((i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI) / 12, x = Math.sin(f), z = Math.cos(f); let s = i * 0.5; for (const [a, d] of P) { const X = c.x + x * a + z * d, Z = c.z + z * a - x * d; q.set(X, 3, Z); G.world.push(q, 11, 3); s += Math.hypot(q.x - X, q.z - Z); if (G.world.under(X, Z)) s += 6; } if (s < bs) { bs = s; best = f; } if (s < 1) break; }
+  return best;
+}
 function finisher(b) {
-  hud.clear();  mode = "cine"; document.body.dataset.mode = "cine"; G.mode = "cine"; hud.show(false); hud.boss(null); hud.sayClear(); bars(1); input.release(); input.enabled = false; G.cam.fp = false; setCockpit(false); for (const f of G.alive()) if (f !== b) f.damage(9999, f.w[0]); const p = G.pl, f = Math.atan2(b.p.x - p.p.x, b.p.z - p.p.z), fv = new V(Math.sin(f), 0, Math.cos(f)), sd = new V(Math.cos(f), 0, -Math.sin(f)), B0 = b.p.clone(); let q = 0; const once = (n, fn) => { if (q < n) { q = n; fn(); } }; const at = (a, s, y) => [B0.x + fv.x * a + sd.x * s, y, B0.z + fv.z * a + sd.z * s];
+  hud.clear();  mode = "cine"; document.body.dataset.mode = "cine"; G.mode = "cine"; hud.show(false); hud.boss(null); hud.sayClear(); bars(1); input.release(); input.enabled = false; G.cam.fp = false; setCockpit(false); for (const f of G.alive()) if (f !== b) f.damage(9999, f.w[0]); const p = G.pl, f = clearDir(b.p, Math.atan2(b.p.x - p.p.x, b.p.z - p.p.z)), fv = new V(Math.sin(f), 0, Math.cos(f)), sd = new V(Math.cos(f), 0, -Math.sin(f)), B0 = b.p.clone(); let q = 0; const once = (n, fn) => { if (q < n) { q = n; fn(); } }; const at = (a, s, y) => [B0.x + fv.x * a + sd.x * s, y, B0.z + fv.z * a + sd.z * s];
   p.inv = 99; G.slow(0.25, 0.5); fin.uImpact.value = 1; G.sfx("break", null, 1); const end = () => { bars(0); $("#bSkip").classList.remove("on"); if (b.on) b.gone(); b.gone_ = true; G.cineSpeed = 0; plumeK = 0; anim.stop(); p.v.set(0, 0, 0); p.inv = 1.5; cineOut(); hud.boss(null); };
   if (SPECS[b.type].outro) { // 母体太大：冲刺跃起，劈开眼睛，背对着它落水，身后整座平台垮掉
     const O = SPECS[b.type].outro(b, { G, cam, pt: at, lerp, sm }), E = b.w[0].clone();

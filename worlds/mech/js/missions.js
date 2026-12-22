@@ -105,7 +105,7 @@ export const CHAPTERS = [
     after: [["xi", "旧港那边的水面抬起来了。有什么东西，浮出来了。"], ["ji", "那就趁它还没站稳。"]],
   },
   {
-    id: 5, no: "第五章", title: "潜蛟", en: "THE SERPENT", place: "西南外海", time: "21:07", threat: 4, start: [-150, -190, 3.6], grade: "storm", music: "boss", par: 330, foes: ["ray", "urchin", "eel", "maw"], unlock: "finisher", maw: true,
+    id: 5, no: "第五章", title: "潜蛟", en: "THE SERPENT", place: "西南外海", time: "21:07", threat: 4, start: [-195, -225, 3.3], grade: "storm", music: "boss", par: 330, foes: ["ray", "urchin", "eel", "maw"], unlock: "finisher", maw: true,
     text: ["去旧港的水路上，一百米长的输泥管道活了过来，像一条蛟龙，在外海转圈。", "它潜下去的时候，看水面的泡沫；它张嘴的时候，打它的喉咙；身上鼓起来的冷却罐也能打爆。"],
     goals: ["清出水路", "击沉潜蛟"],
     stages: [
