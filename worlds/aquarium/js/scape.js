@@ -175,14 +175,14 @@ export function plantGeo(kind, seed) {
     for (let s = 0; s < n; s++) {
       const bx = (R() - 0.5) * 0.45, bz = (R() - 0.5) * 0.35, H = (red ? 1.0 : 1.2) + R() * 0.8, lean = (R() - 0.5) * 0.3;
       blade(g, bx, bz, R() * 6.28, H, 0.008, lean, col(red ? "#5a2a1a" : "#3a5a22"), col(red ? "#a03a2a" : "#7a9a4a"), 0.7, 8);
-      const nodes = Math.floor(H / (red ? 0.055 : 0.042));
+      const nodes = Math.floor(H / (red ? 0.062 : 0.05));
       for (let k = 1; k <= nodes; k++) {
         const s01 = k / nodes, y = s01 * H;
         const cx = bx + lean * s01 * s01, cz = bz;
         const tip = smooth(0.5, 1, s01) * (0.7 + 0.3 * R());
         const c0 = red ? mix(col("#6a2a16"), col("#d0283a"), tip) : mix(col("#2f7a26"), col("#d87088"), tip * 0.85);
         const c1 = red ? mix(col("#b84030"), col("#ff5a50"), tip) : mix(col("#6ab040"), col("#ff98a8"), tip * 0.85);
-        const L = (red ? 0.1 : 0.05) * (1 - s01 * 0.4) * (0.8 + 0.4 * R()), Wd = red ? 0.03 : 0.016;
+        const L = (red ? 0.17 : 0.095) * (1 - s01 * 0.35) * (0.8 + 0.4 * R()), Wd = red ? 0.05 : 0.026;
         const nl = red ? 2 : 3;
         for (let q = 0; q < nl; q++) {
           const a = k * 2.4 + (q / nl) * Math.PI * 2 + R() * 0.5;
@@ -248,7 +248,7 @@ export class Scape {
       sub: patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, envMapIntensity: 0.25 }), "sub"),
       rock: patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.02, envMapIntensity: 0.3 }), "decor"),
       wood: patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, envMapIntensity: 0.3 }), "decor"),
-      plant: patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, side: THREE.DoubleSide, emissive: 0x0c2a08, emissiveIntensity: 0.35, envMapIntensity: 0.4 }), "plant"),
+      plant: patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, side: THREE.DoubleSide, envMapIntensity: 0.4 }), "plant"),
     };
     this.geoCache = new Map();
   }
@@ -309,6 +309,36 @@ export class Scape {
     this.sub = new THREE.Mesh(g.build(), this.mats.sub);
     this.sub.name = "substrate";
     this.root.add(this.sub);
+    this.buildCover();
+  }
+  /** 水草泥上自然冒出的一层矮草：沙地上不长，疏密按噪声成片，随底床起伏 */
+  buildCover() {
+    if (!this.coverGeo) {
+      const R = rng(4242), g = new Geo();
+      for (let i = 0; i < 11; i++) {
+        const r = Math.sqrt(R()) * 0.11, a = R() * 6.28;
+        blade(g, Math.cos(a) * r, Math.sin(a) * r, R() * 6.28, 0.1 + R() * 0.13, 0.008, 0.03 + R() * 0.06, col(R() < 0.5 ? "#2c6a22" : "#3a7a2a"), col(R() < 0.6 ? "#8fd052" : "#6fb63e"), 1.2, 2, R() * 2);
+      }
+      this.coverGeo = g.build();
+    }
+    if (this.cover) { this.root.remove(this.cover); this.cover.dispose(); }
+    const small = Math.min(innerWidth, innerHeight) < 560, st = small ? 0.19 : 0.155, R = rng(77), list = [];
+    for (let z = T.Z0 + 0.08; z < T.Z1 - 0.06; z += st) for (let x = T.X0 + 0.08; x < T.X1 - 0.06; x += st) {
+      const px = x + (R() - 0.5) * st, pz = z + (R() - 0.5) * st, keep = R(), k1 = R(), k2 = R();
+      const i = Math.round((px - T.X0) / T.W * NX), j = Math.round((pz - T.Z0) / T.D * NZ);
+      let m = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) m = Math.max(m, this.mAt(i + di, j + dj));
+      if (m > 0.5) continue;
+      const d = fbm3(px * 0.8, 3.1, pz * 0.9, 3, 5);
+      if (keep > 0.86 + d * 0.9) continue;
+      list.push([px, this.subH(px, pz) - 0.012, pz, k1 * 6.28, 0.75 + 0.6 * k2 + d * 0.6, d]);
+    }
+    const im = new THREE.InstancedMesh(this.coverGeo, this.mats.plant, Math.max(1, list.length)), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), C = new THREE.Color();
+    im.count = list.length;
+    list.forEach(([x, y, z, ry, s, d], i) => {
+      M.compose(new THREE.Vector3(x, y, z), Q.setFromAxisAngle(Y, ry), new THREE.Vector3(1, s, 1)); im.setMatrixAt(i, M);
+      const t = clamp(0.5 + d, 0, 1); im.setColorAt(i, C.setRGB(0.72 + 0.4 * t, 0.8 + 0.25 * t, 0.7 + 0.1 * t));
+    });
+    im.raycast = () => {}; im.frustumCulled = false; this.cover = im; this.root.add(im);
   }
   /** 只更新顶点高度和颜色（雕刻时调用） */
   updateSub() { this.buildSub(); }

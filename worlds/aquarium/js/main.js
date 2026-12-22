@@ -32,6 +32,11 @@ const fresh = !state;
 if (!state) state = newState();
 const summary = fresh ? null : catchUp(state);
 if (!state.gifted) { state.gifted = true; if (A.getStardust() === 0) A.addStardust(20, "aquarium"); }
+let gifted2 = 0;
+if (!state.school2) { // 老朋友的鱼缸：补送一群红绿灯，让鱼群真正成群
+  state.school2 = true;
+  while (gifted2 < 9 && state.fish.length < 34) { state.fish.push(makeFish(state, "neon", { happy: 80 })); gifted2++; }
+}
 saveState(state);
 
 /* ---------------- 渲染器 ---------------- */
@@ -786,6 +791,7 @@ setTimeout(() => {
   document.body.classList.add("ready");
   const away = showAway(summary);
   if (fresh) setTimeout(() => toast("欢迎来到你的水族箱 · 送你一缸小鱼和 <b>✦ 20</b> 星尘", 4500), 1400);
+  else if (gifted2) setTimeout(() => toast(`鱼缸换了新的灯光 · 送你 <b>${gifted2} 条红绿灯</b>`, 4500), away ? 5000 : 1400);
   else if (!away) setTimeout(reminders, 2200);
   setTimeout(() => hint("拖动环顾 · 双指缩放 · 轻点鱼儿查看资料", 5200), 1600);
 }, 120);

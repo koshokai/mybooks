@@ -1,14 +1,14 @@
 // 缸体与环境：房间、灯具、玻璃（含藻类贴图）、水面涟漪、光柱、悬浮微粒、气泡、昼夜灯光
 import * as THREE from "three";
-import { T, U, col, clamp, lerp, smooth } from "./gfx.js";
+import { T, U, CAUST, col, clamp, lerp, smooth } from "./gfx.js";
 import { AG, algaeMult } from "./state.js";
 
 /* ---------------- 昼夜关键帧 ---------------- */
 const K = {
-  night: { sun: 0.16, sunC: "#8ea6ff", sky: "#22355e", gnd: "#0a0c14", hemi: 0.42, top: "#040a18", bot: "#0b1d3c", fog: "#061428", ck: 0.05, cc: "#8fb0ff", rays: 0.0, exp: 1.0, rim: 0.35, lamp: "#2a3e8a", lampK: 0.5, n: 1, pc: "#6f86c8" },
-  dawn: { sun: 1.5, sunC: "#ffb48c", sky: "#ffc7a6", gnd: "#2a2018", hemi: 0.62, top: "#0c1424", bot: "#a0705a", fog: "#1c2630", ck: 0.5, cc: "#ffd2a4", rays: 0.32, exp: 1.0, rim: 0.5, lamp: "#ffc79a", lampK: 1.6, n: 0.35, pc: "#ffd8b8" },
-  day: { sun: 3.3, sunC: "#fff7ea", sky: "#cfeaff", gnd: "#2a2014", hemi: 0.5, top: "#06161c", bot: "#3f7a78", fog: "#12343c", ck: 1.0, cc: "#fff3da", rays: 0.55, exp: 1.05, rim: 0.7, lamp: "#fffaf0", lampK: 1.7, n: 0, pc: "#ffffff" },
-  dusk: { sun: 1.5, sunC: "#ff9c6c", sky: "#ffb28f", gnd: "#2a1c18", hemi: 0.58, top: "#0c1020", bot: "#9a5a4a", fog: "#1c1e2c", ck: 0.48, cc: "#ffb68a", rays: 0.3, exp: 1.0, rim: 0.5, lamp: "#ffb27a", lampK: 1.5, n: 0.35, pc: "#ffc8a8" },
+  night: { sun: 0.16, sunC: "#8ea6ff", sky: "#22355e", gnd: "#0a0c14", hemi: 0.42, top: "#06122c", bot: "#1c4a86", fog: "#081c3a", ck: 0.05, cc: "#8fb0ff", rays: 0.0, exp: 1.0, rim: 0.35, lamp: "#2a3e8a", lampK: 0.5, n: 1, pc: "#6f86c8" },
+  dawn: { sun: 1.5, sunC: "#ffb48c", sky: "#ffc7a6", gnd: "#2a2018", hemi: 0.62, top: "#14304c", bot: "#f0c0a0", fog: "#24394a", ck: 0.5, cc: "#ffd2a4", rays: 0.32, exp: 1.0, rim: 0.5, lamp: "#ffc79a", lampK: 1.6, n: 0.35, pc: "#ffd8b8" },
+  day: { sun: 3.3, sunC: "#fff7ea", sky: "#cfeaff", gnd: "#2a2014", hemi: 0.75, top: "#0a3850", bot: "#8edcd6", fog: "#1a5563", ck: 1.15, cc: "#fff3da", rays: 0.95, exp: 1.05, rim: 0.7, lamp: "#fffaf0", lampK: 1.7, n: 0, pc: "#ffffff" },
+  dusk: { sun: 1.5, sunC: "#ff9c6c", sky: "#ffb28f", gnd: "#2a1c18", hemi: 0.58, top: "#1c2448", bot: "#e8a078", fog: "#2a2c42", ck: 0.48, cc: "#ffb68a", rays: 0.3, exp: 1.0, rim: 0.5, lamp: "#ffb27a", lampK: 1.5, n: 0.35, pc: "#ffc8a8" },
 };
 const KEYS = [[0, "night"], [5.5, "night"], [6.6, "dawn"], [8.4, "day"], [17.3, "day"], [18.8, "dusk"], [20.3, "night"], [24, "night"]];
 const cA = new THREE.Color(), cB = new THREE.Color();
@@ -39,12 +39,13 @@ const C = (h) => new THREE.Color(h);
 const hsl = (h, s, l) => new THREE.Color().setHSL(((h % 1) + 1) % 1, s, l);
 /** 在昼夜灯光的基础上套用主题；返回同一个对象（附加 glow / bloom / dark / aurora 等字段） */
 function applyTheme(L, id, t) {
-  L.rayC = L.sunC.clone(); L.rayC2 = L.sunC.clone(); L.cc2 = L.cc.clone();
+  const aqua = C("#a8ecff"), tint = L.sunC.clone().multiply(aqua); // 光穿过水：红色先被吸收，光柱偏青
+  L.rayC = tint.clone(); L.rayC2 = L.sunC.clone().lerp(tint, 0.5); L.cc2 = L.cc.clone();
   L.glow = smooth(0.45, 1, L.n); L.dark = L.n; L.aurora = 0;
   L.bloom = 0.32 + 0.22 * L.n; L.bloomT = 0.93 - 0.12 * L.n; L.glowC = C("#5fe8ff");
   if (id === "deep") {
     Object.assign(L, { sun: 1.5, hemi: 0.5, ck: 0.95, rays: 0.5, exp: 1.12, rim: 0.6, lampK: 1.6, glow: 0.85, dark: 0.6, bloom: 0.62, bloomT: 0.76 });
-    L.sunC = C("#4a66ff"); L.sky = C("#2a48d0"); L.gnd = C("#060818"); L.top = C("#050c26"); L.bot = C("#0a2a9a"); L.fog = C("#030c30");
+    L.sunC = C("#4a66ff"); L.sky = C("#2a48d0"); L.gnd = C("#060818"); L.top = C("#050c2a"); L.bot = C("#1450b8"); L.fog = C("#030c30");
     L.cc = C("#4f86ff"); L.cc2 = C("#8a5cff"); L.rayC = C("#3f6cff"); L.rayC2 = C("#6a4cff"); L.lamp = C("#4060ff"); L.pc = C("#7fa0ff"); L.glowC = C("#40d8ff");
   } else if (id === "neon") {
     const h = t * 0.035, c1 = hsl(h, 1, 0.55), c2 = hsl(h + 0.33, 1, 0.55), c3 = hsl(h + 0.66, 1, 0.5);
@@ -53,11 +54,11 @@ function applyTheme(L, id, t) {
     L.cc = c2.clone(); L.cc2 = c3.clone(); L.rayC = c1.clone(); L.rayC2 = c2.clone(); L.lamp = c1.clone(); L.pc = c2.clone().lerp(C("#ffffff"), 0.3); L.glowC = c2.clone();
   } else if (id === "aurora") {
     Object.assign(L, { sun: 0.75, hemi: 0.45, ck: 0.45, rays: 0.14, exp: 1.08, rim: 0.5, lampK: 1.1, glow: 0.8, dark: 0.7, bloom: 0.62, bloomT: 0.75, aurora: 1 });
-    L.sunC = C("#8fffd8"); L.sky = C("#2a8a7a"); L.gnd = C("#0a0818"); L.top = C("#061624"); L.bot = C("#0c3a40"); L.fog = C("#041820");
+    L.sunC = C("#8fffd8"); L.sky = C("#2a8a7a"); L.gnd = C("#0a0818"); L.top = C("#08182e"); L.bot = C("#14606a"); L.fog = C("#041820");
     L.cc = C("#6fffc0"); L.cc2 = C("#b070ff"); L.rayC = C("#70ffc0"); L.rayC2 = C("#a070ff"); L.lamp = C("#50e0b0"); L.pc = C("#9fffe0"); L.glowC = C("#70ffc8");
   } else if (id === "moon") {
     Object.assign(L, { sun: 0.55, hemi: 0.5, ck: 0.3, rays: 0.24, exp: 1.06, rim: 0.5, lampK: 1.1, glow: 1, dark: 0.88, bloom: 0.52, bloomT: 0.8 });
-    L.sunC = C("#c4d4ff"); L.sky = C("#3a4f86"); L.gnd = C("#0a0c14"); L.top = C("#081428"); L.bot = C("#12305a"); L.fog = C("#081830");
+    L.sunC = C("#c4d4ff"); L.sky = C("#3a4f86"); L.gnd = C("#0a0c14"); L.top = C("#0a1a36"); L.bot = C("#2a5c9a"); L.fog = C("#081830");
     L.cc = C("#bcd0ff"); L.cc2 = C("#9fb8ff"); L.rayC = C("#c8d8ff"); L.rayC2 = C("#a8c0ff"); L.lamp = C("#aebfff"); L.pc = C("#9fb4e8"); L.glowC = C("#7fd0ff");
   }
   return L;
@@ -66,6 +67,41 @@ function applyTheme(L, id, t) {
 /* ---------------- 着色器 ---------------- */
 const vsBasic = /* glsl */ `varying vec2 vUv; varying vec3 vW; varying vec3 vN;
 void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position,1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`;
+
+// 缸内世界的近似：背板渐变 + 远处水草剪影；水面与侧玻璃用它来做真实方向的镜面倒影
+const TANK = /* glsl */ `uniform vec3 uTop; uniform vec3 uBot;
+float stemsAt(float x, float y, float t){
+  float s = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i), sx = x * (9.0 + fi * 7.0) + fi * 3.7;
+    float h = 0.3 + 0.35 * fract(sin(floor(sx) * 12.9898 + fi) * 43758.5);
+    float wv = sin(y * (14.0 + fi * 6.0) + floor(sx) * 2.0 + t * 0.3) * 0.18;
+    float w = 0.34 * (1.0 - smoothstep(0.0, h, y) * 0.75);
+    s = max(s, smoothstep(w, w * 0.45, abs(fract(sx + wv * y) - 0.5)) * smoothstep(h, h - 0.12, y) * (0.7 - fi * 0.18));
+  }
+  return s;
+}
+vec3 backAt(float x, float y, float t){
+  vec3 c = mix(uBot, uTop, smoothstep(0.08, 0.98, y));
+  c *= 1.0 - pow(abs(x - 0.5) * 2.0, 2.4) * 0.3;
+  c += uBot * exp(-pow((x - 0.5) * 2.3, 2.0) - pow((y - 0.3) * 2.6, 2.0)) * 0.28;
+  vec3 sil = mix(uBot, uTop, 0.6) * vec3(0.42, 0.62, 0.5);
+  c = mix(c, sil, stemsAt(x, y, t) * 0.62 * smoothstep(1.0, 0.2, y));
+  return max(c, vec3(0.014, 0.022, 0.032));
+}
+vec3 tankAt(vec3 o, vec3 d, float t){
+  float tz = ((d.z < 0.0 ? -2.5 : 2.5) - o.z) / (abs(d.z) < 1e-4 ? 1e-4 : d.z);
+  float tx = ((d.x < 0.0 ? -5.0 : 5.0) - o.x) / (abs(d.x) < 1e-4 ? 1e-4 : d.x);
+  float k = max(0.0, min(tz, tx));
+  vec3 p = o + d * k; float y = clamp(p.y / 6.0, 0.0, 1.0);
+  vec3 wall = backAt(clamp(p.x / 10.0 + 0.5, 0.0, 1.0), y, t);
+  if (tx < tz) wall = backAt(clamp(p.z / 10.0 + 0.5, 0.0, 1.0), y, t) * 0.75;
+  if (d.z > 0.0 && tz <= tx) wall = mix(uTop, uBot, 0.2) * 0.35;
+  float q = tx < tz ? p.z : p.x;
+  float g = 0.03 * sin(q * 31.0) * sin(q * 13.0 + 1.0) + 0.02 * sin(q * 71.0);
+  vec3 floorC = mix(uBot, uTop, 0.55) * vec3(0.24, 0.46, 0.22) * (0.8 + 0.2 * sin(q * 9.0 + p.y * 5.0));
+  return mix(wall, floorC, smoothstep(0.31, 0.2, y + g));
+}`;
 
 export class Env {
   constructor(scene) {
@@ -121,26 +157,9 @@ export class Env {
     this.backU = { uTop: { value: new THREE.Color() }, uBot: { value: new THREE.Color() }, uTime: U.uTime };
     const m = new THREE.ShaderMaterial({
       uniforms: this.backU, fog: false, vertexShader: vsBasic,
-      fragmentShader: /* glsl */ `uniform vec3 uTop; uniform vec3 uBot; uniform float uTime; varying vec2 vUv;
-        void main(){ float y = vUv.y; vec3 c = mix(uBot, uTop, smoothstep(0.02, 1.0, y));
-          float cx = 1.0 - pow(abs(vUv.x - 0.5) * 2.0, 2.4) * 0.35;
-          float glow = exp(-pow(abs((y - 0.18) * 2.6), 2.0)) * 0.18;
-          c = c * cx + uBot * glow;
-          c *= 0.96 + 0.04 * sin(vUv.x * 9.0 + uTime * 0.2) * sin(y * 7.0 - uTime * 0.13);
-          // 远处水草的朦胧剪影
-          float x = vUv.x;
-          float stems = 0.0;
-          for (int i = 0; i < 3; i++) {
-            float fi = float(i);
-            float sx = x * (9.0 + fi * 7.0) + fi * 3.7;
-            float h = 0.35 + 0.35 * fract(sin(floor(sx) * 12.9898 + fi) * 43758.5);
-            float wv = sin(y * (14.0 + fi * 6.0) + floor(sx) * 2.0 + uTime * 0.3) * 0.18;
-            float blade = smoothstep(0.42, 0.12, abs(fract(sx + wv * y) - 0.5)) * smoothstep(h, h - 0.25, y);
-            stems = max(stems, blade * (0.75 - fi * 0.18));
-          }
-          vec3 sil = mix(uBot, uTop, 0.75) * 0.35;
-          c = mix(c, sil, stems * 0.85);
-          c = max(c, vec3(0.014, 0.022, 0.032)); // 背景永远留一点底色，不出现死黑
+      fragmentShader: TANK + /* glsl */ `uniform float uTime; varying vec2 vUv;
+        void main(){ vec3 c = backAt(vUv.x, vUv.y, uTime);
+          c *= 0.97 + 0.03 * sin(vUv.x * 9.0 + uTime * 0.2) * sin(vUv.y * 7.0 - uTime * 0.13);
           gl_FragColor = vec4(c, 1.0); }`,
     });
     const p = new THREE.Mesh(new THREE.PlaneGeometry(T.W - 0.02, T.H - 0.02), m);
@@ -166,7 +185,7 @@ export class Env {
     this.glassU = {
       map: { value: this.algaeTex }, uTime: U.uTime, uLight: { value: 1 }, uWipe: { value: -10 }, uWater: { value: T.WATER / T.H }, uRefl: { value: new THREE.Color(0.7, 0.85, 0.95) },
     };
-    const glassFrag = (front) => /* glsl */ `uniform sampler2D map; uniform float uTime; uniform float uLight; uniform float uWipe; uniform float uWater; uniform vec3 uRefl;
+    const glassFrag = (front) => (front ? "" : TANK) + /* glsl */ `uniform sampler2D map; uniform float uTime; uniform float uLight; uniform float uWipe; uniform float uWater; uniform vec3 uRefl;
       varying vec2 vUv; varying vec3 vW; varying vec3 vN;
       void main(){
         vec3 V = normalize(cameraPosition - vW);
@@ -182,10 +201,14 @@ export class Env {
         vec3 ac = al.rgb * (0.25 + 0.75 * uLight);
         c = mix(c, ac, al.a); a = max(a, al.a);
         float sw = uTime - uWipe; float sweep = exp(-pow(abs((vUv.x + vUv.y * 0.4 - sw * 0.9 + 0.3) * 6.0), 2.0)) * step(0.0, sw) * step(sw, 2.2);
-        c += vec3(1.0) * sweep * 0.35 * uLight; a += sweep * 0.2;` : ""}
+        c += vec3(1.0) * sweep * 0.35 * uLight; a += sweep * 0.2;` : `// 从缸里往侧面看：玻璃内壁像镜子一样映出缸内的水草和水色
+        float ins = step(sign(vW.x) * (cameraPosition.x - vW.x), 0.0) * step(vUv.y, uWater);
+        if (ins > 0.5) { vec3 N = vec3(-sign(vW.x), 0.0, 0.0); vec3 R = reflect(-V, N);
+          R.y += 0.02 * sin(vW.y * 9.0 + vW.z * 4.0 + uTime * 0.6);
+          vec3 m = tankAt(vW, R, uTime) * 0.72; c = mix(m, c, 0.12); a = 0.86; }`}
         gl_FragColor = vec4(c, clamp(a, 0.0, 1.0));
       }`;
-    const mk = (front) => new THREE.ShaderMaterial({ uniforms: this.glassU, transparent: true, depthWrite: false, vertexShader: vsBasic, fragmentShader: glassFrag(front), side: front ? THREE.FrontSide : THREE.DoubleSide });
+    const mk = (front) => new THREE.ShaderMaterial({ uniforms: front ? this.glassU : { ...this.glassU, uTop: this.backU.uTop, uBot: this.backU.uBot }, transparent: true, depthWrite: false, vertexShader: vsBasic, fragmentShader: glassFrag(front), side: front ? THREE.FrontSide : THREE.DoubleSide });
     const fg = new THREE.Mesh(new THREE.PlaneGeometry(T.W, T.H), mk(true));
     fg.position.set(0, T.H / 2, T.Z1 + 0.012); fg.renderOrder = 10; s.add(fg); this.frontGlass = fg;
     const side = mk(false);
@@ -226,7 +249,7 @@ export class Env {
   buildSurface() {
     const g = new THREE.PlaneGeometry(T.W, T.D, 80, 40); g.rotateX(-Math.PI / 2);
     this.surfU = {
-      uTime: U.uTime, uRip: { value: this.ripples }, uSky: { value: new THREE.Color() }, uDeep: { value: new THREE.Color() }, uSun: { value: new THREE.Color() }, uK: { value: 1 },
+      uTime: U.uTime, uRip: { value: this.ripples }, uSky: { value: new THREE.Color() }, uDeep: { value: new THREE.Color() }, uSun: { value: new THREE.Color() }, uK: { value: 1 }, uTop: this.backU.uTop, uBot: this.backU.uBot,
     };
     const H = /* glsl */ `uniform float uTime; uniform vec4 uRip[10];
       float H(vec2 p){
@@ -237,7 +260,7 @@ export class Env {
     const m = new THREE.ShaderMaterial({
       uniforms: this.surfU, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: H + /* glsl */ `varying vec3 vW; void main(){ vec3 p = position; vec4 w = modelMatrix * vec4(p, 1.0); w.y += H(w.xz); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-      fragmentShader: H + /* glsl */ `uniform vec3 uSky; uniform vec3 uDeep; uniform vec3 uSun; uniform float uK; varying vec3 vW;
+      fragmentShader: H + TANK + CAUST + /* glsl */ `uniform vec3 uSky; uniform vec3 uDeep; uniform vec3 uSun; uniform float uK; varying vec3 vW;
         void main(){
           float e = 0.03; vec2 q = vW.xz;
           vec3 n = normalize(vec3(-(H(q + vec2(e, 0.0)) - H(q - vec2(e, 0.0))) / (2.0 * e) * 2.2, 1.0, -(H(q + vec2(0.0, e)) - H(q - vec2(0.0, e))) / (2.0 * e) * 2.2));
@@ -248,16 +271,17 @@ export class Env {
           if (below) {
             n = -n; float ndv = max(dot(n, V), 0.0);
             float win = smoothstep(0.62, 0.72, ndv);
-            float shimmer = 0.5 + 0.5 * sin(q.x * 5.0 + n.x * 30.0 + uTime) * sin(q.y * 4.0 + n.z * 30.0);
-            vec3 mirror = mix(uDeep * 0.9, uSky * 0.3, 0.12 + 0.2 * shimmer);
+            // 全反射：水面从下往上看是一面晃动的镜子，映出缸内景色；近处上方是透亮的天窗
+            vec3 nn = normalize(vec3(n.x, n.y * 1.6, n.z));
+            vec3 mirror = tankAt(vW, reflect(-V, nn), uTime) * 1.05 + uSky * 0.05;
             c = mix(mirror, uSky * 1.25, win);
             vec3 Rt = refract(-V, n, 1.33);
             float sp = pow(max(dot(normalize(Rt + vec3(0.0001)), L), 0.0), 60.0) * win;
-            float ga = n.x * 80.0 + uTime * 0.7, gb = n.z * 80.0 - uTime * 0.5;
-            // 水面细碎的彩色闪光（三个通道略微错开，像棱镜色散）
-            vec3 glint = vec3(pow(max(0.0, sin(ga) * sin(gb)), 24.0), pow(max(0.0, sin(ga + 0.3) * sin(gb + 0.22)), 24.0), pow(max(0.0, sin(ga + 0.6) * sin(gb + 0.44)), 24.0));
-            c += uSun * sp * 1.2 + (uSun * 0.6 + vec3(0.25)) * glint * 0.75 * (1.0 - win);
-            a = mix(0.82, 0.38, win) * uK;
+            // 波光：远处自动淡出，避免闪烁噪点
+            vec2 fw = fwidth(q); float aa = clamp(1.25 - max(fw.x, fw.y) * 9.0, 0.0, 1.0);
+            float ca = aqCaust(q * vec2(0.42, 0.42), uTime * 0.42);
+            c += uSun * sp * 1.2 + uSun * (ca * 0.55 * aa + 0.05) * (1.0 - win * 0.6);
+            a = mix(0.94, 0.45, win) * uK;
           } else {
             float ndv = max(dot(n, V), 0.0); float fr = 0.03 + 0.97 * pow(1.0 - ndv, 5.0);
             vec3 R = reflect(-V, n);
@@ -285,11 +309,13 @@ export class Env {
         uniforms: { ...this.rayU, uTime: U.uTime, uSeed: { value: i * 3.7 + 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
         vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
         fragmentShader: /* glsl */ `uniform float uK; uniform vec3 uCol; uniform vec3 uCol2; uniform float uTime; uniform float uSeed; varying vec2 vUv;
-          void main(){ float x = vUv.x;
-            float s = smoothstep(0.1, 1.0, sin(x * 9.0 + uSeed + uTime * 0.13) * 0.5 + 0.5) * 0.6 + smoothstep(0.3, 1.0, sin(x * 23.0 + uSeed * 2.1 - uTime * 0.21) * 0.5 + 0.5) * 0.5;
-            s *= smoothstep(0.0, 0.3, x) * smoothstep(1.0, 0.7, x);
-            float breathe = 0.65 + 0.35 * sin(uTime * 0.31 + uSeed * 1.7);
-            float a = s * pow(max(vUv.y, 0.0), 1.5) * uK * breathe * 0.16;
+          void main(){ float y = max(vUv.y, 0.0), x = vUv.x + (1.0 - y) * 0.05 * sin(uSeed);
+            float s = pow(0.5 + 0.5 * sin(x * 7.0 + uSeed + uTime * 0.11), 3.0) * 0.8
+              + pow(0.5 + 0.5 * sin(x * 17.0 + uSeed * 2.1 - uTime * 0.19), 4.0) * 0.55
+              + pow(0.5 + 0.5 * sin(x * 31.0 - uSeed * 1.3 + uTime * 0.27), 6.0) * 0.3;
+            s *= smoothstep(0.0, 0.35, vUv.x) * smoothstep(1.0, 0.65, vUv.x);
+            float breathe = 0.6 + 0.4 * sin(uTime * 0.31 + uSeed * 1.7);
+            float a = s * smoothstep(0.0, 0.5, y) * (0.25 + 0.75 * y * y) * uK * breathe * 0.2;
             vec3 rc = mix(uCol, uCol2, 0.5 + 0.5 * sin(uSeed * 2.3 + uTime * 0.2));
             gl_FragColor = vec4(rc * a, 1.0); }`,
       });
@@ -437,6 +463,7 @@ export class Env {
     this.backU.uTop.value.copy(L.top); this.backU.uBot.value.copy(L.bot);
     this.wallU.uCol.value.copy(L.bot).lerp(L.top, 0.5);
     U.uCaustK.value = L.ck * (1 - dirt * 0.5); U.uCaustCol.value.copy(L.cc); U.uCaustCol2.value.copy(L.cc2);
+    U.uTrans.value.copy(L.sunC).multiplyScalar(0.075 * L.sun);
     U.uGlow.value = L.glow; U.uGlowCol.value.copy(L.glowC);
     this.rayU.uK.value = L.rays * (1 - dirt * 0.4) * (this.rayBoost || 1); this.rayU.uCol.value.copy(L.rayC); this.rayU.uCol2.value.copy(L.rayC2);
     this.auroraU.uK.value = L.aurora; for (const a of this.aurora) a.visible = L.aurora > 0.02;

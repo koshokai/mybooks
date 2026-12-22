@@ -135,19 +135,26 @@
     return { w, h };
   }
 
+  // 竖排文字逐字堆叠：不依赖字体自带的竖排信息，任何手机上都不会挤成一团
+  const vt = (t) => [...t.replace(/\s+/g, "")].map((c) => `<i>${esc(c)}</i>`).join("");
   function spineHTML(b, size, extraCls = "", extraStyle = "") {
-    const len = [...b.title].length;
-    const avail = size.h * 0.62;
-    const fs = Math.max(10, Math.min(size.w * 0.46, avail / (len * 1.14), 17));
-    const author = b.author.split(/[（(]/)[0].split("、")[0];
+    const len = [...b.title.replace(/[，、：\s]/g, "")].length;
+    let author = b.author.split(/[（(]/)[0].split("、")[0].trim();
+    if ([...author].length > 5) author = author.split("·").pop();
+    // 按装饰样式扣掉色块、金线、边框，再决定字号；放不下就先舍弃作者名
+    const deco = { 0: 24, 1: size.h * 0.22 + 2, 2: 18, 3: 12, 4: 14 }[b.spStyle] || 0;
+    const fit = (withAuthor) => (size.h - 24 - deco - (withAuthor ? [...author].length * 10.2 + 8 : 0)) / (len * 1.15);
+    let show = size.w >= 28 && [...author].length <= 6 && fit(true) >= 11.5;
+    const fs = Math.max(8, Math.min(size.w * 0.47, fit(show), 18));
     return `<button class="spine sp-${b.spStyle} ${extraCls}" data-id="${b.id}" title="${esc(b.title)} · ${esc(b.author)}"
       style="${colorVars(b)};--w:${size.w}px;--h:${size.h}px;--fs:${fs.toFixed(1)}px;${extraStyle}">
-      <span class="s-title">${esc(b.title.replace(/[，、：]/g, ""))}</span>
-      ${size.w >= 30 && size.h > 140 ? `<span class="s-author">${esc(author)}</span>` : ""}
+      <span class="s-title">${vt(b.title.replace(/[，、：]/g, ""))}</span>
+      ${show ? `<span class="s-author">${vt(author)}</span>` : ""}
     </button>`;
   }
 
   const DECORS = [
+    () => `<div class="decor sign"><div class="mat">${vt("开卷有益")}</div></div>`,
     () => `<div class="decor plant"><div class="pot"></div><div class="leaf"></div><div class="leaf"></div><div class="leaf"></div><div class="leaf"></div><div class="leaf"></div></div>`,
     () => `<div class="decor globe"><div class="arc"></div><div class="ball"></div><div class="base"></div></div>`,
     () => {
@@ -156,17 +163,32 @@
     },
   ];
 
-  function layoutShelves(books, innerW) {
-    // 贪心排书：一层放满就换下一层
-    const rows = [];
-    let row = [], used = 0;
-    for (const b of books) {
-      const size = spineSize(b);
-      if (used + size.w + 2 > innerW && row.length) { rows.push({ items: row, used }); row = []; used = 0; }
-      row.push({ b, size }); used += size.w + 2;
+  // 贪心排书：各类书首尾相接，把每一层都放满；类名做成铜牌钉在隔板上
+  function layoutShelves(groups, innerW) {
+    const small = innerW < 560, GAP = small ? 18 : 40, PLATE = small ? 118 : 158;
+    const lines = [];
+    let line = null;
+    const newLine = () => { line = { segs: [], used: 0 }; lines.push(line); };
+    newLine();
+    for (const g of groups) {
+      const sized = g.books.map((b) => ({ b, size: spineSize(b) }));
+      const total = sized.reduce((s, x) => s + x.size.w + 2, 0);
+      const gap = line.segs.length ? GAP : 0, room = innerW - line.used - gap;
+      const head = sized.slice(0, 3).reduce((s, x) => s + x.size.w + 2, 0);
+      if (line.segs.length && Math.max(total, PLATE) > room && (Math.max(head, PLATE) > room || sized.length < 5)) newLine();
+      let seg = null;
+      const open = (first) => {
+        const x = line.used + (line.segs.length ? GAP : 0);
+        seg = { g, first, items: [], x, w: 0 }; line.segs.push(seg); line.used = x;
+      };
+      open(true);
+      for (const it of sized) {
+        if (line.used + it.size.w + 2 > innerW && seg.items.length) { newLine(); open(false); }
+        seg.items.push(it); seg.w += it.size.w + 2; line.used += it.size.w + 2;
+      }
+      if (seg.first && seg.w < PLATE) { seg.pad = PLATE - seg.w; line.used += seg.pad; }
     }
-    if (row.length) rows.push({ items: row, used });
-    return rows;
+    return { lines, GAP };
   }
 
   function renderBookcase(list) {
@@ -182,23 +204,27 @@
       ? [{ name: "搜索结果", en: "RESULTS", books: list }]
       : CATS.map((c) => ({ ...c, books: list.filter((b) => b.cat === c.id) })).filter((g) => g.books.length);
 
+    const { lines, GAP } = layoutShelves(groups, innerW);
     let decorIdx = 0, html = "";
-    for (const g of groups) {
-      html += `<section class="group"><div class="plate">${g.name}<small>${g.en}</small></div>`;
-      const rows = layoutShelves(g.books, innerW);
-      rows.forEach((r, ri) => {
-        const free = innerW - r.used;
-        const isLast = ri === rows.length - 1;
-        let inner = "";
-        r.items.forEach(({ b, size }, i) => {
-          const leanable = isLast && i === r.items.length - 1 && free > size.h * 0.25 && r.items.length > 2;
-          inner += leanable ? spineHTML(b, size, "lean", `--lean:${6 + (hash(b.id) % 5)}deg;margin-right:${Math.round(size.h * 0.16)}px`) : spineHTML(b, size);
+    for (const l of lines) {
+      const free = innerW - l.used;
+      let inner = "", tags = "";
+      l.segs.forEach((seg, si) => {
+        const endFree = si < l.segs.length - 1 ? GAP + (seg.pad || 0) : free + (seg.pad || 0);
+        if (si) inner += `<span style="flex:none;width:${GAP - 2}px"></span>`;
+        seg.items.forEach(({ b, size }, i) => {
+          const lean = i === seg.items.length - 1 && seg.items.length > 2 && endFree > size.h * 0.24;
+          const m = lean ? Math.round(size.h * 0.15) : 0;
+          inner += lean ? spineHTML(b, size, "lean", `--lean:${5 + (hash(b.id) % 5)}deg;margin-right:${si < l.segs.length - 1 ? 0 : m}px`) : spineHTML(b, size);
         });
-        if (isLast && free > 120) inner += `<span style="flex:1"></span>` + DECORS[decorIdx++ % DECORS.length]();
-        else if (isLast && free > 30) inner += `<div class="decor bookend"></div>`;
-        html += `<div class="shelf"><div class="shelf-books">${inner}</div><div class="plank"></div></div>`;
+        if (seg.pad && si < l.segs.length - 1) inner += `<span style="flex:none;width:${seg.pad - 2}px"></span>`;
+        if (seg.first) tags += `<div class="plate" style="left:${seg.x + 6}px">${seg.g.name}<small>${seg.g.en}</small></div>`;
       });
-      html += `</section>`;
+      const n = free > 620 ? 3 : free > 330 ? 2 : free > 120 ? 1 : 0;
+      for (let i = 0; i < n; i++) inner += `<span style="flex:${i ? 1.4 : 1}"></span>` + DECORS[decorIdx++ % DECORS.length]();
+      if (!n && free > 40) inner += `<div class="decor bookend"></div>`;
+      if (n) inner += `<span style="flex:.3"></span>`;
+      html += `<div class="shelf"><div class="shelf-books">${inner}</div><div class="plank">${tags}</div></div>`;
     }
     bc.innerHTML = html;
   }
@@ -238,7 +264,7 @@
     book.style.cssText = `${colorVars(b)};--bd:${depth}px;--ry:${ry}deg`;
     book.innerHTML = `
       <div class="face front">${coverHTML(b)}</div>
-      <div class="face spine-f">${esc(b.title.replace(/[，、：]/g, ""))}</div>
+      <div class="face spine-f"><span>${vt(b.title.replace(/[，、：]/g, ""))}</span></div>
       <div class="face pages"></div>
       <div class="face top"></div>
       <div class="face back"></div>`;

@@ -60,7 +60,7 @@ export function newState() {
     settings: { mute: false, tags: false, light: "auto", theme: "natural" },
   };
   const add = (sp, n, o) => { for (let i = 0; i < n; i++) s.fish.push(makeFish(s, sp, { born: now - rnd(2, 20) * 864e5, ...(typeof o === "function" ? o(i) : o) })); };
-  add("neon", 7); add("guppy", 3, (i) => ({ sex: i === 0 ? "m" : "f", v: i })); add("cory", 3); add("shrimp", 4); add("oto", 1);
+  add("neon", 16); add("guppy", 5, (i) => ({ sex: i < 3 ? "m" : "f", v: i })); add("cory", 3); add("shrimp", 4); add("oto", 1); s.school2 = true;
   return s;
 }
 
@@ -69,6 +69,7 @@ export function loadState() {
     const s = JSON.parse(localStorage.getItem(KEY) || "null");
     if (s && s.v === 1 && Array.isArray(s.fish) && s.layout) {
       const d = newState();
+      d.school2 = false; // 旧存档：由主程序补送一群小鱼
       for (const k of Object.keys(d)) if (s[k] === undefined) s[k] = d[k];
       s.settings = { ...d.settings, ...s.settings };
       s.stats = { ...d.stats, ...s.stats };

@@ -13,6 +13,7 @@ export const U = {
   uAbs: { value: new THREE.Color(0.05, 0.22, 0.28) },
   uAbsK: { value: 0.035 },
   uCaustCol2: { value: new THREE.Color(1, 0.97, 0.88) }, // 主题：第二种焦散颜色（霓虹 / 极光）
+  uTrans: { value: new THREE.Color(0, 0, 0) },            // 叶片透光（光从背面穿过来的那部分亮度）
   uGlow: { value: 0 },                                   // 夜光强度 0–1
   uGlowCol: { value: new THREE.Color(0.37, 0.91, 1) },
 };
@@ -119,7 +120,7 @@ export function icosphere(detail = 4) {
 }
 
 /* ---------------- 材质补丁 ---------------- */
-const CAUST = /* glsl */ `
+export const CAUST = /* glsl */ `
 float aqCaust(vec2 p, float t){
   p = mod(p * 6.28318, 6.28318) - 250.0;
   vec2 i = p; float c = 1.0; float inten = 0.005;
@@ -173,7 +174,11 @@ uniform float uPhase; uniform float uAmp; uniform float uWave; uniform float uTu
   transformed.y += aA * cos(uTime * uFlut * 0.7 - fr * 3.0 + fs * 3.0) * 0.012 * uFlutK - aA * fr * fr * uDroop;
 #endif
 #ifdef AQ_PLANT
+#ifdef USE_INSTANCING
+  vec3 aqo = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+#else
   vec3 aqo = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+#endif
   float aqph = uTime * 0.8 + aqo.x * 0.7 + aqo.z * 0.5 + position.y * 0.9;
   float aqsw = aA * uFlow;
   transformed.x += (sin(aqph) + 0.35 * sin(aqph * 2.7 + 1.3)) * aqsw * 0.07;
@@ -188,7 +193,7 @@ uniform float uPhase; uniform float uAmp; uniform float uWave; uniform float uTu
   aqw = modelMatrix * aqw; vCW = aqw.xyz;
   vCNy = normalize(mat3(modelMatrix) * objectNormal).y;`);
     sh.fragmentShader = defs + /* glsl */ `
-uniform float uTime; uniform float uCaustK; uniform vec3 uCaustCol; uniform float uSurf; uniform float uAlgae; uniform vec3 uAbs; uniform float uAbsK; uniform vec3 uCaustCol2; uniform float uGlow; uniform vec3 uGlowCol;
+uniform float uTime; uniform float uCaustK; uniform vec3 uCaustCol; uniform float uSurf; uniform float uAlgae; uniform vec3 uAbs; uniform float uAbsK; uniform vec3 uCaustCol2; uniform vec3 uTrans; uniform float uGlow; uniform vec3 uGlowCol;
 varying vec3 vCW; varying float vCNy; varying float vB; varying float vA2;
 ` + CAUST + sh.fragmentShader
       .replace("#include <color_fragment>", /* glsl */ `#include <color_fragment>
@@ -198,6 +203,9 @@ varying vec3 vCW; varying float vCNy; varying float vB; varying float vA2;
 #endif
 #ifdef AQ_GRAIN2
   diffuseColor.rgb *= 0.86 + 0.28 * aqH13(floor(vCW * 70.0));
+#endif
+#ifdef AQ_PLANT
+  diffuseColor.rgb *= 0.5 + 0.5 * smoothstep(0.0, 0.22, vA2); // 根部互相遮挡，暗一些
 #endif
 #ifdef AQ_ALGAE
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.20, 0.05), uAlgae * smoothstep(0.25, 0.9, vCNy) * 0.75);
@@ -224,11 +232,12 @@ varying vec3 vCW; varying float vCNy; varying float vB; varying float vA2;
     }
 #endif
 #ifdef AQ_PLANT
+    totalEmissiveRadiance += diffuseColor.rgb * uTrans * (0.55 + 0.45 * smoothstep(0.05, 0.6, vA2)); // 叶片透光
     {
       // 夜光：叶尖与上部叶片柔和发亮，像呼吸一样起伏
       float aqt = smoothstep(0.06, 0.5, vA2);
       float aqp = 0.6 + 0.4 * sin(uTime * 1.3 + vCW.x * 2.0 + vCW.z * 1.7);
-      totalEmissiveRadiance += mix(uGlowCol, diffuseColor.rgb, 0.4) * aqt * aqp * uGlow * 0.5;
+      totalEmissiveRadiance += (uGlowCol * 0.16 * aqt * aqt + diffuseColor.rgb * (0.55 + 0.5 * uGlowCol)) * aqt * aqp * uGlow * 0.6;
     }
 #endif
 #ifdef AQ_EYE
