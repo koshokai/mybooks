@@ -132,7 +132,20 @@ const cam = (p, l, fov, roll = 0) => { camera.up.set(0, 1, 0); camera.position.s
 const mix3 = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
 const line = (id, s) => { const e = $("#boot"); if (s === null) { e.classList.remove("on"); e.innerHTML = ""; return; } e.classList.add("on"); const d = document.createElement("div"); d.innerHTML = html(">" + s + "<").slice(1, -1); e.append(d); while (e.children.length > 7) e.firstChild.remove(); };
 
+/** 手机竖着出击时，提示转成横屏。能锁方向的浏览器（安卓）一键全屏并转过去；不能的（iPhone）等人自己转。转好自动继续；选过「就竖着玩」以后不再问 */
+let rotBusy = false;
+async function askLandscape() {
+  const port = () => innerWidth < innerHeight; if (!document.body.classList.contains("touch") || !port() || store.get("port", 0)) return true; if (rotBusy) return false; rotBusy = true;
+  const S = $("#rot"), go = $("#rotGo"), root = document.documentElement, can = !!(document.fullscreenEnabled && root.requestFullscreen && screen.orientation && screen.orientation.lock); go.hidden = !can; $("#rotP").textContent = tr("把手机转过来，视野更宽，操作更顺手。转好会自动出击。"); audio.unlock(); overlay(true); S.classList.add("on");
+  await new Promise((ok) => {
+    const end = () => { removeEventListener("resize", chk); go.onclick = $("#rotNo").onclick = null; ok(); }, chk = () => { if (!port()) end(); }; addEventListener("resize", chk);
+    $("#rotNo").onclick = () => { store.set("port", 1); audio.play("ui", 0.7); end(); };
+    go.onclick = async () => { audio.play("ui", 0.7); try { if (!document.fullscreenElement) await root.requestFullscreen({ navigationUI: "hide" }); await screen.orientation.lock("landscape"); } catch { go.hidden = true; $("#rotP").textContent = tr("这个浏览器不能自动转，请把手机横过来；没反应就先关掉系统的「方向锁定」。"); } };
+  });
+  S.classList.remove("on"); overlay(false); rotBusy = false; return true;
+}
 async function launch(o) {
+  if (!(await askLandscape())) return;
   const go0 = () => drop(o);
   if (mode !== "hangar") return; audio.unlock(); mode = "cine"; document.body.dataset.mode = "cine"; if (paintNext) { applyPaint(paintNext); paintNext = null; } bars(1); audio.play("ui", 0.8); input.enabled = false; const go = () => { line(0, null); go0(); };
   const S = G.S; let q = 0; const once = (n, f) => { if (q < n) { q = n; f(); } };

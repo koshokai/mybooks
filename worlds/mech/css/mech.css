@@ -94,6 +94,8 @@ svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width:
 /* 竖屏：防守目标的血条排成一行，放在任务目标下面，不和对话框抢位置 */
 .port #aset { top: calc(var(--t) + 164px); width: calc(100vw - 128px); grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; } .port #aset div { grid-template-columns: 1fr; gap: 3px; font-size: 11.5px; }
 
+#rot { text-align: center; background: rgba(6, 10, 16, .86); } #rot h2 { font-size: 30px; } #rot .ph { width: 132px; height: 132px; margin: 0 auto 14px; display: block; stroke-width: 3; color: var(--or); animation: rot 2.6s infinite cubic-bezier(.6, 0, .2, 1); } @keyframes rot { 0%, 18% { transform: rotate(0); } 52%, 84% { transform: rotate(-90deg); } 100% { transform: rotate(-90deg); opacity: 0; } } @media (prefers-reduced-motion: reduce) { #rot .ph { animation: none; transform: rotate(-90deg); } }
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) { #rot .ph { width: 72px; height: 72px; margin-bottom: 4px; } #rot p { margin-bottom: 8px; } }
 html[lang="ja"] { --f: "Chakra Petch", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif; }
 #hangar .top { display: flex; gap: 8px; } .back.lang { padding: 0 16px; border: 0; color: inherit; font-family: inherit; }
 html[lang="ja"] #cut b { font-family: "Tide Serif JP", serif; }
