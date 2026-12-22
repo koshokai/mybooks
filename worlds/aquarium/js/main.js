@@ -720,7 +720,7 @@ function step(dt) {
 function render() { composer.render(); }
 function frame(now) {
   raf = requestAnimationFrame(frame);
-  const raw = (now - last) / 1000; last = now;
+  const raw = Math.max(0, (now - last) / 1000); last = now; // 首帧的时间戳可能早于 performance.now()，负的间隔会让动画插值爆掉
   q.tick(raw);
   step(Math.min(raw, 0.05));
   render();

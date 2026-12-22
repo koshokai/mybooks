@@ -23,9 +23,9 @@
     <div class="lobby-beam" aria-hidden="true"></div>
     <div class="lobby-inner">
       <div class="lobby-text">
-        <p class="eyebrow">THE OPEN GALLERY · 公有领域艺术馆</p>
+        <p class="eyebrow"><span>THE OPEN GALLERY</span><span>公有领域艺术馆</span></p>
         <h1 class="lobby-title">画<span>·</span>廊</h1>
-        <p class="lobby-sub">七个展厅，数百幅世界名画<br />灯已为你点亮，请慢慢走，慢慢看。</p>
+        <p class="lobby-sub">七个展厅，一百多幅世界名画<br />灯已为你点亮，请慢慢走，慢慢看。</p>
         <div class="lobby-actions">
           <button class="btn btn-gold" data-go="map">走进展厅</button>
           <button class="btn btn-line" data-go="color">色彩漫游</button>
@@ -85,6 +85,8 @@
   <div class="toast" id="toast"></div>
 
   <script src="rooms.js"></script>
+  <script src="works-meta.js"></script>
+  <script src="works.js"></script>
   <script src="app.js"></script>
   <script>/* 离线缓存：第二次打开更快，断网也能看已打开过的世界 */
     if ("serviceWorker" in navigator && (location.protocol === "https:" || /[?&]sw\b/.test(location.search)))

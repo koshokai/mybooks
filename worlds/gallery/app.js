@@ -2,10 +2,11 @@
   "use strict";
 
   /* =======================================================
-   * 数据层：芝加哥艺术博物馆开放接口（只取公有领域作品）
+   * 数据层：内置馆藏（The Met，CC0）+ 芝加哥艺术博物馆开放接口（联网时加挂，公有领域）
    * ======================================================= */
   const API = "https://api.artic.edu/api/v1";
   const IIIF = (id, w) => `https://www.artic.edu/iiif/2/${id}/full/${w},/0/default.jpg`;
+  const pic = (a, w) => (a.met ? `img/${a.met}${w <= 500 ? "_s" : ""}.webp` : IIIF(a.img, w));
   const FIELDS = "id,title,artist_title,artist_display,date_display,image_id,thumbnail,medium_display,dimensions,place_of_origin,artwork_type_title,is_boosted,is_public_domain";
   const CACHE_V = "og.v1.";
   const CACHE_TTL = 7 * 864e5;
@@ -53,9 +54,20 @@
     };
   }
 
-  const roomData = {};      // id -> items
+  // 内置馆藏
+  const local = {};
+  for (const [id, room, ak, cnTitle, title, date, medium, desc, star] of window.MET_WORKS || []) {
+    const m = window.MET_META?.[id], a = window.MET_ARTISTS[ak];
+    if (!m || !a) continue;
+    (local[room] ||= []).push({ id: "met" + id, met: id, title: cnTitle, orig: title, artist: a[0], cn: a[1], life: a[2], date, medium, desc, boosted: !!star, w: m[0], h: m[1], lqip: m[2], dims: "", place: "", type: "Painting", room, group: ak });
+  }
+
+  const roomData = {};      // id -> 接口加挂的作品
   const roomLoading = {};   // id -> promise
-  function loadRoom(room) {
+  let apiDown = false;      // 连不上就不再反复尝试
+  const loadRoom = (room) => (local[room.id] ? Promise.resolve(local[room.id]) : loadExtra(room));
+  function loadExtra(room) {
+    if (apiDown) return Promise.reject(new Error("network"));
     if (roomData[room.id]) return Promise.resolve(roomData[room.id]);
     if (roomLoading[room.id]) return roomLoading[room.id];
     const cached = ls.get(CACHE_V + room.id);
@@ -83,7 +95,9 @@
       }
       if (!out.length) {
         delete roomLoading[room.id];
-        throw new Error(results.every((r) => r.status === "rejected") ? "network" : "empty");
+        const down = results.every((r) => r.status === "rejected");
+        if (down) apiDown = true;
+        throw new Error(down ? "network" : "empty");
       }
       roomData[room.id] = out;
       ls.set(CACHE_V + room.id, { t: Date.now(), items: out });
@@ -91,9 +105,10 @@
     })();
     return roomLoading[room.id];
   }
-  const allLoaded = () => ROOMS.flatMap((r) => roomData[r.id] || []);
+  const allLoaded = () => ROOMS.flatMap((r) => [...(local[r.id] || []), ...(roomData[r.id] || [])]);
 
   const cnName = (artist) => {
+    for (const a of Object.values(window.MET_ARTISTS || {})) if (a[0] === artist) return a[1];
     for (const [k, v] of Object.entries(window.ARTIST_CN)) if (artist && artist.includes(k)) return v;
     return "";
   };
@@ -140,7 +155,10 @@
           }
           // 主色：出现得多且足够鲜艳
           const dom = [...cols].sort((a, b) => b.n * (0.25 + b.s * (1 - Math.abs(b.l - 0.5))) - a.n * (0.25 + a.s * (1 - Math.abs(a.l - 0.5))))[0];
-          resolve({ colors: picked.map((c2) => ({ hex: hex(c2.r, c2.g, c2.b), l: c2.l })), h: dom.h, s: dom.s, l: dom.l, avg: hex(cols[0].r, cols[0].g, cols[0].b) });
+          // 色相分布：每 10° 一格，记录“够鲜艳的像素”占整幅画的比例
+          const hues = new Array(36).fill(0); let tot = 0;
+          for (const c2 of cols) { tot += c2.n; const ch = c2.s * (1 - Math.abs(2 * c2.l - 1)); if (ch > 0.1) hues[Math.floor(c2.h / 10) % 36] += c2.n * Math.min(1.6, (ch - 0.1) * 5); } // ch：彩度，奶白的纸色不算黄
+          resolve({ hues: hues.map((v) => v / tot), gray: hues.reduce((a, b) => a + b, 0) / tot, colors: picked.map((c2) => ({ hex: hex(c2.r, c2.g, c2.b), l: c2.l })), h: dom.h, s: dom.s, l: dom.l, avg: hex(cols[0].r, cols[0].g, cols[0].b) });
         } catch { resolve(null); }
       };
       im.onerror = () => resolve(null);
@@ -173,28 +191,30 @@
    * 大厅
    * ======================================================= */
   const lobby = $("#lobby");
-  let dailyArt = null;
+  let dailyArt = null, dailyList = [];
   async function initLobby() {
     setTimeout(() => lobby.classList.add("lit"), 250);
     try {
-      const items = await loadRoom(ROOMS[0]);
+      const all = Object.values(local).flat();
+      const items = all.length ? all : await loadRoom(ROOMS[0]);
       const pool = items.filter((a) => a.boosted).length >= 3 ? items.filter((a) => a.boosted) : items;
-      const day = Math.floor(Date.now() / 864e5);
-      dailyArt = pool[day % pool.length];
+      const now = new Date(), day = Math.floor((now - now.getTimezoneOffset() * 6e4) / 864e5);
+      dailyArt = pool[(day * 23) % pool.length];
+      dailyList = local[dailyArt.room] || items;
       const canvas = $(".daily .canvas");
       canvas.style.setProperty("--ar", (dailyArt.w / dailyArt.h).toFixed(3));
       canvas.style.backgroundImage = dailyArt.lqip ? `url(${dailyArt.lqip})` : "";
       canvas.innerHTML = `<img alt="${esc(dailyArt.title)}" />`;
       const img = $("img", canvas);
       img.onload = () => img.classList.add("loaded");
-      img.src = IIIF(dailyArt.img, 843);
-      const cn = cnName(dailyArt.artist);
-      $("#dailyCap").innerHTML = `<i>${esc(dailyArt.title)}</i><br />${esc(cn || dailyArt.artist)} · ${esc(dailyArt.date)}`;
+      img.src = pic(dailyArt, 843);
+      const cn = dailyArt.cn || cnName(dailyArt.artist);
+      $("#dailyCap").innerHTML = `<b>${esc(dailyArt.title)}</b><br />${esc(cn || dailyArt.artist)} · ${esc(dailyArt.date)}`;
     } catch {
       $(".daily .ph").textContent = "画作暂时无法加载，请检查网络";
     }
   }
-  $("#daily").addEventListener("click", () => { if (dailyArt) openViewer(roomData[dailyArt.room], roomData[dailyArt.room].indexOf(dailyArt)); });
+  $("#daily").addEventListener("click", () => { if (dailyArt) openViewer(dailyList, dailyList.indexOf(dailyArt)); });
 
   function leaveLobby() {
     if (lobby.hidden) return;
@@ -246,7 +266,7 @@
           <div class="mini-wall" data-mini="${r.id}">${'<div class="m empty" style="width:70px"></div>'.repeat(3)}</div>
           <h3>${r.name}</h3>
           <div class="en">${r.en}</div>
-          <div class="cnt" data-cnt="${r.id}">${r.artists[0].cn ? r.artists.slice(0, 4).map((a) => a.cn).join(" · ") : "立轴 · 手卷 · 册页"}</div>
+          <div class="cnt" data-cnt="${r.id}">${local[r.id] ? [...new Set(local[r.id].map((a) => a.cn))].slice(0, 4).join(" · ") : r.artists[0].cn ? r.artists.slice(0, 4).map((a) => a.cn).join(" · ") : "立轴 · 手卷 · 册页"}</div>
         </button>`).join("")}
       </div></section>`;
     // 依次加载每个展厅，填充缩略画
@@ -259,9 +279,9 @@
           if (!alive) return;
           const pick = [...items].sort((a, b) => b.boosted - a.boosted).slice(0, 3);
           const el = view.querySelector(`[data-mini="${r.id}"]`);
-          if (el) el.innerHTML = pick.map((a) => `<div class="m" style="width:${Math.round(96 * Math.min(1.6, Math.max(0.55, a.w / a.h)))}px;background-image:url('${IIIF(a.img, 200)}'),url(${a.lqip})"></div>`).join("");
+          if (el) el.innerHTML = pick.map((a) => `<div class="m" style="width:${Math.round(96 * Math.min(1.6, Math.max(0.55, a.w / a.h)))}px;background-image:url('${pic(a, 400)}'),url(${a.lqip})"></div>`).join("");
           const cnt = view.querySelector(`[data-cnt="${r.id}"]`);
-          if (cnt) cnt.textContent += ` · ${items.length} 件`;
+          if (cnt) cnt.textContent += ` · ${items.length}\u00a0件`;
         } catch {}
       }
     })();
@@ -273,6 +293,7 @@
   function frameFor(art, room) {
     const ar = art.w / art.h;
     if (room?.id === "ink" && ar < 0.75) return "f-scroll";
+    if (art.met && art.room === "ukiyoe" && ["korin", "kiitsu"].includes(art.group)) return "f-black";
     if (art.type && art.type !== "Painting") return "f-mat";
     if (room?.lightWall) return "f-mat";
     const k = hash(art.id) % 4;
@@ -286,14 +307,14 @@
     let ph = maxH, pw = ph * ar;
     if (pw > maxW) { pw = maxW; ph = pw / ar; }
     const fr = frameFor(art, room);
-    const cn = cnName(art.artist);
-    const inner = `<div class="canvas" style="background-image:url(${art.lqip})"><img data-src="${IIIF(art.img, pw > 520 ? 1686 : 843)}" alt="${esc(art.title)}" /></div>`;
+    const cn = art.cn || cnName(art.artist);
+    const inner = `<div class="canvas" style="background-image:url(${art.lqip})"><img data-src="${pic(art, pw > 520 ? 1686 : 843)}" alt="${esc(art.title)}" /></div>`;
     return `<figure class="panel piece" style="--pw:${pw | 0}px;--ph:${ph | 0}px">
       <div class="spot"></div><div class="lamp"></div>
       <div class="frame ${fr}" data-idx="${idx}">${fr === "f-mat" ? `<div class="mat">${inner}</div>` : inner}</div>
       <figcaption class="label">
         <b>${esc(cn || art.artist)}</b>${cn ? `<span>${esc(art.artist)}</span>` : ""}
-        <i>${esc(art.title)}</i>
+        ${art.met ? `<strong>${esc(art.title)}</strong>` : ""}<i>${esc(art.orig || art.title)}</i>
         <span>${esc(art.date)}</span><span>${esc(art.medium)}</span>
         ${isFav(art.id) ? '<div class="heart">♥ 已收藏</div>' : ""}
       </figcaption>
@@ -305,23 +326,25 @@
     view.innerHTML = `<section class="hall ${room.lightWall ? "light-wall" : ""} fade-in" style="--wall:${room.wall};--light:${room.light}">
       <div class="floor"></div>
       <div class="track" id="track"></div>
-      <div class="hall-ui"><button class="arrow" id="hPrev" aria-label="向左">‹</button><span id="hCount"></span><div class="progress"><i id="hProg"></i></div><button class="arrow" id="hNext" aria-label="向右">›</button></div>
+      <div class="hall-ui"><button class="arrow" id="hPrev" aria-label="向左">‹</button><span id="hCount"></span><div class="progress"><i id="hProg"></i></div><button class="arrow" id="hNext" aria-label="向右">›</button><button class="walk" id="hWalk" title="自动往前走">漫步</button></div>
       <div class="state" id="hState"><div><div class="loader"></div>正在布展…</div></div>
     </section>`;
     const track = $("#track"), state = $("#hState");
     let alive = true;
 
-    const build = (items) => {
+    let extraShown = false, H = 0;
+    const plate = (a) => `<div class="panel artist-plate"><small>ARTIST</small><h3>${esc(a.cn || cnName(a.artist) || a.artist)}</h3><div class="en">${esc(a.artist)}</div><div class="life">${esc(a.life)}</div></div>`;
+    const build = (src) => {
       if (!alive) return;
+      const items = src === itemsOverride ? src : [...src];
       state.remove();
-      const H = track.clientHeight;
+      H = track.clientHeight;
       let html = `<div class="panel wall-text"><div class="no">ROOM ${room.no}</div><h2>${room.name}</h2><div class="en">${room.en}</div><p>${room.intro}</p><div class="hint">向右漫步 · ${items.length} 件作品</div></div>`;
       let lastGroup;
       items.forEach((a, i) => {
         if (!isFavHall && a.group && a.group !== lastGroup) {
           lastGroup = a.group;
-          const cn = cnName(a.artist);
-          html += `<div class="panel artist-plate"><small>ARTIST</small><h3>${esc(cn || a.artist)}</h3><div class="en">${esc(a.artist)}</div><div class="life">${esc(a.life)}</div></div>`;
+          html += plate(a);
         }
         html += pieceHTML(a, i, roomById[a.room] || room, H);
       });
@@ -359,15 +382,45 @@
       track.addEventListener("wheel", (e) => {
         if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { track.scrollLeft += e.deltaY * 1.1; e.preventDefault(); }
       }, { passive: false });
-      const N = items.length;
       const onScroll = () => {
+        const N = items.length;
         const p = track.scrollLeft / Math.max(1, track.scrollWidth - track.clientWidth);
         $("#hProg").style.width = (p * 100).toFixed(1) + "%";
         $("#hCount").textContent = `${Math.min(N, Math.round(p * (N - 1)) + 1)} / ${N}`;
       };
       track.addEventListener("scroll", onScroll, { passive: true });
       onScroll();
-      const step = (d) => track.scrollBy({ left: d * track.clientWidth * 0.6, behavior: "smooth" });
+      const step = (d) => { walk(false); track.scrollBy({ left: d * track.clientWidth * 0.6, behavior: "smooth" }); };
+      // 自动漫步：慢慢往前走，一碰就停
+      let walking = 0, wx = 0;
+      const wBtn = $("#hWalk");
+      const walk = (on) => {
+        if (!!walking === on) return;
+        cancelAnimationFrame(walking); walking = 0; wBtn.classList.toggle("on", on); wBtn.textContent = on ? "停下" : "漫步";
+        if (!on) return;
+        let last = 0; wx = track.scrollLeft;
+        const tick = (t) => {
+          if (!alive) return;
+          const dt = last ? Math.min(0.05, (t - last) / 1000) : 0; last = t;
+          if (viewer.hidden) { wx += dt * Math.min(90, 40 + innerWidth * 0.03); track.scrollLeft = wx; }
+          if (track.scrollLeft >= track.scrollWidth - track.clientWidth - 2) return walk(false);
+          walking = requestAnimationFrame(tick);
+        };
+        walking = requestAnimationFrame(tick);
+      };
+      wBtn.onclick = () => walk(!walking);
+      track.addEventListener("pointerdown", () => walk(false));
+      track.addEventListener("wheel", () => walk(false), { passive: true });
+      // 联网时，把芝加哥艺术博物馆的作品接着挂在后面
+      if (!isFavHall && !extraShown && local[room.id] && items[0]?.met) loadExtra(room).then((more) => {
+        if (!alive || extraShown) return; extraShown = true;
+        const base = items.length; items.push(...more);
+        let h2 = `<div class="panel artist-plate annex"><small>ANNEX</small><h3>隔壁馆的藏品</h3><div class="en">The Art Institute of Chicago</div><div class="life">${more.length} 件 · 公有领域</div></div>`, g = null;
+        more.forEach((a, i) => { if (a.group && a.group !== g) { g = a.group; h2 += plate(a); } h2 += pieceHTML(a, base + i, room, H); });
+        track.querySelector(".end-panel").insertAdjacentHTML("beforebegin", h2);
+        track.querySelectorAll("img[data-src]:not([src])").forEach((im) => io.observe(im));
+        onScroll();
+      }).catch(() => {});
       $("#hPrev").onclick = () => step(-1);
       $("#hNext").onclick = () => step(1);
       const onKey = (e) => { if ($("#viewer").hidden) { if (e.key === "ArrowRight") step(1); if (e.key === "ArrowLeft") step(-1); } };
@@ -375,7 +428,7 @@
       let rw = innerWidth;
       const onResize = () => { if (Math.abs(innerWidth - rw) > 40) { rw = innerWidth; const p = track.scrollLeft; build(items); track.scrollLeft = p; } };
       addEventListener("resize", onResize);
-      cleanup = () => { alive = false; io.disconnect(); document.removeEventListener("keydown", onKey); removeEventListener("resize", onResize); };
+      cleanup = () => { alive = false; walk(false); io.disconnect(); document.removeEventListener("keydown", onKey); removeEventListener("resize", onResize); };
     };
 
     cleanup = () => (alive = false);
@@ -430,16 +483,20 @@
       for (const a of items) {
         const p = await palette(a);
         if (!p) continue;
-        if (gray) { if (p.s < 0.18) scored.push([p.s, a, p]); }
-        else if (p.s >= 0.15) { const d = Math.min(Math.abs(p.h - hue), 360 - Math.abs(p.h - hue)); if (d < 26) scored.push([d - p.s * 10, a, p]); }
+        if (gray) { if (p.gray < 0.12) scored.push([p.gray, a, p]); }
+        else {
+          let v = 0;
+          for (let i = 0; i < 36; i++) { const d0 = Math.abs(i * 10 + 5 - hue), d = Math.min(d0, 360 - d0); if (d < 30) v += p.hues[i] * (1 - d / 30); }
+          if (v > 0.05) scored.push([-v, a, p]);
+        }
       }
       if (!alive || current.hue !== hue) return;
-      scored.sort((x, y) => x[0] - y[0]);
+      scored.sort((x, y) => x[0] - y[0]); scored.length = Math.min(scored.length, 48);
       const list = scored.map((s) => s[1]);
       $("#mosaic").innerHTML = list.length ? scored.map(([, a, p], i) => `
         <button class="tile" data-i="${i}" style="--c:${p.avg};--ar:${(a.w / a.h).toFixed(3)};animation-delay:${Math.min(i, 20) * 0.03}s">
-          <img src="${IIIF(a.img, 400)}" loading="lazy" alt="" onload="this.classList.add('loaded')" />
-          <div class="cap">${esc(cnName(a.artist) || a.artist)} · <i>${esc(a.title)}</i></div>
+          <img src="${pic(a, 400)}" loading="lazy" alt="" onload="this.classList.add('loaded')" />
+          <div class="cap">${esc(a.cn || cnName(a.artist) || a.artist)} · <i>${esc(a.title)}</i></div>
           <div class="sw">${p.colors.map((c) => `<i style="--s:${c.hex}"></i>`).join("")}</div>
         </button>`).join("") : `<p class="color-status">这个颜色暂时没有匹配的画作，换一种试试</p>`;
       $("#mosaic").onclick = (e) => { const t = e.target.closest(".tile"); if (t) openViewer(list, +t.dataset.i); };
@@ -471,16 +528,15 @@
       show(h.h, h.name, h.h < 0);
     });
 
+    const refresh = () => { const h = current || { hue: 215, gray: false }; return show(h.hue, current ? $("#hueName").textContent : "蓝", h.gray); };
     (async () => {
-      let done = 0, failed = 0;
-      for (const r of ROOMS) {
-        try { await loadRoom(r); } catch { failed++; }
-        if (!alive) return;
-        done++;
-        items = allLoaded();
-        $("#cStatus").textContent = done < ROOMS.length ? `正在搬画 ${done}/${ROOMS.length} 个展厅 · 已有 ${items.length} 幅` : failed === ROOMS.length ? "无法连接博物馆的开放接口，请检查网络" : `共 ${items.length} 幅画作参与漫游`;
-        if (done === 1 || done === ROOMS.length) { const h = current || { hue: 215, gray: false }; show(h.hue, current ? $("#hueName").textContent : "蓝", h.gray); }
-      }
+      items = allLoaded();
+      if (items.length) { $("#cStatus").textContent = `共 ${items.length} 幅画作参与漫游`; await refresh(); }
+      for (const r of ROOMS) { try { await loadExtra(r); } catch { if (apiDown) break; } if (!alive) return; }
+      const all = allLoaded();
+      if (!alive) return;
+      if (all.length > items.length) { items = all; $("#cStatus").textContent = `共 ${items.length} 幅画作参与漫游`; refresh(); }
+      else if (!items.length) $("#cStatus").textContent = "无法连接博物馆的开放接口，请检查网络";
     })();
     knob.style.transform = `translate(${Math.sin((215 * Math.PI) / 180) * 108}px, ${-Math.cos((215 * Math.PI) / 180) * 108}px)`;
     knob.style.background = "#3c5f9a";
@@ -517,32 +573,33 @@
     $("#vLoading").hidden = false;
     vImg.onload = () => { if (tok !== showToken) return; vImg.classList.add("show"); $("#vLoading").hidden = true; upgrade(); };
     vImg.onerror = () => { $("#vLoading").hidden = true; };
-    vImg.src = IIIF(a.img, 843);
+    vImg.src = pic(a, a.met ? 400 : 843);
     const upgrade = () => {
       const big = new Image();
       big.onload = () => { if (tok === showToken) { vImg.onload = null; vImg.src = big.src; } };
-      big.src = IIIF(a.img, 1686);
+      big.src = pic(a, 1686);
     };
     $("#vPrev").hidden = $("#vNext").hidden = V.list.length < 2;
 
-    const cn = cnName(a.artist);
+    const cn = a.cn || cnName(a.artist);
     const room = roomById[a.room];
     const fav = isFav(a.id);
     $("#vInfo").innerHTML = `
       <div class="room-tag">${room ? `ROOM ${room.no} · ${room.name}` : "THE OPEN GALLERY"}</div>
-      <h2>${esc(a.title)}</h2>
+      <h2>${esc(a.title)}${a.orig ? `<small>${esc(a.orig)}</small>` : ""}</h2>
       <div class="artist">${esc(cn || a.artist)}${cn || a.life ? `<small>${cn ? esc(a.artist) + "\n" : ""}${esc(a.life)}</small>` : ""}</div>
       <dl>
         ${a.date ? `<dt>年代</dt><dd>${esc(a.date)}</dd>` : ""}
         ${a.medium ? `<dt>材质</dt><dd>${esc(a.medium)}</dd>` : ""}
         ${a.dims ? `<dt>尺寸</dt><dd>${esc(a.dims)}</dd>` : ""}
         ${a.place ? `<dt>产地</dt><dd>${esc(a.place)}</dd>` : ""}
+        ${a.met ? "<dt>收藏</dt><dd>大都会艺术博物馆，纽约</dd>" : ""}
         <dt>版权</dt><dd>公有领域 · CC0</dd>
       </dl>
       <div class="palette" id="vPal"></div>
       <div class="v-actions">
         <button class="btn btn-line ${fav ? "on" : ""}" id="vFav">${fav ? "♥ 已收藏" : "♡ 收藏"}</button>
-        <a class="btn btn-text" href="https://www.artic.edu/artworks/${a.id}" target="_blank" rel="noopener">博物馆原页 ↗</a>
+        <a class="btn btn-text" href="${a.met ? "https://www.metmuseum.org/art/collection/search/" + a.met : "https://www.artic.edu/artworks/" + a.id}" target="_blank" rel="noopener">博物馆原页 ↗</a>
       </div>
       <h4 style="margin-top:22px">作品解读</h4>
       <div class="desc" id="vDesc"><span style="color:var(--muted);font-family:var(--serif);font-size:13px">加载中…</span></div>`;
@@ -559,6 +616,7 @@
         (navigator.clipboard?.writeText(b.dataset.hex) || Promise.reject()).then(() => toast(`已复制 ${b.dataset.hex}`), () => toast(b.dataset.hex));
       };
     });
+    if (a.met) { $("#vDesc").innerHTML = `<p>${esc(a.desc)}</p>`; return; }
     apiGet(`${API}/artworks/${a.id}?fields=description,short_description`).then((j) => {
       if (tok !== showToken) return;
       const html = j.data?.description || j.data?.short_description;
@@ -623,12 +681,11 @@
     let pool = allLoaded();
     if (!pool.length) {
       toast("正在去展厅里挑一幅…");
-      const r = ROOMS[Math.floor(Math.random() * ROOMS.length)];
-      try { await loadRoom(r); } catch { return toast("无法连接博物馆，请检查网络"); }
+      try { await loadRoom(ROOMS[Math.floor(Math.random() * ROOMS.length)]); } catch { return toast("无法连接博物馆，请检查网络"); }
       pool = allLoaded();
     }
-    const a = pool[Math.floor(Math.random() * pool.length)];
-    openViewer(roomData[a.room], roomData[a.room].indexOf(a));
+    const list = [...pool].sort(() => Math.random() - 0.5);
+    openViewer(list, 0);
   }
 
   /* ---------- 启动 ---------- */

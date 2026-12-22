@@ -117,6 +117,19 @@ a { color: inherit; text-decoration: none; }
 .mode.active { color: #0b1020; background: linear-gradient(135deg, #e9f0ff, #a9bfff); box-shadow: 0 0 18px rgba(150, 180, 255, 0.55); }
 .mode:not(.active):hover { color: var(--ink); }
 
+.cons { position: absolute; right: 18px; top: calc(74px + var(--safe-t)); display: flex; align-items: center; gap: 7px; padding: 8px 15px 8px 12px; border-radius: 999px; font-size: 13px; letter-spacing: 0.2em; color: var(--ink-2, #c8d2ee);
+  background: rgba(10, 14, 32, 0.5); border: 1px solid rgba(160, 185, 255, 0.2); backdrop-filter: blur(10px); transition: right 0.6s cubic-bezier(.2, .8, .2, 1), color .3s, border-color .3s, box-shadow .3s; }
+.cons[hidden] { display: none; }
+.cons svg { width: 18px; height: 18px; fill: currentColor; } .cons svg path { fill: none; stroke: currentColor; stroke-width: 1.2; opacity: .7; }
+.cons.active { color: #dfeaff; border-color: rgba(150, 190, 255, .75); box-shadow: 0 0 18px rgba(110, 160, 255, .4); }
+body.panel-open .cons { right: calc(var(--panel-w) + 16px); } body.deep .cons { opacity: 0; pointer-events: none; }
+.sky-name { position: absolute; left: 0; top: 0; pointer-events: none; opacity: 0; transition: opacity .5s; white-space: nowrap; will-change: transform; }
+.sky-name.on { opacity: 1; }
+.sky-name.con { font-size: 13px; letter-spacing: 0.32em; color: rgba(170, 200, 255, .82); text-shadow: 0 0 10px #000, 0 0 4px #000; }
+.sky-name.moon { font-size: 12px; letter-spacing: 0.14em; color: rgba(235, 225, 205, .85); text-shadow: 0 0 6px #000; }
+.credit { position: fixed; right: 10px; bottom: calc(5px + var(--safe-b)); z-index: 5; font-size: 10px; letter-spacing: .1em; color: rgba(180, 195, 235, .38); text-decoration: none; } .credit:hover { color: rgba(210, 220, 255, .9); }
+body.panel-open .credit { display: none; } body.panel-open .dock-title { opacity: 0; } .dock-title { transition: opacity .4s; }
+
 .hint {
   position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(196px + var(--safe-b)); pointer-events: none;
   font-size: 12px; letter-spacing: 0.2em; color: var(--ink-3); white-space: nowrap; transition: opacity 0.8s ease;
@@ -302,6 +315,7 @@ body.deep .region-zh { color: #e8e0ff; }
   .p-tag { font-size: 14px; margin: 10px 0 6px; }
   body.panel-open .dock { right: 0; transform: translateY(110%); opacity: 0; pointer-events: none; }
   body.panel-open .modes { right: 16px; }
+  .cons { top: calc(66px + var(--safe-t)); right: 16px; padding: 7px 13px 7px 10px; font-size: 12px; } body.panel-open .cons { right: 16px; }
   body.panel-open .region { opacity: 0; }
 }
 

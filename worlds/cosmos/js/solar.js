@@ -50,10 +50,22 @@ function beltPoints(n, rIn, rOut, thick, colorFn, sizeRange, spin) {
   return p;
 }
 
+/** 地球：夜晚一侧亮起城市灯光，海面有反光 */
+function earthShader(mat, night) {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uNight = { value: night };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vEW; varying vec3 vEN; varying vec2 vEU;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvEW = (modelMatrix * vec4(position, 1.)).xyz; vEN = mat3(modelMatrix) * normal; vEU = uv;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uNight; varying vec3 vEW; varying vec3 vEN; varying vec2 vEU;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nfloat sea = smoothstep(0.0, 0.10, diffuseColor.b - diffuseColor.r * 1.15) * (1. - smoothstep(0.25, 0.5, diffuseColor.r)); roughnessFactor = mix(0.92, 0.42, sea);')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat dl = dot(normalize(vEN), normalize(-vEW)); vec3 nt = texture2D(uNight, vEU).rgb; nt = max(nt - vec3(0.012, 0.014, 0.03), 0.); totalEmissiveRadiance += nt * vec3(2.6, 1.9, 1.1) * smoothstep(0.08, -0.16, dl);');
+  };
+}
+
 export function buildSolar(tex) {
   const group = new THREE.Group();
   const bodies = new Map();
-  const updaters = [];
+  const updaters = [], moons = [];
 
   // 灯光
   const sunLight = new THREE.PointLight(0xfff2e0, 3.4, 0, 0);
@@ -96,11 +108,12 @@ export function buildSolar(tex) {
     holder.add(tilt);
     const seg = L.r > 2 ? 96 : 64;
     const map = canvasTexture(tex[id]);
-    const rocky = ['mercury', 'mars'].includes(id);
+    const rocky = ['mercury', 'mars', 'venus'].includes(id);
     const mat = new THREE.MeshStandardMaterial({
       map, roughness: id === 'earth' ? 0.75 : 0.95, metalness: 0,
-      bumpMap: rocky ? map : null, bumpScale: rocky ? 3 : 0,
+      bumpMap: rocky ? map : null, bumpScale: rocky ? (id === 'venus' ? 1 : 2.2) : 0,
     });
+    if (id === 'earth' && tex.earth_night) earthShader(mat, canvasTexture(tex.earth_night));
     const mesh = new THREE.Mesh(new THREE.SphereGeometry(L.r, seg, seg * 0.66 | 0), mat);
     tilt.add(mesh);
 
@@ -137,15 +150,16 @@ export function buildSolar(tex) {
     const minis = [];
     const miniDefs = {
       mars: [[0.08, 1.6, 2.2], [0.06, 2.3, 1.2]],
-      jupiter: [[0.22, 6.6, 1.3], [0.2, 8.2, 0.9], [0.3, 10.2, 0.6], [0.27, 12.6, 0.4]],
-      saturn: [[0.3, 10.5, 0.45], [0.12, 6.0, 0.9]],
-      neptune: [[0.18, 4.2, -0.7]],
+      jupiter: [[0.26, 6.6, 1.3, 'io', '木卫一'], [0.23, 8.2, 0.9, 'europa', '木卫二'], [0.36, 10.2, 0.6, 'ganymede', '木卫三'], [0.33, 12.6, 0.4, 'callisto', '木卫四']],
+      saturn: [[0.34, 10.5, 0.45, 'titan', '土卫六'], [0.12, 9.2, 0.7]],
+      neptune: [[0.2, 4.2, -0.7, 'triton', '海卫一']],
     }[id] || [];
-    for (const [mr, ma, mw] of miniDefs) {
+    for (const [mr, ma, mw, key, zh] of miniDefs) {
       const piv = new THREE.Group();
       piv.rotation.y = Math.random() * 6.28;
       piv.rotation.x = (Math.random() - 0.5) * 0.15;
-      const m = new THREE.Mesh(new THREE.SphereGeometry(mr, 16, 12), new THREE.MeshStandardMaterial({ color: 0xbfb6a8, roughness: 1 }));
+      const m = new THREE.Mesh(new THREE.SphereGeometry(mr, 16, 12), new THREE.MeshStandardMaterial({ map: tex[key] ? canvasTexture(tex[key]) : null, color: tex[key] ? 0xffffff : key === 'titan' ? 0xe0a050 : 0xbfb6a8, roughness: 1 }));
+      if (key) { m.geometry.dispose(); m.geometry = new THREE.SphereGeometry(mr, 40, 26); moons.push({ planet: id, zh, mesh: m, r: mr }); }
       m.position.x = ma;
       piv.add(m);
       holder.add(piv);
@@ -168,11 +182,12 @@ export function buildSolar(tex) {
       extent: id === 'saturn' ? L.r * 2.3 : L.r,
       getPos: (v) => holder.getWorldPosition(v),
     };
+    body.clouds = clouds; body.spin = L.spin * 0.4 * (L.tilt > 90 ? -1 : 1);
     bodies.set(id, body);
     updaters.push((dt, sim, cam, focusId) => {
       const th = phase + sim * w;
       holder.position.set(Math.cos(th) * L.a, 0, -Math.sin(th) * L.a);
-      const sp = L.spin * (focusId === id ? 1.6 : 1) * (L.tilt > 90 ? -1 : 1);
+      const sp = L.spin * (focusId === id ? 0.4 : 1) * (L.tilt > 90 ? -1 : 1);
       mesh.rotation.y += dt * sp;
       if (clouds) clouds.rotation.y += dt * sp * 1.12;
       for (const [piv, mw] of minis) piv.rotation.y += dt * mw * 0.6;
@@ -187,7 +202,7 @@ export function buildSolar(tex) {
       piv.add(inner);
       const mmap = canvasTexture(tex.moon);
       const moon = new THREE.Mesh(new THREE.SphereGeometry(ML.r, 64, 40), new THREE.MeshStandardMaterial({ map: mmap, bumpMap: mmap, bumpScale: 3, roughness: 1 }));
-      moon.position.x = ML.a;
+      moon.position.x = ML.a; moon.rotation.y = Math.PI; // 潮汐锁定：正面朝向地球
       inner.add(moon);
       const mhit = new THREE.Mesh(new THREE.SphereGeometry(1.0, 10, 8), new THREE.MeshBasicMaterial());
       mhit.visible = false;
@@ -211,7 +226,15 @@ export function buildSolar(tex) {
   group.add(kuiper);
 
   return {
-    group, bodies, orbitLines, sun, corona, halo,
+    group, bodies, orbitLines, sun, corona, halo, moons,
+    /** 把贴图上经度 lon（度）那一面转向世界方向 dir */
+    faceTo(id, dir, lon) {
+      const b = bodies.get(id); if (!b) return;
+      const d = dir.clone().applyQuaternion(b.mesh.parent.getWorldQuaternion(new THREE.Quaternion()).invert());
+      const ry = Math.atan2(-d.z, d.x) - THREE.MathUtils.degToRad(lon) - (b.spin || 0) * 2.6;
+      if (b.clouds) b.clouds.rotation.y += ry - b.mesh.rotation.y;
+      b.mesh.rotation.y = ry;
+    },
     update(dt, sim, cam, focusId) { for (const u of updaters) u(dt, sim, cam, focusId); },
   };
 }

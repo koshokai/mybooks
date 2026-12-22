@@ -253,10 +253,30 @@ export function planetCanvas(id, size = 512) {
   return cache[key];
 }
 
+/** 真实贴图（NASA / USGS / Solar System Scope，见 assets/CREDITS.md）；加载失败时退回程序生成 */
+export function loadImage(name, small) {
+  return new Promise((res) => {
+    const im = new Image(); im.decoding = 'async';
+    const to = setTimeout(() => res(null), 20000);
+    im.onload = () => { clearTimeout(to); res(im); };
+    im.onerror = () => { clearTimeout(to); res(null); };
+    im.src = `assets/${name}${small ? '_s' : ''}.webp`;
+  });
+}
+
+/** 灰度图 → 白色 + 透明度（云层） */
+export function alphaFromGray(im) {
+  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+  const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height), a = d.data;
+  for (let i = 0; i < a.length; i += 4) { const v = a[i]; a[i] = a[i + 1] = a[i + 2] = 255; a[i + 3] = Math.min(255, Math.max(0, v - 8) * 1.12); }
+  g.putImageData(d, 0, 0); return c;
+}
+
 export function canvasTexture(canvas) {
   const t = new THREE.CanvasTexture(canvas);
   t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
+  t.anisotropy = 8;
   t.wrapS = THREE.RepeatWrapping;
   return t;
 }
@@ -344,8 +364,10 @@ export function portrait(src, size = 120, opts = {}) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const ctx = c.getContext('2d');
-  const sctx = src.getContext('2d');
-  const sw = src.width, sh = src.height;
+  const tmp = document.createElement('canvas');
+  const sw = tmp.width = Math.min(512, src.width), sh = tmp.height = sw / 2;
+  const sctx = tmp.getContext('2d', { willReadFrequently: true });
+  sctx.drawImage(src, 0, 0, sw, sh);
   const sd = sctx.getImageData(0, 0, sw, sh).data;
   const img = ctx.createImageData(size, size);
   const L = [-0.55, 0.35, 0.76];

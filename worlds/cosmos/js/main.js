@@ -8,7 +8,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { BODIES, STAT_DEFS, DEEP } from './data.js';
 import * as TX from './textures.js';
 import { shared } from './shaders.js';
-import { buildSky, buildIntroDust, buildMeteors } from './sky.js';
+import { buildSky, buildIntroDust, buildMeteors, loadRealSky } from './sky.js';
 import { buildSolar } from './solar.js';
 import { buildDeep, GAL_CENTER } from './deep.js';
 import { autoQuality } from '../../../shared/perf.js';
@@ -59,7 +59,8 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x010208);
 const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 0.3, 90000);
 
-const composer = new EffectComposer(renderer);
+// 桌面低倍屏开 4× 抗锯齿，行星边缘才不会有锯齿；手机屏幕本身够密，不开
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: PR < 1.6 ? 4 : 0 }));
 composer.setPixelRatio(PR);
 composer.setSize(innerWidth, innerHeight);
 composer.addPass(new RenderPass(scene, camera));
@@ -452,6 +453,8 @@ function setOrbitHighlight(id) {
   }
 }
 
+// 飞过去时先看到最有名的一面：东亚与西太平洋、月球正面、水手号峡谷、大红斑（贴图经度，度）
+const FACE_LON = { earth: 122, moon: 0, mars: -65, jupiter: -47 };
 function select(id) {
   if (state.intro) return;
   const inSolar = SOLAR_ORDER.includes(id);
@@ -477,6 +480,7 @@ function select(id) {
       if (side.dot(camera.position.clone().sub(p)) < 0) side.negate();
       dir = s.clone().multiplyScalar(-0.55).add(side.multiplyScalar(0.8)).setY(0.22);
     }
+    if (id === 'earth' || id === 'moon' || id === 'mars' || id === 'jupiter') solar.faceTo(id, dir, FACE_LON[id]);
     const dist = fitDistance(extent);
     controls.minDistance = extent * 1.35;
     controls.maxDistance = Math.max(dist * 6, 60);
@@ -622,6 +626,51 @@ function onResize() {
 }
 window.addEventListener('resize', onResize);
 
+// ---------------- 星座与卫星名 ----------------
+const names = []; // {el, dir | mesh, kind, planet}
+let consOn = false, consK = 0;
+function setupSkyNames() {
+  const add = (text, cls, o) => { const el = document.createElement('div'); el.className = 'sky-name ' + cls; el.textContent = text; ui.labels.appendChild(el); names.push({ el, on: false, ...o }); };
+  for (const m of solar.moons) add(m.zh, 'moon', { kind: 'moon', mesh: m.mesh, planet: m.planet, r: m.r });
+  const c = sky.userData.cons;
+  if (!c) return;
+  for (const l of c.labels) add(l.zh, 'con', { kind: 'con', dir: l.dir });
+  const btn = $('#cons'); btn.hidden = false;
+  btn.addEventListener('click', () => {
+    consOn = !consOn; btn.classList.toggle('active', consOn); btn.setAttribute('aria-pressed', consOn);
+    if (consOn && state.mode !== 'solar') setMode('solar');
+    ui.hint.textContent = consOn ? '这是真实的星空 · 拖动转身，找找你的星座' : '拖动旋转 · 双指或滚轮缩放 · 轻点天体查看';
+    ui.hint.classList.remove('gone'); clearTimeout(setupSkyNames.t); setupSkyNames.t = setTimeout(() => ui.hint.classList.add('gone'), 6000);
+    state.lastInteract = performance.now();
+  });
+}
+const nV = new THREE.Vector3(), nQ = new THREE.Quaternion();
+function updateSkyNames(dt) {
+  const c = sky.userData.cons, want = consOn && state.mode === 'solar' && !state.intro ? 1 : 0;
+  consK += (want - consK) * (1 - Math.exp(-dt * 4)); if (Math.abs(want - consK) < 0.004) consK = want;
+  if (c) { c.line.visible = consK > 0.01; c.line.material.opacity = consK * 0.42; sky.userData.inner.getWorldQuaternion(nQ); }
+  const w = innerWidth, h = innerHeight;
+  for (const n of names) {
+    let on = false;
+    if (n.kind === 'con') {
+      if (consK > 0.3) { nV.copy(n.dir).applyQuaternion(nQ).multiplyScalar(20000).add(camera.position); on = true; }
+    } else if (state.mode === 'solar' && state.focus === n.planet && !fly) { n.mesh.getWorldPosition(nV); on = true; }
+    if (on) {
+      const depth = n.kind === 'moon' ? camera.position.distanceTo(nV) : 0;
+      if (n.kind === 'moon') { // 躲在行星背后就不显示
+        const b = solar.bodies.get(n.planet); b.getPos(tmpV2); const ray = tmpV.copy(nV).sub(camera.position).normalize(), oc = tmpV2.clone().sub(camera.position), t = oc.dot(ray);
+        if (t > 0 && t < depth && oc.lengthSq() - t * t < b.r * b.r) on = false;
+      }
+      const off = n.kind === 'moon' ? projRadius(nV, n.r) + 9 : 0;
+      nV.project(camera);
+      const x = (nV.x * 0.5 + 0.5) * w, y = (-nV.y * 0.5 + 0.5) * h + off;
+      if (nV.z > 1 || x < 20 || x > w - 20 || y < 60 || y > h - (state.focus ? 20 : isMobile() ? 200 : 165)) on = false;
+      if (on) n.el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, ${n.kind === 'moon' ? '0' : '-50%'})`;
+    }
+    if (on !== n.on) { n.on = on; n.el.classList.toggle('on', on); }
+  }
+}
+
 // ---------------- 片头 ----------------
 const INTRO_START = new THREE.Vector3(60, 420, 9000);
 function startIntro() {
@@ -733,6 +782,7 @@ function frame() {
   meteors(dt, camera, !state.intro);
   applyViewOffset(dt);
   updateLabels();
+  updateSkyNames(dt);
   composer.render(dt);
 }
 function start() {
@@ -750,12 +800,24 @@ async function init() {
     ['mercury', 512], ['venus', 512], ['earth', 1024], ['earthClouds', 1024], ['moon', 512],
     ['mars', 512], ['jupiter', 1024], ['saturn', 1024], ['uranus', 512], ['neptune', 512],
   ];
-  const total = jobs.length + 5;
+  const extras = ['earth_night', 'io', 'europa', 'ganymede', 'callisto', 'triton'];
+  const total = jobs.length + 6;
   let done = 0;
-  const progress = () => { done++; const p = Math.round(done / total * 100); ui.pct.textContent = p + '%'; ui.fill.style.width = p + '%'; };
-  for (const [id, size] of jobs) { tex[id] = TX.planetCanvas(id, size); progress(); await tick(); }
+  const progress = () => { done++; const p = Math.min(100, Math.round(done / total * 100)); ui.pct.textContent = p + '%'; ui.fill.style.width = p + '%'; };
+  // 真实贴图（手机用小图）；哪张没下载到，就用程序生成的顶上
+  const small = Math.min(screen.width, screen.height) * PR < 1100 || /[?&]q=low/.test(location.search);
+  const realSky = loadRealSky(small), noMini = new Set(['io', 'europa', 'ganymede', 'callisto', 'triton']);
+  await Promise.all([
+    ...jobs.map(async ([id, size]) => {
+      const im = await TX.loadImage(id === 'earthClouds' ? 'clouds' : id, small);
+      if (im && id === 'earthClouds') { tex[id] = TX.alphaFromGray(im); progress(); return; }
+      tex[id] = im || TX.planetCanvas(id, size); progress();
+    }),
+    ...extras.map(async (id) => { tex[id] = await TX.loadImage(id, small && !noMini.has(id)); }),
+  ]);
+  await tick();
 
-  sky = buildSky(); scene.add(sky); progress(); await tick();
+  sky = buildSky(await realSky); scene.add(sky); progress(); await tick();
   solar = buildSolar(tex); scene.add(solar.group); progress(); await tick();
   deep = buildDeep(); scene.add(deep.group); progress(); await tick();
   dust = buildIntroDust(INTRO_START.z, 400); scene.add(dust);
@@ -766,6 +828,7 @@ async function init() {
   for (const id of DEEP_ORDER) deepPortraitCache.set(id, deepPortrait(id, 140).toDataURL());
   for (const id of SOLAR_ORDER) makeLabel(id, bodyData.get(id).zh, bodyData.get(id).color);
   for (const id of DEEP_ORDER) if (id !== 'milkyway') makeLabel(id, deepData.get(id).zh, deepData.get(id).color);
+  setupSkyNames();
   makeLabel('here', '你在这里<small>You are here · 太阳系</small>', '#8fe3ff', 'here');
   // 网络字体加载完后标签宽度会变，重新测量
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { for (const L of labels.values()) L.w = 0; });

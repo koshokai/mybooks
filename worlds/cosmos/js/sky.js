@@ -1,7 +1,7 @@
 // 星空背景：多层星场、银河光带、星云、流星、片头穿越星尘
 import * as THREE from 'three';
 import { starMaterial, dustMaterial, meteorMaterial } from './shaders.js';
-import { nebulaTexture, glowTexture } from './textures.js';
+import { nebulaTexture, glowTexture, loadImage } from './textures.js';
 
 const rand = (a = 0, b = 1) => a + Math.random() * (b - a);
 const gauss = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
@@ -116,7 +116,54 @@ export function makeGalaxy({ count = 50000, R = 1000, arms = 2, pitch = 0.32, ba
   return group;
 }
 
-export function buildSky() {
+/** 真实夜空数据：8920 颗肉眼可见的恒星（HYG 星表）、88 星座连线、盖亚卫星数据渲染的银河 */
+export async function loadRealSky(small) {
+  const get = (u, f) => fetch(u).then((r) => (r.ok ? r[f]() : null)).catch(() => null);
+  const [stars, cons, milky] = await Promise.all([get('assets/stars.bin', 'arrayBuffer'), get('assets/constellations.json', 'json'), loadImage('milky', small)]);
+  return { stars, cons, milky };
+}
+function bvColor(bv) { // 色指数 → 恒星颜色
+  const T = 4600 * (1 / (0.92 * bv + 1.7) + 1 / (0.92 * bv + 0.62)), t = Math.min(40000, Math.max(1500, T)) / 100;
+  const cl = (x) => Math.min(1, Math.max(0, x / 255));
+  return [cl(t <= 66 ? 255 : 329.7 * Math.pow(t - 60, -0.1332)), cl(t <= 66 ? 99.47 * Math.log(t) - 161.12 : 288.12 * Math.pow(t - 60, -0.0755)), cl(t >= 66 ? 255 : t <= 19 ? 0 : 138.52 * Math.log(t - 10) - 305.04)];
+}
+// 场景坐标（黄道面 = xz 平面，y 指向黄极）→ 赤道坐标 → 银道坐标
+function toGalactic() {
+  const e = 23.4392911 * Math.PI / 180, c = Math.cos(e), s = Math.sin(e);
+  const q = new THREE.Matrix3().set(1, 0, 0, 0, -s, -c, 0, c, -s); // (x, y, z) → 赤道 (x, y', z')
+  const g = new THREE.Matrix3().set(-0.0548755604, -0.8734370902, -0.4838350155, 0.4941094279, -0.44482963, 0.7469822445, -0.867666149, -0.1980763734, 0.4559837762);
+  return g.multiply(q);
+}
+function milkyMesh(img, R) {
+  const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true;
+  const m = new THREE.Mesh(new THREE.SphereGeometry(R, 48, 32), new THREE.ShaderMaterial({
+    side: THREE.BackSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+    uniforms: { uT: { value: t }, uM: { value: toGalactic() }, uOpacity: { value: 1 } },
+    vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `uniform sampler2D uT; uniform mat3 uM; uniform float uOpacity; varying vec3 vD;
+      void main(){ vec3 g = uM * normalize(vD); vec2 uv = vec2(0.5 - atan(g.y, g.x) / 6.2831853, 0.5 + asin(clamp(g.z, -1., 1.)) / 3.14159265);
+        vec3 c = texture2D(uT, uv).rgb; float l = dot(c, vec3(.3, .5, .2)); c = pow(mix(vec3(l), c, 1.1), vec3(0.82)) * 0.95; c *= vec3(.92, .97, 1.12) / (1. + l * 1.1);
+        gl_FragColor = vec4(max(c, 0.) * uOpacity, 1.); }`,
+  }));
+  m.renderOrder = -10; m.frustumCulled = false; return m;
+}
+function constellationLines(cons, R) {
+  const P = [], labels = [];
+  for (const [, zh, L] of cons) {
+    const c = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), d = new THREE.Vector3();
+    for (let i = 0; i < L.length; i += 6) {
+      a.set(L[i], L[i + 1], L[i + 2]); b.set(L[i + 3], L[i + 4], L[i + 5]); c.add(a).add(b);
+      d.copy(b).sub(a); const len = d.length() || 1, k = Math.min(0.3, 0.011 / len); // 线段两端留一点空，露出星星
+      P.push(...a.clone().addScaledVector(d, k).multiplyScalar(R).toArray(), ...b.clone().addScaledVector(d, -k).multiplyScalar(R).toArray());
+    }
+    labels.push({ zh, dir: c.normalize() });
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  const l = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x7fb0ff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+  l.frustumCulled = false; l.visible = false; return { line: l, labels };
+}
+
+export function buildSky(real = {}) {
   const sky = new THREE.Group();
   const inner = new THREE.Group(); // 用于鼠标视差
   sky.add(inner);
@@ -124,7 +171,8 @@ export function buildSky() {
   const c = [0, 0, 0];
 
   // 三层星场
-  const layers = [
+  const hasStars = real.stars && real.stars.byteLength > 100;
+  const layers = hasStars ? [{ n: 9000, s: [0.7, 1.4], b: 0.3 }] : [ // 有真实星表时，只留一层很暗的背景星
     { n: 9000, s: [0.9, 1.8], b: 0.55 },
     { n: 4500, s: [1.6, 2.8], b: 0.9 },
     { n: 900, s: [2.8, 5.0], b: 1.5 },
@@ -143,11 +191,22 @@ export function buildSky() {
     }, m));
   }
 
+  if (hasStars) {
+    const dv = new DataView(real.stars), n = dv.getUint32(0, true), m = starMaterial(); starMats.push(m);
+    inner.add(points(n, (o, i) => {
+      const k = 4 + i * 8, d = R * 0.9 / 32767, mag = dv.getUint8(k + 6) / 255 * 8.2 - 1.6, bv = dv.getUint8(k + 7) / 255 * 2.4 - 0.4;
+      o.p = [dv.getInt16(k, true) * d, dv.getInt16(k + 2, true) * d, dv.getInt16(k + 4, true) * d];
+      const x = Math.min(1, Math.max(0, (6.5 - mag) / 8)), b = 0.75 + 2.6 * Math.pow(x, 1.5), c0 = bvColor(bv);
+      const g = (c0[0] + c0[1] + c0[2]) / 3; o.c = c0.map((v) => Math.max(0, g + (v - g) * 1.35) * b);
+      o.s = 2.0 + 7.5 * Math.pow(x, 1.6); o.ph = (i * 0.618) % 1;
+    }, m));
+  }
+
   // 银河光带（太阳系视角下看到的银河盘面）
   const band = new THREE.Group();
   band.rotation.set(1.05, 0.4, 0.35);
   const bandMat = starMaterial();
-  band.add(points(18000, (o) => {
+  band.add(points(real.milky ? 1 : 18000, (o) => {
     let l = rand(-Math.PI, Math.PI);
     if (Math.random() < 0.45) l = gauss() * 0.7; // 朝向银心更密
     const centerness = Math.exp(-l * l / 1.2);
@@ -163,7 +222,7 @@ export function buildSky() {
   // 星云与暗尘带
   const nebPalette = [['#5a6bff', '#b06bff'], ['#ff6b9a', '#ffb36b'], ['#4fd1ff', '#6b7bff'], ['#ffd28a', '#ff7b5a'], ['#8a5bff', '#ff5fb0']];
   const nebulae = [];
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < (real.milky ? 0 : 9); i++) {
     const pal = nebPalette[i % nebPalette.length];
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({
       map: nebulaTexture(pal[0], pal[1], i + 3, 256), blending: THREE.AdditiveBlending,
@@ -178,8 +237,8 @@ export function buildSky() {
     sp.userData.base = sp.material.opacity;
     band.add(sp); nebulae.push(sp);
   }
-  const darkTex = nebulaTexture('#000000', '#050308', 99, 128);
-  for (let i = 0; i < 7; i++) {
+  const darkTex = real.milky ? null : nebulaTexture('#000000', '#050308', 99, 128);
+  for (let i = 0; i < (real.milky ? 0 : 7); i++) {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: darkTex, transparent: true, depthWrite: false, opacity: 0.5, color: 0x000000 }));
     const l = gauss() * 0.9, d = R * 0.84;
     sp.position.set(Math.cos(l) * d, gauss() * 0.02 * d, Math.sin(l) * d);
@@ -188,7 +247,9 @@ export function buildSky() {
     sp.userData.base = 0.5;
     band.add(sp); nebulae.push(sp);
   }
-  inner.add(band);
+  let milky = null, cons = null;
+  if (real.milky) { milky = milkyMesh(real.milky, R * 0.95); inner.add(milky); } else inner.add(band);
+  if (real.cons) { cons = constellationLines(real.cons, R * 0.89); inner.add(cons.line); }
 
   // 远处的一个小旋涡星系作点缀
   const deco = makeGalaxy({ count: 5000, R: 3000, arms: 2, pitch: 0.28, bright: 0.9, size: 2, opacity: 0.9 });
@@ -197,11 +258,12 @@ export function buildSky() {
   deco.lookAt(0, 0, 0); deco.rotateX(1.1);
   inner.add(deco);
 
-  sky.userData = { starMats, bandMat, band, nebulae, deco, inner };
+  sky.userData = { starMats, bandMat, band, nebulae, deco, inner, cons };
   sky.setBandOpacity = (f) => {
     bandMat.uniforms.uOpacity.value = f;
     for (const n of nebulae) n.material.opacity = n.userData.base * f;
-    deco.setOpacity(f * 0.9);
+    if (milky) { milky.material.uniforms.uOpacity.value = f; milky.visible = f > 0.001; }
+    deco.setOpacity(f * (milky ? 0.55 : 0.9));
     band.visible = f > 0.001;
   };
   return sky;

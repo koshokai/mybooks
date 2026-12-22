@@ -1,7 +1,8 @@
 /*
  * 展厅配置
- * 数据来自芝加哥艺术博物馆开放接口（api.artic.edu），只取公有领域（CC0）作品。
- * 每个展厅由若干位画家组成：q 为搜索词，match 用于核对 artist_title，cn 为中文名。
+ * 馆藏以内置的大都会艺术博物馆 CC0 作品为主（works.js + img/，断网也能看）；
+ * 能连上芝加哥艺术博物馆开放接口（api.artic.edu）时，每个展厅末尾再加挂它的公有领域作品。
+ * artists 用于接口搜索：q 为搜索词，match 用于核对 artist_title，cn 为中文名。
  * types: 只保留这些作品类型（null 表示不限）
  */
 window.ROOMS = [
@@ -38,7 +39,7 @@ window.ROOMS = [
   {
     id: "ukiyoe", no: "III", name: "浮世绘 · 东方之浪", en: "Ukiyo-e: Pictures of the Floating World",
     wall: "#e8dfcb", light: "#fffaf0", types: null, lightWall: true,
-    intro: "江户时代的木版画，曾以几文钱的价格在街头售卖，后来漂洋过海，深深影响了莫奈与梵高。北斋的巨浪、广重的雨夜，是一个时代的速写。",
+    intro: "江户时代的木版画，曾以一碗面的价钱在街头售卖，后来漂洋过海，深深影响了莫奈与梵高。北斋的巨浪、广重的雨雪、歌麿的美人之外，最里面还立着三架琳派金屏风。",
     artists: [
       { q: "Katsushika Hokusai", match: "Hokusai", cn: "葛饰北斋" },
       { q: "Utagawa Hiroshige", match: "Hiroshige", cn: "歌川广重" },
@@ -50,7 +51,7 @@ window.ROOMS = [
   {
     id: "masters", no: "IV", name: "古典大师", en: "Old Masters",
     wall: "#4a1d24", light: "#ffe2b0", types: ["Painting"],
-    intro: "从文艺复兴到巴洛克，光从画面深处升起。伦勃朗的暗部、格列柯拉长的人物、鲁本斯奔放的笔触——欧洲绘画在这里建立了它的语法。",
+    intro: "从文艺复兴到巴洛克，光从画面深处升起。伦勃朗的暗部、维米尔窗边的安静、格列柯不安的天空——欧洲绘画在这里建立了它的语法。",
     artists: [
       { q: "El Greco", match: "Greco", cn: "埃尔·格列柯" },
       { q: "Rembrandt van Rijn", match: "Rembrandt", cn: "伦勃朗" },
@@ -65,7 +66,7 @@ window.ROOMS = [
   {
     id: "nature", no: "V", name: "田野与山川", en: "Landscapes & Rural Life",
     wall: "#3a3226", light: "#ffeccc", types: ["Painting"],
-    intro: "巴比松画派走进枫丹白露的森林，米勒画下弯腰的农人，柯罗的树林总笼着一层银灰色的雾。人与土地，是最古老也最动人的题材。",
+    intro: "勃鲁盖尔的麦田、弗里德里希的月夜、透纳化在光里的威尼斯、丘奇的安第斯雪山。人在里面都很小，可每一幅都在问：站在天地之间，你是什么心情？",
     artists: [
       { q: "Jean-Francois Millet", match: "Millet", cn: "让-弗朗索瓦·米勒" },
       { q: "Jean-Baptiste-Camille Corot", match: "Corot", cn: "柯罗" },
@@ -79,7 +80,7 @@ window.ROOMS = [
   {
     id: "america", no: "VI", name: "新大陆的肖像", en: "American Painters",
     wall: "#2a3038", light: "#fff0d6", types: ["Painting"],
-    intro: "霍默笔下的大海与渔民，萨金特优雅的肖像，卡萨特温柔的母与子，惠斯勒的夜曲。十九世纪的美国画家在欧洲学艺，又画出了自己的大陆。",
+    intro: "霍默笔下的大海与渔民，萨金特优雅的肖像，卡萨特温柔的母与子，宾汉姆大雾里的长河。十九世纪的美国画家在欧洲学艺，又画出了自己的大陆。",
     artists: [
       { q: "Winslow Homer", match: "Homer", cn: "温斯洛·霍默" },
       { q: "John Singer Sargent", match: "Sargent", cn: "约翰·辛格·萨金特" },

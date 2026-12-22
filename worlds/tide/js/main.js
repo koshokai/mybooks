@@ -354,7 +354,7 @@ const q = autoQuality({
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
-  const raw = (now - last) / 1000; last = now;
+  const raw = Math.max(0, (now - last) / 1000); last = now;
   if (document.hidden) return;
   if (!D.manual) q.tick(raw);
   if (D.manual) return; // 自动化测试：时间与渲染都由 __tide 控制
