@@ -1,5 +1,5 @@
 import os,sys,shutil,numpy as np; from PIL import Image; from scipy.ndimage import gaussian_filter
-D='/home/user/mybooks/worlds/mech/assets/level/'; os.makedirs(D,exist_ok=True); W=sys.argv[1:] or ['sky','city','hangar','tex']
+D='../assets/level/'; os.makedirs(D,exist_ok=True); W=sys.argv[1:] or ['sky','city','hangar','tex']
 def sv(im,n,q=86,size=None): 
     if size: im=im.resize(size,Image.LANCZOS)
     im.save(D+n+'.webp',quality=q,method=6); print(n,im.size,os.path.getsize(D+n+'.webp')//1024,'KB')

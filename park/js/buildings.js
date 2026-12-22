@@ -599,66 +599,38 @@ function arcade(k, att, ctx) {
   k.colBox(W, D, 0, -D / 2);
 }
 
-/* ======================= 机甲机库（施工中） ======================= */
+/* ======================= 机甲机库 ======================= */
 function mech(k, att, ctx) {
-  const r = 11, L = 22, cz = -L / 2 - 0.5;
+  const r = 11, L = 22, cz = -L / 2 - 0.5, fz = cz + L / 2;
   // 拱形机库（半圆柱，轴沿 z）
   k.put(vaultGeo(r, L, 28), "#8f989f", 0, 0, cz, { key: "corr", keepUV: true });
   for (let i = 0; i <= 11; i++) k.put(new THREE.TorusGeometry(r + 0.08, 0.16, 6, 28, Math.PI), "#5f686f", 0, 0, cz - L / 2 + (i * L) / 11, { key: "paint" });
   k.box(2 * r + 1, 0.6, L + 0.6, "#8a8478", 0, 0, cz, { key: "stone" });
-  // 正面山墙（半圆，波纹板）+ 大门洞
-  const gable = new THREE.CircleGeometry(r, 32, 0, Math.PI);
-  k.put(gable, "#b3bac0", 0, 0, cz + L / 2 + 0.05, { key: "corr" });
-  k.box(11, 9, 0.3, "#15171b", 0, 0, cz + L / 2 + 0.1, { key: "paint" });
-  // 半开的门板
+  // 正面山墙（半圆，波纹板）+ 敞开的大门
+  k.put(new THREE.CircleGeometry(r, 32, 0, Math.PI), "#b3bac0", 0, 0, fz + 0.05, { key: "corr" });
+  k.put(new THREE.TorusGeometry(r + 0.02, 0.3, 8, 40, Math.PI), "#e8792a", 0, 0, fz + 0.12, { key: "paint" });
+  k.box(10.6, 8.6, 0.3, "#0c1016", 0, 0, fz + 0.1, { key: "paint" });
+  k.box(11.4, 0.5, 0.9, "#2a323a", 0, 8.6, fz + 0.3, { key: "paint" });
+  k.box(10.4, 0.12, 0.2, "#dff6ff", 0, 8.46, fz + 0.62, { key: "neon" });
   for (const sx of [-1, 1]) {
-    k.box(3.2, 9.4, 0.5, "#c7a43a", sx * 6.6, 0, cz + L / 2 + 0.4, { key: "corr" });
-    k.box(3.3, 0.3, 0.6, "#2a2a2a", sx * 6.6, 9.4, cz + L / 2 + 0.4, { key: "paint", bevel: false });
+    k.box(0.5, 8.8, 0.9, "#2a323a", sx * 5.5, 0, fz + 0.3, { key: "paint" });
+    k.box(0.12, 8.2, 0.12, "#63dcff", sx * 5.16, 0.2, fz + 0.72, { key: "neon" });
+    k.box(3.0, 7.0, 0.4, "#6d7a84", sx * 7.4, 0.2, fz + 0.45, { key: "corr" }); // 滑到两侧的门板
+    for (let i = 0; i < 5; i++) k.box(0.14, 6.8, 0.16, "#4a555e", sx * 7.4 + (i - 2) * 0.62, 0.3, fz + 0.72, { key: "paint", bevel: false });
+    for (let i = 0; i < 6; i++) k.box(0.5, 0.5, 0.06, i % 2 ? "#1a1a1a" : "#ffb000", sx * 7.4 + (i - 2.5) * 0.5, 0.3, fz + 0.82, { key: "paint", bevel: false });
+    for (let i = 0; i < 5; i++) k.box(0.5, 0.05, 1.3, "#ffb35a", sx * 4.2, 0.05, 1.2 + i * 2.6, { key: "neon", bevel: false }); // 滑行道灯
   }
-  // 门里：盖着篷布的巨大轮廓
-  k.box(4, 4, 3, "#3a4a3a", 0, 0, cz + 4, { key: "std2" });
-  k.box(5.2, 4.2, 3.4, "#44563f", 0, 4, cz + 4, { key: "std2" });
-  k.sphere(1.4, "#3a4a3a", 0, 9.4, cz + 4, { w: 12, h: 8, key: "std2" });
-  k.box(1.4, 4.2, 1.4, "#3a4a3a", -3.4, 3.8, cz + 4, { rz: 0.15, key: "std2" });
-  k.box(1.4, 4.2, 1.4, "#3a4a3a", 3.4, 3.8, cz + 4, { rz: -0.15, key: "std2" });
-  // 施工围挡 + 警示牌
-  for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) {
-    const x = sx * (2.0 + i * 2.2);
-    k.box(2.0, 1.1, 0.12, i % 2 ? "#ffd23a" : "#ff8a2a", x, 0, 2.2, { key: "paint" });
-    k.box(0.1, 1.2, 0.5, "#333", x - 1, 0, 2.2, { key: "paint" });
-  }
-  k.colBox(13.5, 0.6, 0, 2.2);
-  k.sign(7, 2.0, (c, Wc, Hc) => {
-    c.fillStyle = "#1a1a1a"; c.fillRect(0, 0, Wc, Hc);
-    c.save(); c.beginPath(); c.rect(0, 0, Wc, Hc * 0.16); c.rect(0, Hc * 0.84, Wc, Hc * 0.16); c.clip();
-    for (let x = -Hc; x < Wc + Hc; x += 60) { c.fillStyle = "#ffcc00"; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 30, 0); c.lineTo(x + 30 - Hc, Hc); c.lineTo(x - Hc, Hc); c.fill(); }
-    c.restore();
-    c.fillStyle = "#ffcc00"; c.textAlign = "center"; c.textBaseline = "middle";
-    c.font = `900 ${Hc * 0.36}px ${FONT_SANS}`; c.fillText("施工中 · 即将开放", Wc / 2, Hc * 0.44);
-    c.font = `700 ${Hc * 0.12}px ${FONT_SANS}`; c.fillStyle = "#fff"; c.fillText("UNDER CONSTRUCTION · COMING SOON", Wc / 2, Hc * 0.7);
-  }, 0, 1.7, 2.3, { px: 512, glow: 1.2 });
-  mainSign(k, att, 9, 1.9, 0, 10.1, cz + L / 2 + 0.4, { bg: "#20252b", accent: "#ffb000", fg: "#fff2cc", sub: "MECH HANGAR" });
-  // 雪糕筒
-  for (let i = 0; i < 6; i++) { const x = -6 + i * 2.4 + R() * 0.4; k.cone(0.28, 0.75, "#ff6a1a", x, 0, 3.6, { seg: 12, key: "paint" }); k.box(0.62, 0.06, 0.62, "#ff6a1a", x, 0, 3.6, { key: "paint" }); k.cyl(0.2, 0.23, 0.12, "#ffffff", x, 0.35, 3.6, { seg: 12, key: "paint" }); }
-  // 脚手架（右侧）
-  const sc = k.at(r + 2.2, 0, cz + 4);
-  for (let ix = 0; ix < 3; ix++) for (let iz = 0; iz < 4; iz++) sc.cyl(0.06, 0.06, 12, "#9aa4ae", ix * 1.8, 0, iz * 2.4, { seg: 6, key: "metal" });
-  for (let lv = 1; lv <= 4; lv++) {
-    const y = lv * 2.8;
-    for (let ix = 0; ix < 3; ix++) sc.box(0.08, 0.08, 7.2, "#9aa4ae", ix * 1.8, y, 3.6, { key: "metal" });
-    for (let iz = 0; iz < 4; iz++) sc.box(3.6, 0.08, 0.08, "#9aa4ae", 1.8, y, iz * 2.4, { key: "metal" });
-    sc.box(3.8, 0.08, 7.4, "#b0844a", 1.8, y + 0.08, 3.6, { key: "wood" });
-    sc.box(0.06, 3.0, 0.06, "#9aa4ae", 0.9, y - 2.8, 1.2 + (lv % 2) * 2.4, { rx: 0.7, key: "metal" });
-  }
-  k.colBox(4.6, 8.2, r + 4, cz + 7.6);
-  // 塔吊（吊臂会慢慢转）
-  const [cx, , czw] = [r + 8, 0, cz - 4];
-  k.box(1.4, 26, 1.4, "#ffb000", cx, 0, czw, { key: "paint" });
-  for (let y = 1.5; y < 26; y += 2.2) k.box(1.5, 0.12, 1.5, "#c88a00", cx, y, czw, { key: "paint" });
-  k.box(2.4, 2.0, 2.4, "#2a2a2a", cx, 26, czw, { key: "paint" });
-  k.box(3.0, 0.8, 3.0, "#8a8478", cx, 0, czw, { key: "stone" });
-  k.colBox(2, 2, cx, czw);
-  ctx.crane = { pos: k.world(cx, 28, czw) };
+  // 门里的景象（实机画面，单独加载）
+  ctx.mech = { door: k.world(0, 4.3, fz + 0.28), ry: att.a * DEG + Math.PI, statue: k.world(17.2, 1.7, cz + 6) };
+  mainSign(k, att, 9, 1.9, 0, 10.1, fz + 0.5, { bg: "#20252b", accent: "#ffb000", fg: "#fff2cc", sub: "MECH HANGAR" });
+  // 「澜」立像的基座
+  const pd = k.at(17.2, 0, cz + 6);
+  pd.cyl(4.6, 4.9, 1.0, "#7f8a92", 0, 0, 0, { seg: 40, key: "stone" }); pd.cyl(3.9, 4.2, 0.7, "#2a323a", 0, 1.0, 0, { seg: 40, key: "paint" });
+  pd.put(new THREE.TorusGeometry(4.35, 0.07, 6, 48), "#63dcff", 0, 1.03, 0, { rx: Math.PI / 2, key: "neon" });
+  pd.sign(3.6, 0.8, (c, W, H) => drawSign(c, W, H, { bg: "#14191f", fg: "#ffffff", accent: "#ff8a3a", title: "澜 · LAN-01", titleSize: 0.62, font: FONT_SANS, radius: 0.12 }), 0, 0.55, 4.95, { px: 384, glow: 1.2 });
+  k.colBox(9, 9, 17.2, cz + 6);
+  // 工具与油桶
+  for (const [x, z, c] of [[-8.6, 1.6, "#c0563f"], [-9.5, 2.3, "#3f6f7c"], [-8.3, 2.8, "#c7a43a"]]) { k.cyl(0.42, 0.42, 1.15, c, x, 0, z, { seg: 16, key: "paint" }); k.put(new THREE.TorusGeometry(0.43, 0.035, 6, 20), "#2a2a2a", x, 0.6, z, { rx: Math.PI / 2, key: "paint" }); }
   k.colBox(2 * r + 0.6, L, 0, cz);
 }
 

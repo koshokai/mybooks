@@ -207,7 +207,7 @@ for s in SLOTS:
     vc=nt.nodes.new('ShaderNodeVertexColor'); vc.layer_name='tint'; mx=nt.nodes.new('ShaderNodeMix'); mx.data_type='RGBA'; mx.blend_type='MULTIPLY'; mx.inputs['Factor'].default_value=1; nt.links.new(vc.outputs[0],mx.inputs[6]); mx.inputs[7].default_value=(.4,.38,.35,1) if s!='MET' else (1,1,1,1)
     p={'CONC':'concrete_wall_008_diff','ASPH':'asphalt_02_diff','CORR':'corrugated_iron_diff','CONT':'container_side_diff'}.get(s); f=None
     if s[0]=='F': f=f'tex/{s}_c.webp'
-    elif p: f='/home/user/mybooks/worlds/mech/assets/tex/'+p+'.jpg'
+    elif p: f='../assets/tex/'+p+'.jpg'
     elif s=='SIGN' and SG: f='out/signs.png'
     elif s=='LEAF': f='out/leaf.png'
     if f and __import__('os').path.exists(f):

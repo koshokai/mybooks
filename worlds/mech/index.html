@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#0a0f16" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>机甲机库 · 澜 LAN-01</title>
+  <meta name="description" content="登上原创机甲「澜」，从机库弹射到黄昏的水上旧城，拦下失控的填海机械。" />
+  <meta property="og:title" content="机甲机库 · 澜 LAN-01" />
+  <meta property="og:description" content="登上原创机甲「澜」，从机库弹射到黄昏的水上旧城，拦下失控的填海机械。" />
+  <meta property="og:image" content="https://koshokai.github.io/mybooks/worlds/mech/assets/poster.jpg" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%23101a26%22/%3E%3Cpath d=%22M32 10 50 26 44 50H20L14 26z%22 fill=%22%23d3dcde%22/%3E%3Cpath d=%22M20 30h24l-3 6H23z%22 fill=%22%234fd8ff%22/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Noto+Sans+SC:wght@400;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <link rel="stylesheet" href="css/mech.css" />
+  <link rel="modulepreload" href="../../shared/vendor/three/three.module.min.js" />
+  <script type="importmap">{"imports":{"three":"../../shared/vendor/three/three.module.min.js","three/addons/":"../../shared/vendor/three/addons/"}}</script>
+  <script src="../../shared/arcade.js"></script>
+</head>
+<body data-mode="load">
+  <canvas id="c" aria-label="机甲机库三维场景"></canvas>
+
+  <div id="load"><div class="ldart" aria-hidden="true"></div>
+    <div class="ldin"><h1>澜</h1><p>LAN-01　潮汐救援队</p><div class="ldb"><i id="ldBar"></i></div><div class="ldr"><span id="ldT">正在唤醒机库</span><b id="ldN">0%</b></div></div>
+  </div>
+
+  <div id="ui">
+    <div id="touch"></div>
+    <div id="cut" aria-hidden="true"><i></i><b>潮 涌</b></div>
+    <div id="hurtDir" aria-hidden="true"><i></i></div>
+    <div id="dmg" aria-hidden="true"></div>
+
+    <!-- 机库 -->
+    <section id="hangar">
+      <header class="top"><a class="back" href="../../index.html"><svg viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7"/></svg>返回乐园</a></header>
+      <div class="panel">
+        <div class="name"><h2>澜</h2><div><b>LAN-01</b><span>潮汐救援队 · 近海高机动机</span></div></div>
+        <dl class="spec">
+          <div><dt>推力</dt><dd style="--v:.92"></dd></div><div><dt>装甲</dt><dd style="--v:.58"></dd></div><div><dt>火力</dt><dd style="--v:.74"></dd></div><div><dt>近战</dt><dd style="--v:.88"></dd></div>
+        </dl>
+        <p class="arms">光束步枪 · 潮刃 · 光羽翼</p>
+        <div class="views" id="views" role="group" aria-label="查看部位"><button data-v="all">全身</button><button data-v="head">头部</button><button data-v="arm">步枪</button><button data-v="wing">背翼</button><button data-v="leg">腿部</button></div>
+        <h3>涂装 <span class="dust">✦ <i id="dustN">0</i></span></h3>
+        <div class="paints" id="paints"></div>
+        <div class="go"><button id="bGo"><b>登机出击</b><span id="best"></span></button><button id="bFree"><b>自由驾驶</b><span>不受伤，随便飞</span></button></div>
+      </div>
+    </section>
+
+    <!-- 驾驶界面 -->
+    <section id="hud">
+      <div id="cross"><i></i></div>
+      <div id="ring"><i></i><i></i><i></i><i></i><div class="rt"><b id="rName"></b><span id="rDist"></span><div id="rHp"><i></i></div></div></div>
+      <div class="st">
+        <div class="row"><span>装甲</span><div id="hp" class="bar"><i></i></div><b id="hpN">1000</b></div>
+        <div class="row"><span>推进</span><div id="en" class="bar"><i></i></div><b><i id="spd">000</i><small>km/h</small></b></div>
+      </div>
+      <div class="rd"><canvas id="radar" width="132" height="132"></canvas><span>高度 <b id="alt">000</b></span></div>
+      <div id="boss"><b>掘海者</b><div class="bar"><i></i><u></u></div></div>
+      <div id="goal"></div>
+      <div id="combo"></div>
+      <div id="tut"></div>
+      <div id="mag"><b id="magN">32</b><i></i></div>
+      <div class="pads">
+        <div id="stick"><div id="knob"></div></div>
+        <button class="b fire" data-b="fire"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg><span>射击</span></button>
+        <button class="b melee" data-b="melee"><svg viewBox="0 0 24 24"><path d="M20 3 9 14M6 13l5 5M8.5 15.5 4 20"/></svg><span>潮刃</span></button>
+        <button class="b boost" data-b="boost"><svg viewBox="0 0 24 24"><path d="M5 6l6 6-6 6M12 6l6 6-6 6"/></svg><span>推进</span></button>
+        <button class="b jump" data-b="jump"><svg viewBox="0 0 24 24"><path d="M6 13l6-6 6 6M6 19l6-6 6 6"/></svg><span>跳跃</span></button>
+        <button class="b tide" id="bTide" data-b="tide"><svg viewBox="0 0 24 24"><path d="M12 21V8M12 8 4 3M12 8l8-5M12 13 5 10M12 13l7-3M12 18l-5-2M12 18l5-2"/></svg><span>潮涌</span></button>
+      </div>
+      <div class="tools"><button id="bLock" data-b="lock" title="锁定辅助（R / Tab / 中键）">锁定</button><button id="bView" data-b="view" title="驾驶舱视角（V）">视角</button></div>
+      <div class="keys" aria-hidden="true"><span><kbd>W A S D</kbd>移动</span><span><kbd>左键</kbd>射击</span><span><kbd>右键 / F</kbd>潮刃</span><span><kbd>空格</kbd>跳跃 · 悬停</span><span><kbd>Shift</kbd>推进</span><span><kbd>Q</kbd>潮涌</span><span><kbd>V</kbd>驾驶舱</span></div>
+    </section>
+
+    <div id="big"></div>
+    <div id="warn"></div>
+    <div id="say"><b></b><span></span></div>
+    <div id="boot"></div>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <div id="wait">正在载入战区…</div>
+    <button id="bSkip">跳过</button>
+    <div class="sys"><button id="bMute" aria-label="声音开关"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="m" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button><button id="bPause" aria-label="暂停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+  </div>
+
+  <section id="pause" class="sheet"><div><h2>暂停</h2><p>机体已自动悬停。</p><button id="pGo" class="pri">继续</button><button id="pQuit">返回机库</button><a class="back" href="../../index.html">返回乐园</a></div></section>
+  <section id="res" class="sheet"><div><h2 id="rT"></h2><p id="rS"></p><div class="rk" id="rk"></div><div class="rl" id="rl"></div><div class="rb"><button id="rAgain" class="pri">再次出击</button><button id="rHome">返回机库</button></div></div></section>
+
+  <script>
+    // 先让加载画面出来，再去下载三维部分
+    requestAnimationFrame(() => setTimeout(() => import("./js/main.js").catch((e) => { console.error(e); document.getElementById("ldT").textContent = "载入失败，请检查网络后刷新"; }), 30));
+    if ("serviceWorker" in navigator && (location.protocol === "https:" || /[?&]sw\b/.test(location.search))) addEventListener("load", () => navigator.serviceWorker.register("../../sw.js", { scope: "../../" }).catch(() => {}));
+  </script>
+</body>
+</html>

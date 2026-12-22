@@ -1,7 +1,7 @@
 # 把 Poly Haven（CC0）贴图归一成「线性平均 0.5 的细节图」，颜色交给顶点色
 from PIL import Image,ImageFilter; import numpy as np
 from scipy.ndimage import gaussian_filter
-A='/home/user/mybooks/worlds/mech/assets/tex/'
+A='../assets/tex/'
 def go(src,out,sat=.35,k=1.0,blur=0,size=1024,clip=(.25,1.9)):
     a=(np.asarray(Image.open(A+src).convert('RGB').resize((size,size),Image.LANCZOS))/255.)**2.2; m=a.mean((0,1)); d=a/m; l=d.mean(-1,keepdims=True); d=l+(d-l)*sat; d=1+(d-1)*k
     if blur: d=gaussian_filter(d,(blur,blur,0),mode='wrap')

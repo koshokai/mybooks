@@ -143,7 +143,7 @@ body.in-attraction #park, body.in-attraction #hud { visibility: hidden; }
 #backBtn { position: absolute; left: 50%; top: calc(8px + var(--st)); transform: translateX(-50%); z-index: 2; border: 1px solid rgba(255,255,255,.35); border-radius: 999px;
   padding: 6px 14px; font-size: 13px; font-weight: 700; letter-spacing: .1em; cursor: pointer; color: #fff; background: rgba(10, 12, 22, .6);
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: opacity .6s, transform .2s; box-shadow: 0 4px 16px rgba(0,0,0,.3); }
-#backBtn.dim { opacity: .45; }
+#backBtn.dim { opacity: .45; } #backBtn.gone { opacity: 0; pointer-events: none; }
 #backBtn:hover, #backBtn:focus-visible { opacity: 1; }
 
 #curtain { --c: #e3b866; position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .38s, visibility .38s;

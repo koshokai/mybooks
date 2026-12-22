@@ -30,8 +30,8 @@ export const ATTRACTIONS = [
     href: "worlds/books/", desc: "一面像真的一样的书墙，六十多本好书。抽出一本，读一句。", foot: [18, 14], front: 0.6 },
   { id: "colors", a: 278, name: "染坊 · 传统色", sub: "CHINESE COLORS", glyph: "色", color: "#e0685a",
     href: "worlds/colors/", desc: "月白、天青、胭脂、黛蓝……每一种颜色都带着名字与出处。", foot: [18, 14], front: 0.6 },
-  { id: "mech", a: 315, name: "机甲机库", sub: "MECH HANGAR · 施工中", glyph: "机", color: "#ffb000",
-    href: null, soon: true, desc: "原创机甲「澜」正在机库里组装——施工中，即将开放。", foot: [24, 24], front: 0.6 },
+  { id: "mech", a: 315, name: "机甲机库", sub: "MECH HANGAR", glyph: "机", color: "#ffb000", badge: "新开放", ownBack: true,
+    href: "worlds/mech/", desc: "坐进十八米高的原创机甲「澜」，从机库弹射到黄昏的水上旧城，拦下失控的填海机械。", foot: [24, 24], front: 0.6 },
 ];
 
 /** 游戏厅门口的五台小亭子，直接进游戏（护照算在游戏厅） */

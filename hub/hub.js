@@ -26,6 +26,9 @@
     { id: "books", glyph: "书", name: "书房", en: "The Library", tag: "拟真书架 · 名家书单", color: "#d9b26a", deep: "#1c120a",
       desc: "一面像真的一样的书墙，六十多本好书，樊登读书与董宇辉推荐的书单。抽出一本，转一转，读一句。",
       stats: [["知识", 95], ["宁静", 90], ["温度", 86]], href: "../worlds/books/" },
+    { id: "mech", glyph: "机", name: "机甲机库", en: "Mech Hangar", tag: "驾驶机甲 · 首领战", color: "#ff9a4a", deep: "#0d141c",
+      desc: "坐进十八米高的原创机甲「澜」，从机库弹射到黄昏的水上旧城，拦下失控的填海机械。可以换涂装，也可以自由驾驶。",
+      stats: [["热血", 99], ["爽快", 97], ["帅气", 98]], href: "../worlds/mech/" },
   ];
 
   const $ = (s) => document.querySelector(s);
@@ -55,6 +58,8 @@
         return `<div class="sc sc-tide"><i class="sun"></i><i class="roof" style="left:8%;height:14%"></i><i class="roof" style="left:20%;height:22%"></i><i class="roof" style="left:72%;height:18%"></i><i class="roof" style="left:84%;height:10%"></i><i class="rain"></i></div>`;
       case "aquarium":
         return `<div class="sc sc-aquarium"><i class="weed w1"></i><i class="weed w2"></i><i class="weed w3"></i>${Array.from({ length: 7 }, (_, k) => `<i class="fishy" style="top:${20 + k * 9}%;animation-delay:${-k * 1.7}s;animation-duration:${9 + (k % 3) * 3}s;--h:${[195, 350, 20, 200, 300, 45, 185][k]}"></i>`).join("")}${Array.from({ length: 10 }, () => `<i class="bub" style="left:${rnd(10, 90)}%;animation-delay:${-rnd(0, 6)}s;animation-duration:${rnd(4, 8)}s"></i>`).join("")}</div>`;
+      case "mech":
+        return `<div class="sc sc-mech"></div>`;
       case "books":
         return `<div class="sc sc-books">${["#7a2a20", "#1d2b45", "#c9a46a", "#23412f", "#ece1c8", "#4a2a4f", "#2d5a63", "#9b3b3b", "#151515", "#8c5a2b"].map((c, i) =>
           `<i class="sp" style="background:${c};height:${58 + ((i * 37) % 30)}%;width:${9 + ((i * 13) % 6)}%"></i>`).join("")}<i class="shelf"></i></div>`;

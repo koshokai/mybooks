@@ -25,7 +25,7 @@ class Foe {
     if (!this.on || this.dead) return 0; this.hp -= d; this.fl = melee ? 0.9 : 0.35; if (dir) { this.kx += dir.x * d * this.o.kb; this.kz += dir.z * d * this.o.kb; }
     if (this.hp <= 0) { this.hp = 0; this.dead = true; this.die(melee); } return d;
   }
-  base(dt) { this.t += dt; this.stT += dt; this.fl = Math.max(0, this.fl - dt * 5); this.rig.shared.uFlash.value = Math.min(0.85, this.fl); this.p.x += this.kx * dt; this.p.z += this.kz * dt; this.kx *= Math.exp(-dt * 6); this.kz *= Math.exp(-dt * 6); }
+  base(dt) { this.t += dt; this.stT += dt; this.fl = Math.max(0, this.fl - dt * 5); this.rig.shared.uFlash.value = Math.min(this.type === "boss" ? 0.16 : 0.42, this.fl); this.p.x += this.kx * dt; this.p.z += this.kz * dt; this.kx *= Math.exp(-dt * 6); this.kz *= Math.exp(-dt * 6); }
   gone() { this.on = false; this.g.visible = false; }
 }
 
@@ -93,7 +93,7 @@ class Boss extends Foe {
         const T0 = 1.35, D = 1.9; if (!this.did) { this.did = 1; G.sfx("charge", this.p, 1.2); this.ls = R() < 0.5 ? 1 : -1; G.warn("高能反应 —— 躲到楼后面，或者跳过去"); } ps.body = [0.1, 0, 0, 0.4]; if (T < T0) { gl = 1 + T * 3; turn = 1.2; this.la = this.yaw - this.ls * 0.75; } else if (T < T0 + D) { gl = 4; const u = (T - T0) / D, a = this.la + this.ls * 1.5 * u; this.laser = 1; const o = B.upper.localToWorld(new V(0, 4.0, 6.6)); const e = new V(o.x + Math.sin(a) * 260, 2.2, o.z + Math.cos(a) * 260); G.beam(o, e, 1.7, 9); ps.body = [0.1, wrap(a - this.yaw) * 0.8, 0, 0.4]; } else { this.laser = 0; this.vent(); } break; }
       case "vent": weak = 1; ps.body = [0.10, 0, 0, -1.5]; ps.r1 = [0.3, 0, 0]; ps.l1 = [0.25, 0, 0]; gl = 0.45; turn = 0.2; this.steam += dt; if (this.steam > 0.05) { this.steam = 0; const s = R() < 0.5 ? 1 : -1, o = B.upper.localToWorld(t2.set(s * 7, 3.8, -0.9)); G.fx.emit(o.x, o.y, o.z, s * Math.cos(this.yaw) * 9, 9, -s * Math.sin(this.yaw) * 9, 1.6, 1.4, 5.5, 7, 0.9, 0.82, 0.8, { drag: 1.5 }); } if (T > (this.phase === 2 ? 2.2 : 2.8)) { this.set("stalk"); this.cd = rr(0.9, 1.8); } break;
       case "down": weak = 1; ps.body = [0.34, 0.15, 0.12, -4.4]; ps.r1 = [0.55, 0, 0]; ps.l1 = [0.5, 0, 0]; gl = 0.25 + (R() < 0.2 ? 0.8 : 0); tw = 0.1; k = 6; if (this.stT < 0.1) G.shake(0.6, this.p); if (R() < dt * 16) G.fx.spark(B.upper.localToWorld(t2.set(rr(-6, 6), rr(0, 7), rr(-2, 5))), 6, 26, [4, 2, 0.6]); if (this.stT > 5.2) { this.set("stalk"); this.cd = 0.8; } break;
-      case "roar": ps.body = [-0.22, Math.sin(this.stT * 30) * 0.03, 0, 1.4]; ps.r1 = [-0.7, -0.6, 0]; ps.l1 = [-0.7, 0.6, 0]; gl = 3; tw = 16; if (this.stT > 0.25 && !this.did) { this.did = 1; G.fx.ball(this.w[0], 6, 60, 0.9, [3, 0.9, 0.3], 0.8); G.shake(1, this.p); G.sfx("roar", this.p, 1.2); G.wave(t1.copy(this.p), 80, 40, 0); } if (this.stT > 2.0) { this.set("stalk"); this.cd = 0.4; } break;
+      case "roar": ps.body = [-0.22, Math.sin(this.stT * 30) * 0.03, 0, 1.4]; ps.r1 = [-0.7, -0.6, 0]; ps.l1 = [-0.7, 0.6, 0]; gl = 3; tw = 16; if (this.stT > 0.25 && !this.did) { this.did = 1; G.fx.ball(this.w[0], 6, 56, 0.8, [1.6, 0.5, 0.18], 0.8); G.shake(1, this.p); G.sfx("roar", this.p, 1.2); G.wave(t1.copy(this.p), 80, 40, 0); } if (this.stT > 2.0) { this.set("stalk"); this.cd = 0.4; } break;
       case "dying": weak = 1; gl = R() < 0.5 ? 0.1 : 2; ps.body = [0.3 + this.stT * 0.05, 0, 0.1, -3 - this.stT * 1.4]; ps.r1 = [0.6, 0, 0]; ps.l1 = [0.6, 0, 0]; tw = 0; k = 3; break;
     }
     if (this.st !== "laser") this.laser = 0;
@@ -112,6 +112,6 @@ class Boss extends Foe {
 export const SPECS = {
   jelly: { C: Jelly, name: "哨母", hp: 90, r: 3, kb: 0.4, score: 100, spheres: [{ o: [0, 0.2, 0], r: 3.4 }] },
   crab: { C: Crab, name: "锈蟹", hp: 400, r: 6, kb: 0.05, score: 300, spheres: [{ b: "body", o: [0, 1.2, 0], r: 4.4 }, { b: "turret", o: [0, 1.0, 0.6], r: 2.4, mult: 1.5 }] },
-  boss: { C: Boss, name: "掘海者", hp: 5600, r: 13, kb: 0, score: 3000, spheres: [{ b: "upper", o: [0, 3.2, 0], r: 6.2 }, { b: "body", o: [0, -0.5, 0], r: 5.6 }, { b: "upper", o: [7.0, 3.8, -0.9], r: 2.5, weak: 1 }, { b: "upper", o: [-7.0, 3.8, -0.9], r: 2.5, weak: 1 }, { b: "wheel", o: [0, 0, 0], r: 4.6, mult: 0.35 }, { b: "clawU", o: [0, 0, 2], r: 3.0, mult: 0.35 }] },
+  boss: { C: Boss, name: "掘海者", hp: 6400, r: 13, kb: 0, score: 3000, spheres: [{ b: "upper", o: [0, 3.2, 0], r: 6.2 }, { b: "body", o: [0, -0.5, 0], r: 5.6 }, { b: "upper", o: [7.0, 3.8, -0.9], r: 2.5, weak: 1 }, { b: "upper", o: [-7.0, 3.8, -0.9], r: 2.5, weak: 1 }, { b: "wheel", o: [0, 0, 0], r: 4.6, mult: 0.35 }, { b: "clawU", o: [0, 0, 2], r: 3.0, mult: 0.35 }] },
 };
 export const makeFoe = (G, type, model) => new SPECS[type].C(G, type, model, SPECS[type]);

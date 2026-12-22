@@ -170,4 +170,4 @@ for D in DEC:
 meta['decal']=dict(v=dv,i=di)
 open('out/'+NAME+'.bin','wb').write(buf); json.dump(meta,open('out/'+NAME+'.json','w'),separators=(',',':'))
 print('verts',len(P),'tris',tri.size//3,'bin',len(buf),'groups',groups,'t',time.time()-T0)
-bpy.ops.wm.save_as_mainfile(filepath='/tmp/claude-0/s/818713859262/scratchpad/blend/out/'+NAME+'.blend')
+bpy.ops.wm.save_as_mainfile(filepath='out/'+NAME+'.blend')

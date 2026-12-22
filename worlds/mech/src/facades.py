@@ -105,7 +105,7 @@ c=bpy.data.cameras.new('c'); c.type='ORTHO'; c.ortho_scale=T; co=bpy.data.object
 sc.render.image_settings.file_format='OPEN_EXR'; sc.render.image_settings.color_depth='16'
 def rd(p):
     sc.render.filepath=p; bpy.ops.render.render(write_still=True); i=bpy.data.images.load(p); a=np.empty(RES*RES*4,np.float32); i.pixels.foreach_get(a); return a.reshape(RES,RES,4)[::-1,:,:3]
-col=rd(f'/tmp/claude-0/s/818713859262/scratchpad/blend/out/{K}_c.exr')
+col=rd(f'out/{K}_c.exr')
 # 法线 + 玻璃遮罩
 for m in bpy.data.materials:
     if not m.use_nodes: continue
@@ -113,7 +113,7 @@ for m in bpy.data.materials:
     for a,i,sg in (('X',0,.5),('Z',1,.5)):
         q=N.new('ShaderNodeMath'); q.operation='MULTIPLY_ADD'; q.inputs[1].default_value=sg; q.inputs[2].default_value=.5; nt.links.new(s.outputs[a],q.inputs[0]); nt.links.new(q.outputs[0],cb.inputs[i])
     cb.inputs[2].default_value=1.0 if m.get('glass') else 0.0; e=N.new('ShaderNodeEmission'); nt.links.new(cb.outputs[0],e.inputs[0]); nt.links.new(e.outputs[0],o.inputs[0])
-sc.cycles.samples=16; sc.cycles.use_denoising=False; n=rd(f'/tmp/claude-0/s/818713859262/scratchpad/blend/out/{K}_n.exr')
+sc.cycles.samples=16; sc.cycles.use_denoising=False; n=rd(f'out/{K}_n.exr')
 from PIL import Image
 def srgb(a): a=np.clip(a,0,1); return np.where(a<.0031308,a*12.92,1.055*a**(1/2.4)-.055)
 Image.fromarray((srgb(col*1.15)*255).astype(np.uint8)).save(f'tex/{K}_c.webp',quality=86,method=6)

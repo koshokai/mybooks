@@ -43,8 +43,8 @@ export function createPortal({ onOpen, onClose }) {
       root.insertBefore(iframe, back);
       root.hidden = false;
       document.body.classList.add("in-attraction");
-      back.classList.remove("dim");
-      setTimeout(() => back.classList.add("dim"), 4000);
+      back.classList.remove("dim", "gone");
+      setTimeout(() => { back.classList.add("dim"); try { if (a.ownBack && open === spot && iframe.contentDocument.querySelector("a.back")) back.classList.add("gone"); } catch {} }, 4000); // 自带返回按钮的世界：挡住画面的这个就收起来
       try { history.pushState({ wxAtt: a.id }, "", "#" + a.id); } catch {}
       curtainTimer = setTimeout(hideCurtain, 8000); // 网络慢也别一直挡着
     }, 420);

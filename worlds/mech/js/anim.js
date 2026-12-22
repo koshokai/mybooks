@@ -47,6 +47,15 @@ export const MOVES = {
 };
 // 起手姿势沿用上一段：把第一帧的权重交给弹簧去追
 
+/** 阻尼弹簧的精确解：不管一帧多长都不会发散（低帧率手机上必须如此） */
+const SP = [0, 0];
+function spring(x, v, to, w, z, dt) {
+  const d = x - to;
+  if (z >= 0.999) { const e = Math.exp(-w * dt), c = v + w * d; SP[0] = to + (d + c * dt) * e; SP[1] = (v - w * c * dt) * e; return SP; }
+  const wd = w * Math.sqrt(1 - z * z), e = Math.exp(-z * w * dt), co = Math.cos(wd * dt), si = Math.sin(wd * dt) / wd;
+  SP[0] = to + e * (d * co + (v + z * w * d) * si); SP[1] = e * (v * co - (z * w * v + w * w * d) * si); return SP;
+}
+
 export function createAnimator(rig) {
   const B = rig.bones, names = Object.keys(B);
   const T = {}, X = {}, Vv = {}; for (const n of names) { T[n] = [0, 0, 0]; X[n] = [0, 0, 0]; Vv[n] = [0, 0, 0]; }
@@ -103,6 +112,7 @@ export function createAnimator(rig) {
     dy = lerp(dy, -2.15, st.boost); pitch = lerp(pitch, 0.34 * (dirz > -0.2 ? 1 : -0.5), st.boost); roll = lerp(roll, -dirx * 0.26 - clamp(st.ax * 0.0022, -0.2, 0.2), st.boost);
     pitch = lerp(pitch, clamp(S.vz * 0.010, -0.35, 0.5) - clamp(S.vy * 0.006, -0.12, 0.15), st.air); roll = lerp(roll, -clamp(S.vx * 0.010, -0.4, 0.4), st.air); dy = lerp(dy, 0, st.air);
     pitch += clamp(st.az * 0.0016, -0.16, 0.16); dy = lerp(dy, -4.6, st.down); pitch = lerp(pitch, 0.3, st.down);
+    st.crouch = e(st.crouch || 0, S.crouch || 0, 6); dy = lerp(dy, -3.3, st.crouch); pitch = lerp(pitch, 0.42, st.crouch);
     const tw = S.twist || 0, pt = S.pitch || 0; // 上半身瞄准
     for (const n of names) set(n, 0);
     const sway = Math.sin(ph * 2 * PI) * W;
@@ -130,10 +140,9 @@ export function createAnimator(rig) {
     }
     st.spin = spin;
     // 弹簧身体（落地下沉、受击后仰）
-    const spr = (x, vv, to, f, z) => { const w = 2 * PI * f, a = w * w * (to - x) - 2 * z * w * vv; vv += a * dt; return [x + vv * dt, vv]; };
-    const n = dt > 0.018 ? 2 : 1, h = dt / n, fast = st.move ? 6.5 : 2.6; const dt0 = dt; dt = h;
-    for (let i = 0; i < n; i++) { [st.dy, st.vdy] = spr(st.dy, st.vdy, dy, fast, 0.62); [st.pitch, st.vpitch] = spr(st.pitch, st.vpitch, pitch, fast, 0.7); [st.roll, st.vroll] = spr(st.roll, st.vroll, roll, 2.4, 0.7); [st.yaw, st.vyaw] = spr(st.yaw, st.vyaw, rootYaw, st.move ? 7 : 3, 0.8); [st.recoil, st.vrec] = spr(st.recoil, st.vrec, 0, 5.5, 0.55); }
-    dt = dt0; st.dy = clamp(st.dy, -5.2, 1.2);
+    const spr = (x, vv, to, f, z) => spring(x, vv, to, 2 * PI * f, z, dt), fast = st.move ? 6.5 : 2.6;
+    [st.dy, st.vdy] = spr(st.dy, st.vdy, dy, fast, 0.62); [st.pitch, st.vpitch] = spr(st.pitch, st.vpitch, pitch, fast, 0.7); [st.roll, st.vroll] = spr(st.roll, st.vroll, roll, 2.4, 0.7); [st.yaw, st.vyaw] = spr(st.yaw, st.vyaw, rootYaw, st.move ? 7 : 3, 0.8); [st.recoil, st.vrec] = spr(st.recoil, st.vrec, 0, 5.5, 0.55);
+    st.dy = clamp(st.dy, -5.2, 1.2);
     // 腿
     const D = st.dy * (1 - legAir);
     for (const s of ["L", "R"]) leg("." + s, s === "L" ? 1 : -1, Ft[s], D, st.pitch, st.roll);
@@ -153,8 +162,8 @@ export function createAnimator(rig) {
     for (const nm of names) {
       if (nm === "root" || nm === "hips" || nm === "rifle" || nm === "blade") continue;
       let [f, z] = F[nm]; if (snap > 1 && f < 9 && !/w[123]|wing|skirt/.test(nm)) { f *= snap; z = Math.max(z, 0.8); } else if (nm === "upperarm.R" || nm === "forearm.R") f *= 1 + st.aim * 1.2;
-      const w = 2 * PI * f, x = X[nm], vv = Vv[nm], tt = T[nm], nn = f > 7 ? 3 : 2, hh = dt / nn;
-      for (let j = 0; j < 3; j++) { for (let i = 0; i < nn; i++) { vv[j] += (w * w * (tt[j] - x[j]) - 2 * z * w * vv[j]) * hh; x[j] += vv[j] * hh; } if (!(Math.abs(x[j]) < 20)) { x[j] = tt[j]; vv[j] = 0; } }
+      const w = 2 * PI * f, x = X[nm], vv = Vv[nm], tt = T[nm];
+      for (let j = 0; j < 3; j++) { spring(x[j], vv[j], tt[j], w, z, dt); x[j] = SP[0]; vv[j] = SP[1]; if (!(Math.abs(x[j]) < 20)) { x[j] = tt[j]; vv[j] = 0; } }
       if (nm[0] === "w" && nm[1] !== "i") B[nm].quaternion.setFromAxisAngle(rig.wingAxis[nm.slice(-1)], x[0]);
       else B[nm].rotation.set(x[0], x[1], x[2]);
     }

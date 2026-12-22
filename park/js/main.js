@@ -306,7 +306,7 @@ async function boot() {
     spots, player, mobile,
     onEnter(spot) {
       if (!spot.att.href || spot.att.soon) {
-        ui.toast(spot.att.id === "mech" ? "机甲机库正在施工，「澜」很快就能开出来，敬请期待！" : "这里还在建设中，敬请期待");
+        ui.toast("这里还在建设中，敬请期待");
         return;
       }
       portal.enter(spot);
