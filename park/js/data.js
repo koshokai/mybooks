@@ -29,7 +29,7 @@ export const ATTRACTIONS = [
     href: "worlds/gallery/", desc: "七个主题展厅、119 幅大都会博物馆开放授权的名画，还有你的私人收藏。", foot: [22, 18], front: 0.6 },
   { id: "books", pic: ["hub/img/books.webp", 0.3], a: 242, name: "书房 · 万卷楼", sub: "THE LIBRARY", glyph: "书", color: "#d9b26a",
     href: "worlds/books/", desc: "一面像真的一样的书墙，六十多本好书。抽出一本，读一句。", foot: [18, 14], front: 0.6 },
-  { id: "colors", pic: ["hub/img/colors.webp", 0.6], a: 278, name: "染坊 · 传统色", sub: "CHINESE COLORS", glyph: "色", color: "#e0685a",
+  { id: "colors", pic: ["hub/img/colors.webp", 0.85], a: 278, name: "染坊 · 传统色", sub: "CHINESE COLORS", glyph: "色", color: "#e0685a",
     href: "worlds/colors/", desc: "月白、天青、胭脂、黛蓝……每一种颜色都带着名字与出处。", foot: [18, 14], front: 0.6 },
   { id: "mech", pic: ["worlds/mech/assets/door.webp", 0.4], a: 315, name: "机甲机库", sub: "MECH HANGAR", glyph: "机", color: "#ffb000", badge: "新开放", ownBack: true,
     href: "worlds/mech/", desc: "坐进十八米高的原创机甲「澜」，从机库弹射到黄昏的水上旧城，拦下失控的填海机械。", foot: [24, 24], front: 0.6 },
