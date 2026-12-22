@@ -30,7 +30,7 @@ export const SEASONS = [
     key: 'winter', glyph: '冬', en: 'Winter', name: '冬 · 银装素裹', line: '大雪无声，枝头凝出冰晶',
     skyTop: '#050918', skyMid: '#162850', skyBot: '#6f98c8', fog: '#26375a', aur: '#8fd9ff',
     ground: '#9fb3d1', groundIn: '#c9d8ee', glow: '#9fdcff', rim: '#a8dcff', spore: '#eaf6ff',
-    shaft: '#bfe0ff', moon: '#eef5ff', grassTip: '#dceeff', grassBase: '#5a6d8c', grassH: 0.35,
+    shaft: '#bfe0ff', moon: '#eef5ff', grassTip: '#dceeff', grassBase: '#aebfda', grassH: 0.35,
     hemiSky: '#b9d3f5', hemiGround: '#5d6f8f', key: '#e6f1ff',
     leafA: '#e8f7ff', leafB: '#86d0ff', shape: 3, scale: 0.62, bloom: 0.9, stars: 1.0,
   },

@@ -136,19 +136,20 @@ const fx = (() => {
     tgt.a = hslToRgb(hh + 180, c.chroma < 0.08 ? 0.2 : sat * 0.8, la);
     tgt.b = c.light ? hslToRgb(hh, clamp(s, 0, 0.6), clamp(l - 0.12, 0, 1)) : hslToRgb(hh, clamp(s * 1.1, 0, 0.8), clamp(l - 0.16, 0, 1));
   }
-  let t = 0;
-  function frame() {
-    t += 1;
-    for (const k of ['a', 'b']) cur[k] = mix(cur[k], tgt[k], 0.035);
+  let t = 0, lastT = 0;
+  function frame(now = 0) {
+    const fk = clamp((now - lastT) / 16.7, 0, 4); lastT = now; // 高刷屏与低帧率手机上速度一致
+    t += fk;
+    for (const k of ['a', 'b']) cur[k] = mix(cur[k], tgt[k], 1 - Math.pow(0.965, fk));
     const ka = cur.a.map(Math.round).join(), kb = cur.b.map(Math.round).join();
     if (ka !== lastA) { spriteA = sprite(cur.a); lastA = ka; }
     if (kb !== lastB) { spriteB = sprite(cur.b); lastB = kb; }
     ctx.clearRect(0, 0, w, h);
-    const kick = scrollKick; scrollKick *= 0.9;
+    const kick = scrollKick; scrollKick *= Math.pow(0.9, fk);
     // 墨云
     ctx.globalAlpha = 0.34;
     for (const c of clouds) {
-      c.x += c.vx + Math.sin(t * 0.002 + c.ph) * 0.15; c.y += c.vy + kick * 0.1;
+      c.x += (c.vx + Math.sin(t * 0.002 + c.ph) * 0.15) * fk; c.y += c.vy * fk + kick * 0.1;
       if (c.x < -c.r) c.x = w + c.r; if (c.x > w + c.r) c.x = -c.r;
       if (c.y < -c.r) c.y = h + c.r; if (c.y > h + c.r) c.y = -c.r;
       const r = c.r * (1 + Math.sin(t * 0.003 + c.ph) * 0.08);
@@ -156,7 +157,7 @@ const fx = (() => {
     }
     // 颗粒
     for (const m of motes) {
-      m.x += m.vx + Math.sin(t * 0.01 + m.ph) * 0.12; m.y += m.vy + kick * (0.2 + m.r * 0.05);
+      m.x += (m.vx + Math.sin(t * 0.01 + m.ph) * 0.12) * fk; m.y += m.vy * fk + kick * (0.2 + m.r * 0.05);
       if (m.y < -20) { m.y = h + 20; m.x = Math.random() * w; }
       if (m.y > h + 20) { m.y = -20; m.x = Math.random() * w; }
       if (m.x < -20) m.x = w + 20; if (m.x > w + 20) m.x = -20;
@@ -171,6 +172,80 @@ const fx = (() => {
   resize(); seed();
   requestAnimationFrame(frame);
   return { setColor, kick: (v) => { scrollKick = clamp(scrollKick + v, -30, 30); }, snap(c) { setColor(c); cur.a = tgt.a.slice(); cur.b = tgt.b.slice(); } };
+})();
+
+/* =========================================================
+   水墨山水：用当前颜色的浓淡画远山、云雾、渔舟与飞鸟，每个颜色一幅
+   ========================================================= */
+const land = (() => {
+  const cvs = [$('#landA'), $('#landB')];
+  let front = 0, timer = 0, cur = null;
+  const rng = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  function noise1(R) {
+    const g = Array.from({ length: 256 }, () => R());
+    const n = (x) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return g[i & 255] * (1 - u) + g[(i + 1) & 255] * u; };
+    // 山脊：大形 + 尖峰 + 细碎皴边
+    return (x) => (1 - Math.abs(n(x) * 2 - 1)) * 0.6 + (1 - Math.abs(n(x * 2.3 + 9) * 2 - 1)) * 0.26 + n(x * 6.1 + 31) * 0.1 + n(x * 19 + 77) * 0.04;
+  }
+  function draw(c, cv) {
+    const w = innerWidth, h = innerHeight, pr = Math.min(DPR, 1.5), R = rng(c.i * 7919 + 13);
+    cv.width = w * pr; cv.height = h * pr;
+    const x = cv.getContext('2d'); x.scale(pr, pr);
+    const dark = mix(c.rgb, [10, 12, 18], c.light ? 0.62 : 0.72), pale = mix(c.rgb, [255, 252, 244], c.light ? 0.3 : 0.7);
+    const U = Math.min(w, h * 0.9), side = R() < 0.5 ? 0 : 1;
+    // 日 / 月
+    const sx = w * (side ? 0.16 + R() * 0.08 : 0.6 + R() * 0.14), sy = h * (0.3 + R() * 0.1), sr = U * (0.055 + R() * 0.02);
+    let g = x.createRadialGradient(sx, sy, sr * 0.2, sx, sy, sr * 3.4);
+    g.addColorStop(0, rgba(pale, 0.42)); g.addColorStop(0.28, rgba(pale, 0.2)); g.addColorStop(1, rgba(pale, 0));
+    x.fillStyle = g; x.fillRect(sx - sr * 4, sy - sr * 4, sr * 8, sr * 8);
+    x.fillStyle = rgba(pale, 0.55); x.beginPath(); x.arc(sx, sy, sr, 0, 7); x.fill();
+    // 由远及近五层山
+    const N = 5, water = h * 0.93;
+    for (let k = 0; k < N; k++) {
+      const f = k / (N - 1), base = h * (0.72 + f * 0.17), amp = U * (0.34 - f * 0.16), nz = noise1(R), sc = 1.5 + f * 1.4, off = R() * 90;
+      const heavy = R() * w, col = mix(c.rgb, dark, 0.2 + f * 0.62), al = 0.32 + f * 0.46;
+      const ys = [];
+      for (let px = -4; px <= w + 4; px += 2) {
+        const env = 0.35 + 0.65 * Math.exp(-(((px - heavy) / (w * 0.42)) ** 2));
+        ys.push([px, base - amp * env * nz(off + (px / U) * sc)]);
+      }
+      const top = Math.min(...ys.map((q) => q[1]));
+      g = x.createLinearGradient(0, top, 0, base + U * 0.1);
+      g.addColorStop(0, rgba(col, al)); g.addColorStop(0.45, rgba(col, al * 0.55)); g.addColorStop(1, rgba(col, 0));
+      x.fillStyle = g; x.beginPath(); x.moveTo(-4, h); for (const q of ys) x.lineTo(q[0], q[1]); x.lineTo(w + 4, h); x.closePath(); x.fill();
+      // 皴：顺着山势的干笔
+      x.lineWidth = 0.7; x.strokeStyle = rgba(dark, 0.05 + f * 0.09); x.beginPath();
+      for (let i = 2; i < ys.length - 2; i += 2) if (R() < 0.6) {
+        const s = ys[i + 2][1] - ys[i - 2][1], L = U * (0.012 + R() * 0.05) * (1 - f * 0.4), o = R() * U * 0.05;
+        x.moveTo(ys[i][0], ys[i][1] + o + 1); x.quadraticCurveTo(ys[i][0] - s * 0.5, ys[i][1] + o + L * 0.5, ys[i][0] - s * 1.1 + (R() - 0.5) * 3, ys[i][1] + o + L);
+      }
+      x.stroke();
+      // 近山山脊上的树影
+      if (k >= 2) { x.fillStyle = rgba(dark, 0.18 + f * 0.3);
+        for (let i = 3; i < ys.length; i += 1) if (R() < 0.05 + f * 0.1) { const th = U * (0.006 + R() * 0.012) * (0.6 + f), q = ys[i]; x.beginPath(); x.ellipse(q[0], q[1] - th * 0.4, th * 0.34, th, 0, 0, 7); x.fill(); } }
+      // 山脚云雾
+      g = x.createLinearGradient(0, base - U * 0.05, 0, base + U * 0.12);
+      g.addColorStop(0, rgba(c.rgb, 0)); g.addColorStop(0.6, rgba(mix(c.rgb, pale, 0.25), 0.42)); g.addColorStop(1, rgba(c.rgb, 0));
+      x.fillStyle = g; x.fillRect(0, base - U * 0.05, w, U * 0.17);
+    }
+    // 水面细纹
+    x.lineWidth = 0.8;
+    for (let i = 0; i < 26; i++) { const yy = h * (0.9 + R() * 0.095), L = w * (0.03 + R() * 0.12), xx = R() * w; x.strokeStyle = rgba(R() < 0.5 ? pale : dark, 0.1 + R() * 0.12); x.beginPath(); x.moveTo(xx, yy); x.quadraticCurveTo(xx + L / 2, yy - 1.5, xx + L, yy); x.stroke(); }
+    // 渔舟
+    { const bx = w * (side ? 0.62 + R() * 0.2 : 0.18 + R() * 0.2), by = water - U * 0.012, s = U * 0.03; x.fillStyle = rgba(dark, 0.72);
+      x.beginPath(); x.moveTo(bx - s * 1.5, by - s * 0.18); x.quadraticCurveTo(bx, by + s * 0.42, bx + s * 1.6, by - s * 0.26); x.quadraticCurveTo(bx, by + s * 0.08, bx - s * 1.5, by - s * 0.18); x.fill();
+      x.beginPath(); x.ellipse(bx + s * 0.1, by - s * 0.02, s * 0.55, s * 0.4, 0, Math.PI, 0); x.fill();
+      x.beginPath(); x.ellipse(bx - s * 0.85, by - s * 0.42, s * 0.1, s * 0.3, 0, 0, 7); x.fill(); x.beginPath(); x.moveTo(bx - s * 1.12, by - s * 0.62); x.lineTo(bx - s * 0.58, by - s * 0.62); x.lineTo(bx - s * 0.85, by - s * 0.86); x.fill();
+      x.strokeStyle = rgba(dark, 0.6); x.lineWidth = 1; x.beginPath(); x.moveTo(bx - s * 0.7, by - s * 1.3); x.lineTo(bx - s * 1.25, by + s * 0.35); x.stroke();
+      g = x.createLinearGradient(0, by, 0, by + s * 1.1); g.addColorStop(0, rgba(dark, 0.24)); g.addColorStop(1, rgba(dark, 0)); x.fillStyle = g; x.fillRect(bx - s * 1.2, by + s * 0.1, s * 2.5, s); }
+    // 飞鸟
+    x.strokeStyle = rgba(dark, 0.55); x.lineWidth = 1.3; x.lineCap = 'round';
+    const fx0 = sx + (side ? 1 : -1) * sr * 1.8, fy0 = sy + sr * 0.6;
+    for (let i = 0; i < 5; i++) { const bx = fx0 + (R() - 0.5) * sr * 3 + i * sr * 0.4, by = fy0 + (R() - 0.5) * sr * 1.4, s = U * (0.006 + R() * 0.006); x.beginPath(); x.moveTo(bx - s, by - s * 0.35); x.quadraticCurveTo(bx - s * 0.4, by - s * 0.6, bx, by); x.quadraticCurveTo(bx + s * 0.4, by - s * 0.6, bx + s, by - s * 0.3); x.stroke(); }
+  }
+  function show(c) { cur = c; const cv = cvs[1 - front]; draw(c, cv); cv.classList.add('on'); cvs[front].classList.remove('on'); front = 1 - front; }
+  addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => cur && draw(cur, cvs[front]), 200); });
+  return { set(c, now) { clearTimeout(timer); cvs[front].classList.remove('on'); if (now) show(c); else timer = setTimeout(() => show(c), 160); } };
 })();
 
 /* =========================================================
@@ -194,12 +269,14 @@ const TODAY = todayColor();
 /* =========================================================
    主轨道
    ========================================================= */
+// 竖排：逐字堆叠，不依赖字体的竖排度量
+const vt = (t) => [...t].map((ch) => `<i>${ch}</i>`).join('');
 function slideHTML(c, idx) {
   const fam = FAM[c.f], sea = SEA[c.s];
   return `<section class="slide" data-i="${c.i}" style="--len:${[...c.n].length}">
     <div class="name-col"><div class="nw">
-      <div class="seal">${fam.name.length > 1 ? fam.name : fam.name + '色'}</div>
-      <h2 class="v-name">${c.n}</h2>
+      <div class="seal">${vt(fam.name.length > 1 ? fam.name : fam.name + '色')}</div>
+      <h2 class="v-name" aria-label="${c.n}">${vt(c.n)}</h2>
       <div class="v-pin">${c.p}</div>
     </div></div>
     <div class="info-col">
@@ -235,6 +312,7 @@ function setActive(c) {
   root.style.setProperty('--seal-bg', c.f === 'red' || c.f === 'purple' ? c.ink : '#b3261e');
   metaTheme.setAttribute('content', c.h);
   first ? fx.snap(c) : fx.setColor(c);
+  land.set(c, first);
   $$('.slide', track).forEach((s) => s.classList.toggle('on', +s.dataset.i === c.i));
   $$('button', rail).forEach((b) => b.classList.toggle('on', +b.dataset.go === c.i));
   $('#counter').textContent = `${pad(state.list.indexOf(c) + 1)} / ${pad(state.list.length)}`;
@@ -427,7 +505,7 @@ function buildGrid() {
   $('#grid').innerHTML = FAMILIES.map((f) => {
     const cs = COLORS.filter((c) => c.f === f.id);
     return `<h3>${f.label}<small style="font-family:var(--latin);letter-spacing:.1em;opacity:.5">${cs.length}</small></h3>
-      <div class="tiles">${cs.map((c, k) => `<button class="tile" data-dot="${c.i}" style="background:${c.h};color:${c.ink};animation-delay:${k * 25}ms"><b>${c.n}</b><small>${c.h}</small></button>`).join('')}</div>`;
+      <div class="tiles">${cs.map((c, k) => `<button class="tile" data-dot="${c.i}" style="background:${c.h};color:${c.ink};animation-delay:${k * 25}ms"><b>${vt(c.n)}</b><small>${c.h}</small></button>`).join('')}</div>`;
   }).join('');
   gridBuilt = true;
 }

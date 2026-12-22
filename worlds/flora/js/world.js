@@ -29,18 +29,59 @@ export function createSky(scene) {
     fragmentShader: `
       uniform vec3 uTop,uMid,uBot,uAur,uFog; uniform float uStars,uTime; varying vec3 vDir;
       float hash(vec3 p){ p = fract(p*0.3183099+0.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+      float n3(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+        return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x), mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x), f.y),
+                   mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x), mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x), f.y), f.z); }
+      float fbm(vec3 p){ return n3(p)*0.53 + n3(p*2.1+3.1)*0.27 + n3(p*4.3+7.7)*0.13 + n3(p*8.9+1.3)*0.07; }
+      float stars(vec3 d, float k, float th){
+        vec3 sp = d*k; vec3 id = floor(sp); float r = hash(id);
+        vec3 o = vec3(hash(id+1.7), hash(id+4.1), hash(id+8.3)) * 0.6 + 0.2;
+        float s = step(th, r) * smoothstep(0.17, 0.0, length(fract(sp)-o));
+        return s * (0.6 + 0.4*sin(uTime*(1.0+hash(id+2.2)*3.0) + r*900.0)) * (0.35 + 0.65*hash(id+9.9));
+      }
+      // 远山：同一方位角上叠三层山脊
+      float ridge(float az, float k, float s){
+        vec3 p = vec3(cos(az)*k, sin(az)*k, s);
+        float n = 1.0 - abs(n3(p)*2.0-1.0); float n2 = 1.0 - abs(n3(p*2.3+5.0)*2.0-1.0);
+        return n*0.62 + n2*0.26 + n3(p*6.0)*0.12;
+      }
       void main(){
         vec3 d = normalize(vDir); float h = d.y;
-        vec3 col = mix(uFog, uBot, smoothstep(-0.02, 0.12, h));
-        col = mix(col, uMid, smoothstep(0.04, 0.32, h));
-        col = mix(col, uTop, smoothstep(0.25, 0.9, h));
-        vec3 sp = d*180.0; vec3 id = floor(sp); float r = hash(id);
-        float st = step(0.982, r) * smoothstep(0.42, 0.0, length(fract(sp)-0.5));
-        st *= smoothstep(0.06, 0.45, h) * (0.55 + 0.45*sin(uTime*(1.0+r*3.0) + r*90.0));
-        col += st * vec3(1.0, 0.95, 0.9) * 1.6 * uStars;
-        float a = sin(d.x*3.1 + uTime*0.05)*0.5 + sin(d.z*4.3 - uTime*0.07)*0.5;
-        float band = smoothstep(0.05, 0.3, h) * smoothstep(0.85, 0.35, h) * pow(max(0.0, sin(h*8.0 + a*2.2 + uTime*0.03)), 5.0);
-        col += uAur * band * 0.45;
+        vec3 col = mix(uFog, uBot, smoothstep(-0.02, 0.1, h));
+        col = mix(col, uMid, smoothstep(0.04, 0.34, h));
+        col = mix(col, uTop, smoothstep(0.25, 0.85, h));
+        // 银河：一条斜跨天空的淡淡星云
+        float mw = dot(d, normalize(vec3(0.45, 0.55, 0.7)));
+        float cloud = fbm(d*4.0 + 2.0);
+        float milk = exp(-mw*mw*16.0) * smoothstep(0.32, 0.75, cloud);
+        col += mix(uAur, vec3(0.8, 0.85, 1.0), 0.55) * milk * 0.2 * smoothstep(0.1, 0.4, h);
+        float st = stars(d, 90.0, 0.93)*1.5 + stars(d, 190.0, 0.9)*(0.6 + milk*1.4);
+        col += st * mix(vec3(1.0, 0.9, 0.8), vec3(0.8, 0.9, 1.0), hash(floor(d*90.0))) * smoothstep(0.05, 0.4, h) * (0.55 + 0.75*uStars);
+        // 极光：几道带竖向光丝的光幕，下缘亮、向上渐隐
+        float az = atan(d.z, d.x);
+        for (int i = 0; i < 3; i++) {
+          float fi = float(i);
+          float base = 0.2 + fi*0.13 + 0.06*sin(az*2.0 + fi*2.1 + uTime*0.05) + 0.035*sin(az*5.0 - uTime*0.08 + fi);
+          float y = h - base;
+          float cur = smoothstep(-0.012, 0.02, y) * exp(-max(y, 0.0)*(9.0 - fi*1.5));
+          float rays = 0.45 + 0.55*pow(n3(vec3(cos(az)*46.0, sin(az)*46.0, uTime*0.18 + fi*9.0)), 1.6)*1.7;
+          float patchy = smoothstep(0.35, 0.72, n3(vec3(cos(az)*2.4, sin(az)*2.4, uTime*0.03 + fi*4.0)));
+          vec3 ac = mix(uAur, mix(uAur.brg, vec3(0.65, 0.5, 1.0), 0.5), clamp(y*3.2, 0.0, 1.0));
+          col += ac * cur * rays * patchy * (0.34 - fi*0.07);
+        }
+        // 薄云
+        float cl = smoothstep(0.5, 0.8, fbm(vec3(d.x*3.0 + uTime*0.006, h*16.0, d.z*3.0))) * smoothstep(0.03, 0.12, h) * smoothstep(0.34, 0.14, h);
+        col = mix(col, mix(uBot, vec3(1.0), 0.15), cl*0.35);
+        for (int i = 0; i < 3; i++) {
+          float fi = float(i);
+          float top = 0.015 + (0.15 - fi*0.045) * ridge(az, 3.0 + fi*1.6, 3.0 + fi*7.0);
+          float m = smoothstep(0.0009, -0.0009, h - top);
+          vec3 mc = mix(mix(uMid, uBot, 0.35), uFog*0.62, 0.35 + fi*0.3);
+          mc = mix(mc, mix(uBot, uFog, 0.45), exp(-pow((h - 0.03)*42.0, 2.0)) * 0.4); // 山脚的雾
+          mc += uBot * 0.22 * exp(-max(top - h, 0.0)*420.0) * (1.0 - fi*0.3); // 山脊勾一道天光
+          col = mix(col, mc, m);
+        }
+        col = mix(col, uFog, smoothstep(0.034, 0.0, h));
         gl_FragColor = vec4(col, 1.0);
       }`,
   });
@@ -53,11 +94,17 @@ export function createSky(scene) {
   const moon = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
     uniforms: mu, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false,
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv*2.0-1.0; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-    fragmentShader: `uniform vec3 uCol; varying vec2 vUv; void main(){ float r = length(vUv);
+    fragmentShader: `uniform vec3 uCol; varying vec2 vUv;
+      float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+      float nn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(hh(i),hh(i+vec2(1,0)),f.x), mix(hh(i+vec2(0,1)),hh(i+vec2(1,1)),f.x), f.y); }
+      float fb(vec2 p){ return nn(p)*0.55 + nn(p*2.1+3.3)*0.28 + nn(p*4.3+7.1)*0.17; }
+      void main(){ float r = length(vUv);
       float disc = smoothstep(0.22, 0.2, r);
-      float crater = 0.88 + 0.12*sin(vUv.x*23.0+vUv.y*9.0)*sin(vUv.y*17.0-vUv.x*5.0);
-      float halo = exp(-r*5.0)*0.55 + exp(-r*12.0)*0.4;
-      gl_FragColor = vec4(uCol*(disc*1.8*crater + halo), 1.0); }`,
+      vec2 q = vUv*4.55; float z = sqrt(max(0.0, 1.0 - dot(q,q)));
+      float maria = smoothstep(0.38, 0.68, fb(q*1.5 + 3.0)) * 0.42, pit = (fb(q*7.0) - 0.5) * 0.28;
+      float lit = 0.62 + 0.38*z;
+      float halo = (exp(-r*5.0)*0.5 + exp(-r*12.0)*0.35) * (1.0 - disc) * smoothstep(1.0, 0.6, r);
+      gl_FragColor = vec4(uCol*(disc*1.15*(1.0 - maria + pit)*lit + halo), 1.0); }`,
   }));
   moon.scale.setScalar(150);
   moon.position.set(-150, 120, -260);
@@ -300,9 +347,9 @@ export function createTree(scene, { low }) {
 
 /* ---------------- 草地 ---------------- */
 export function createGrass(scene, { low }) {
-  const N = low ? 1400 : 3200;
+  const N = low ? 4200 : 9500;
   const blade = new THREE.BufferGeometry();
-  blade.setAttribute('position', new THREE.Float32BufferAttribute([-0.05, 0, 0, 0.05, 0, 0, -0.03, 0.5, 0, 0.03, 0.5, 0, 0, 1, 0], 3));
+  blade.setAttribute('position', new THREE.Float32BufferAttribute([-0.045, 0, 0, 0.045, 0, 0, -0.03, 0.5, 0.05, 0.03, 0.5, 0.05, 0, 1, 0.2], 3));
   blade.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4]);
   const u = Object.assign(THREE.UniformsUtils.clone(THREE.UniformsLib.fog), {
     uTime: U.uTime, uGrow: U.uGrow, uBase: { value: new THREE.Color() }, uTip: { value: new THREE.Color() }, uH: { value: 1 },
@@ -330,7 +377,7 @@ export function createGrass(scene, { low }) {
       uniform vec3 uBase, uTip; varying float vY; varying float vR;
       #include <fog_pars_fragment>
       void main(){
-        vec3 c = mix(uBase, uTip * (0.3 + 0.6*vR), pow(vY, 1.6));
+        vec3 c = mix(uBase * 0.8, uTip * (0.22 + 0.5*vR*vR), pow(vY, 1.3));
         gl_FragColor = vec4(c, 1.0);
         #include <fog_fragment>
       }`,
@@ -340,7 +387,7 @@ export function createGrass(scene, { low }) {
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new V3();
   const rnd = new Float32Array(N);
   for (let i = 0; i < N; i++) {
-    const a = R() * TAU, r = 2.2 + Math.pow(R(), 0.7) * 24;
+    const a = R() * TAU, r = 2.0 + Math.pow(R(), 0.62) * 25;
     q.setFromAxisAngle(new V3(0, 1, 0), R() * TAU);
     const h = 0.25 + R() * 0.55;
     m.compose(new V3(Math.cos(a) * r, 0, Math.sin(a) * r), q, s.set(1 + R(), h, 1));

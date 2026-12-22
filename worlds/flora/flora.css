@@ -81,8 +81,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 #hint {
   position: fixed; left: 50%; bottom: calc(150px + var(--safe-b)); transform: translateX(-50%); z-index: 9;
-  margin: 0; padding: 0 16px; width: max-content; max-width: calc(100% - 32px); text-align: center;
-  font-size: 13px; letter-spacing: 0.14em; color: var(--mute); text-shadow: 0 1px 10px #000;
+  margin: 0; padding: 7px 18px; width: max-content; border-radius: 999px; background: rgba(12, 8, 24, .55); border: 1px solid rgba(255,255,255,.1); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); max-width: calc(100% - 32px); text-align: center;
+  font-size: 13px; letter-spacing: 0.14em; color: var(--ink);
   opacity: 0; transition: opacity 1.4s 1s; pointer-events: none;
 }
 .ready #hint { opacity: 1; }

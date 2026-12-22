@@ -28,6 +28,8 @@ a { color: inherit; }
 
 /* ---------- 背景层 ---------- */
 .fx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.land { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; opacity: 0; transition: opacity 1.1s var(--ease); }
+.land.on { opacity: 1; transition-duration: 1.6s; }
 .paper {
   position: fixed; inset: 0; z-index: 1; pointer-events: none;
   background-image: var(--paper, none);
@@ -98,8 +100,8 @@ a { color: inherit; }
 .name-col { display: flex; justify-content: center; align-items: center; min-height: 0; }
 .nw { display: flex; gap: 22px; align-items: stretch; }
 .v-name {
-  writing-mode: vertical-rl; font-weight: 900; line-height: 1;
-  font-size: min(clamp(84px, 19vh, 200px), calc(64vh / var(--len, 2))); letter-spacing: .08em;
+  display: flex; flex-direction: column; gap: .08em; font-weight: 900; line-height: 1;
+  font-size: min(clamp(84px, 19vh, 200px), calc(62vh / var(--len, 2)));
   text-shadow: 0 0 40px rgba(0,0,0,.06);
   opacity: 0; transform: translateY(26px); filter: blur(8px);
   transition: opacity 1s var(--ease), transform 1.2s var(--ease), filter 1s var(--ease);
@@ -113,7 +115,7 @@ a { color: inherit; }
   align-self: flex-end; margin-bottom: 8px;
   width: 34px; padding: 5px 0; border-radius: 4px; background: var(--seal-bg, var(--seal));
   color: #fbf4ea; font-size: 15px; line-height: 1.1; text-align: center; font-weight: 600;
-  writing-mode: vertical-rl; letter-spacing: .1em;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
   box-shadow: inset 0 0 0 2px rgba(255,255,255,.18);
   opacity: 0; transform: scale(1.4) rotate(-6deg); transition: opacity .6s .6s, transform .7s .6s var(--ease);
 }
@@ -224,7 +226,8 @@ a { color: inherit; }
   animation: pop .5s var(--ease) backwards;
 }
 .tile:hover { transform: translateY(-4px); box-shadow: 0 10px 26px rgba(0,0,0,.16); }
-.tile b { font-size: 20px; letter-spacing: .1em; writing-mode: vertical-rl; font-weight: 900; }
+.tile b { font-size: 20px; display: flex; flex-direction: column; gap: 3px; line-height: 1; font-weight: 900; }
+.v-name i, .seal i, .tile b i { font-style: normal; display: block; line-height: 1; }
 .tile small { font-family: var(--latin); font-size: 13px; letter-spacing: .1em; opacity: .75; }
 
 /* ---------- 详情 ---------- */

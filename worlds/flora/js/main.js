@@ -119,7 +119,7 @@ const SEL = 1.5;
 function makePedestal(color) {
   const c = new THREE.Color(color);
   const g = new THREE.Group();
-  const top = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 0.92, 0.22, 6), new THREE.MeshStandardMaterial({ color: '#191626', roughness: 0.25, metalness: 0.7, flatShading: true, emissive: c, emissiveIntensity: 0.08 }));
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 0.92, 0.22, 6), new THREE.MeshStandardMaterial({ color: '#191626', roughness: 0.5, metalness: 0.55, flatShading: true, emissive: c, emissiveIntensity: 0.08 }));
   top.position.y = -0.11;
   g.add(top);
   const under = new THREE.Mesh(new THREE.ConeGeometry(0.98, 1.1, 6), new THREE.MeshStandardMaterial({ color: '#120f1c', roughness: 0.4, metalness: 0.6, flatShading: true, emissive: c, emissiveIntensity: 0.12 }));
@@ -147,7 +147,7 @@ function makePedestal(color) {
     uniforms: beamU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
     fragmentShader: `uniform vec3 uCol; uniform float uOp; varying vec2 vUv;
-      void main(){ float f = pow(1.0 - vUv.y, 2.2); float st = 0.6 + 0.4*step(0.5, fract(vUv.x*48.0)); gl_FragColor = vec4(uCol * f * st * uOp, 1.0); }`,
+      void main(){ float f = pow(1.0 - vUv.y, 2.6); float st = 0.78 + 0.22*sin(vUv.x*50.3)*sin(vUv.x*31.4 + 1.0); gl_FragColor = vec4(uCol * f * st * uOp, 1.0); }`,
   }));
   g.add(beam);
   const bubU = { uCol: { value: c.clone() }, uOp: { value: 0.0 }, uTime: W.U.uTime };
@@ -610,7 +610,7 @@ function step(dt) {
   specimens.forEach((sp, i) => {
     const isSel = state.mode === 'detail' && state.sel === i;
     sp.pop = THREE.MathUtils.clamp((grow - (0.4 + i * 0.035)) / 0.14, 0, 1);
-    const targetS = Math.max(0.001, easeOutBack(sp.pop)) * (isSel ? SEL : L.portrait ? 0.7 : 0.74);
+    const targetS = Math.max(0.001, easeOutBack(sp.pop)) * (isSel ? SEL : L.portrait ? 0.78 : 0.86);
     sp.s += (targetS - sp.s) * (sp.pop < 1 ? 1 : 1 - Math.exp(-dt * 4));
     sp.holder.scale.setScalar(sp.s);
     const bobT = isSel ? 0 : Math.sin(t * 0.8 + i * 1.7) * 0.2;
@@ -618,11 +618,11 @@ function step(dt) {
     if (isSel) {
       if (!drag) { sp.spin.rotation.y += sp.vel * dt; sp.vel *= Math.exp(-dt * 2.2); if (Math.abs(sp.vel) < 0.2) sp.spin.rotation.y += dt * 0.18; }
     } else sp.spin.rotation.y += dt * 0.25;
-    const bt = isSel ? 0.12 : state.hover === i ? 0.4 : 0;
+    const bt = isSel ? 0.16 : state.hover === i ? 0.45 : state.mode === 'detail' ? 0 : 0.2; // 总览时标本自己发一点光，远处也看得清
     sp.boost += (bt - sp.boost) * (1 - Math.exp(-dt * 6));
     for (const u of sp.mats) u.value = sp.boost;
     sp.ped.bubU.uOp.value += ((isSel ? 0 : state.hover === i ? 1.3 : state.mode === 'detail' ? 0.18 : 0.55) - sp.ped.bubU.uOp.value) * (1 - Math.exp(-dt * 5));
-    sp.ped.beamU.uOp.value += ((isSel ? 0.06 : state.hover === i ? 0.5 : 0.2) - sp.ped.beamU.uOp.value) * (1 - Math.exp(-dt * 5));
+    sp.ped.beamU.uOp.value += ((isSel ? 0.06 : state.hover === i ? 0.4 : 0.13) - sp.ped.beamU.uOp.value) * (1 - Math.exp(-dt * 5));
     sp.ped.rune.rotation.z = t * 0.15 * (i % 2 ? 1 : -1);
     sp.api.update && sp.api.update(dt);
   });
