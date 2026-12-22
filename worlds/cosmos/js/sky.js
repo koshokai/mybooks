@@ -137,7 +137,7 @@ function toGalactic() {
 function milkyMesh(img, R) {
   const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter; t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true;
   const m = new THREE.Mesh(new THREE.SphereGeometry(R, 48, 32), new THREE.ShaderMaterial({
-    side: THREE.BackSide, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+    side: THREE.BackSide, transparent: false, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
     uniforms: { uT: { value: t }, uM: { value: toGalactic() }, uOpacity: { value: 1 } },
     vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
     fragmentShader: `uniform sampler2D uT; uniform mat3 uM; uniform float uOpacity; varying vec3 vD;

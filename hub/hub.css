@@ -51,8 +51,8 @@ body {
 .card.active { flex-grow: 4.4; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 70%, transparent), 0 0 0 1px color-mix(in srgb, var(--c) 30%, transparent), 0 30px 80px rgba(0,0,0,.6), 0 0 80px color-mix(in srgb, var(--c) 25%, transparent); }
 .card:not(.active):hover { transform: translateY(-6px); }
 .card:focus-visible { box-shadow: inset 0 0 0 2px var(--c); }
-.shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,0) 35%, rgba(0,0,0,.55) 55%, rgba(0,0,0,.85) 100%); pointer-events: none; }
-.card:not(.active) .shade { background: linear-gradient(180deg, rgba(0,0,0,.35), rgba(0,0,0,.7)); }
+.shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.12) 0%, rgba(0,0,0,.1) 28%, rgba(4,4,8,.62) 52%, rgba(4,4,8,.9) 74%, rgba(4,4,8,.95) 100%); pointer-events: none; }
+.card:not(.active) .shade { background: linear-gradient(180deg, rgba(0,0,0,.05) 30%, rgba(4,4,8,.86) 86%); }
 
 .glyph-big {
   position: absolute; right: -2%; top: 2%; font-size: clamp(160px, 26vh, 300px); font-weight: 900; line-height: 1;
@@ -60,14 +60,15 @@ body {
   opacity: 0; transform: translateX(30px); transition: opacity .7s .1s, transform .9s .1s cubic-bezier(.2,.8,.2,1);
   pointer-events: none; text-shadow: 0 0 40px color-mix(in srgb, var(--c) 40%, transparent);
 }
-.card.active .glyph-big { opacity: .9; transform: none; }
+.card.active .glyph-big { opacity: .42; transform: none; }
 
 .collapsed {
   position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 14px; padding-bottom: 30px;
   transition: opacity .35s; pointer-events: none;
 }
 .collapsed b { font-size: 46px; font-weight: 900; color: var(--c); text-shadow: 0 0 24px color-mix(in srgb, var(--c) 60%, transparent); }
-.collapsed span { writing-mode: vertical-rl; letter-spacing: .5em; font-size: 15px; color: var(--ink); opacity: .85; }
+.collapsed span { display: flex; flex-direction: column; gap: .3em; line-height: 1.1; font-size: 15px; color: var(--ink); opacity: .92; text-shadow: 0 1px 6px #000; }
+.collapsed span i { font-style: normal; }
 .card.active .collapsed { opacity: 0; }
 
 .detail {
@@ -96,59 +97,12 @@ body {
 .enter:hover { transform: translateY(-2px); box-shadow: 0 16px 40px color-mix(in srgb, var(--c) 60%, transparent); }
 .enter:hover span { transform: translateX(5px); }
 
-/* ---------- 卡面场景 ---------- */
-.sc { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.sc i { position: absolute; display: block; }
-/* 画 */
-.sc-gallery { background: linear-gradient(180deg, #2c2418, #15110b); }
-.sc-gallery .beam { left: 30%; top: -10%; width: 60%; height: 110%; background: linear-gradient(180deg, rgba(255,235,190,.22), transparent 80%); clip-path: polygon(40% 0, 60% 0, 100% 100%, 0 100%); animation: sway 7s ease-in-out infinite; filter: blur(6px); }
-.sc-gallery .pf { border: 7px solid #c9a050; box-shadow: inset 0 0 0 2px #6b4c18, 0 14px 30px rgba(0,0,0,.6); background-size: 300% 300%; animation: paint 12s ease-in-out infinite; }
-.sc-gallery .p1 { left: 14%; top: 12%; width: 30%; height: 22%; background-image: linear-gradient(135deg, #2f5d7c, #8fb3c4, #e6c37a, #3a5a3a); }
-.sc-gallery .p2 { left: 50%; top: 7%; width: 18%; height: 32%; background-image: linear-gradient(160deg, #1e2a55, #e8c34a, #3d6aa8, #1b1f3a); animation-delay: -4s; }
-.sc-gallery .p3 { left: 74%; top: 16%; width: 16%; height: 16%; background-image: linear-gradient(120deg, #7a2b1e, #e09a5b, #f1dcae, #44302a); animation-delay: -8s; }
-@keyframes paint { 50% { background-position: 100% 100%; } }
-@keyframes sway { 50% { transform: translateX(8%) skewX(-3deg); } }
-/* 宙 */
-.sc-cosmos { background: radial-gradient(ellipse at 70% 30%, #1b2450, #04050d 70%); }
-.sc-cosmos .stars { inset: -50%; background-image: radial-gradient(1.2px 1.2px at 20px 30px, #fff, transparent), radial-gradient(1px 1px at 90px 70px, #cfe0ff, transparent), radial-gradient(1.5px 1.5px at 160px 120px, #fff, transparent), radial-gradient(1px 1px at 50px 160px, #ffe9c9, transparent), radial-gradient(1px 1px at 130px 20px, #fff, transparent); background-size: 190px 190px; animation: spin 220s linear infinite; opacity: .9; }
-.sc-cosmos .s2 { background-size: 120px 120px; opacity: .5; animation-duration: 140s; animation-direction: reverse; }
-.sc-cosmos .neb { left: 10%; top: 5%; width: 90%; height: 60%; background: radial-gradient(ellipse at 40% 50%, rgba(140,90,255,.35), transparent 60%), radial-gradient(ellipse at 70% 40%, rgba(60,160,255,.3), transparent 55%); filter: blur(20px); animation: breathe 9s ease-in-out infinite; }
-.sc-cosmos .planet { left: 46%; top: 12%; width: min(34%, 28vh); aspect-ratio: 1; margin-left: max(-17%, -14vh); border-radius: 50%; background: radial-gradient(circle at 32% 30%, #f5d9a8, #c98a4b 45%, #5a3216 80%); box-shadow: inset -18px -14px 40px rgba(0,0,0,.6), 0 0 60px rgba(255,190,120,.25); animation: float 8s ease-in-out infinite; }
-.sc-cosmos .ring { left: -42%; right: -42%; top: 44%; height: 14%; border-radius: 50%; border: 3px solid rgba(240,215,170,.55); transform: rotate(-16deg); box-shadow: 0 0 20px rgba(240,215,170,.3); }
-@keyframes spin { to { transform: rotate(360deg); } }
-@keyframes breathe { 50% { opacity: .55; transform: scale(1.08); } }
-@keyframes float { 50% { transform: translateY(-12px); } }
-/* 植 */
-.sc-flora { background: radial-gradient(ellipse at 50% 85%, #1d5b3a, #06180f 65%); }
-.sc-flora .glow { left: 50%; bottom: -10%; width: 120%; height: 70%; margin-left: -60%; background: radial-gradient(ellipse at 50% 100%, rgba(140,255,190,.35), transparent 65%); animation: breathe 6s ease-in-out infinite; }
-.sc-flora .leaf { top: -10%; width: 14px; height: 22px; border-radius: 100% 0; background: linear-gradient(135deg, #b9f5c8, #3fa36b); opacity: .85; transform: scale(var(--s)); animation: fall linear infinite; box-shadow: 0 0 10px rgba(160,255,190,.4); }
-.sc-flora .leaf:nth-child(3n) { background: linear-gradient(135deg, #ffd1e0, #e97aa1); }
-.sc-flora .leaf:nth-child(4n) { background: linear-gradient(135deg, #ffe7a1, #d9a032); }
-.sc-flora .fly { width: 4px; height: 4px; border-radius: 50%; background: #e9ffb0; box-shadow: 0 0 10px 3px rgba(220,255,150,.7); animation: blink ease-in-out infinite; }
-@keyframes fall { from { transform: translate(0, 0) rotate(0) scale(var(--s)); } to { transform: translate(40px, 130vh) rotate(var(--r)) scale(var(--s)); } }
-@keyframes blink { 0%, 100% { opacity: .1; transform: translate(0, 0); } 50% { opacity: 1; transform: translate(12px, -16px); } }
-/* 色 */
-.sc-colors { background: #efe6d4; }
-.sc-colors .ink { width: 70%; aspect-ratio: 1; border-radius: 50%; filter: blur(30px); mix-blend-mode: multiply; animation: drift 14s ease-in-out infinite; }
-.sc-colors .k1 { left: -10%; top: 0; background: #c0392b; }
-.sc-colors .k2 { right: -15%; top: 10%; background: #2f6f8f; animation-delay: -4s; }
-.sc-colors .k3 { left: 10%; top: 40%; background: #e6a23c; animation-delay: -7s; }
-.sc-colors .k4 { right: 0; top: 50%; background: #3e7d5a; animation-delay: -10s; }
-.card[data-i="3"] .shade { background: linear-gradient(180deg, transparent 20%, rgba(20,8,6,.85) 100%); }
-@keyframes drift { 33% { transform: translate(20%, 15%) scale(1.15); } 66% { transform: translate(-15%, 25%) scale(.9); } }
-/* 游 */
-.sc-game { background: radial-gradient(ellipse at 50% 40%, #2a0b2e, #08030c 70%); }
-.sc-game .grid { inset: 40% -30% -20%; background-image: linear-gradient(rgba(255,122,217,.35) 1px, transparent 1px), linear-gradient(90deg, rgba(255,122,217,.35) 1px, transparent 1px); background-size: 40px 40px; transform: perspective(300px) rotateX(60deg); animation: gridmove 3s linear infinite; mask: linear-gradient(transparent, #000 40%); }
-.sc-game .orb { border-radius: 50%; }
-.sc-game .o1 { left: 30%; top: 12%; width: 22%; aspect-ratio: 1; background: radial-gradient(circle at 35% 35%, #ffd0f2, #ff4fc4 50%, #5b0e4a); box-shadow: 0 0 50px rgba(255,90,210,.6); }
-.sc-game .o2 { left: 64%; top: 26%; width: 10%; aspect-ratio: 1; background: radial-gradient(circle at 35% 35%, #c7f3ff, #3bc6ff 50%, #0c3152); box-shadow: 0 0 30px rgba(60,200,255,.6); }
-.sc-game .track { left: 41%; top: 23%; width: 0; height: 0; animation: spin 3.2s linear infinite; }
-.sc-game .comet { left: 70px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: #fff; box-shadow: 0 0 14px 4px #fff, -16px -6px 18px 2px rgba(255,122,217,.6); }
-@keyframes gridmove { to { background-position: 0 40px; } }
-/* 书 */
-.sc-books { background: linear-gradient(180deg, #2c1a0c, #1a0f07); display: flex; align-items: flex-end; justify-content: center; gap: 2%; padding: 0 12% 34%; }
-.sc-books .sp { position: relative !important; border-radius: 3px 3px 0 0; box-shadow: inset -4px 0 6px rgba(0,0,0,.4), inset 3px 0 3px rgba(255,255,255,.12); }
-.sc-books .shelf { position: absolute !important; left: 0; right: 0; bottom: calc(34% - 14px); height: 14px; background: linear-gradient(#a26c3f, #4a2c15); }
+/* ---------- 卡面：每个世界的实机画面 ---------- */
+.sc { position: absolute; inset: 0; overflow: hidden; pointer-events: none; background: var(--deep); }
+.sc i { position: absolute; inset: -3%; background: var(--img) 50% var(--py, 40%) / cover no-repeat; transition: filter .6s; }
+.card:not(.active) .sc i { filter: saturate(.85) brightness(.8); }
+.card.active .sc i { animation: ken 22s ease-in-out infinite alternate; }
+@keyframes ken { from { transform: scale(1); } to { transform: scale(1.1) translateY(-1.5%); } }
 
 /* ---------- 底部 ---------- */
 .hub-foot { position: relative; z-index: 2; text-align: center; padding: 18px; font-size: 12px; letter-spacing: .2em; color: var(--dim); }
@@ -179,7 +133,7 @@ kbd { font-family: var(--latin); display: inline-block; min-width: 24px; padding
   .card:not(.active):hover { transform: none; }
   .collapsed { flex-direction: row; justify-content: flex-start; padding: 0 22px; gap: 16px; }
   .collapsed b { font-size: 34px; }
-  .collapsed span { writing-mode: horizontal-tb; letter-spacing: .3em; }
+  .collapsed span { flex-direction: row; gap: .3em; }
   .detail { padding: 22px; }
   .detail h2 { font-size: 40px; }
   .detail p { font-size: 14px; line-height: 1.85; }
@@ -226,46 +180,13 @@ kbd { font-family: var(--latin); display: inline-block; min-width: 24px; padding
   .enter { height: 40px; padding: 0 22px; font-size: 14px; }
   .collapsed { padding-bottom: 14px; gap: 8px; }
   .collapsed b { font-size: 30px; }
-  .collapsed span { font-size: 13px; letter-spacing: .3em; }
+  .collapsed span { font-size: 13px; }
   .glyph-big { font-size: 140px; }
   .card.active .sc { -webkit-mask-image: linear-gradient(#000 0 35%, transparent 75%); mask-image: linear-gradient(#000 0 35%, transparent 75%); }
 }
-
-/* 植：卡面轮播三张实拍照片（来自植物世界的开放授权照片） */
-.sc-flora .ph { inset: -4%; background: center / cover no-repeat; opacity: 0; animation: phfade 18s ease-in-out infinite; filter: saturate(1.05) brightness(.78); }
-.sc-flora .p1 { background-image: url("../worlds/flora/photos/lotus-1-s.jpg"); }
-.sc-flora .p2 { background-image: url("../worlds/flora/photos/sakura-1-s.jpg"); animation-delay: 6s; }
-.sc-flora .p3 { background-image: url("../worlds/flora/photos/bamboo-1-s.jpg"); animation-delay: 12s; }
-@keyframes phfade {
-  0% { opacity: 0; transform: scale(1.1); }
-  8%, 33% { opacity: .62; }
-  41% { opacity: 0; transform: scale(1); }
-  100% { opacity: 0; }
-}
-.card:not(.active) .sc-flora .ph { filter: saturate(.8) brightness(.55); }
-
-/* 鱼：水族箱卡面 */
-.sc-aquarium { background: radial-gradient(ellipse at 50% 0%, #2d8d84, #0a3532 55%, #041514); }
-.sc-aquarium .weed { bottom: -6%; width: 10px; height: 70%; border-radius: 50% 50% 0 0; background: linear-gradient(#5fbf6a, #1e5a2e); transform-origin: bottom; animation: sway2 5s ease-in-out infinite; }
-.sc-aquarium .w1 { left: 12%; } .sc-aquarium .w2 { left: 20%; height: 55%; animation-delay: -2s; } .sc-aquarium .w3 { right: 14%; height: 62%; animation-delay: -1s; }
-@keyframes sway2 { 50% { transform: rotate(6deg); } }
-.sc-aquarium .fishy { left: -12%; width: 26px; height: 9px; border-radius: 50%; background: linear-gradient(90deg, hsl(var(--h) 80% 55%), hsl(calc(var(--h) + 30) 85% 70%)); box-shadow: 0 0 10px hsl(var(--h) 80% 60% / .5); animation: swimx linear infinite; }
-.sc-aquarium .fishy::after { content: ""; position: absolute; left: -8px; top: 0; border: 4.5px solid transparent; border-right: 8px solid hsl(var(--h) 70% 60%); }
-@keyframes swimx { to { transform: translateX(140vw); } }
-.sc-aquarium .bub { bottom: 0; width: 6px; height: 6px; border-radius: 50%; border: 1px solid rgba(220,255,250,.6); animation: rise2 linear infinite; }
-@keyframes rise2 { to { transform: translateY(-90vh); opacity: 0; } }
-
-/* 潮：沉没之后卡面 */
-.sc-tide { background: linear-gradient(180deg, #1b2347 0%, #7a4a6e 38%, #f2a36b 49%, #2a8a96 50%, #062a3a 80%, #020c14); }
-.sc-tide .sun { left: 58%; top: 30%; width: 120px; height: 120px; margin-left: -60px; border-radius: 50%; background: radial-gradient(circle, #fff6d8, #ffd38a 40%, transparent 70%); }
-.sc-tide .roof { bottom: 50%; width: 9%; background: #4a3654; opacity: .85; }
-.sc-tide .rain { inset: 0; background: repeating-linear-gradient(105deg, transparent 0 14px, rgba(220,240,255,.12) 14px 15px); animation: rainfall .6s linear infinite; }
-@keyframes rainfall { to { background-position: -30px 60px; } }
 
 /* 回到 3D 乐园 */
 .to-park { margin-right: 14px; font-family: var(--serif); font-size: 13px; letter-spacing: .12em; color: var(--accent); text-decoration: none; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 999px; padding: 4px 12px; vertical-align: middle; }
 .to-park:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
 @media (max-width: 760px) { .to-park { margin-right: 8px; padding: 3px 9px; font-size: 12px; } }
-
-/* 机甲机库：实机画面 */
-.sc-mech { background: #0d141c url("../worlds/mech/assets/door.webp") 50% 30% / cover; }
+.tag, .detail h2, .detail h2 em, .detail p { text-shadow: 0 1px 10px rgba(0,0,0,.75), 0 0 2px rgba(0,0,0,.6); }

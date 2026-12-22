@@ -6,7 +6,7 @@
       desc: "一次普通的远行，一场突如其来的风暴。你从海上醒来，抱着一只写着陌生名字的旧箱子，游向远处的岛——却发现，那并不是一座岛。",
       stats: [["剧情", 99], ["沉浸", 97], ["情感", 95]], href: "../worlds/tide/" },
     { id: "gallery", glyph: "画", name: "画廊", en: "The Open Gallery", tag: "艺术 · 世界名画", color: "#e3b866", deep: "#2a1d0c",
-      desc: "七个主题展厅，数百幅公有领域世界名画。在挂满画框的长廊里漫步，按颜色看画，把喜欢的挂进你的私人展厅。",
+      desc: "七个主题展厅，119 幅大都会博物馆开放授权的世界名画，断网也能看。在挂满画框的长廊里漫步，按颜色看画，把喜欢的挂进你的私人展厅。",
       stats: [["艺术", 98], ["宁静", 82], ["探索", 74]], href: "../worlds/gallery/" },
     { id: "cosmos", glyph: "星", name: "星海", en: "The Star Sea", tag: "深空 · 太阳系 · 星系", color: "#86a8ff", deep: "#070b1f",
       desc: "从深空一路飞进太阳系。点开每颗行星的角色档案，再退到银河之外，看看我们在哪里。深邃，浩瀚，无边。",
@@ -38,41 +38,16 @@
   let sel = Math.min(store.get(), WORLDS.length - 1);
   try { if (!localStorage.getItem("wx.tide.seen")) { sel = 0; localStorage.setItem("wx.tide.seen", "1"); } } catch {}
 
-  /* ---------- 每个世界的卡面场景（纯 CSS 元素） ---------- */
-  const rnd = (a, b) => a + Math.random() * (b - a);
-  function scene(w) {
-    switch (w.id) {
-      case "gallery":
-        return `<div class="sc sc-gallery"><i class="beam"></i><i class="pf p1"></i><i class="pf p2"></i><i class="pf p3"></i></div>`;
-      case "cosmos":
-        return `<div class="sc sc-cosmos"><i class="stars s1"></i><i class="stars s2"></i><i class="neb"></i><i class="planet"><i class="ring"></i></i></div>`;
-      case "flora":
-        return `<div class="sc sc-flora"><i class="ph p1"></i><i class="ph p2"></i><i class="ph p3"></i><i class="glow"></i>${Array.from({ length: 14 }, () =>
-          `<i class="leaf" style="left:${rnd(0, 100)}%;animation-duration:${rnd(7, 14)}s;animation-delay:${-rnd(0, 14)}s;--r:${rnd(-180, 180)}deg;--s:${rnd(0.6, 1.3)}"></i>`).join("")}
-          ${Array.from({ length: 18 }, () => `<i class="fly" style="left:${rnd(5, 95)}%;top:${rnd(10, 90)}%;animation-delay:${-rnd(0, 6)}s;animation-duration:${rnd(4, 8)}s"></i>`).join("")}</div>`;
-      case "colors":
-        return `<div class="sc sc-colors"><i class="ink k1"></i><i class="ink k2"></i><i class="ink k3"></i><i class="ink k4"></i></div>`;
-      case "game":
-        return `<div class="sc sc-game"><i class="grid"></i><i class="orb o1"></i><i class="orb o2"></i><i class="track"><i class="comet"></i></i></div>`;
-      case "tide":
-        return `<div class="sc sc-tide"><i class="sun"></i><i class="roof" style="left:8%;height:14%"></i><i class="roof" style="left:20%;height:22%"></i><i class="roof" style="left:72%;height:18%"></i><i class="roof" style="left:84%;height:10%"></i><i class="rain"></i></div>`;
-      case "aquarium":
-        return `<div class="sc sc-aquarium"><i class="weed w1"></i><i class="weed w2"></i><i class="weed w3"></i>${Array.from({ length: 7 }, (_, k) => `<i class="fishy" style="top:${20 + k * 9}%;animation-delay:${-k * 1.7}s;animation-duration:${9 + (k % 3) * 3}s;--h:${[195, 350, 20, 200, 300, 45, 185][k]}"></i>`).join("")}${Array.from({ length: 10 }, () => `<i class="bub" style="left:${rnd(10, 90)}%;animation-delay:${-rnd(0, 6)}s;animation-duration:${rnd(4, 8)}s"></i>`).join("")}</div>`;
-      case "mech":
-        return `<div class="sc sc-mech"></div>`;
-      case "books":
-        return `<div class="sc sc-books">${["#7a2a20", "#1d2b45", "#c9a46a", "#23412f", "#ece1c8", "#4a2a4f", "#2d5a63", "#9b3b3b", "#151515", "#8c5a2b"].map((c, i) =>
-          `<i class="sp" style="background:${c};height:${58 + ((i * 37) % 30)}%;width:${9 + ((i * 13) % 6)}%"></i>`).join("")}<i class="shelf"></i></div>`;
-    }
-    return "";
-  }
+  /* ---------- 卡面：各世界的实机画面（构图重心不同，单独给纵向位置） ---------- */
+  const COVER = { tide: ["img/tide.webp", 0], gallery: ["img/gallery.webp", 40], cosmos: ["img/cosmos.webp", 55], flora: ["img/flora.webp", 40], colors: ["img/colors.webp", 60], game: ["../worlds/arcade/shots/racing.webp", 60], aquarium: ["img/aquarium.webp", 45], books: ["img/books.webp", 40], mech: ["../worlds/mech/assets/door.webp", 30] };
+  const scene = (w) => `<div class="sc"><i style="--img:url(${COVER[w.id][0]});--py:${COVER[w.id][1]}%"></i></div>`;
 
   roster.innerHTML = WORLDS.map((w, i) => `
     <article class="card ${isReady(w) ? "" : "soon"}" role="option" tabindex="0" data-i="${i}" style="--c:${w.color};--deep:${w.deep};animation-delay:${0.12 + i * 0.07}s">
       ${scene(w)}
       <div class="shade"></div>
       <div class="glyph-big">${w.glyph}</div>
-      <div class="collapsed"><b>${w.glyph}</b><span>${w.name}</span>${isReady(w) ? "" : '<em class="soon-tag">建设中</em>'}</div>
+      <div class="collapsed"><b>${w.glyph}</b><span aria-label="${w.name}">${[...w.name].map((c) => `<i>${c}</i>`).join("")}</span>${isReady(w) ? "" : '<em class="soon-tag">建设中</em>'}</div>
       <div class="detail">
         <div class="tag">${String(i + 1).padStart(2, "0")} · ${w.tag}${isReady(w) ? "" : ' <em class="soon-tag">建设中</em>'}</div>
         <h2>${w.name}<em>${w.en}</em></h2>
