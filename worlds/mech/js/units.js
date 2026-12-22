@@ -1,0 +1,50 @@
+/*
+ * 潮汐机关 · 三台机体与驾驶员（全部原创设定）
+ * 数值都是相对「澜」的倍率；gun = 主武器，skill = 专属技能，ult = 潮涌（必杀）
+ */
+export const UNITS = [
+  {
+    id: "lan", model: "lan", code: "TD-01", no: "壹号机", name: "澜", en: "LAN", role: "均衡 · 剑与枪", accent: "#f0700e",
+    paint: null, // 用涂装系统
+    hp: 1000, armor: 1, speed: 1, dash: 78, dashCost: 9, en: 100, regen: 1, jump: 23, melee: 1, rate: 1, tideK: 1, kb: 1,
+    gun: { name: "光束步枪「汐」", dmg: 15, cd: 0.125, mag: 32, reload: 1.3, sp: 330, spread: 0.004, sfx: "shot", vol: 0.5, w: 1, recoil: 1, len: 7.5, home: 14 },
+    skill: { id: "missiles", name: "鱼群", desc: "八枚追踪导弹，自动分配目标", cd: 9, key: "E" },
+    ult: { id: "lances", name: "潮汐枪阵", desc: "二十六道光枪齐射，最后落下一道巨枪" },
+    finisher: { id: "wave", name: "潮切", desc: "连斩第四击 · 飞出一道剑气" },
+    pilot: { id: "zhi", name: "沈知潮", age: 17, sex: "女", blurb: "灯塔街长大的孩子。话不多，从不迟到。", quote: "「灯会亮的。我说的。」" },
+    stats: { hp: 3, armor: 3, speed: 3, fire: 3, melee: 4, energy: 3 }, weapons: ["光束步枪「汐」", "潮刃"],
+  },
+  {
+    id: "sui", model: "sui", code: "TD-02", no: "贰号机", name: "燧", en: "SUI", role: "重装 · 火力压制", accent: "#e2261a",
+    paint: { id: "sui", name: "燧", A: 0xb4221a, A2: 0x33363d, B: 0x15161a, C: 0xe8c27a, G: 0xffa23a, metal: 0 },
+    hp: 1500, armor: 0.78, speed: 0.84, dash: 64, dashCost: 11, en: 90, regen: 0.85, jump: 20, melee: 1.35, rate: 0.86, tideK: 1, kb: 0.4,
+    gun: { name: "重炮「震」", dmg: 82, cd: 0.62, mag: 8, reload: 2.0, sp: 250, spread: 0.002, sfx: "cannon", sfx2: "boom", vol: 0.8, w: 2.4, recoil: 2.6, len: 11, splash: [10, 38], shake: 0.3, home: 5 },
+    skill: { id: "grenades", name: "榴霰", desc: "五发榴弹覆盖目标区域", cd: 11, key: "E" },
+    ult: { id: "beam", name: "燎原", desc: "架炮照射三秒，贯穿一切" },
+    finisher: { id: "erupt", name: "裂地", desc: "连斩第四击 · 前方三连爆" },
+    pilot: { id: "ran", name: "岳燃", age: 19, sex: "男", blurb: "前拆船工。嗓门大，护短，饭量是别人的三倍。", quote: "「挡在前面的，交给我。」" },
+    stats: { hp: 5, armor: 5, speed: 2, fire: 5, melee: 4, energy: 2 }, weapons: ["重炮「震」", "热斧"],
+  },
+  {
+    id: "ting", model: "ting", code: "TD-03", no: "叁号机", name: "霆", en: "TING", role: "高机动 · 一击脱离", accent: "#f4d43a",
+    paint: { id: "ting", name: "霆", A: 0x3a2f8f, A2: 0xe9e4d2, B: 0x111326, C: 0xf4d43a, G: 0x9fe8ff, metal: 0 },
+    hp: 720, armor: 1.12, speed: 1.2, dash: 94, dashCost: 6, en: 130, regen: 1.25, jump: 26, melee: 0.82, rate: 1.32, tideK: 1.2, kb: 1.2,
+    gun: { name: "双联速射铳", dmg: 8.5, cd: 0.062, mag: 60, reload: 1.0, sp: 360, spread: 0.014, sfx: "smg", sfx2: "shot", vol: 0.34, w: 0.7, recoil: 0.45, len: 5.5, chain: 6, home: 14 },
+    skill: { id: "blink", name: "瞬步", desc: "闪到目标身后斩一刀，可连用两次", cd: 5, charges: 2, key: "E" },
+    ult: { id: "storm", name: "千雷", desc: "在所有敌人之间闪现连斩，最后引雷" },
+    finisher: { id: "fan", name: "雷扇", desc: "连斩第四击 · 扇形落雷" },
+    pilot: { id: "ji", name: "白霁", age: 16, sex: "男", blurb: "天才，怕水，偏偏分到了海上。", quote: "「太慢了。」" },
+    stats: { hp: 2, armor: 2, speed: 5, fire: 3, melee: 5, energy: 5 }, weapons: ["双联速射铳", "长刃「掣」"],
+  },
+];
+export const unit = (id) => UNITS.find((u) => u.id === id) || UNITS[0];
+
+/** 随剧情解除的限制器：在第几章开始前解锁 */
+export const UNLOCKS = [
+  { k: "charge", ch: 2, name: "一闪", desc: "蓄力后放开，贯穿一条直线上的所有敌人", how: ["按住「潮刃」蓄力，放开出刀", "按住右键 / F 蓄力，放开出刀"] },
+  { k: "skill", ch: 3, name: "专属技能", desc: "每台机体独有的技能，冷却后可再次使用", how: ["点「技能」", "按 E"] },
+  { k: "guard", ch: 4, name: "镜潮", desc: "举盾减伤；在被击中的前一瞬举盾 = 弹反", how: ["按住「护盾」；看准时机再按是弹反", "按住 C 或鼠标侧键；看准时机再按是弹反"] },
+  { k: "finisher", ch: 5, name: "第四击", desc: "三连斩之后再按一次，放出机体的终结技", how: ["连点四下「潮刃」", "连按四下右键 / F"] },
+  { k: "awaken", ch: 6, name: "满潮", desc: "必杀之后十秒：推进不耗能、射速与刀速提高", how: ["放出「潮涌」后自动进入", "放出潮涌（Q）后自动进入"] },
+];
+export const CAST = { zhi: "沈知潮", ran: "岳燃", ji: "白霁", xi: "阿汐", deng: "老灯", shi: "蚀" };

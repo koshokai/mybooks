@@ -53,6 +53,8 @@ export function createFX(scene, W, tierK = 1, layerHide = []) {
     at.aP.array.set([x, y, z, uTime.value + delay], i * 4); at.aV.array.set([vx, vy, vz, life], i * 4); at.aC.array.set([r, g, b, ad], i * 4); at.aS.array.set([s0, s1, type, R()], i * 4); at.aG.array.set([grav, drag], i * 2);
   }
 
+  pts.onAfterRender = () => { lo = 1e9; hi = -1; }; // 画过一次才算传完，掉帧也不会丢粒子
+
   // ———— 线段（光束、弹道、尾迹）————
   const LN = 520, la = {}, lk = (n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(LN * n), n); a.setUsage(THREE.DynamicDrawUsage); return a; };
   const lg = new THREE.InstancedBufferGeometry(); lg.index = quad.index; lg.setAttribute("position", quad.attributes.position); lg.setAttribute("uv", quad.attributes.uv);
@@ -132,7 +134,7 @@ export function createFX(scene, W, tierK = 1, layerHide = []) {
     marker(p, r, d) { const m = marks[mc]; mc = (mc + 1) % marks.length; m.t = 0; m.d = d; m.q.visible = true; m.q.position.set(p.x, api.water + 0.18, p.z); m.q.scale.set(r, 1, r); },
     lineReset() { ln = 0; },
     update(dt, time) {
-      uTime.value = time; if (hi >= 0) { for (const k in at) { const a = at[k], n = a.itemSize; a.clearUpdateRanges(); a.addUpdateRange(lo * n, (hi - lo + 1) * n); a.needsUpdate = true; } lo = 1e9; hi = -1; }
+      uTime.value = time; if (hi >= 0) { for (const k in at) { const a = at[k], n = a.itemSize; a.clearUpdateRanges(); a.addUpdateRange(lo * n, (hi - lo + 1) * n); a.needsUpdate = true; } }
       lg.instanceCount = ln; lines.visible = ln > 0; for (const k in la) { la[k].clearUpdateRanges(); la[k].addUpdateRange(0, ln * 4); la[k].needsUpdate = true; }
       plume.instanceMatrix.needsUpdate = true; pk.needsUpdate = true;
       api.bladeK += ((api.bladeOn ? 1 : 0) - api.bladeK) * (1 - Math.exp(-dt * (api.bladeOn ? 40 : 9))); while (hist.length && uTime.value - hist[hist.length - 1][2] > 0.17) hist.pop();

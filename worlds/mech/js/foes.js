@@ -10,12 +10,12 @@ const V = THREE.Vector3, PI = Math.PI, R = Math.random, rr = (a, b) => a + (b - 
 const wrap = (a) => ((((a + PI) % (2 * PI)) + 2 * PI) % (2 * PI)) - PI;
 const t1 = new V(), t2 = new V(), t3 = new V();
 
-class Foe {
+export class Foe {
   constructor(G, type, model, o) {
     this.G = G; this.type = type; this.rig = createRig(model, { physical: false, dirt: 1.0, wearK: 1.5, glow: 3.2 }); this.o = o; this.g = this.rig.group; this.g.visible = false; this.p = this.g.position; this.v = new V(); this.on = false; this.spheres = o.spheres; G.scene.add(this.g); this.rig.mesh.receiveShadow = false;
-    this.w = o.spheres.map(() => new V()); this.name = o.name; this.r = o.r; this.aim = new V();
+    this.w = o.spheres.map(() => new V()); this.name = o.name; this.r = o.r; this.aim = new V(); this.big = !!o.big;
   }
-  spawn(x, y, z, yaw = 0) { this.on = true; this.dead = false; this.hp = this.max = this.o.hp * (this.G.hard || 1); this.p.set(x, y, z); this.v.set(0, 0, 0); this.yaw = yaw; this.g.rotation.set(0, yaw, 0); this.g.visible = true; this.t = 0; this.st = "in"; this.stT = 0; this.cd = rr(1.5, 3.5); this.fl = 0; this.kx = 0; this.kz = 0; this.poise = 0; this.rig.shared.uFlash.value = 0; this.rig.shared.uScan.value = 999; this.init && this.init(); return this; }
+  spawn(x, y, z, yaw = 0, opt = {}) { this.on = true; this.dead = false; this.opt = opt; this.elite = !!opt.elite; this.hp = this.max = this.o.hp * (this.G.hard || 1) * (opt.hpK || 1) * (this.elite ? 1.8 : 1); this.p.set(x, y, z); this.v.set(0, 0, 0); this.yaw = yaw; this.g.rotation.set(0, yaw, 0); this.g.visible = true; this.t = 0; this.st = "in"; this.stT = 0; this.cd = rr(1.5, 3.5); this.fl = 0; this.kx = 0; this.kz = 0; this.poise = 0; this.rig.shared.uFlash.value = 0; this.rig.shared.uScan.value = 999; this.init && this.init(); return this; }
   set(s) { this.st = s; this.stT = 0; this.did = 0; }
   center(out = new V()) { return out.copy(this.w[0]); }
   upd() { this.g.updateMatrixWorld(true); this.spheres.forEach((s, i) => (s.b ? this.rig.bones[s.b].localToWorld(this.w[i].set(...s.o)) : this.g.localToWorld(this.w[i].set(...s.o)))); }
@@ -25,7 +25,7 @@ class Foe {
     if (!this.on || this.dead) return 0; this.hp -= d; this.fl = melee ? 0.9 : 0.35; if (dir) { this.kx += dir.x * d * this.o.kb; this.kz += dir.z * d * this.o.kb; }
     if (this.hp <= 0) { this.hp = 0; this.dead = true; this.die(melee); } return d;
   }
-  base(dt) { this.t += dt; this.stT += dt; this.fl = Math.max(0, this.fl - dt * 5); this.rig.shared.uFlash.value = Math.min(this.type === "boss" ? 0.16 : 0.42, this.fl); this.p.x += this.kx * dt; this.p.z += this.kz * dt; this.kx *= Math.exp(-dt * 6); this.kz *= Math.exp(-dt * 6); }
+  base(dt) { this.t += dt; this.stT += dt; this.fl = Math.max(0, this.fl - dt * 5); this.rig.shared.uFlash.value = Math.min(this.big ? 0.16 : 0.42, this.fl); this.p.x += this.kx * dt; this.p.z += this.kz * dt; this.kx *= Math.exp(-dt * 6); this.kz *= Math.exp(-dt * 6); }
   gone() { this.on = false; this.g.visible = false; }
 }
 
@@ -111,7 +111,9 @@ class Boss extends Foe {
 
 export const SPECS = {
   jelly: { C: Jelly, name: "哨母", hp: 90, r: 3, kb: 0.4, score: 100, spheres: [{ o: [0, 0.2, 0], r: 3.4 }] },
-  crab: { C: Crab, name: "锈蟹", hp: 400, r: 6, kb: 0.05, score: 300, spheres: [{ b: "body", o: [0, 1.2, 0], r: 4.4 }, { b: "turret", o: [0, 1.0, 0.6], r: 2.4, mult: 1.5 }] },
-  boss: { C: Boss, name: "掘海者", hp: 6400, r: 13, kb: 0, score: 3000, spheres: [{ b: "upper", o: [0, 3.2, 0], r: 6.2 }, { b: "body", o: [0, -0.5, 0], r: 5.6 }, { b: "upper", o: [7.0, 3.8, -0.9], r: 2.5, weak: 1 }, { b: "upper", o: [-7.0, 3.8, -0.9], r: 2.5, weak: 1 }, { b: "wheel", o: [0, 0, 0], r: 4.6, mult: 0.35 }, { b: "clawU", o: [0, 0, 2], r: 3.0, mult: 0.35 }] },
+  crab: { C: Crab, name: "锈蟹", hp: 400, r: 6, kb: 0.05, score: 300, tide: 22, spheres: [{ b: "body", o: [0, 1.2, 0], r: 4.4 }, { b: "turret", o: [0, 1.0, 0.6], r: 2.4, mult: 1.5 }] },
+  boss: { C: Boss, name: "掘海者", hp: 6400, r: 13, kb: 0, score: 3000, big: 1, body: [9, 24], tide: 40, spheres: [{ b: "upper", o: [0, 3.2, 0], r: 6.2 }, { b: "body", o: [0, -0.5, 0], r: 5.6 }, { b: "upper", o: [7.0, 3.8, -0.9], r: 2.5, weak: 1 }, { b: "upper", o: [-7.0, 3.8, -0.9], r: 2.5, weak: 1 }, { b: "wheel", o: [0, 0, 0], r: 4.6, mult: 0.35 }, { b: "clawU", o: [0, 0, 2], r: 3.0, mult: 0.35 }] },
 };
+/** 新敌人在自己的模块里调用 register("类型", { C: 类, name, hp, r, kb, score, spheres, model?, big?, body?: [半径, 高], tide? }) */
+export const register = (type, spec) => { SPECS[type] = spec; };
 export const makeFoe = (G, type, model) => new SPECS[type].C(G, type, model, SPECS[type]);

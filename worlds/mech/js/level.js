@@ -24,19 +24,19 @@ vec2 skyUV(vec3 d){ return vec2(atan(d.z, d.x) * 0.15915494 + 0.5, clamp((asin(c
 vec3 skyLod(vec3 d, float lod){ return dec(textureLod(tSky, skyUV(d), lod).rgb) * uSkyV.z; }
 `;
 const FOG_GLSL = `
-uniform vec4 uFog; uniform vec3 uCam; uniform vec3 uSun; // uFog: 密度, 高度衰减, 强度, _
+uniform vec4 uFog; uniform vec3 uCam; uniform vec3 uSun; // uFog: 密度, 高度衰减, 强度, 太阳光晕
 vec3 applyFog(vec3 c, vec3 wp){
   if (uFog.z < 0.001) return c;
   vec3 v = wp - uCam; float d = length(v); vec3 dir = v / max(d, 0.001);
   float f = 1.0 - exp(-pow(d * uFog.x, 1.35)); f *= mix(1.0, exp(-max(wp.y, 0.0) * uFog.y), 0.6);
   vec3 fc = skyLod(normalize(vec3(dir.x, 0.055, dir.z)), 5.0);
-  float s = max(dot(dir, uSun), 0.0); fc += vec3(1.0, 0.52, 0.20) * pow(s, 12.0) * 0.30;
+  float s = max(dot(dir, uSun), 0.0); fc += vec3(1.0, 0.52, 0.20) * pow(s, 12.0) * 0.30 * uFog.w;
   return mix(c, fc, clamp(f, 0.0, 1.0) * uFog.z);
 }`;
 
 export function createWorldUniforms() {
   return {
-    tSky: { value: null }, uSkyV: { value: new THREE.Vector4(-0.06, 1, 1, 0) }, uFog: { value: new THREE.Vector4(0.00135, 0.006, 1, 0) }, uCam: { value: new THREE.Vector3() }, uSun: { value: SUN.clone() },
+    tSky: { value: null }, uSkyV: { value: new THREE.Vector4(-0.06, 1, 1, 0) }, uFog: { value: new THREE.Vector4(0.00135, 0.006, 1, 1) }, uAmb: { value: 1 }, uCam: { value: new THREE.Vector3() }, uSun: { value: SUN.clone() },
     uSunCol: { value: new THREE.Color(7.2, 3.35, 1.25) }, uTime: { value: 0 }, uGlow: { value: 0 }, uGlowP: { value: new THREE.Vector4(0, 0, 0, 30) }, uGlowC: { value: new THREE.Color(1, 0.5, 0.2) },
   };
 }
@@ -59,7 +59,7 @@ const LEVEL_FS = `
 #include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
 varying vec2 vUv0; varying vec2 vUv1; varying vec4 vTint; varying vec3 vN; varying vec3 vP;
-uniform sampler2D tMap, tNor, tLM, tSunV; uniform vec3 uSunCol, uGlowC; uniform vec4 uGlowP; uniform float uBase, uLMk, uSunK, uTime, uEmit, uRef, uWet, uNk; uniform vec3 uEmitC;
+uniform sampler2D tMap, tNor, tLM, tSunV; uniform vec3 uSunCol, uGlowC; uniform vec4 uGlowP; uniform float uBase, uLMk, uSunK, uTime, uEmit, uRef, uWet, uNk, uAmb; uniform vec3 uEmitC;
 ${SKY_GLSL}${FOG_GLSL}
 void main(){
   vec4 tx = vec4(1.0);
@@ -93,14 +93,14 @@ void main(){
     vec3 e = texture2D(tLM, vUv1).rgb; ind = e * e * uLMk; sv = 0.0;
     vec3 s2 = texture2D(tSunV, vUv1).rgb; ind += s2 * s2 * uLMk * uSunK;
   #elif LM == 2
-    vec3 e = texture2D(tLM, vUv1).rgb; ind = e * e * uLMk; sv = texture2D(tSunV, vUv1).r;
+    vec3 e = texture2D(tLM, vUv1).rgb; ind = e * e * uLMk * uAmb; sv = texture2D(tSunV, vUv1).r;
   #else
-    ind = mix(vec3(0.30, 0.20, 0.26), vec3(0.34, 0.40, 0.62), N.y * 0.5 + 0.5) * 0.9; sv = vTint.a;
+    ind = mix(vec3(0.30, 0.20, 0.26), vec3(0.34, 0.40, 0.62), N.y * 0.5 + 0.5) * 0.9 * uAmb; sv = vTint.a;
   #endif
   float dyn = getShadowMask();
   #ifdef LEAF
     float nl = 0.55 + 0.45 * dot(N, uSun); float tr = pow(max(dot(-V, uSun), 0.0), 4.0) * 0.9;
-    ind = mix(vec3(0.16, 0.13, 0.16), vec3(0.30, 0.34, 0.46), up); vec3 c = alb * (ind + uSunCol * 0.42 * vTint.a * dyn * (nl + tr));
+    ind = mix(vec3(0.16, 0.13, 0.16), vec3(0.30, 0.34, 0.46), up) * uAmb; vec3 c = alb * (ind + uSunCol * 0.42 * vTint.a * dyn * (nl + tr));
   #else
     float nl = max(dot(N, uSun), 0.0);
     #if LM == 1
@@ -192,7 +192,7 @@ export function createRipples(renderer, size = 256, span = 170) {
         float v = c.g + (s - c.r) * 1.1; v *= 0.986; float h = (c.r + v) * 0.997;
         for (int i = 0; i < 8; i++) { float r = length(vUv - d[i].xy) / d[i].z; h += d[i].w * exp(-r * r) ; }
         float e = smoothstep(0.0, 0.08, min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y))); if (!(abs(h) < 50.0)) h = 0.0; if (!(abs(v) < 50.0)) v = 0.0;
-        float foam = max(c.b * 0.985, smoothstep(0.10, 0.5, abs(v) + abs(h) * 0.35)); gl_FragColor = vec4(clamp(h, -3.0, 3.0) * e, clamp(v, -3.0, 3.0) * e, foam * e, 1.0); }` });
+        float foam = max(c.b * 0.975, smoothstep(0.10, 0.5, abs(v) + abs(h) * 0.35)); gl_FragColor = vec4(clamp(h, -3.0, 3.0) * e, clamp(v, -3.0, 3.0) * e, foam * e, 1.0); }` });
   const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), s = new THREE.Scene(), c = new THREE.Camera(); q.frustumCulled = false; s.add(q);
   const api = { center: new THREE.Vector2(), span, list: [], get texture() { return a.texture; }, uRip: { value: null }, uRipC: { value: new THREE.Vector3(0, 0, span) }, acc: 0,
     drop(x, z, r, k) { if (api.list.length < 32) api.list.push([x, z, r, k]); },
@@ -230,7 +230,8 @@ export function createWater(W, mirror, wave, rip) {
         vec3 deep = mix(vec3(0.010, 0.040, 0.052), vec3(0.020, 0.085, 0.088), clamp(0.5 + n.x + n.y, 0.0, 1.0));
         vec3 c = deep + rf * mix(0.10, 1.0, fr) ;
         float lum = dot(rf, vec3(0.3, 0.6, 0.1)); vec3 R = reflect(-V, N); c += uSunCol * pow(max(dot(R, uSun), 0.0), 380.0) * 3.0 * smoothstep(0.35, 1.2, lum);
-        float ft = texture2D(tW, p * 0.23 + n * 0.1).b * 0.6 + texture2D(tW, p * 0.61 - uTime * 0.02).b * 0.4; foam = smoothstep(0.38, 0.72, foam * (0.45 + ft)) ;
+        float ft = texture2D(tW, p * 0.23 + n * 0.1).b * 0.6 + texture2D(tW, p * 0.61 - uTime * 0.02).b * 0.4; foam = smoothstep(0.42, 0.80, min(foam, 1.15) * (0.12 + ft * 1.15)); // 泡沫要碎成一片一片，不能是一整块白板
+
         c = mix(c, vec3(0.62, 0.52, 0.52) + uSunCol * 0.03, foam * 0.62);
         { vec3 q = uGlowP.xyz - vP; float dd = length(q); vec3 H = normalize(q / max(dd, 0.01) + V); c += uGlowC * (pow(max(dot(N, H), 0.0), 40.0) * 0.5 + 0.02) * exp(-dd * dd / (uGlowP.w * uGlowP.w * 2.0)); }
         gl_FragColor = vec4(applyFog(c, vP), 1.0); }`,

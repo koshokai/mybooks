@@ -1,0 +1,19 @@
+tide-serif-900.woff2
+====================
+A subset (about 280 glyphs, weight 900) of Noto Serif SC, used for title cards.
+Served in CSS under the alias "Tide Serif"; the font file itself is unmodified
+apart from glyph subsetting (pyftsubset, fontTools).
+
+Font:       Noto Serif SC (Black / 900)
+Copyright:  (c) 2017-2024 Adobe (http://www.adobe.com/),
+            with Reserved Font Name 'Source'.
+Source:     npm package @fontsource/noto-serif-sc 5.3.2
+            (noto-serif-sc-chinese-simplified-900-normal.woff2)
+Licence:    SIL Open Font License, Version 1.1 (OFL-1.1)
+            https://openfontlicense.org
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+The licence is available with a FAQ at https://openfontlicense.org
+The font may be used, studied, modified and redistributed freely as long as
+it is not sold by itself; derivative works must stay under the same licence
+and must not use the Reserved Font Name.

@@ -45,9 +45,9 @@ export function createPipeline(canvas) {
     t: { value: null }, tB: { value: null }, tR: { value: null }, uBloom: { value: 0.55 }, uExp: { value: 1 }, uTime: { value: 0 }, uAsp: { value: 1 },
     uSpeed: { value: 0 }, uRadial: { value: 0 }, uC: { value: new THREE.Vector2(0.5, 0.5) }, uImpact: { value: 0 }, uImpCol: { value: new THREE.Color(0.02, 0.05, 0.10) }, uImpHi: { value: new THREE.Color(1, 0.98, 0.92) },
     uCA: { value: 0 }, uBars: { value: 0 }, uFade: { value: 1 }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uHurt: { value: 0 }, uSat: { value: 1.08 }, uCool: { value: 1 },
-    uMono: { value: 0 },
+    uMono: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) }, uDuo: { value: 0 },
   };
-  const mFin = mat(`varying vec2 vUv; uniform sampler2D t, tB, tR; uniform float uBloom, uExp, uTime, uAsp, uSpeed, uRadial, uImpact, uCA, uBars, uFade, uHurt, uSat, uCool, uMono; uniform vec2 uC; uniform vec3 uImpCol, uImpHi; uniform vec4 uFlash;
+  const mFin = mat(`varying vec2 vUv; uniform sampler2D t, tB, tR; uniform float uBloom, uExp, uTime, uAsp, uSpeed, uRadial, uImpact, uCA, uBars, uFade, uHurt, uSat, uCool, uMono, uDuo; uniform vec3 uTint; uniform vec2 uC; uniform vec3 uImpCol, uImpHi; uniform vec4 uFlash;
     float h1(float n){ return fract(sin(n * 127.1) * 43758.5453); }
     vec3 g(vec2 p){ vec3 c = texture2D(t, p).rgb; if (!(abs(c.r) + abs(c.g) + abs(c.b) < 1e4)) c = vec3(0.0); return clamp(c, 0.0, 40.0); }
     vec3 aces(vec3 v){ v = mat3(0.59719,0.07600,0.02840,0.35458,0.90834,0.13383,0.04823,0.01566,0.83777) * v; vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return clamp(mat3(1.60475,-0.10208,-0.00327,-0.53108,1.10813,-0.07276,-0.07367,-0.00605,1.07602) * (a / b), 0.0, 1.0); }
@@ -62,7 +62,9 @@ export function createPipeline(canvas) {
       c *= uExp;
       float l0 = dot(c, vec3(0.2126, 0.7152, 0.0722));
       c = mix(c, c * mix(vec3(0.84, 0.98, 1.20), vec3(1.06, 1.0, 0.93), smoothstep(0.0, 0.55, l0)), uCool);
+      float hot = smoothstep(1.1, 3.2, max(c.r, max(c.g, c.b))); // 发光体不参与换色，刀光和眼睛在夜里才够亮
       c = aces(c * 1.55);
+      c = mix(c, dot(c, vec3(0.3, 0.6, 0.1)) * uTint, uDuo * (1.0 - hot));
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, uSat); c = clamp(c, 0.0, 1.0);
       c = mix(c, c * c * (3.0 - 2.0 * c), 0.28);
       vec2 e = (vUv - 0.5) * vec2(mix(1.0, uAsp, 0.35), 1.0);

@@ -1,4 +1,4 @@
-/* 机甲机库 · 主流程：载入 → 机库 → 登机 → 弹射 → 战斗 → 结算 */
+/* 潮心防线 · 主流程：载入 → 机库（选机体 / 章节）→ 简报 → 登机弹射 → 空降 → 战斗（检查点）→ 结算 → 下一章 → 结局 */
 import * as THREE from "three";
 import { createPipeline, MOBILE } from "./render.js";
 import * as L from "./level.js";
@@ -6,10 +6,16 @@ import { loadModel, createRig, PAINTS } from "./lan.js";
 import { createAnimator } from "./anim.js";
 import { createFX } from "./fx.js";
 import { createGame, createWorld } from "./game.js";
+import { SPECS } from "./foes.js";
+import "./foes/index.js";
 import { createHud } from "./hud.js";
 import { createInput } from "./input.js";
 import { createCockpit } from "./cockpit.js";
 import { createAudio } from "./audio.js";
+import { createShow } from "./show.js";
+import { createWeather } from "./weather.js";
+import { UNITS, UNLOCKS, unit } from "./units.js";
+import { CHAPTERS, ENDING, POI, endless, makeKit } from "./missions.js";
 import { autoQuality } from "../../../shared/perf.js";
 
 const $ = (s) => document.querySelector(s), V = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, out = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3), ex = (dt, k) => 1 - Math.exp(-dt * k);
@@ -22,7 +28,8 @@ const P = createPipeline(canvas), { renderer, tier, fin } = P, W = L.createWorld
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.5, 2600), audio = createAudio(), hud = createHud(), input = createInput($("#ui"), canvas);
 const sun = new THREE.DirectionalLight(0xffa866, 4.5), rimL = new THREE.DirectionalLight(0x7fb0ff, 1.2), flash = new THREE.PointLight(0xffffff, 0, 90, 1.6); sun.castShadow = true; sun.shadow.mapSize.set(tier.shadow, tier.shadow); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06; Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 220 }); scene.add(sun, sun.target, rimL, rimL.target, flash);
 const mirror = L.createMirror(renderer, tier.mirror), hangarG = new THREE.Group(), cityG = new THREE.Group(); scene.add(hangarG, cityG); cityG.visible = false;
-let H, city, water, floorGloss, ripples, rig, anim, fx, G, sky, envs = {}, beacon, mode = "load", time = 0, cine = null, sceneName = "hangar", paint = PAINTS[0], quality, prScale = 1, paused = false;
+const show = createShow({ sfx: (n) => audio.play({ card: "card", type: "type", ui: "ui", unlock: "unlock", mission: "mission" }[n] || n, n === "type" ? 0.35 : 0.8, 0, 1) }); hud.talk = (w, t, d) => show.talk(w, t, { dur: d }); hud.talkClear = () => show.clearTalk();
+let H, city, water, floorGloss, ripples, rig, anim, fx, G, sky, envs = {}, wx, U = UNITS[0], K, run = { ch: null, free: false, stage: 0, tries: 0 }, mode = "load", time = 0, cine = null, sceneName = "hangar", paint = PAINTS[0], quality, prScale = 1, paused = false;
 
 // ———————————————— 载入 ————————————————
 const steps = 13; let done = 0; const tick = () => { done++; if (!$("#ldBar")) return; const k = Math.min(1, done / steps); $("#ldBar").style.transform = `scaleX(${k})`; $("#ldN").textContent = Math.round(k * 100) + "%"; };
@@ -30,19 +37,20 @@ async function boot() {
   audio.preload(); const pm = (n) => loadModel(n, "assets/lan/", tick);
   const [skyT, wave, h, lan] = await Promise.all([L.tex(`assets/level/sky${tier.name === "low" ? "_s" : ""}.webp`, { aniso: 1 }, tick), L.tex("assets/level/wave.webp", { repeat: true, aniso: tier.aniso }, tick), L.loadHangar(W, tier, tick), pm("lan")]);
   skyT.wrapS = THREE.RepeatWrapping; W.tSky.value = skyT; sky = L.createSky(W); scene.add(sky); H = h; hangarG.add(H.group); floorGloss = L.createFloorGloss(W, mirror, H.mats.FLOOR.uniforms.tMap.value); hangarG.add(floorGloss);
-  rig = createRig(lan, { physical: tier.physical, glow: 3.4 }); scene.add(rig.group); anim = createAnimator(rig); ripples = L.createRipples(renderer);
+  rigs.lan = mkRig(lan); ({ rig, anim } = rigs.lan); rig.group.visible = true; ripples = L.createRipples(renderer);
   fx = createFX(scene, W, tier.particles); fx.light = flash; fx.ripples = ripples; water = L.createWater(W, mirror, wave, ripples); cityG.add(water);
-  const pid = store.get("paint", "yuebai"); applyPaint(PAINTS.find((p) => p.id === pid && owned(p)) || PAINTS[0]);
-  makeEnv(); cockpit = createCockpit(envs.city); resize(); quality = autoQuality({ id: "mech", maxPR: Math.min(devicePixelRatio || 1, tier.pr), setPR: (p) => { prScale = p; resize(); }, setBloom: (b) => { P.bloomOn = b; fin.uBloom.value = b ? 0.5 : 0; } });
-  const models = { }; G = createGame({ scene, camera, fx, rig, anim, hud, audio, input, ripples, models, fin, sun, W, haptic: MOBILE, bossIntro, finisher, onFail });
-  G.I = input; enterHangar(true); buildHangarUI(); $("#load").classList.add("off"); setTimeout(() => $("#load").remove(), 900); requestAnimationFrame(loop);
-  cityP = (async () => { const [c, j, cr, b] = await Promise.all([L.loadCity(W, tier, tick), pm("jelly"), pm("crab"), pm("boss")]); Object.assign(models, { jelly: j, crab: cr, boss: b }); city = c; cityG.add(city); beacon = makeBeacon(); cityG.add(beacon); cityWorld = createWorld(city.userData.cols); if (sceneName === "city") G.world = cityWorld; cityReady = true; audio.preloadBattle(); })(); cityP.catch((e) => { console.error(e); cityErr = true; });
+  applyPaint(savedPaint(U)); makeEnv(); wx = createWeather({ scene, W, fin, sky, sunL: sun, rimL, audio, tier }); cockpit = createCockpit(envs.city); resize(); quality = autoQuality({ id: "mech", maxPR: Math.min(devicePixelRatio || 1, tier.pr), setPR: (p) => { prScale = p; resize(); }, setBloom: (b) => { P.bloomOn = b; fin.uBloom.value = b ? 0.5 : 0; } });
+  G = createGame({ scene, camera, fx, rig, anim, unit: U, hud, audio, input, ripples, models, fin, sun, W, haptic: MOBILE, finisher, onFail, onPhase });
+  Object.assign(G, { I: input, bossIntro, music: (n) => audio.music(n), big: (a, b) => hud.big(a, b) }); K = makeKit(G, hud); G.easy = DIFF[diff][1]; enterHangar(true); buildHangarUI(); $("#load").classList.add("off"); setTimeout(() => $("#load").remove(), 900); requestAnimationFrame(loop);
+  cityP = (async () => { city = await L.loadCity(W, tier, tick); cityG.add(city); cityWorld = createWorld(city.userData.cols); if (sceneName === "city") G.world = cityWorld; cityReady = true; const n = nextCh(); await needModels(n.foes); audio.preloadBattle(); })(); cityP.catch((e) => { console.error(e); });
+  const want = store.get("unit", "lan"); if (want !== "lan" && unitOpen(want)) setUnit(want).catch(() => {});
 }
-const hallWorld = createWorld([]); hallWorld.floor = () => 0.18; let cityWorld = null, cityP, cityReady = false, cityErr = false, warmed = false;
-function makeBeacon() { // 灯塔光束
-  const g = new THREE.Group(); g.position.set(70, 56, 300); const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: "varying float vY; varying vec3 vN, vV; void main(){ vY = uv.y; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }", fragmentShader: "varying float vY; varying vec3 vN, vV; void main(){ float f = pow(abs(dot(normalize(vN), vV)), 2.0); gl_FragColor = vec4(vec3(1.0, 0.86, 0.62) * f * pow(vY, 2.2) * 0.5, 1.0); }" });
-  for (const s of [1, -1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 22, 420, 20, 1, true).translate(0, -210, 0).rotateZ(Math.PI / 2 * s), m); g.add(c); } const b = new THREE.Mesh(new THREE.SphereGeometry(2, 12, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 7, 4.4) })); g.add(b); return g;
-}
+const models = {}, rigs = {};
+const mkRig = (m) => { const r = createRig(m, { physical: tier.physical, glow: 3.4 }); r.group.visible = false; scene.add(r.group); return { rig: r, anim: createAnimator(r) }; };
+async function needModels(types = []) { const names = [...new Set(types.filter((t) => SPECS[t]).map((t) => SPECS[t].model || t))].filter((n) => !models[n]); await Promise.all(names.map(async (n) => { models[n] = await loadModel(n, "assets/lan/"); })); }
+/** 换机体：模型第一次用到时才下载 */
+let unitJob = 0; async function setUnit(id) { const u = unit(id), job = ++unitJob; if (!rigs[id]) { const m = await loadModel(u.model, "assets/lan/"); rigs[id] ||= mkRig(m); } if (job !== unitJob) return; if (rig) rig.group.visible = false; U = u; ({ rig, anim } = rigs[id]); rig.group.visible = true; paintNext = null; paintK = 9; anim.reset(); G.setUnit(u, rig, anim); applyPaint(savedPaint(u)); lights(sceneName); if (mode === "hangar") { G.pl.p.set(0, 0.18, 0); anim.st.power = 0.6; rig.setGlow(0.75); } refreshUI(); }
+const hallWorld = createWorld([]); hallWorld.floor = () => 0.18; let cityWorld = null, cityP, cityReady = false; const warmed = new Set();
 function makeEnv() { // 环境反射：直接拍一张机库 / 天空
   const pg = new THREE.PMREMGenerator(renderer); const s = new THREE.Scene(); renderer.autoClear = true; s.add(H.group); H.group.position.y = -9; W.uCam.value.set(0, 0, 0); W.uFog.value.z = 0; H.uDoor.value = 0; envs.hangar = pg.fromScene(s, 0, 0.1, 200).texture; H.uDoor.value = 1; H.parts.doorL.visible = H.parts.doorR.visible = false; s.add(sky); envs.door = pg.fromScene(s, 0, 0.1, 200).texture; H.parts.doorL.visible = H.parts.doorR.visible = true; H.uDoor.value = 0; H.group.position.y = 0; hangarG.add(H.group);
   const s2 = new THREE.Scene(); s2.add(sky); sky.material.uniforms.uDisc.value = 0.25; envs.city = pg.fromScene(s2, 0, 0.1, 200).texture; sky.material.uniforms.uDisc.value = 1; scene.add(sky); renderer.autoClear = false; pg.dispose();
@@ -53,9 +61,9 @@ addEventListener("resize", () => { if (rig) resize(); });
 // ———————————————— 场景切换 ————————————————
 function lights(name, k = 0) {
   if (name === "hangar") { sun.position.set(9, 34, 26); sun.target.position.set(0, 7, 0); sun.color.setRGB(0.92, 0.97, 1.0); sun.intensity = 2.6; rimL.position.set(-22, 16, -18); rimL.target.position.set(0, 9, 0); rimL.color.setRGB(1.0, 0.52, 0.22); rimL.intensity = 3.4; rig.shared.uRimCol.value.setRGB(0.55, 0.85, 1.3); fin.uExp.value = 0.92; fin.uCool.value = 0.8; }
-  else { sun.color.setRGB(1.0, 0.60, 0.33); rimL.position.set(-0.5, 0.6, -0.8).multiplyScalar(60); rimL.color.setRGB(0.42, 0.60, 1.0); rimL.intensity = 1.3; rig.shared.uRimCol.value.setRGB(1.5, 0.82, 0.48); fin.uExp.value = 0.92; fin.uCool.value = 1; }
+  else { sun.color.setRGB(1.0, 0.60, 0.33); rimL.position.set(-0.5, 0.6, -0.8).multiplyScalar(60); rimL.color.setRGB(0.42, 0.60, 1.0); rimL.intensity = 1.3; rig.shared.uRimCol.value.setRGB(1.5, 0.82, 0.48); }
 }
-function useScene(n) { sceneName = n; hangarG.visible = n === "hangar"; cityG.visible = n === "city"; sky.visible = n === "city"; W.uSun.value.copy(L.SUN); W.uFog.value.z = n === "city" ? 1 : 0; scene.environment = envs[n]; G.world = n === "city" ? cityWorld : hallWorld; fx.onWater = n === "city"; fx.water = n === "city" ? L.WATER_Y : 0.05; lights(n); renderer.shadowMap.needsUpdate = true; W.uSunCol.value.setRGB(7.2, 3.35, 1.25); }
+function useScene(n) { sceneName = n; hangarG.visible = n === "hangar"; cityG.visible = n === "city"; sky.visible = n === "city"; W.uSun.value.copy(L.SUN); W.uFog.value.z = n === "city" ? 1 : 0; scene.environment = envs[n]; G.world = n === "city" ? cityWorld : hallWorld; fx.onWater = n === "city"; fx.water = n === "city" ? L.WATER_Y : 0.05; lights(n); renderer.shadowMap.needsUpdate = true; W.uSunCol.value.setRGB(7.2, 3.35, 1.25); if (wx) { wx.on(n === "city"); if (n !== "city") { wx.off(); wx.lamp("off"); } } }
 
 // ———————————————— 机库 ————————————————
 const orbit = { yaw: 0.52, pitch: 0.06, dist: 34, tx: 0, ty: 9.6, tz: 0, ox: 0, gy: 0.52, gp: 0.06, gd: 34, g: [0, 9.6, 0], drag: null, spin: 0, ang: 0 };
@@ -63,7 +71,7 @@ const VIEWS = { all: [0.52, 0.06, 34, [0, 9.4, 0]], head: [0.42, -0.04, 11, [0, 
 function setView(k) { const v = VIEWS[k]; orbit.gy = v[0]; orbit.gp = v[1]; orbit.gd = v[2]; orbit.g = v[3]; orbit.spin = 0; document.querySelectorAll("#views button").forEach((b) => b.classList.toggle("on", b.dataset.v === k)); }
 function enterHangar(first) {
   mode = "hangar"; G.mode = "hangar"; G.clear(); useScene("hangar"); cine = null; setCockpit(false); document.body.classList.remove("fp"); G.cam.fp = false; hud.view(false); hud.show(false); hud.sayClear(); bars(0); document.body.dataset.mode = "hangar"; input.enabled = false; input.release(); if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock();
-  Object.assign(G.pl, { body: 0, dead: 0, hp: 1000, grounded: true, aimT: 0, hurtT: 0, boost: false, dash: 0 }); G.pl.p.set(0, 0.18, 0); G.pl.v.set(0, 0, 0); anim.reset(); anim.st.power = 0.6; anim.stop(); H.uDoor.value = 0; H.uLamp.value = 1; doorK = armK = 0; parts(); fx.bladeOn = false; fx.bladeClear(); rig.setGlow(0.75); rig.shared.uScan.value = 999; Object.assign(fin.uSpeed, { value: 0 }); fin.uHurt.value = 0; fin.uMono.value = 0; G.cineSpeed = 0; G.S.power = 0; if (!first) { orbit.yaw = 1.4; orbit.dist = 46; } setView("all"); audio.music("hangar"); refreshUI(); fade(1, first ? 1.2 : 0.7);
+  Object.assign(G.pl, { body: 0, dead: 0, hp: U.hp, grounded: true, aimT: 0, hurtT: 0, boost: false, dash: 0 }); G.pl.p.set(0, 0.18, 0); G.pl.v.set(0, 0, 0); anim.reset(); anim.st.power = 0.6; anim.stop(); H.uDoor.value = 0; H.uLamp.value = 1; doorK = armK = 0; parts(); fx.bladeOn = false; fx.bladeClear(); rig.setGlow(0.75); rig.shared.uScan.value = 999; Object.assign(fin.uSpeed, { value: 0 }); fin.uHurt.value = 0; fin.uMono.value = 0; G.cineSpeed = 0; G.S.power = 0; if (!first) { orbit.yaw = 1.4; orbit.dist = 46; } setView("all"); audio.music("hangar"); refreshUI(); fade(1, first ? 1.2 : 0.7);
 }
 let doorK = 0, armK = 0; function parts() { const d = sm(doorK) * 15.4, a = sm(armK) * 9; H.parts.doorL.position.x = d; H.parts.doorR.position.x = -d; H.parts.armL.position.x = a; H.parts.armR.position.x = -a; H.uDoor.value = sm(doorK * 1.2); if (sceneName === "hangar") sky.visible = doorK > 0; }
 function hangarCam(dt) {
@@ -75,64 +83,129 @@ addEventListener("pointerdown", (e) => { audio.unlock(); if (mode === "hangar" &
 addEventListener("pointermove", (e) => { if (!orbit.drag) return; const dx = e.clientX - orbit.drag[0], dy = e.clientY - orbit.drag[1]; orbit.drag = [e.clientX, e.clientY]; orbit.gy -= dx * 0.006; orbit.gp = clamp(orbit.gp + dy * 0.004, -0.22, 0.62); });
 addEventListener("pointerup", () => (orbit.drag = null)); addEventListener("pointercancel", () => (orbit.drag = null));
 canvas.addEventListener("wheel", (e) => { if (mode === "hangar") { orbit.gd = clamp(orbit.gd * (1 + e.deltaY * 0.0009), 9, 44); orbit.idle = 0; } }, { passive: true });
+// ———— 存档 ————
+const DIFF = [["巡航", 0.6], ["标准", 1], ["怒潮", 1.4]]; let diff = store.get("diff", 1); if (!DIFF[diff]) diff = 1;
+const camp = () => store.get("camp", { done: {} }), chDone = (id) => !!camp().done[id], chOpen = (id) => id === 1 || chDone(id - 1), nextCh = () => CHAPTERS.find((c) => !chDone(c.id)) || CHAPTERS[CHAPTERS.length - 1], allDone = () => chDone(7);
+const UNIT_CH = { lan: 0, sui: 1, ting: 3 }, unitOpen = (id) => !UNIT_CH[id] || chDone(UNIT_CH[id]);
+const paintsOf = (u) => (u.paint ? [{ ...u.paint, sub: "原厂涂装", cost: 0 }, ...PAINTS.slice(1)] : PAINTS), savedPaint = (u) => { const L = paintsOf(u), id = store.get(u.id === "lan" ? "paint" : "paint." + u.id, L[0].id); return L.find((p) => p.id === id && owned(p)) || L[0]; };
 const owned = (p) => !p.cost || store.get("own", []).includes(p.id);
-function applyPaint(p) { paint = p; rig.setPaint(p); fx && (fx.bladeCol.value.copy(rig.glowColor), fx.plumeCol.value.copy(rig.glowColor)); store.set("paint", p.id); }
+function applyPaint(p) { paint = p; rig.setPaint(p); fx && (fx.bladeCol.value.copy(rig.glowColor), fx.plumeCol.value.copy(rig.glowColor)); G && G.S && store.set(U.id === "lan" ? "paint" : "paint." + U.id, p.id); }
 let paintK = 9, paintNext = null;
 function buildHangarUI() {
-  const box = $("#paints"); box.innerHTML = PAINTS.map((p) => `<button data-p="${p.id}" aria-label="涂装：${p.name}"><i style="--a:#${p.A.toString(16).padStart(6, "0")};--b:#${p.A2.toString(16).padStart(6, "0")};--c:#${p.C.toString(16).padStart(6, "0")};--g:#${p.G.toString(16).padStart(6, "0")}"></i><b>${p.name}</b><em></em></button>`).join("");
-  box.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; const p = PAINTS.find((x) => x.id === b.dataset.p); if (!owned(p)) { if (AR.getStardust() < p.cost) { hud.toast(`星尘不够：「${p.name}」需要 ${p.cost}，出击可以赚星尘`); audio.play("empty", 0.6); return; } AR.spendStardust(p.cost); store.set("own", [...store.get("own", []), p.id]); audio.play("heal", 0.8); hud.toast(`已解锁涂装「${p.name}」`); } if (p !== paint && paintK > 1) { paintNext = p; paintK = 0; audio.play("servo", 0.5); } refreshUI(p); };
+  const box = $("#paints");
+  box.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; const p = paintsOf(U).find((x) => x.id === b.dataset.p); if (!owned(p)) { if (AR.getStardust() < p.cost) { hud.toast(`星尘不够：「${p.name}」需要 ${p.cost}，出击可以赚星尘`); audio.play("empty", 0.6); return; } AR.spendStardust(p.cost); store.set("own", [...store.get("own", []), p.id]); audio.play("heal", 0.8); hud.toast(`已解锁涂装「${p.name}」`); } if (p !== paint && paintK > 1) { paintNext = p; paintK = 0; audio.play("servo", 0.5); } refreshUI(p); };
   $("#views").onclick = (e) => { const b = e.target.closest("button"); if (b) { setView(b.dataset.v); audio.play("ui", 0.6); } };
-  $("#bGo").onclick = () => launch(false); $("#bFree").onclick = () => launch(true); $("#bSkip").onclick = () => cine && cine.skip && cine.skip();
-  $("#bMute").onclick = () => { audio.unlock(); audio.setMuted(!audio.muted); refreshUI(); }; $("#bPause").onclick = () => pause(true); $("#pGo").onclick = () => pause(false); $("#pQuit").onclick = () => { pause(false); toHangar(); }; $("#rAgain").onclick = () => again(); $("#rHome").onclick = () => toHangar(); refreshUI();
+  $("#bGo").onclick = () => sortie(nextCh()); $("#bFree").onclick = () => launch({ free: true }); $("#bEnd").onclick = () => { if (!chDone(3)) return hud.toast("打完第三章「掘海者」后开放夜巡"); launch({ endless: true }); }; $("#bChap").onclick = pickChapter; $("#bUnit").onclick = pickUnit; $("#bDiff").onclick = () => { diff = (diff + 1) % 3; store.set("diff", diff); G.easy = DIFF[diff][1]; audio.play("ui", 0.7); refreshUI(); }; $("#bSkip").onclick = () => (skipOut ? skipOut() : cine && cine.skip && cine.skip());
+  $("#bMute").onclick = () => { audio.unlock(); audio.setMuted(!audio.muted); refreshUI(); }; $("#bPause").onclick = () => pause(true); $("#pGo").onclick = () => pause(false); $("#pQuit").onclick = () => { pause(false); toHangar(); }; $("#pRe").onclick = () => { pause(false); again(run.stage); }; refreshUI();
 }
-function refreshUI(sel = paint) { $("#dustN").textContent = AR.getStardust(); document.querySelectorAll("#paints button").forEach((b) => { const p = PAINTS.find((x) => x.id === b.dataset.p); b.classList.toggle("on", p === sel); b.classList.toggle("lk", !owned(p)); b.querySelector("em").textContent = owned(p) ? p.sub : `✦ ${p.cost}`; }); $("#bMute").classList.toggle("off", audio.muted); const b = AR.getBest("mech"); $("#best").textContent = b ? `最高战绩 ${b}` : "尚无战绩"; }
+let uiUnit = null; const hex = (n) => "#" + n.toString(16).padStart(6, "0");
+function refreshUI(sel = paint) {
+  $("#dustN").textContent = AR.getStardust(); const PL = paintsOf(U);
+  if (uiUnit !== U.id) { uiUnit = U.id; $("#paints").innerHTML = PL.map((p) => `<button data-p="${p.id}" aria-label="涂装：${p.name}"><i style="--a:${hex(p.A)};--b:${hex(p.A2)};--c:${hex(p.C)};--g:${hex(p.G)}"></i><b>${p.name}</b><em></em></button>`).join(""); $("#uName").textContent = U.name; $("#uCode").textContent = U.code; $("#uRole").textContent = U.role; $("#uPilot").textContent = `驾驶员 ${U.pilot.name}`; $("#uSpec").innerHTML = [["装甲", "armor"], ["机动", "speed"], ["火力", "fire"], ["格斗", "melee"]].map(([n, k]) => `<div><dt>${n}</dt><dd style="--v:${U.stats[k] / 5}"></dd></div>`).join(""); $("#uArms").textContent = [...U.weapons, U.skill.name, U.ult.name].join(" · "); }
+  document.querySelectorAll("#paints button").forEach((b) => { const p = PL.find((x) => x.id === b.dataset.p); b.classList.toggle("on", p.id === sel.id); b.classList.toggle("lk", !owned(p)); b.querySelector("em").textContent = owned(p) ? p.sub : `✦ ${p.cost}`; });
+  $("#bMute").classList.toggle("off", audio.muted); const n = nextCh(), b = AR.getBest("mech"); $("#goSub").textContent = allDone() ? `重温${n.no}「${n.title}」` : `${n.no}「${n.title}」`; $("#chSub").textContent = `已完成 ${CHAPTERS.filter((c) => chDone(c.id)).length} / ${CHAPTERS.length}`; $("#best").textContent = chDone(3) ? (store.get("night", 0) ? `最高 ${store.get("night", 0)} 波` : "无尽模式") : "第三章后开放"; $("#bEnd").classList.toggle("off", !chDone(3)); $("#diff").textContent = DIFF[diff][0];
+}
+// ———— 选机体 / 选章节 / 简报 ————
+const unitCard = (u) => ({ ...u, skills: [{ name: u.skill.name, desc: u.skill.desc }, { name: u.ult.name, desc: "必杀 · " + u.ult.desc }], locked: !unitOpen(u.id), lockHint: UNIT_CH[u.id] ? `完成${CHAPTERS[UNIT_CH[u.id] - 1].no}后加入` : "" });
+const overlay = (b) => { document.body.classList.toggle("ov", b); orbit.idle = 0; };
+async function pickUnit() {
+  if (mode !== "hangar" || show.busy) return false; audio.unlock(); overlay(true); setView("all"); const was = U.id; const r = await show.select({ units: UNITS.map(unitCard), current: U.id, onPreview: (id) => { audio.play("servo", 0.6); setUnit(id).then(() => { rig.shared.uScan.value = -0.5; scanK = 0; }).catch(() => hud.toast("网络不太顺，机体没有载入成功")); } }); overlay(false);
+  if (r && unitOpen(r.id)) { await setUnit(r.id); store.set("unit", r.id); return true; } if (U.id !== was) await setUnit(was); return false;
+}
+let scanK = 9;
+async function pickChapter() { if (mode !== "hangar" || show.busy) return; audio.unlock(); overlay(true); const id = await show.chapters({ list: CHAPTERS.map((c) => { const d = camp().done[c.id]; return { id: c.id, no: c.no, title: c.title, en: c.en, place: c.place, done: !!d, rank: d && d.rank, locked: !chOpen(c.id) }; }), current: nextCh().id }); overlay(false); if (id) sortie(CHAPTERS.find((c) => c.id === +id)); }
+async function sortie(c) {
+  if (mode !== "hangar" || show.busy) return; audio.unlock(); needModels(c.foes).catch(() => {}); overlay(true);
+  if (!store.get("met", 0)) { store.set("met", 1); await show.logo({ dur: 3.2 }); }
+  const ul = UNLOCKS.find((u) => u.k === c.unlock), d = camp().done[c.id]; const r = await show.brief({ no: c.no, title: c.title, en: c.en, place: c.place, time: c.time, text: c.text, goals: c.goals, threat: c.threat, unit: U, pilot: U.pilot, unlock: ul && !d ? ul : null, best: d || null }); overlay(false); if (r === "go") launch({ ch: c });
+}
 
 // ———————————————— 镜头脚本 ————————————————
 const bars = (k) => { bars.g = k; }; bars.v = 0; bars.g = 0; let fadeG = 1, fadeS = 1; const fade = (to, d = 0.5, from) => { if (from !== undefined) fin.uFade.value = from; fadeG = to; fadeS = 1 / Math.max(0.01, d); };
 const whiteout = (a, d) => { fin.uFlash.value.set(1, 0.97, 0.92, a); wo = d; }; let wo = 1;
 /** shots: [{d, at(t01,t,dt), in()}] */
-function play(shots, onEnd, skip) { let i = 0, t = 0; const c = { next() { i++; t = 0; if (i >= shots.length) { if (cine === c) cine = null; onEnd && onEnd(); } else shots[i].in && shots[i].in(); }, tick(dt) { const s = shots[i]; t += dt; s.at && s.at(Math.min(1, t / s.d), t, dt); if (t >= s.d) c.next(); }, skip: skip ? () => { cine = null; skip(); } : null }; cine = c; camera.clearViewOffset(); $("#bSkip").classList.toggle("on", !!skip); shots[0].in && shots[0].in(); return c; }
+function play(shots, onEnd, skip) { let i = 0, t = 0; const c = { next() { i++; t = 0; if (i >= shots.length) { if (cine === c) cine = null; onEnd && onEnd(); } else shots[i].in && shots[i].in(); }, tick(dt) { const s = shots[i]; t += dt; s.at && s.at(Math.min(1, t / s.d), t, dt); if (s.end ? s.end() || t > s.d * 3 : t >= s.d) c.next(); }, skip: skip ? () => { cine = null; skip(); } : null }; cine = c; camera.clearViewOffset(); $("#bSkip").classList.toggle("on", !!skip); shots[0].in && shots[0].in(); return c; }
 const cam = (p, l, fov, roll = 0) => { camera.up.set(0, 1, 0); camera.position.set(...p); camera.lookAt(...l); if (roll) camera.rotateZ(roll); camera.fov = camera.aspect < 1 ? Math.min(95, fov * 1.5) : fov; G.applyShake(0.016, camera); camera.updateProjectionMatrix(); };
 const mix3 = (a, b, k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
 const line = (id, s) => { const e = $("#boot"); if (s === null) { e.classList.remove("on"); e.innerHTML = ""; return; } e.classList.add("on"); const d = document.createElement("div"); d.innerHTML = s; e.append(d); while (e.children.length > 7) e.firstChild.remove(); };
 
-async function launch(free) {
-  if (mode !== "hangar") return; audio.unlock(); mode = "cine"; document.body.dataset.mode = "cine"; if (paintNext) { applyPaint(paintNext); paintNext = null; } bars(1); audio.play("ui", 0.8); input.enabled = false; const go = () => { line(0, null); drop(free); };
+async function launch(o) {
+  const go0 = () => drop(o);
+  if (mode !== "hangar") return; audio.unlock(); mode = "cine"; document.body.dataset.mode = "cine"; if (paintNext) { applyPaint(paintNext); paintNext = null; } bars(1); audio.play("ui", 0.8); input.enabled = false; const go = () => { line(0, null); go0(); };
   const S = G.S; let q = 0; const once = (n, f) => { if (q < n) { q = n; f(); } };
   play([
-    { d: 2.3, in: () => { audio.duck(0.45); anim.st.power = 0; rig.setGlow(0); H.uLamp.value = 1; audio.play("alarm", 0.4); }, at: (k, t) => { H.uLamp.value = lerp(1, 0.28, sm(t / 0.5)); const e = sm((t - 0.9) / 0.5); rig.setGlow(e * (0.8 + 0.5 * (Math.sin(t * 60) > 0 && t < 1.5 ? 0.6 : 0))); if (t > 0.9) once(1, () => { audio.play("boot", 0.9); line(0, "LAN-01「澜」<b>主反应炉 点火</b>"); }); if (t > 1.5) once(2, () => { line(0, "神经链接 <b>98.7%</b>"); G.shake(0.25); }); anim.st.power = sm((t - 1.0) / 1.0); cam(mix3([2.6, 15.0, 8.2], [1.2, 16.0, 6.0], sm(k)), [0, 16.0, 0.6], 30, -0.05); } },
+    { d: 2.3, in: () => { audio.duck(0.45); anim.st.power = 0; rig.setGlow(0); H.uLamp.value = 1; audio.play("alarm", 0.4); }, at: (k, t) => { H.uLamp.value = lerp(1, 0.28, sm(t / 0.5)); const e = sm((t - 0.9) / 0.5); rig.setGlow(e * (0.8 + 0.5 * (Math.sin(t * 60) > 0 && t < 1.5 ? 0.6 : 0))); if (t > 0.9) once(1, () => { audio.play("boot", 0.9); line(0, `${U.code}「${U.name}」<b>主反应炉 点火</b>`); }); if (t > 1.5) once(2, () => { line(0, "神经链接 <b>98.7%</b>"); G.shake(0.25); }); anim.st.power = sm((t - 1.0) / 1.0); cam(mix3([2.6, 15.0, 8.2], [1.2, 16.0, 6.0], sm(k)), [0, 16.0, 0.6], 30, -0.05); } },
     { d: 3.0, in: () => { setCockpit(true); cockK = 0; audio.play("clamp", 0.7); G.shake(0.3); }, at: (k, t) => { cockK = sm(t / 1.6); if (t > 0.5) once(3, () => line(0, "姿态平衡 <b>正常</b>　推进剂 <b>100%</b>")); if (t > 1.1) once(4, () => { line(0, "机库闸门 <b>开启</b>"); audio.play("door", 0.9); }); doorK = Math.max(doorK, clamp((t - 1.2) / 3.6, 0, 1)); parts(); if (t > 1.6) scene.environment = envs.door; cam([0, 13.4, 3.2], [0.0, 13.0 + Math.sin(t) * 0.1, 40], 62); } },
     { d: 2.6, in: () => { setCockpit(false); audio.play("clamp", 1); G.shake(0.6); fx.dust(new V(8, 1, -5), 1); fx.dust(new V(-8, 1, -5), 1); }, at: (k, t, dt) => { armK = clamp(t / 1.2, 0, 1); doorK = Math.min(1, doorK + dt / 3.0); parts(); anim.st.power = 1; if (t > 0.7) once(5, () => line(0, "固定臂 <b>已解除</b>　轨道 <b>畅通</b>")); S.spread = undefined; sun.position.lerp(new V(5, 13, 34), ex(dt, 1.4)); sun.color.lerp(new THREE.Color(1, 0.62, 0.34), ex(dt, 1.4)); sun.intensity = lerp(2.6, 6.5, sm(doorK)); H.uLamp.value = lerp(0.28, 0.5, k); cam(mix3([-14, 2.0, 20], [-9, 1.7, 25], sm(k)), [0, lerp(9.2, 10.4, k), 0], 50, 0.05); } },
     { d: 2.4, in: () => { audio.play("tide", 0.8); line(0, "弹射倒计时 <b>3 — 2 — 1</b>"); S.spreadO = 0.95; }, at: (k, t) => { S.crouch = sm(t / 1.2); plumeK = sm((t - 0.6) / 1.4) * 1.1; G.shake(0.12 + k * 0.25); if (t > 1.2 && Math.random() < 0.5) fx.dust(new V((Math.random() - 0.5) * 8, 0.5, -6 - Math.random() * 6), 0.8); cam(mix3([-3.4, 2.4, -20], [1.4, 3.2, -23], sm(k)), [0, 10.6, 14], 54, 0.03); } },
-    { d: 1.25, in: () => { audio.play("launch", 1); line(0, "<b>「澜」，出击！</b>"); S.boostO = 1; whiteout(0.35, 3); G.cineSpeed = 0.8; P0 = 0; fin.uRadial.value = 1; G.shake(1); }, at: (k, t, dt) => { P0 += dt * (20 + t * 150); G.pl.p.z = P0; plumeK = 1.35; cam([lerp(-4.5, -3.0, k), lerp(3.4, 6, k), G.pl.p.z - lerp(17, 22, k)], [0, 10.5, G.pl.p.z + 12], lerp(56, 88, k * k), -0.08 * k); if (t > 0.75) fin.uFlash.value.set(1, 0.95, 0.86, sm((t - 0.75) / 0.45)); } },
+    { d: 1.25, in: () => { audio.play("launch", 1); line(0, `<b>「${U.name}」，出击！</b>`); S.boostO = 1; whiteout(0.35, 3); G.cineSpeed = 0.8; P0 = 0; fin.uRadial.value = 1; G.shake(1); }, at: (k, t, dt) => { P0 += dt * (20 + t * 150); G.pl.p.z = P0; plumeK = 1.35; cam([lerp(-4.5, -3.0, k), lerp(3.4, 6, k), G.pl.p.z - lerp(17, 22, k)], [0, 10.5, G.pl.p.z + 12], lerp(56, 88, k * k), -0.08 * k); if (t > 0.75) fin.uFlash.value.set(1, 0.95, 0.86, sm((t - 0.75) / 0.45)); } },
   ], go, go);
 }
 let P0 = 0, plumeK = 0, cockpit = null, cockK = 1;
-async function needCity() { if (cityReady) return true; $("#wait").classList.add("on"); try { await cityP; } catch { hud.toast("网络不太顺，城市没有载入成功，请重试"); $("#wait").classList.remove("on"); return false; } $("#wait").classList.remove("on"); return cityReady; }
-const START = [0, -62];
-async function drop(free) {
-  mode = "wait"; fin.uFlash.value.set(1, 0.95, 0.86, 1); wo = 0; const ok = await needCity(); if (!ok) { toHangar(); return; } wo = 2.2; $("#bSkip").classList.remove("on"); line(0, null);
-  setCockpit(false); G.clear(); useScene("city"); anim.reset(); anim.st.power = 1; G.S.power = 1; G.S.boostO = G.S.spreadO = 0; G.S.crouch = 0; plumeK = 0; rig.setGlow(1); H.uLamp.value = 1; armK = doorK = 0; parts(); audio.duck(1); audio.music("battle"); const p = G.pl; Object.assign(p, { grounded: false, body: 0, dead: 0, hp: 1000, aimT: 0 }); p.p.set(START[0], 150, START[1] - 60); p.v.set(0, -20, 26); G.cam.yaw = 0; G.cam.pitch = -0.05; G.cam.tp = null; G.cam.d2 = undefined; G.sunVis = 1; if (!warmed) { warmed = true; G.warm(); render(0.016); G.clear(); }
-  mode = "cine"; document.body.dataset.mode = "cine"; hud.tutReset(); let landed = false; bars(1);
+const wait = (b) => $("#wait").classList.toggle("on", b), ENDLESS = ["jelly", "crab", "urchin", "ray", "limu", "boss"];
+async function needCity(types = []) { try { if (!cityReady) { wait(true); await cityP; } wait(true); await needModels(types); wait(false); return true; } catch (e) { console.error(e); wait(false); hud.toast("网络不太顺，战区没有载入成功，请重试"); return false; } }
+const cineIn = () => { mode = "cine"; document.body.dataset.mode = "cine"; G.mode = "cine"; hud.show(false); bars(1); input.release(); input.enabled = false; G.cam.fp = false; hud.view(false); setCockpit(false); G.pl.boost = false; };
+const cineOut = () => { bars(0); $("#bSkip").classList.remove("on"); G.cineSpeed = 0; plumeK = 0; G.S.dive = 0; mode = "play"; document.body.dataset.mode = "play"; G.mode = "play"; hud.show(true); input.enabled = true; input.release(); };
+const near = (T, d) => { const p = G.pl.p, l = Math.hypot(T.x - p.x, T.z - p.z) || 1; return [(T.x - p.x) / l, (T.z - p.z) / l, l, d]; };
+
+/** 水冠：一圈向外张开的水墙，慢动作里悬在半空，然后落成雨 */
+function crown(p, r, k, open) { const n = Math.round(130 * tier.particles); for (let i = 0; i < n; i++) { const a = open + 0.85 + Math.random() * (6.283 - 1.7), u = Math.random(), s = 0.75 + Math.random() * 0.5, h = (16 + u * 34) * k, o = (9 + (1 - u) * 15) * k * s; fx.emit(p.x + Math.cos(a) * r * s, 1 + u * 2, p.z + Math.sin(a) * r * s, Math.cos(a) * o, h * s, Math.sin(a) * o, 1.5 + u * 0.9, 0.9 + (1 - u) * 1.2, 1.8 + (1 - u) * 2.8, 3, 1, 1, 1, { grav: 34, drag: 0.35 }); } }
+/** 空降：俯冲 → 单膝砸进水里 → 抬头 → 起身。o = {ch, stage} | {free} | {endless} */
+async function drop(o) {
+  mode = "wait"; const me = (run = { stage: 0, tries: 0, ...o }), c = me.ch, first = !!c && !me.stage; line(0, null); $("#bSkip").classList.remove("on"); fin.uFlash.value.set(1, 0.95, 0.86, 1); wo = 0; hud.sayClear();
+  const types = c ? c.foes : me.endless ? ENDLESS : ["jelly", "crab"], card = first && !me.tries ? show.card({ no: c.no, title: c.title, en: c.en, sub: `${c.place} · ${c.time}`, accent: U.accent, dur: 3.4 }) : null;
+  const ok = await needCity(types); if (run !== me) return; if (!ok) { toHangar(); return; }
+  setCockpit(false); G.clear(); useScene("city"); wx.set(c ? c.grade : me.endless ? "night" : "dusk"); wx.lamp(allDone() && !(c && c.final) ? "spin" : "off"); anim.reset(); anim.st.power = 1; Object.assign(G.S, { power: 1, boostO: 0, spreadO: 0, crouch: 0, dive: 1 }); plumeK = 0; rig.setGlow(1); H.uLamp.value = 1; armK = doorK = 0; parts(); audio.duck(1); audio.music(c ? c.music : "battle");
+  const [sx, sz, yaw] = c ? c.start : [0, -62, 0], O = new V(sx, 0, sz); G.world.push(O, 7, 2); const fw = new V(Math.sin(yaw), 0, Math.cos(yaw)), sd = new V(Math.cos(yaw), 0, -Math.sin(yaw)), at = (a, s, y) => [O.x + fw.x * a + sd.x * s, y, O.z + fw.z * a + sd.z * s], p = G.pl;
+  Object.assign(p, { grounded: false, body: yaw, dead: 0, hp: U.hp, aimT: 0 }); const put = (a, y, vf, vy) => { p.p.set(...at(a, 0, y)); p.v.set(fw.x * vf, vy, fw.z * vf); p.grounded = false; }; put(-50, 175, 22, -60); G.cam.yaw = yaw; G.cam.pitch = -0.05; G.cam.tp = null; G.cam.d2 = undefined; G.sunVis = 1;
+  const cold = types.filter((t) => !warmed.has(t)); if (cold.length) { cold.forEach((t) => warmed.add(t)); G.warm(); render(0.016); G.clear(); }
+  if (card) await card; if (run !== me) return; wo = 2.2; mode = "cine"; document.body.dataset.mode = "cine"; if (!me.tries) hud.tutReset(); bars(1); let landed = false, q = 0; const once = (n, f) => { if (q < n) { q = n; f(); } }, st = anim.st, done = () => { G.S.dive = 0; begin(me); };
+  const hit = () => { landed = true; G.S.dive = 0; p.v.set(0, 0, 0); anim.play("land"); Object.assign(st, { lnd: 0, vdy: 0, dy: -2.6, air: 0.2 }); st.mt = 0.04; st.mw = 1; G.shake(1.6); G.sfx("slam", null, 1); G.sfx("boom2", null, 0.7); fx.splash(new V(p.p.x - fw.x * 7, 0, p.p.z - fw.z * 7), 1.9); G.wave(p.p, 80, 70, 0); fx.ball(new V(p.p.x, 1.5, p.p.z), 4, 40, 0.5, G.pc(0.8), 0.8, 0.05); fx.ripples.drop(p.p.x, p.p.z, 7, -1.1); G.S.spreadO = 1.25; crown(p.p, 10, 1.35, Math.atan2(fw.z * 19 + sd.z * 8, fw.x * 19 + sd.x * 8)); };
+  const A = { d: 1.75, in: () => { G.cineSpeed = 0.7; G.sfx("launch", null, 0.5); }, at: (k) => { p.v.set(fw.x * 22, -60, fw.z * 22); p.body = yaw; plumeK = 0.3; const y = p.p.y, b = [p.p.x, y + 8, p.p.z], u = lerp(15, 10, k), v = lerp(9, -7, k); cam([b[0] + fw.x * u + sd.x * v, y + lerp(-9, 15, sm(k)), b[2] + fw.z * u + sd.z * v], b, lerp(74, 58, k), lerp(0.28, -0.12, k)); } };
   play([
-    { d: 1.9, in: () => { G.cineSpeed = 0.5; G.sfx("launch", null, 0.5); }, at: (k, t, dt) => { p.v.y = -46; p.v.z = 26; plumeK = 0.55; const q = p.p; cam([q.x + lerp(-16, -11, k), q.y + lerp(18, 7, k), q.z - lerp(24, 19, k)], [q.x + 3, q.y - lerp(18, 0, k) + 6, q.z + 34], lerp(66, 58, k), 0.10 - k * 0.06); } },
-    { d: 1.55, in: () => { p.p.set(START[0], 46, START[1] - 12); p.v.set(0, -62, 14); G.cineSpeed = 0; }, at: (k, t) => { plumeK = t < 0.62 ? 1.2 : 0; if (!landed) { if (p.grounded) { landed = true; G.slow(0.3, 0.4); fx.splash(p.p, 3.4); G.shake(1.3); fin.uImpact.value = 1; p.v.set(0, 0, 0); } } cam([START[0] + 13, 2.6 + k * 1.2, START[1] + 23], [p.p.x, lerp(p.p.y + 9, 9, landed ? 1 : 0.35), p.p.z], 52, 0.06); } },
-    { d: 1.9, in: () => { hud.big("澜 · LAN-01", free ? "自由驾驶" : "任务：守住灯塔街"); }, at: (k) => { const a = lerp(0.95, 0.12, sm(k)), r = lerp(27, 30, sm(k)); cam([p.p.x + Math.sin(Math.PI - a * 2.2) * r + 0, lerp(5.5, 14.5, sm(k)), p.p.z + Math.cos(Math.PI - a * 2.2) * r], [p.p.x - 3.4 * sm(k), lerp(12, 12.6, k), p.p.z + 4], lerp(44, 54, k)); } },
-  ], () => begin(free), () => { p.p.set(START[0], 0, START[1]); p.v.set(0, 0, 0); p.grounded = true; begin(free); });
+    ...(me.stage || me.tries ? [] : [A]),
+    { d: 0.9, in: () => { put(-17, 66, 21, -80); G.cineSpeed = 0; G.sfx("whoosh", null, 1); }, end: () => landed, at: () => { plumeK = p.p.y < 34 && !p.grounded ? 1.3 : 0.2; if (!p.grounded) p.v.set(fw.x * 21, -80, fw.z * 21); if (p.grounded && !landed) hit(); cam(at(19, 8, 2.3), [p.p.x, Math.max(5, p.p.y * 0.8 + 3), p.p.z], 60, 0.09); } },
+    { d: 2.0, end: () => st.mt > 1.06, at: (k, t) => { plumeK = 0; p.v.set(0, 0, 0); if (st.mt > 0.11) once(0.5, () => { G.slow(0.09, 0.62); fin.uImpact.value = 1; }); const e = out(t / 1.6); cam([p.p.x + fw.x * lerp(19, 15, e) + sd.x * lerp(8, 6.5, e), lerp(2.2, 2.7, e), p.p.z + fw.z * lerp(19, 15, e) + sd.z * lerp(8, 6.5, e)], [p.p.x + sd.x * 0.8, 5.4, p.p.z + sd.z * 0.8], lerp(60, 50, e), 0.09 - e * 0.05); } },
+    { d: 0.8, end: () => st.mt > 1.75, at: (k, t) => { p.v.set(0, 0, 0); if (st.mt > 1.22) once(1, () => { G.sfx("boot", null, 0.7); G.shake(0.25); fin.uCA.value = 1; }); rig.setGlow(st.mt < 1.22 ? 0.35 : 1 + 2.4 * Math.exp(-(st.mt - 1.22) * 5)); rig.bones.head.getWorldPosition(sp); cam([sp.x + fw.x * lerp(8.6, 7.6, k) + sd.x * lerp(3.2, 2.2, k), sp.y - 1.4, sp.z + fw.z * lerp(8.6, 7.6, k) + sd.z * lerp(3.2, 2.2, k)], [sp.x, sp.y + 0.5, sp.z], 40, -0.05); } },
+    { d: 1.5, in: () => { rig.setGlow(1); hud.big(`${U.name} · ${U.code}`, me.free ? "自由驾驶" : me.endless ? "夜巡" : c.goals[Math.min(me.stage, c.goals.length - 1)]); G.sfx("servo", null, 0.7); G.S.spreadO = 1; }, end: () => !st.move || st.mt > 2.98, at: (k, t) => { const u = sm(clamp((st.mt - 1.75) / 1.22, 0, 1)), a = lerp(0.55, 3.0, u), r = lerp(20, 29, u); cam([p.p.x + (fw.x * Math.cos(a) + sd.x * Math.sin(a)) * r, lerp(3.4, 14.5, u), p.p.z + (fw.z * Math.cos(a) + sd.z * Math.sin(a)) * r], [p.p.x + fw.x * 6 * u, lerp(8, 13, u), p.p.z + fw.z * 6 * u], lerp(46, 54, u)); } },
+  ], done, () => { p.p.copy(O); p.v.set(0, 0, 0); p.grounded = true; anim.stop(); anim.reset(); rig.setGlow(1); done(); });
 }
-function begin(free) { bars(0); $("#bSkip").classList.remove("on"); G.cineSpeed = 0; plumeK = 0; mode = "play"; document.body.dataset.mode = "play"; hud.show(true); hud.lock(G.lockOn); input.enabled = true; input.release(); G.cam.dist = 30; G.start(free); lastFree = free; }
-let lastFree = false;
-function bossIntro() {
-  const b = G.spawnBoss(); mode = "cine"; document.body.dataset.mode = "cine"; G.mode = "cine"; hud.show(false); hud.sayClear(); bars(1); input.release(); input.enabled = false; const y0 = -30; b.p.y = y0; const f = b.yaw, ff = new V(Math.sin(f), 0, Math.cos(f)), sd = new V(Math.cos(f), 0, -Math.sin(f)); let q = 0; const once = (n, fn) => { if (q < n) { q = n; fn(); } }; G.pl.body = f + Math.PI; const pt = (a, s, y) => [b.p.x + ff.x * a + sd.x * s, y, b.p.z + ff.z * a + sd.z * s]; const back = () => { b.p.y = 0; bars(0); $("#bSkip").classList.remove("on"); G.cam.yaw = Math.atan2(b.p.x - G.pl.p.x, b.p.z - G.pl.p.z); G.cam.pitch = 0.05; mode = "play"; document.body.dataset.mode = "play"; G.mode = "play"; hud.show(true); hud.boss(b); input.enabled = true; b.set("stalk"); b.cd = 1.8; hud.goal("首领 · 掘海者", "它散热时两侧炉子会亮，打那里"); G.say("阿汐", "旧时代的填海工程机，编号都锈没了……它只记得一件事：挖。拦住它！"); };
+function begin(o) {
+  bars(0); $("#bSkip").classList.remove("on"); G.cineSpeed = 0; plumeK = 0; mode = "play"; document.body.dataset.mode = "play"; hud.show(true); hud.lock(G.lockOn); input.enabled = true; input.release(); G.cam.dist = 30; G.S.spreadO = 0; const c = o.ch;
+  G.chap = c ? c.id : 9; G.hard = c ? 1 + (c.id - 1) * 0.055 : 1; G.needAssets = 0; G.easy = DIFF[diff][1]; G.unlock = new Set(c ? UNLOCKS.filter((u) => u.ch <= c.id).map((u) => u.k) : UNLOCKS.map((u) => u.k));
+  G.start(!!o.free, c ? () => story(c, o.stage) : () => endless(K)); if (o.snap) Object.assign(G, o.snap); if (c && c.maw) mawOn();
+}
+/** 从第四章起，远处能看见旧港里那个东西；终章之前它一直睡着 */
+function mawOn() { if (!SPECS.maw || !models.maw || (run.ch && run.ch.final)) return; const f = G.spawn("maw", POI.maw[0], 0, POI.maw[1], 0, { dormant: true }); f.passive = true; }
+const snap = () => ({ score: G.score, kills: G.kills, playT: G.playT, dmgTaken: G.dmgTaken, maxCombo: G.maxCombo });
+function* story(c, from) { for (let i = from; i < c.stages.length; i++) { run.stage = i; run.snap = snap(); if (i > from) hud.toast("检查点已记录"); yield* c.stages[i](K); } yield 0.6; outro(); }
+
+// ———————————————— 首领登场 / 终结 ————————————————
+function bossIntro(type = "boss", x = 20, z = 40, opt = {}) {
+  const P0 = G.pl.p; { const [dx, dz, l] = near({ x, z }, 0); if (type === "boss" && l < 52) { x = P0.x + dx * 60; z = P0.z + dz * 60; } } if (type === "boss") { const w = new V(x, 0, z); G.world.push(w, 13, 2); x = w.x; z = w.z; }
+  const b = G.spawnBoss(type, x, z, opt), I = SPECS[type].intro, nm = opt.name || b.name; cineIn(); hud.sayClear(); const f = b.yaw, ff = new V(Math.sin(f), 0, Math.cos(f)), sd = new V(Math.cos(f), 0, -Math.sin(f)); let q = 0; const once = (n, fn) => { if (q < n) { q = n; fn(); } }; G.pl.v.set(0, 0, 0); G.pl.body = f + Math.PI; const pt = (a, s, y) => [b.p.x + ff.x * a + sd.x * s, y, b.p.z + ff.z * a + sd.z * s];
+  const back = (after) => () => { after && after(); cineOut(); G.cam.yaw = Math.atan2(b.p.x - P0.x, b.p.z - P0.z); G.cam.pitch = 0.05; hud.boss(b); hud.goal("首领 · " + nm, SPECS[type].tip || "它散热时两侧炉子会亮，打那里"); };
+  if (I) { const r = I(b, { G, fx, hud, cam, pt, lerp, sm, out, once, rig, V }); play(r.shots, back(r.end), back(r.end)); return; }
+  const y0 = -30; b.p.y = y0; const end = back(() => { b.p.y = 0; b.set("stalk"); b.cd = 1.8; if (!opt.name) G.say("xi", "旧时代的填海工程机，编号都锈没了……它只记得一件事：挖。拦住它！"); });
   play([
     { d: 2.6, in: () => { G.sfx("bigstep", null, 1); audio.duck(0.6); }, at: (k, t) => { b.p.y = lerp(y0, -9, sm(k)); G.shake(0.25); if (Math.random() < 0.7) { const a = Math.random() * 6.28, r = 6 + Math.random() * 9; fx.splash(new V(b.p.x + Math.cos(a) * r, 0, b.p.z + Math.sin(a) * r), 1 + Math.random()); } if (t > 1.2) once(1, () => G.sfx("bigstep", null, 1)); cam(pt(30, 13, 3.2), [b.p.x, lerp(4, 12, k), b.p.z], 50, 0.05); } },
     { d: 2.6, in: () => { G.sfx("spin", null, 1); }, at: (k, t) => { b.p.y = lerp(-9, 0, out(k * 1.6)); G.shake(0.2); if (Math.random() < 0.4) { const a = Math.random() * 6.28; fx.splash(new V(b.p.x + Math.cos(a) * 12, 0, b.p.z + Math.sin(a) * 12), 1.4); } if (t > 0.9) once(2, () => { b.set("roar"); }); cam(pt(lerp(24, 30, k), lerp(-17, -12, k), 5), [b.p.x, 17, b.p.z], lerp(58, 52, k), -0.08); } },
-    { d: 2.0, in: () => { hud.big("掘海者", "DREDGER · 旧时代填海工程机"); audio.duck(1); }, at: (k) => { G.shake(0.12); cam(pt(lerp(52, 47, k), 5, 11), [b.p.x, 15, b.p.z], 44); } },
-  ], back, back);
+    { d: 2.0, in: () => { hud.big(nm, "DREDGER · 旧时代填海工程机"); audio.duck(1); }, at: (k) => { G.shake(0.12); cam(pt(lerp(52, 47, k), 5, 11), [b.p.x, 15, b.p.z], 44); } },
+  ], end, end);
+}
+/** 终章：灯塔亮起来的那一刻 */
+function onPhase(b) {
+  if (!b || !run.ch || !run.ch.final || b.phase < 3 || run.lamp) return; run.lamp = true; cineIn(); hud.sayClear(); audio.duck(0.35); let q = 0; const once = (n, f) => { if (q < n) { q = n; f(); } }, Lp = POI.lamp, M = POI.maw, pl = G.pl;
+  const lit = () => { wx.lamp("pin"); b.pin && b.pin(true); }, end = () => { lit(); cineOut(); audio.duck(1); pl.hp = pl.max; pl.tide = 100; pl.awake = 30; pl.en = U.en; G.cam.yaw = Math.atan2(b.p.x - pl.p.x, b.p.z - pl.p.z); G.cam.pitch = 0.08; hud.boss(b); hud.goal("灯亮了", "它动不了了。最后一击，交给你"); hud.toast("潮心共鸣：装甲修复 · 潮涌全满", 3); G.say(U.pilot.id, U.pilot.id === "zhi" ? "灯会亮的。我说的。" : U.pilot.id === "ran" ? "全街的人都看着呢，砸下去！" : "……好亮。那就，快一点结束吧。"); };
+  play([
+    { d: 3.6, in: () => G.say("shi", "它们……听见了……信标……点亮……", 2.2), at: (k, t) => { G.shake(0.2); if (t > 2.0) once(1, () => G.say("deng", "街上的人都同意了。水泵、暖气、病房……全停。关灯。", 3.2)); cam([M[0] + lerp(-120, -96, k), 14, M[1] + 150], [b.p.x, 46, b.p.z], 56, 0.05); } },
+    { d: 3.4, at: (k, t) => { cam([Lp[0] + lerp(46, 38, k), 9, Lp[2] - lerp(78, 62, k)], [Lp[0], lerp(34, 50, sm(k)), Lp[2]], 48); if (t > 1.5) once(2, () => { G.sfx("lamp", null, 1.2); G.say("deng", "四十年了。……亮给它看。", 2.6); }); if (t > 2.5) once(3, () => { wx.lamp("pin"); whiteout(0.85, 1.6); G.shake(0.5); }); } },
+    { d: 3.0, in: () => { lit(); audio.duck(1); G.sfx("alien", null, 1.2); G.sfx("burst", null, 1); fin.uImpact.value = 1; }, at: (k) => { G.shake(0.35); cam([M[0] + lerp(110, 88, k), lerp(20, 34, k), M[1] + 160], [b.p.x, 40, b.p.z], 54, -0.05); } },
+  ], end, end);
 }
 function finisher(b) {
   mode = "cine"; document.body.dataset.mode = "cine"; G.mode = "cine"; hud.show(false); hud.boss(null); hud.sayClear(); bars(1); input.release(); input.enabled = false; G.cam.fp = false; setCockpit(false); for (const f of G.alive()) if (f !== b) f.damage(9999, f.w[0]); const p = G.pl, f = Math.atan2(b.p.x - p.p.x, b.p.z - p.p.z), fv = new V(Math.sin(f), 0, Math.cos(f)), sd = new V(Math.cos(f), 0, -Math.sin(f)), B0 = b.p.clone(); let q = 0; const once = (n, fn) => { if (q < n) { q = n; fn(); } }; const at = (a, s, y) => [B0.x + fv.x * a + sd.x * s, y, B0.z + fv.z * a + sd.z * s];
-  p.inv = 99; G.slow(0.25, 0.5); fin.uImpact.value = 1; G.sfx("break", null, 1); const end = () => { bars(0); $("#bSkip").classList.remove("on"); if (b.on) b.gone(); b.gone_ = true; G.cineSpeed = 0; plumeK = 0; anim.stop(); p.v.set(0, 0, 0); result(true); };
+  p.inv = 99; G.slow(0.25, 0.5); fin.uImpact.value = 1; G.sfx("break", null, 1); const end = () => { bars(0); $("#bSkip").classList.remove("on"); if (b.on) b.gone(); b.gone_ = true; G.cineSpeed = 0; plumeK = 0; anim.stop(); p.v.set(0, 0, 0); p.inv = 1.5; cineOut(); hud.boss(null); };
   play([
     { d: 1.7, at: (k, t) => { p.v.set(0, 0, 0); p.body = f; cam(at(18, 24, 6), [b.p.x, 14, b.p.z], 56, 0.05); if (Math.random() < 0.10) { const c = b.w[0].clone().add(new V((Math.random() - 0.5) * 9, (Math.random() - 0.3) * 9, (Math.random() - 0.5) * 9)); fx.boom(c, 0.9); G.sfx("boom", c, 0.8); } } },
     { d: 1.0, in: () => { const s = at(-46, 0, 0); p.p.set(s[0], 0, s[2]); p.grounded = true; p.body = f; anim.reset(); G.S.spreadO = 1.1; anim.play("tide"); G.sfx("tide", null, 1); }, at: (k, t) => { plumeK = sm(k) * 1.2; p.v.set(0, 0, 0); G.shake(0.2); cam([p.p.x + fv.x * lerp(11, 9, k) + sd.x * 5, lerp(4, 6, k), p.p.z + fv.z * lerp(11, 9, k) + sd.z * 5], [p.p.x, 12.5, p.p.z], 50, -0.10); } },
@@ -140,16 +213,30 @@ function finisher(b) {
     { d: 3.3, in: () => { G.cineSpeed = 0; const s = at(34, 0, 0); p.p.set(s[0], 0, s[2]); p.v.set(0, 0, 0); p.grounded = true; G.S.spreadO = 0.7; G.slow(0.32, 1.1); fx.splash(p.p, 1.8); }, at: (k, t) => { plumeK = 0; p.v.set(0, 0, 0); G.S.crouch = t < 0.7 ? 0.8 : 0; if (t > 0.55 && Math.random() < 0.18) { const c = b.w[0].clone().add(new V((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14)); fx.boom(c, 1.3); G.sfx("boom", c, 0.9); } if (t > 1.5) once(2, () => { G.slow(0.2, 0.7); fin.uImpact.value = 1; const c = b.w[0].clone(); for (let i = 0; i < 5; i++) fx.boom(c.clone().add(new V((i - 2) * 4, Math.sin(i * 2) * 5, Math.cos(i * 3) * 4)), 3.0, [1.5, 0.42, 0.1]); fx.ball(c, 6, 70, 0.8, [1.8, 1.0, 0.5], 0.9, 0.05); fx.debris(c, 60, 52); G.sfx("boom2", null, 1.3); G.sfx("burst", null, 1); whiteout(0.5, 2.4); G.shake(1.6); b.g.visible = false; G.wave(B0, 120, 46, 0); }); cam([p.p.x + fv.x * lerp(17, 19, k) + sd.x * lerp(5, 7, k), lerp(3.0, 4.2, k), p.p.z + fv.z * lerp(17, 19, k) + sd.z * lerp(5, 7, k)], [p.p.x - fv.x * 6, lerp(10, 12, k), p.p.z - fv.z * 6], 50, 0.03); } },
   ], end, end);
 }
-function onFail() { setTimeout(() => { if (mode === "play") result(false); }, 1900); }
-function result(win) {
-  mode = "result"; document.body.dataset.mode = "result"; G.mode = "result"; G.cam.fp = false; G.cam.fp_ = 0; hud.view(false); setCockpit(false); hud.show(false); hud.sayClear(); input.enabled = false; input.release(); if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock(); audio.duck(0.5);
-  const t = G.playT, tb = Math.max(0, 420 - t) * 6, db = Math.max(0, 1500 - G.dmgTaken) * 1.2, sc = win ? Math.round(G.score + 3000 + tb + db + Math.min(100, G.maxCombo) * 8) : Math.round(G.score); const rk = !win ? "—" : sc > 7900 ? "S" : sc > 6700 ? "A" : sc > 5400 ? "B" : "C"; const dust = win ? { S: 80, A: 60, B: 45, C: 30 }[rk] : Math.min(20, 4 + G.kills * 2); const best = win && AR.recordBest("mech", sc, "high"); AR.addStardust(dust, "mech"); if (win) { AR.unlock("mech:first-win", "潮汐守护者"); if (rk === "S") AR.unlock("mech:rank-s", "王牌驾驶员"); }
-  const e = $("#res"); $("#rT").textContent = win ? "任务完成" : "机体大破"; $("#rS").textContent = win ? "灯塔街守住了。阿汐说，今晚的灯会为你多亮一圈。" : "回收艇已经接到你了。改一改打法，再来一次。"; $("#rk").textContent = rk; $("#rk").dataset.r = rk; $("#rl").innerHTML = [["用时", `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`], ["击破", G.kills + (win ? 1 : 0)], ["最高连击", G.maxCombo], ["承受伤害", Math.round(G.dmgTaken)], ["得分", sc + (best ? "　新纪录" : "")], ["星尘", "✦ +" + dust]].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join(""); e.classList.add("on"); resT = 0;
+function onFail(q) { const me = run; if (q) hud.warn(`${q.name}失守`); setTimeout(() => { if (mode === "play" && run === me) result(false); }, 1900); }
+const endPlay = (m) => { mode = m; document.body.dataset.mode = m; G.mode = m; G.cam.fp = false; G.cam.fp_ = 0; hud.view(false); setCockpit(false); hud.show(false); input.enabled = false; input.release(); if (document.exitPointerLock && document.pointerLockElement) document.exitPointerLock(); resT = 0; };
+/** 本章收尾：绕着机体转一圈，把话说完，再结算 */
+function outro() {
+  const c = run.ch, L = c.after || []; if (c.final) { finale(); return; } endPlay("result"); bars(1); hud.sayClear(); G.sfx("clear", null, 0.9); audio.music("calm"); if (!L.length) { bars(0); result(true); return; } let t = 1.2; const me = run; L.forEach(([w, s], i) => { setTimeout(() => run === me && G.say(w, s, 1.6 + s.length * 0.1), t * 1000); t += 1.9 + s.length * 0.1; }); outT = setTimeout(() => { if (run === me) { bars(0); result(true); } }, t * 1000 + 300); $("#bSkip").classList.add("on"); skipOut = () => { clearTimeout(outT); skipOut = null; bars(0); hud.sayClear(); result(true); };
+}
+let outT = 0, skipOut = null;
+async function finale() { endPlay("result"); bars(1); hud.sayClear(); const me = run; endCam = true; wx.set("dawn", 9); wx.lamp("spin"); audio.music("dawn", 3); saveWin(true); await show.ending({ lines: ENDING.lines, credits: ENDING.credits, final: ENDING.final }); endCam = false; bars(0); if (run === me) result(true); }
+let endCam = false, lastWin = null;
+function score(win) { const t = G.playT, c = run.ch, par = c ? c.par : 300, sc = Math.max(0, Math.round(G.score + (win ? 3000 + Math.max(0, par * 1.6 - t) * 8 + Math.max(0, 1500 - G.dmgTaken) * 1.2 + Math.min(100, G.maxCombo) * 8 - run.tries * 500 : 0))); const q = 40 * Math.min(1, par / t) + 40 * Math.max(0, 1 - G.dmgTaken / (U.hp * 1.9)) + Math.min(20, G.maxCombo / 2.5) - run.tries * 10 + (diff - 1) * 6; return { t, sc, rk: !win ? "—" : q >= 80 ? "S" : q >= 62 ? "A" : q >= 44 ? "B" : "C" }; }
+const RK = { S: 4, A: 3, B: 2, C: 1 };
+function saveWin() { const c = run.ch, S = camp(), o = S.done[c.id], { sc, rk } = score(true); lastWin = { first: !o }; S.done[c.id] = { rank: o && RK[o.rank] >= RK[rk] ? o.rank : rk, score: Math.max(sc, o ? o.score : 0) }; store.set("camp", S); }
+async function result(win) {
+  endPlay("result"); hud.sayClear(); $("#bSkip").classList.remove("on"); audio.duck(0.6); const c = run.ch, me = run, { t, sc, rk } = score(win), time = `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, "0")}`; let dust, rows = [["用时", time], ["击破", G.kills], ["最高连击", G.maxCombo], ["承受伤害", Math.round(G.dmgTaken)]], best = false, o;
+  if (run.endless) { const w = Math.max(0, G.waveN - 1), r = store.get("night", 0); best = w > r; if (best) store.set("night", w); dust = Math.min(80, w * 6); G.sfx("clear", null, 0.7); rows.unshift(["撑过", `${w} 波${best ? "　新纪录" : ""}`]); o = { win: w >= 5, no: "夜巡", title: `第 ${G.waveN} 波`, rank: w >= 15 ? "S" : w >= 10 ? "A" : w >= 5 ? "B" : "C", next: false }; }
+  else if (win) { if (!c.final) saveWin(); const first = lastWin && lastWin.first; dust = { S: 80, A: 60, B: 45, C: 30 }[rk] + (first ? 60 : 0); best = AR.recordBest("mech", sc, "high"); AR.unlock("mech:first-win", "潮汐守护者"); if (rk === "S") AR.unlock("mech:rank-s", "王牌驾驶员"); if (c.final) AR.unlock("mech:ending", "点灯人"); o = { win: true, no: c.no, title: c.title, rank: rk, next: c.id < 7 }; }
+  else { dust = Math.min(20, 4 + G.kills); G.sfx("fail", null, 0.8); o = { win: false, no: c ? c.no : "", title: c ? c.title : "", rank: "—", next: false }; }
+  AR.addStardust(dust, "mech"); const r = await show.result({ ...o, score: sc + (best && !run.endless ? "　新纪录" : ""), rows, reward: "✦ +" + dust }); if (run !== me) return;
+  if (r === "retry") { again(win || run.endless ? 0 : run.stage, win || run.endless); return; } const nx = win && r === "next" ? CHAPTERS.find((x) => x.id === c.id + 1) : null, joined = win && lastWin && lastWin.first && UNITS.find((u) => UNIT_CH[u.id] === c.id); await toHangar();
+  if (joined) await show.unlock({ name: `${joined.no}「${joined.name}」加入`, desc: `${joined.role}　驾驶员 ${joined.pilot.name}`, how: "在机库点「换机体」出击" }); if (win && c.final && lastWin.first) hud.toast("灯塔会一直亮着。所有章节、夜巡都可以再来", 4); if (nx && mode === "hangar") sortie(nx);
 }
 let resT = 0;
-const closeRes = () => $("#res").classList.remove("on");
-function toHangar() { fade(0, 0.35); closeRes(); mode = "wait"; setTimeout(() => { enterHangar(); }, 420); }
-function again() { closeRes(); fade(0, 0.3); mode = "wait"; setTimeout(() => { fade(1, 0.4); fin.uFlash.value.set(1, 0.95, 0.86, 1); drop(lastFree); }, 340); }
+function toHangar() { fade(0, 0.35); show.clearTalk(); mode = "wait"; run = {}; clearTimeout(outT); skipOut = null; endCam = false; return new Promise((ok) => setTimeout(() => { enterHangar(); ok(); }, 420)); }
+function again(stage = 0, fresh = false) { fade(0, 0.3); const o = fresh ? { ch: run.ch, free: run.free, endless: run.endless, tries: 1, stage: 0 } : { ch: run.ch, free: run.free, endless: run.endless, stage, snap: run.snap, tries: (run.tries || 0) + 1 }; mode = "wait"; run = o; setTimeout(() => { if (run !== o) return; fade(1, 0.4); drop(o); if (fresh) run.tries = 0; }, 340); }
 function pause(b) { if (b === paused || (b && mode !== "play")) return; paused = b; $("#pause").classList.toggle("on", b); audio.pause(b); input.release(); input.enabled = !b; if (b && document.pointerLockElement) document.exitPointerLock(); }
 addEventListener("keydown", (e) => { if (e.code === "Escape" || e.code === "KeyP") pause(!paused); });
 document.addEventListener("visibilitychange", () => { if (document.hidden) { if (mode === "play") pause(true); else audio.pause(true); } else if (!paused) audio.pause(false); });
@@ -160,24 +247,26 @@ function setCockpit(b) { document.body.classList.toggle("cockpit", b); if (cockp
 const c3 = new THREE.Color();
 function render(dt) {
   W.uCam.value.copy(camera.position); W.uTime.value = time; camera.updateMatrixWorld();
-  const p = G.pl.p; if (sceneName === "city") { sun.target.position.set(p.x, p.y + 9, p.z); sun.position.copy(sun.target.position).addScaledVector(L.SUN, 110); sun.intensity = 6.2 * (0.14 + 0.86 * G.sunVis); rimL.target.position.copy(sun.target.position); rimL.position.set(p.x - 30, p.y + 40, p.z - 50); rig.shared.uSunVis.value = G.sunVis; ripples.update(dt, p.x, p.z); if (beacon) beacon.rotation.y = time * 0.5; }
+  const p = G.pl.p; if (sceneName === "city") { sun.target.position.set(p.x, p.y + 9, p.z); sun.position.copy(sun.target.position).addScaledVector(L.SUN, 110); rimL.target.position.copy(sun.target.position); rimL.position.set(p.x - 30, p.y + 40, p.z - 50); rig.shared.uSunVis.value = G.sunVis; ripples.update(dt, p.x, p.z); wx.update(dt, camera, G.sunVis); }
   rig.shared.uRimDir.value.copy(sceneName === "city" ? L.SUN : c3v.set(-0.6, 0.5, -0.6).normalize()).transformDirection(camera.matrixWorldInverse); if (G) for (const f of G.foes) if (f.on) { f.rig.shared.uRimDir.value.copy(rig.shared.uRimDir.value); f.rig.shared.uRimCol.value.setRGB(1.6, 0.8, 0.42); }
   renderer.shadowMap.needsUpdate = true; mirror.render(scene, camera, sceneName === "city" ? L.WATER_Y : 0.0, [water, floorGloss, ...(tier.name === "low" ? fx.hide : [])]); renderer.shadowMap.needsUpdate = false;
   P.raysK = sceneName === "city" ? 0.42 : 0.35 * H.uDoor.value; P.render(scene, camera, sceneName === "city" ? sp.copy(L.SUN).multiplyScalar(1500).add(camera.position) : sp.set(0, 14, 200));
 }
 const sp = new V(), c3v = new V();
 function step(raw) {
-  time += raw; input.poll(raw); if (!paused) {
+  time += raw; input.poll(raw); if (show.busy) padNav(); if (!paused) {
     if (cine) cine.tick(raw * (G.ts < 1 && mode === "cine" ? Math.max(0.45, G.ts) : 1));
     G.update(raw); if (mode === "cine" && plumeK > 0) G.plumes(raw, plumeK, plumeK);
-    if (mode === "hangar") { hangarCam(raw); if (paintK < 1.6) { paintK += raw * 1.1; const y = paintK < 0.8 ? lerp(19, -0.5, sm(paintK / 0.8)) : lerp(-0.5, 20, sm((paintK - 0.8) / 0.8)); if (paintK >= 0.8 && paintNext) { applyPaint(paintNext); paintNext = null; } rig.shared.uScan.value = paintK >= 1.6 ? 999 : y; } }
+    if (mode === "hangar") { hangarCam(raw); if (scanK < 1) { scanK += raw * 1.25; rig.shared.uScan.value = scanK >= 1 ? 999 : lerp(-0.5, 20, sm(scanK)); } if (paintK < 1.6) { paintK += raw * 1.1; const y = paintK < 0.8 ? lerp(19, -0.5, sm(paintK / 0.8)) : lerp(-0.5, 20, sm((paintK - 0.8) / 0.8)); if (paintK >= 0.8 && paintNext) { applyPaint(paintNext); paintNext = null; } rig.shared.uScan.value = paintK >= 1.6 ? 999 : y; } }
     else if (mode === "play") { camera.clearViewOffset(); G.camera(raw * Math.max(0.35, G.ts), camera); const fpv = G.cam.fp_ > 0.6; if (fpv !== cockOn) { setCockpit(fpv); cockK = 1; } }
+    else if (mode === "result" && endCam) { resT += raw; const a = -0.5 + resT * 0.018, p = G.pl.p, x = POI.lamp[0] - p.x, z = POI.lamp[2] - p.z, l = Math.hypot(x, z), r = 30 + resT * 0.12, c = Math.cos(a), s = Math.sin(a), ux = (x * c - z * s) / l, uz = (x * s + z * c) / l; cam([p.x - ux * r, 6 + resT * 0.06, p.z - uz * r], [p.x + (x / l) * 40, 15, p.z + (z / l) * 40], 50); }
     else if (mode === "result") { resT += raw; const a = G.pl.body + 0.7 + resT * 0.12, r = 27; cam([G.pl.p.x + Math.sin(a) * r, 6 + G.pl.p.y, G.pl.p.z + Math.cos(a) * r], [G.pl.p.x, 10 + G.pl.p.y, G.pl.p.z], 46); }
     if (cockpit && cockOn) cockpit.update(raw, G, cockK, camera);
     hud.update(raw, G, camera);
   }
   bars.v += (bars.g - bars.v) * ex(raw, 6); fin.uBars.value = bars.v < 0.01 ? 0 : bars.v; const fu = fin.uFade; fu.value += clamp(fadeG - fu.value, -raw * fadeS, raw * fadeS); if (wo > 0) fin.uFlash.value.w = Math.max(0, fin.uFlash.value.w - raw * wo); fin.uTime.value = time; input.endFrame();
 }
+let padO = 0; function padNav() { const g = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean); if (!g) return; const b = (i) => g.buttons[i] && g.buttons[i].pressed, L = [["left", b(14) || g.axes[0] < -0.6], ["right", b(15) || g.axes[0] > 0.6], ["up", b(12) || g.axes[1] < -0.6], ["down", b(13) || g.axes[1] > 0.6], ["ok", b(0)], ["back", b(1)]]; let m = 0; L.forEach(([n, v], i) => { if (v) { m |= 1 << i; if (!(padO & (1 << i))) show.nav(n); } }); padO = m; }
 let lastT = 0; function loop(t) { requestAnimationFrame(loop); if (TEST && window.__hold) return; const raw = Math.min(0.1, (t - lastT) / 1000 || 0.016); const real = (t - lastT) / 1000; lastT = t; step(Math.min(raw, 0.05)); if (!paused) render(raw); quality && mode !== "load" && quality.tick(real); }
 boot().catch((e) => { console.error(e); $("#ldT").textContent = "载入失败，请检查网络后刷新"; });
-if (TEST) window.__m = { get G() { return G; }, get mode() { return mode; }, get city() { return cityReady; }, launch, drop, begin, toHangar, enterHangar, setView, P, input, hud, camera, rig: () => rig, applyPaint, PAINTS, result, finisher: () => finisher(G.boss), bossIntro, run(n, dt = 1 / 30, r = true) { for (let i = 0; i < n; i++) step(dt); if (r) render(dt); }, get cine() { return cine; }, tier: P.tierName, setCockpit, needCity, W, fin };
+if (TEST) window.__m = { get G() { return G; }, get mode() { return mode; }, get city() { return cityReady; }, launch, drop, begin, toHangar, enterHangar, setView, P, input, hud, camera, rig: () => rig, anim: () => anim, applyPaint, PAINTS, result, finisher: () => finisher(G.boss), bossIntro, sortie, setUnit, show, wx: () => wx, CH: CHAPTERS, get run() { return run; }, K: () => K, models, onPhase, outro, finale, store, pickUnit, pickChapter, run(n, dt = 1 / 30, r = true) { for (let i = 0; i < n; i++) step(dt); if (r) render(dt); }, get cine() { return cine; }, tier: P.tierName, setCockpit, needCity, W, fin };

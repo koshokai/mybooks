@@ -4,13 +4,13 @@ export function createInput(root, canvas) {
   const down = (n) => { if (!held[n]) press[n] = 1; held[n] = (held[n] || 0) + 1; }, up = (n) => { held[n] = Math.max(0, (held[n] || 0) - 1); };
   S.held = (n) => !!held[n]; S.pressed = (n) => { if (press[n]) { return true; } return false; }; S.endFrame = () => { for (const k in press) delete press[k]; };
   S.tap = (n) => { press[n] = 1; }; S.release = () => { for (const k in held) held[k] = 0; for (const k in keys) delete keys[k]; stick = look = null; S.mx = S.my = 0; knob && (knob.parentNode.style.opacity = ""); };
-  const KEY = { Space: "jump", ShiftLeft: "boost", ShiftRight: "boost", KeyF: "melee", KeyE: "melee", KeyQ: "tide", KeyV: "view", KeyR: "reload", Tab: "lock", KeyJ: "fire", KeyK: "melee" };
+  const KEY = { Space: "jump", ShiftLeft: "boost", ShiftRight: "boost", KeyF: "melee", KeyE: "skill", KeyC: "guard", KeyQ: "tide", KeyV: "view", KeyR: "reload", Tab: "lock", KeyJ: "fire", KeyK: "melee" };
   addEventListener("keydown", (e) => { if (!S.enabled || e.repeat) { if (S.enabled && (e.code === "Space" || e.code === "Tab")) e.preventDefault(); return; } if (e.metaKey || e.ctrlKey || e.altKey) return; keys[e.code] = 1; const k = KEY[e.code]; if (k) { down(k); e.preventDefault(); } });
   addEventListener("keyup", (e) => { if (!keys[e.code]) return; delete keys[e.code]; const k = KEY[e.code]; if (k) up(k); });
   addEventListener("blur", () => S.release());
   // 鼠标
   canvas.addEventListener("contextmenu", (e) => e.preventDefault());
-  canvas.addEventListener("mousedown", (e) => { if (!S.enabled || S.touch) return; if (document.pointerLockElement !== canvas && canvas.requestPointerLock) { try { const p = canvas.requestPointerLock(); p && p.catch && p.catch(() => {}); } catch {} } const n = e.button === 0 ? "fire" : e.button === 2 ? "melee" : "lock"; md = md || {}; md[e.button] = n; down(n); });
+  canvas.addEventListener("mousedown", (e) => { if (!S.enabled || S.touch) return; if (document.pointerLockElement !== canvas && canvas.requestPointerLock) { try { const p = canvas.requestPointerLock(); p && p.catch && p.catch(() => {}); } catch {} } const n = e.button === 0 ? "fire" : e.button === 2 ? "melee" : e.button > 2 ? "guard" : "lock"; if (e.button > 2) e.preventDefault(); md = md || {}; md[e.button] = n; down(n); });
   addEventListener("mouseup", (e) => { if (md && md[e.button]) { up(md[e.button]); delete md[e.button]; } });
   addEventListener("mousemove", (e) => { if (!S.enabled || S.touch) return; if (document.pointerLockElement === canvas || (md && Object.keys(md).length)) { S.lx += e.movementX * 0.0024; S.ly += e.movementY * 0.0021; if (Math.abs(e.movementX) + Math.abs(e.movementY) > 1) S.idle = 0; } });
   addEventListener("wheel", (e) => { if (S.enabled && Math.abs(e.deltaY) > 20) press.lockw = 1; }, { passive: true });
@@ -23,7 +23,7 @@ export function createInput(root, canvas) {
   addEventListener("mousemove", (e) => { if (S.touch && e.sourceCapabilities && !e.sourceCapabilities.firesTouchEvents && Math.abs(e.movementX) > 2) { S.touch = false; document.body.classList.remove("touch"); } }); addEventListener("touchstart", () => { if (!S.touch) { S.touch = true; document.body.classList.add("touch"); } }, { passive: true, capture: true });
   // 桌面端点按界面按钮
   root.querySelectorAll("[data-b]").forEach((b) => { b.addEventListener("mousedown", (e) => { if (S.touch) return; e.stopPropagation(); down(b.dataset.b); const f = () => { up(b.dataset.b); removeEventListener("mouseup", f); }; addEventListener("mouseup", f); }); });
-  const gp = {}; const GP = { 0: "jump", 1: "melee", 2: "melee", 3: "tide", 4: "boost", 5: "boost", 7: "fire", 6: "lock", 9: "pause", 11: "view", 10: "boost" };
+  const gp = {}; const GP = { 0: "jump", 1: "skill", 2: "melee", 3: "tide", 4: "guard", 5: "boost", 7: "fire", 6: "lock", 8: "view", 9: "pause", 10: "boost", 11: "reload" };
   S.poll = (dt) => {
     S.idle += dt; if (!stick) { let x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0), y = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0); const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } S.mx = x; S.my = y;
       const g = navigator.getGamepads && [...navigator.getGamepads()].find((q) => q && q.connected); if (g && S.enabled) { const dz = (v) => (Math.abs(v) < 0.16 ? 0 : v); if (dz(g.axes[0]) || dz(g.axes[1])) { S.mx = dz(g.axes[0]); S.my = -dz(g.axes[1]); } if (dz(g.axes[2]) || dz(g.axes[3])) { S.lx += dz(g.axes[2]) * dt * 2.6; S.ly += dz(g.axes[3]) * dt * 1.8; S.idle = 0; } for (const i in GP) { const v = g.buttons[i] && g.buttons[i].pressed; if (v && !gp[i]) down(GP[i]); if (!v && gp[i]) up(GP[i]); gp[i] = v; } } }

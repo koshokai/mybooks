@@ -38,6 +38,28 @@ export const MOVES = {
     { t: 0.36, e: "out", root: [0, 0.75, -0.3], b: { spine: [0.4, -0.2, 0], chest: [0.4, -0.3, 0], "upperarm.L": [-0.6, 0, -0.2], "forearm.L": [-0.05, 0, 0], "upperarm.R": [1.1, 0, -0.9], "forearm.R": [-0.3, 0, 0] } },
     { t: 0.75, e: "io", root: [0, 0.6, -0.3], b: { spine: [0.35, -0.2, 0], chest: [0.35, -0.3, 0], "upperarm.L": [-0.4, 0, -0.2], "forearm.L": [-0.2, 0, 0], "upperarm.R": [1.0, 0, -0.8], "forearm.R": [-0.4, 0, 0] } },
   ] },
+  iai: { dur: 0.86, hit: [0.13, 0.34], lunge: [0.12, 0.30], keys: [ // 一闪：收刀沉身 → 瞬间拉开 → 残心
+    { t: 0.0, e: "io", root: [-2.6, 0.42, -0.8], feet: [1.0, 1.6, 1.2, -2.8], b: { spine: [0.25, -0.55, 0], chest: [0.2, -0.75, 0], "upperarm.L": [-0.9, -0.3, -1.1], "forearm.L": [-1.5, 0, 0], "upperarm.R": [-0.7, 0, 0.35], "forearm.R": [-1.3, 0, 0], head: [-0.2, 1.1, 0] } },
+    { t: 0.12, e: "io", root: [-3.2, 0.5, -1.0], feet: [0.9, 1.0, 1.1, -3.2], b: { spine: [0.3, -0.65, 0], chest: [0.25, -0.85, 0], "upperarm.L": [-0.9, -0.3, -1.25], "forearm.L": [-1.6, 0, 0], "upperarm.R": [-0.7, 0, 0.4], "forearm.R": [-1.4, 0, 0], head: [-0.25, 1.2, 0] } },
+    { t: 0.22, e: "out", root: [-2.8, 0.55, 0.7], feet: [1.5, 4.0, 1.6, -3.6], b: { spine: [0.2, 0.45, 0], chest: [0.15, 0.7, 0], "upperarm.L": [-1.5, 0.3, 1.15], "forearm.L": [-0.03, 0, 0], "upperarm.R": [1.0, 0, -0.9], "forearm.R": [-0.3, 0, 0], head: [-0.2, -0.8, 0] } },
+    { t: 0.62, e: "io", root: [-2.7, 0.42, 0.7], feet: [1.5, 3.8, 1.6, -3.4], b: { spine: [0.16, 0.42, 0], chest: [0.12, 0.62, 0], "upperarm.L": [-1.3, 0.35, 1.3], "forearm.L": [-0.1, 0, 0], "upperarm.R": [0.9, 0, -0.9], "forearm.R": [-0.4, 0, 0], head: [-0.1, -0.8, 0] } },
+    { t: 0.86, e: "io", root: [-1.2, 0.2, 0.3], feet: [1.4, 2.0, 1.5, -2.0], b: { spine: [0.1, 0.2, 0], chest: [0.08, 0.3, 0], "upperarm.L": [-0.7, 0.2, 0.7], "forearm.L": [-0.5, 0, 0], "upperarm.R": [0.4, 0, -0.5], "forearm.R": [-0.7, 0, 0], head: [0, -0.4, 0] } },
+  ] },
+  wave: { dur: 0.95, hit: [0.30, 0.46], cancel: 0.78, lunge: [0.18, 0.32], keys: [ // 第四击：双手举过头顶，全身下劈
+    { t: 0.0, e: "io", root: [-1.6, -0.1, 0.3], feet: [1.5, 1.4, 1.6, -2.0], b: { spine: [-0.15, 0.2, 0], chest: [-0.2, 0.25, 0], "upperarm.L": [-2.2, 0.1, 0.3], "forearm.L": [-0.9, 0, 0], "upperarm.R": [-1.9, 0, -0.2], "forearm.R": [-1.2, 0, 0], head: [0.2, -0.2, 0] } },
+    { t: 0.28, e: "io", root: [0.4, -0.3, 0.35], feet: [1.6, 0.4, 1.6, -1.6], b: { spine: [-0.32, 0.22, 0], chest: [-0.42, 0.28, 0], "upperarm.L": [-3.2, 0.1, 0.15], "forearm.L": [-1.0, 0, 0], "upperarm.R": [-2.9, 0, 0.05], "forearm.R": [-1.1, 0, 0], head: [0.4, -0.2, 0] } },
+    { t: 0.40, e: "out", root: [-3.4, 0.66, -0.15], feet: [1.6, 4.2, 1.8, -3.6], b: { spine: [0.42, -0.1, 0], chest: [0.42, -0.15, 0], "upperarm.L": [-0.7, 0, -0.1], "forearm.L": [-0.05, 0, 0], "upperarm.R": [-0.7, 0, 0.25], "forearm.R": [-0.5, 0, 0], head: [-0.6, 0.2, 0] } },
+    { t: 0.95, e: "io", root: [-3.0, 0.55, -0.15], feet: [1.6, 4.0, 1.8, -3.4], b: { spine: [0.36, -0.1, 0], chest: [0.36, -0.15, 0], "upperarm.L": [-0.5, 0, -0.1], "forearm.L": [-0.2, 0, 0], "upperarm.R": [-0.5, 0, 0.2], "forearm.R": [-0.7, 0, 0], head: [-0.5, 0.2, 0] } },
+  ] },
+  // 重落地：右膝砸地、左拳撑住水面、右手的枪甩向身后 → 定住 → 抬头 → 起身。feet 后四位 = 左脚[高,俯] 右脚[高,俯]
+  land: { dur: 3.0, keys: [
+    { t: 0.0, e: "io", root: [-3.4, 0.3, 0.25], feet: [1.6, 2.4, 3.4, -2.4, 0, 0, 0.4, 0.4], b: { spine: [0.22, -0.2, -0.12], chest: [0.2, -0.26, -0.1], neck: [0.15, 0, 0], head: [0.2, 0, 0], "clav.L": [0.1, 0, -0.2], "upperarm.L": [-0.9, 0.05, 0.12], "forearm.L": [-0.15, 0, 0], "upperarm.R": [0.7, 0, -1.0], "forearm.R": [-0.25, 0, 0], "hand.R": [-0.9, 0, 0] } },
+    { t: 0.12, e: "out", root: [-6.3, 0.38, 0.5], feet: [1.4, 3.4, 5.6, -2.4, 0, 0, 0.3, 0.25], b: { spine: [0.22, -0.2, -0.12], chest: [0.2, -0.26, -0.1], neck: [0.15, 0, 0], head: [0.42, 0.15, 0], "clav.L": [0.1, 0, -0.2], "upperarm.L": [-0.9, 0.05, 0.12], "forearm.L": [-0.15, 0, 0], "upperarm.R": [0.85, 0.1, -1.3], "forearm.R": [-0.25, 0, 0], "hand.R": [-0.9, 0, 0] } },
+    { t: 1.05, e: "io", root: [-6.0, 0.34, 0.48], feet: [1.4, 3.4, 5.6, -2.4, 0, 0, 0.3, 0.25], b: { spine: [0.19, -0.2, -0.12], chest: [0.17, -0.26, -0.1], neck: [0.15, 0, 0], head: [0.38, 0.15, 0], "clav.L": [0.1, 0, -0.2], "upperarm.L": [-0.9, 0.05, 0.12], "forearm.L": [-0.15, 0, 0], "upperarm.R": [0.75, 0.1, -1.2], "forearm.R": [-0.35, 0, 0], "hand.R": [-0.9, 0, 0] } },
+    { t: 1.42, e: "back", root: [-5.9, 0.28, 0.45], feet: [1.4, 3.4, 5.6, -2.4, 0, 0, 0.3, 0.25], b: { spine: [0.12, -0.14, -0.1], chest: [0.06, -0.18, -0.08], neck: [-0.3, 0, 0], head: [-0.5, -0.05, 0], "clav.L": [0.1, 0, -0.2], "upperarm.L": [-0.8, 0.05, 0.12], "forearm.L": [-0.25, 0, 0], "upperarm.R": [0.7, 0.1, -1.1], "forearm.R": [-0.35, 0, 0], "hand.R": [-0.9, 0, 0] } },
+    { t: 2.2, e: "io", root: [-2.8, 0.18, 0.22], feet: [1.5, 2.4, 3.0, -2.4, 0, 0, 0.3, 0.3], b: { spine: [0.1, -0.05, 0], chest: [0.04, -0.05, 0], neck: [-0.1, 0, 0], head: [-0.15, 0, 0], "upperarm.L": [-0.2, 0, 0.4], "forearm.L": [-0.6, 0, 0], "upperarm.R": [0.4, 0, -0.6], "forearm.R": [-0.5, 0, 0], "hand.R": [0, 0, 0] } },
+    { t: 3.0, e: "io", root: [-0.3, 0.02, 0.05], feet: [0.7, 0.8, 0.85, -0.8, 0, 0, 0, 0], b: { spine: [0, 0, 0], chest: [-0.05, 0, 0], neck: [0, 0, 0], head: [0, 0, 0], "upperarm.L": [0.1, 0, 0.25], "forearm.L": [-0.3, 0, 0], "upperarm.R": [0.1, 0, -0.25], "forearm.R": [-0.4, 0, 0], "hand.R": [0.32, 0, 0] } },
+  ] },
   tide: { dur: 1.7, keys: [ // 潮涌：蓄力 → 展翼
     { t: 0.0, e: "io", root: [-1.2, 0.25, 0], feet: [1.3, 0.8, 1.3, -1.0], b: { spine: [0.35, 0, 0], chest: [0.35, 0, 0], head: [0.5, 0, 0], "upperarm.L": [-0.5, 0, -0.25], "forearm.L": [-1.5, 0, 0], "upperarm.R": [-0.5, 0, 0.25], "forearm.R": [-1.5, 0, 0] } },
     { t: 0.42, e: "io", root: [-2.2, 0.32, 0], feet: [1.5, 1.0, 1.5, -1.2], b: { spine: [0.45, 0, 0], chest: [0.4, 0, 0], head: [0.6, 0, 0], "upperarm.L": [-0.6, 0, -0.35], "forearm.L": [-1.7, 0, 0], "upperarm.R": [-0.6, 0, 0.35], "forearm.R": [-1.7, 0, 0] } },
@@ -122,9 +144,14 @@ export function createAnimator(rig) {
     for (const s of [".L", ".R"]) { set("f1" + s, s === ".L" ? -0.25 : 0); set("f2" + s, s === ".L" ? -0.35 : 0); }
     // 滑行 / 腾空的手臂
     mixLR("upperarm", 0.55, 0, 0.42, st.boost); mixLR("forearm", -0.55, 0, 0, st.boost);
-    mixLR("upperarm", 0.25, 0, 0.62, st.air); mixLR("forearm", -0.6, 0, 0, st.air);
+    mixLR("upperarm", 0.25, 0, 0.62, st.air); mixLR("forearm", -0.6, 0, 0, st.air); if (st.dv > 0.01) { const a = st.dv * st.air; mix("upperarm.L", 0.75, 0, 0.75, a); mix("forearm.L", -0.45, 0, 0, a); mix("upperarm.R", 0.95, 0, -0.85, a); mix("forearm.R", -0.3, 0, 0, a); mix("spine", 0.22, 0.1, 0, a); mix("chest", 0.18, 0.12, 0, a); mix("head", -0.45, 0, 0, a); }
     // 持枪
     if (st.aim > 0.01) { const a = st.aim; mix("upperarm.R", -1.12 - pt * 0.8, 0.10, -0.10, a); mix("forearm.R", -0.52, 0, 0.0, a); mix("upperarm.L", -0.55, 0, 0.12, a * (1 - st.boost * 0.4)); mix("forearm.L", -1.15, 0, 0, a * (1 - st.boost * 0.4)); mix("clav.R", 0, 0.12, 0, a); }
+    // 举盾：左臂横在身前，沉腰
+    st.guard = e(st.guard || 0, S.guard ? 1 : 0, S.guard ? 26 : 10); if (st.guard > 0.01) { const a = st.guard; mix("upperarm.L", -1.25, 0.45, -0.25, a); mix("forearm.L", -1.35, 0, 0, a); mix("chest", 0.12, -0.35, 0, a); mix("head", 0, 0.3, 0, a); dy -= 0.9 * a * (1 - st.air); }
+    // 缓冲：从高处落地时一脚在前一脚在后深蹲下去，左手探向地面，右臂向后甩，再顺势弹起来
+    st.lndT = (st.lndT ?? 9) + dt; const lw = (st.lnd || 0) * (st.lndT < 0.12 ? st.lndT / 0.12 : Math.max(0, 1 - Math.pow((st.lndT - 0.12) / (0.35 + 0.35 * (st.lnd || 0)), 1.6))) * (1 - st.boost * 0.75) * (st.move ? 0 : 1);
+    if (lw > 0.01) { dy -= 3.7 * lw; pitch += 0.42 * lw; roll += 0.05 * lw; mix("spine", 0.25, -0.12, 0, lw); mix("chest", 0.22, -0.2, 0, lw * (1 - st.aim)); mix("head", -0.55, 0.15, 0, lw * (1 - st.aim)); mix("upperarm.L", -0.8, 0.1, 0.25, lw); mix("forearm.L", -0.35, 0, 0, lw); mix("upperarm.R", 0.8, 0, -0.75, lw * (1 - st.aim)); mix("forearm.R", -0.5, 0, 0, lw * (1 - st.aim)); const L = Ft.L, Q = Ft.R; L.x = lerp(L.x, 1.1, lw); L.z = lerp(L.z, 2.7, lw); L.y = lerp(L.y, 0, lw); L.p = lerp(L.p, 0, lw); Q.x = lerp(Q.x, 1.0, lw); Q.z = lerp(Q.z, -3.2, lw); Q.y = lerp(Q.y, 0.55, lw); Q.p = lerp(Q.p, 0.65, lw); }
     // 腾空的腿
     const legAir = st.air;
     let rootYaw = yaw, spin = 0;
@@ -134,7 +161,7 @@ export function createAnimator(rig) {
       st.mt += dt * (S.moveRate ?? 1); const m = MOVES[st.move], [a, b, k] = sampleMove(m, st.mt), w = Math.min(1, st.mw * 1.15);
       for (const n in b.b) { const p = a.b[n] || b.b[n], r = b.b[n]; mix(n, lerp(p[0], r[0], k), lerp(p[1], r[1], k), lerp(p[2], r[2], k), w); }
       dy = lerp(dy, lerp(a.root[0], b.root[0], k), w * (1 - st.air)); pitch = lerp(pitch, lerp(a.root[1], b.root[1], k), w); rootYaw = lerp(rootYaw, lerp(a.root[2], b.root[2], k) * 0.45, w);
-      if (b.feet && a.feet) for (const [s, i] of [["L", 0], ["R", 2]]) { const f = Ft[s]; f.x = lerp(f.x, lerp(a.feet[i], b.feet[i], k) - 0.4, w); f.z = lerp(f.z, lerp(a.feet[i + 1], b.feet[i + 1], k), w); f.y = lerp(f.y, s === "R" ? 0.35 : 0, w); f.p = lerp(f.p, s === "R" ? 0.3 : 0, w); }
+      if (b.feet && a.feet) for (const [s, i] of [["L", 0], ["R", 2]]) { const f = Ft[s]; f.x = lerp(f.x, lerp(a.feet[i], b.feet[i], k) - 0.4, w); f.z = lerp(f.z, lerp(a.feet[i + 1], b.feet[i + 1], k), w); const F8 = b.feet.length > 4, c = i + 4, A8 = a.feet.length > 4 ? a.feet : b.feet; f.y = lerp(f.y, F8 ? lerp(A8[c], b.feet[c], k) : s === "R" ? 0.35 : 0, w); f.p = lerp(f.p, F8 ? lerp(A8[c + 1], b.feet[c + 1], k) : s === "R" ? 0.3 : 0, w); }
       if (m.spin) { const u = clamp((st.mt - m.spin[0]) / (m.spin[1] - m.spin[0]), 0, 1); spin = sm(u) * PI * 2; }
       if (st.mt >= m.dur) { st.move = null; }
     }
@@ -142,13 +169,14 @@ export function createAnimator(rig) {
     // 弹簧身体（落地下沉、受击后仰）
     const spr = (x, vv, to, f, z) => spring(x, vv, to, 2 * PI * f, z, dt), fast = st.move ? 6.5 : 2.6;
     [st.dy, st.vdy] = spr(st.dy, st.vdy, dy, fast, 0.62); [st.pitch, st.vpitch] = spr(st.pitch, st.vpitch, pitch, fast, 0.7); [st.roll, st.vroll] = spr(st.roll, st.vroll, roll, 2.4, 0.7); [st.yaw, st.vyaw] = spr(st.yaw, st.vyaw, rootYaw, st.move ? 7 : 3, 0.8); [st.recoil, st.vrec] = spr(st.recoil, st.vrec, 0, 5.5, 0.55);
-    st.dy = clamp(st.dy, -5.2, 1.2);
+    st.dy = clamp(st.dy, -6.3, 1.2);
     // 腿
     const D = st.dy * (1 - legAir);
     for (const s of ["L", "R"]) leg("." + s, s === "L" ? 1 : -1, Ft[s], D, st.pitch, st.roll);
     if (legAir > 0.01) {
       const fall = clamp(-S.vy / 30, 0, 1), up = clamp(S.vy / 25, 0, 1), sw = Math.sin(t * 1.7) * 0.05;
-      const A = [["L", -0.55 + up * 0.35 - fall * 0.25, 0.85 - up * 0.5, 0.55], ["R", 0.12 + up * 0.15 - fall * 0.45, 0.70 - up * 0.2 + fall * 0.3, 0.6]];
+      st.dv = e(st.dv || 0, S.dive || 0, 7); const dv = st.dv; // dv：空降姿态，左膝收在胸前、右腿拖在身后、双臂后掠
+      const A = [["L", lerp(-0.55 + up * 0.35 - fall * 0.25, -1.45, dv), lerp(0.85 - up * 0.5, 1.75, dv), 0.55], ["R", lerp(0.12 + up * 0.15 - fall * 0.45, 0.30, dv), lerp(0.70 - up * 0.2 + fall * 0.3, 0.75, dv), 0.75]];
       for (const [s, a, b, c] of A) { const sx = s === "L" ? 1 : -1; mix("thigh." + s, a + sw * sx - st.pitch * 0.5, 0, 0.10 * sx, legAir); mix("shin." + s, b, 0, 0, legAir); mix("knee." + s, b * 0.5, 0, 0, legAir); mix("foot." + s, c - fall * 0.5, 0, 0, legAir); mix("toe." + s, 0.25, 0, 0, legAir); }
     }
     // 次级运动：裙甲被大腿顶起、肩甲晃、背翼张合
@@ -180,10 +208,10 @@ export function createAnimator(rig) {
   return {
     st, cb, update,
     play(name) { st.move = name; st.mt = 0; }, stop() { st.move = null; },
-    land(k) { st.vdy -= 16 + k * 30; st.vpitch += 0.8 * k; st.flap += 0.3 * k; },
+    land(k) { if (st.move === "land") return; st.vdy -= 10 + k * 16; st.vpitch += 0.8 * k; st.flap += 0.45 * k; if (k > 0.45) { st.lnd = Math.min(1, k); st.lndT = 0; } },
     recoil(k = 1) { st.vrec += 14 * k; },
     hurt(k, lx, lz) { st.hitP -= clamp(lz, -1, 1) * 0.16 * k; st.hitR += clamp(lx, -1, 1) * 0.12 * k; st.vdy -= 3 * k; },
     flap(k) { st.flap += k; },
-    reset() { for (const n of names) { X[n].fill(0); Vv[n].fill(0); } Object.assign(st, { dy: 0, vdy: 0, pitch: 0, vpitch: 0, roll: 0, vroll: 0, yaw: 0, move: null, mw: 0, walk: 0, boost: 0, air: 0, aim: 0, spread: 0, spin: 0, blade: 0, recoil: 0, vrec: 0 }); },
+    reset() { for (const n of names) { X[n].fill(0); Vv[n].fill(0); } Object.assign(st, { dy: 0, vdy: 0, pitch: 0, vpitch: 0, roll: 0, vroll: 0, yaw: 0, move: null, mw: 0, walk: 0, boost: 0, air: 0, aim: 0, spread: 0, spin: 0, blade: 0, recoil: 0, vrec: 0, lnd: 0, lndT: 9, dv: 0, guard: 0 }); },
   };
 }
