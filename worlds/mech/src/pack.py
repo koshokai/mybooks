@@ -5,7 +5,11 @@ def sv(im,n,q=86,size=None):
     im.save(D+n+'.webp',quality=q,method=6); print(n,im.size,os.path.getsize(D+n+'.webp')//1024,'KB')
 if 'sky' in W: i=Image.open('out/sky_enc.png').crop((0,0,4096,1085)); sv(i,'sky',90,(4096,1088)); sv(i,'sky_s',88,(2048,544))
 if 'city' in W:
-    i=Image.open('out/city_lm.png'); sv(i,'city_lm',88); sv(i,'city_lm_s',86,(1024,1024)); i=Image.open('out/city_sun.png').convert('L'); sv(i,'city_sun',72,(4096,4096)) if i.width>=4096 else sv(i,'city_sun',80); sv(i,'city_sun_s',80,(2048,2048))
+    i=Image.open('out/city_lm.png')
+    for q in (88,84,80,76,72,68,64):      # 4096 的光照图：压到 1.8 MB 以内
+        sv(i,'city_lm',q)
+        if os.path.getsize(D+'city_lm.webp')<1.75e6: break
+    sv(i,'city_lm_s',86,(1024,1024)); i=Image.open('out/city_sun.png').convert('L'); sv(i,'city_sun',72,(4096,4096)) if i.width>=4096 else sv(i,'city_sun',80); sv(i,'city_sun_s',80,(2048,2048))
     for f in ('city_near.bin','city_far.bin','city.json'): shutil.copy('out/'+f,D+f)
 if 'hangar' in W:
     for n in ('hangar_lm','hangar_sun'): i=Image.open(f'out/{n}.png'); sv(i,n,88); sv(i,n+'_s',86,(1024,1024))

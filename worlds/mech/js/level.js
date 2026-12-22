@@ -113,7 +113,7 @@ void main(){
       vec3 wob = vec3(sin(floor(vUv0.x * 8.0) * 12.9 + floor(vUv0.y * 4.0) * 7.1), 0.0, cos(floor(vUv0.y * 4.0) * 5.3)) * 0.035;
       vec3 rf = R.y > -0.25 ? skyLod(normalize(vec3(R.x, max(R.y, 0.015), R.z) + wob), 2.0) : vec3(0.05, 0.05, 0.07);
       c = mix(c, c * 0.35 + rf * (0.16 + 0.84 * fr) * (0.55 + 0.45 * sv), glass);
-      c += uSunCol * glass * sv * dyn * pow(max(dot(R, uSun), 0.0), 220.0) * 5.0;
+      c += uSunCol * glass * sv * dyn * pow(max(dot(R, uSun), 0.0), 220.0) * mix(5.0, 0.7, uSkyT.w);
     #elif LM == 2
       c += uSunCol * uRef * sv * dyn * pow(max(dot(R, uSun), 0.0), 26.0) * 0.6 + uRef * fr * skyLod(normalize(vec3(R.x, abs(R.y) + 0.02, R.z)), 4.0) * 0.5;
     #endif

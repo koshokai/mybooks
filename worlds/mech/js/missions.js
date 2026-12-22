@@ -10,14 +10,15 @@
  * 每章 = 若干阶段（生成器）。失败后从当前阶段重来。K = 编排工具（见 makeKit）。
  */
 import * as THREE from "three";
+import { t as tr } from "./i18n.js";
 const V = THREE.Vector3, PI = Math.PI, R = Math.random;
-export const POI = { lamp: [70, 56, 300], pumps: [[300, -90], [335, 15], [300, 120]], relays: [[-300, -95], [-385, 35], [-295, 150]], serpent: [-210, -300, 110], maw: [0, -400] };
+export const POI = { lamp: [70, 56, 300], pumps: [[300, -90], [335, 15], [306, 80]], relays: [[-300, -95], [-385, 35], [-295, 150]], serpent: [-210, -300, 110], maw: [0, -400] };
 
 export function makeKit(G, hud) {
   const pl = G.pl, K = {
     G, say: (w, t) => G.say(w, t), goal: (a, b) => hud.goal(a, b), tut: (k) => hud.tut(k), wait: function* (n) { yield n; },
     /** 连续台词，等说完 */
-    *talk(L) { for (const [w, t] of L) { G.say(w, t); yield 1.5 + t.length * 0.105; } },
+    *talk(L) { for (const [w, t0] of L) { const t = tr(t0); G.say(w, t); yield 1.5 + t.length * 0.105; } },
     /** 刷怪：type, 数量, {d 距离, a 相对镜头角度, w 扇面宽, at:[x,z], y, goal, elite, gap} */
     spawn(type, n = 1, o = {}) { for (let i = 0; i < n; i++) G.later(i * (o.gap ?? 0.35), () => { if (G.mode !== "play") return; const u = n > 1 ? i / (n - 1) - 0.5 : 0, c = o.at || [pl.p.x, pl.p.z], a = o.at ? (i / n) * 6.283 + R() : G.cam.yaw + (o.a || 0) + u * (o.w ?? 1.3), d = o.at ? (o.r ?? 26) : (o.d ?? (type === "crab" || type === "limu" ? 125 : 175)), q = new V(c[0] + Math.sin(a) * d, 0, c[1] + Math.cos(a) * d), l = Math.hypot(q.x, q.z); if (l > G.R - 25) q.multiplyScalar((G.R - 25) / l); const fly = type === "jelly" || type === "ray"; if (!fly) G.world.push(q, 9, 2); const y = fly ? o.y ?? 48 + R() * 25 : type === "crab" ? -5 : 0, f = G.spawn(type, q.x, y, q.z, Math.atan2(pl.p.x - q.x, pl.p.z - q.z), { elite: o.elite }); if (o.goal) f.goal = o.goal; if (!fly) { G.fx.splash(new V(q.x, 0, q.z), 2.2); G.sfx("slam", q, 0.8); } }); K.pend = G.time + n * (o.gap ?? 0.35) + 0.1; },
     pend: 0,
@@ -157,6 +158,6 @@ export const ENDING = {
     { who: "deng", text: "街上的电还没恢复。可是没有一个人进屋。" }, { who: "deng", text: "他们都在堤上站着，看灯。" },
     { who: "zhi", text: "我小时候问过你，灯塔为什么不亮。" }, { who: "deng", text: "我说，等潮水退了就亮。" }, { who: "zhi", text: "潮水没退。" }, { who: "deng", text: "是啊。可是灯亮了。" },
   ],
-  credits: [["故事 · 设计", "潮汐机关"], ["壹号机 澜", "沈知潮"], ["贰号机 燧", "岳燃"], ["叁号机 霆", "白霁"], ["通信", "阿汐"], ["灯塔看守", "老灯"], ["机体 · 城市 · 音乐", "全部原创制作"], ["字体", "思源宋体 / 思源黑体（OFL）"], ["引擎", "three.js（MIT）"], ["驾驶员", "你"]],
+  credits: [["故事 · 设计", "潮汐机关"], ["壹号机 澜", "沈知潮"], ["贰号机 燧", "岳燃"], ["叁号机 霆", "白霁"], ["通信", "阿汐"], ["灯塔看守", "老灯"], ["机体 · 城市 · 音乐", "全部原创制作"], ["角色底模", "VRoid Project 示例模型"], ["字体", "思源宋体（OFL）"], ["引擎", "three.js（MIT）"], ["驾驶员", "你"]],
   final: { title: "天亮了", sub: "潮心防线 · 完" },
 };

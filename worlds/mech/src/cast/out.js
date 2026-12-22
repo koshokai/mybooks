@@ -1,0 +1,7 @@
+const { chromium } = require("playwright"), fs = require("fs");
+(async () => { const D = __dirname + "/png/"; fs.mkdirSync(D, { recursive: true }); const b = await chromium.launch({ args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
+  for (const id of process.argv.slice(2)) { const p = await b.newPage(); p.on("pageerror", (e) => console.log(id, String(e).slice(0, 200))); await p.goto("http://localhost:8123/_dev/vrm/char.html"); await p.waitForFunction("window.READY", null, { timeout: 30000 }); await p.evaluate((i) => load(i), id); const kid = { ran: [0.262, 0.078, 0.004], deng: [0.285, 0.062, 0], ji: [0.262, 0.07, 0], zhi: [0.25, 0.068, 0], xi: [0.262, 0.07, 0] }[id];
+    const S = async (n, o) => { const u = await p.evaluate((q) => snap({ ...q, raw: 1 }), o); fs.writeFileSync(D + id + "_" + n + ".png", Buffer.from(u.split(",")[1], "base64")); };
+    for (const e of ["calm", "a", "o", "blink", "smile", "shout", "hurt"]) await S("f_" + e, { W: 512, H: 512, h: kid[0], cy: kid[1], cx: kid[2], ex: e });
+    const B = { zhi: 0.47, ran: 0.55, ji: 0.52, xi: 0.5, deng: 0.54 }[id]; await S("bust", { W: 1440, H: 1728, h: B, cy: -B * 0.5 + (id === "deng" ? 0.245 : id === "zhi" ? 0.222 : 0.238) });
+    if (!["xi", "deng"].includes(id)) await S("eyes", { W: 1800, H: 560, h: 0.1, cy: 0.066 + (id === "ran" ? 0.004 : 0), yaw: { zhi: -0.22, ran: 0.22, ji: -0.24 }[id], pitch: 0.04, ex: "shout" }); await p.close(); } await b.close(); })();

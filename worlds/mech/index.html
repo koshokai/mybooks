@@ -27,16 +27,18 @@
     <div class="ldin"><h1>潮心<br>防线</h1><p>TIDE HEART　潮汐机关</p><div class="ldb"><i id="ldBar"></i></div><div class="ldr"><span id="ldT">正在唤醒机库</span><b id="ldN">0%</b></div></div>
   </div>
 
+  <script>/* 日语版：载入画面先换好字，正文由 js/i18n.js 接手 */(function () { var q = /[?&]lang=(ja|zh)/.exec(location.search), l = null; try { l = localStorage.getItem("wx.mech.lang"); } catch (e) {} l = q ? q[1] : l || (/^ja/i.test(navigator.language || "") ? "ja" : "zh"); if (l !== "ja") return; document.documentElement.lang = "ja"; document.querySelector("#load h1").innerHTML = "潮心<br>防衛線"; document.querySelector("#load p").textContent = "TIDE HEART　潮汐機関"; document.getElementById("ldT").textContent = "格納庫を起動中"; var k = document.createElement("link"); k.rel = "stylesheet"; k.href = "https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap"; document.head.append(k); })();</script>
+
   <div id="ui">
     <div id="touch"></div>
-    <div id="cut" aria-hidden="true"><i></i><b>潮 涌</b></div>
+    <div id="cut" aria-hidden="true"><i></i><img id="cutEye" alt=""><b>潮 涌</b></div>
     <div id="way" aria-hidden="true"><i></i><b></b><span></span></div>
     <div id="hurtDir" aria-hidden="true"><i></i></div>
     <div id="dmg" aria-hidden="true"></div>
 
     <!-- 机库 -->
     <section id="hangar">
-      <header class="top"><a class="back" href="../../index.html"><svg viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7"/></svg>返回乐园</a></header>
+      <header class="top"><a class="back" href="../../index.html"><svg viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7"/></svg>返回乐园</a><button class="back lang" id="bLang" lang="ja">日本語</button></header>
       <div class="panel">
         <div class="name"><h2 id="uName">澜</h2><div><b id="uCode">TD-01</b><span id="uRole"></span></div><button id="bUnit"><b>换机体</b><span id="uPilot"></span></button></div>
         <dl class="spec" id="uSpec"></dl>

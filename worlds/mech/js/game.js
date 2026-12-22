@@ -2,6 +2,7 @@
  * 战斗：驾驶手感、镜头、武器、敌方弹药、波次与剧情
  */
 import * as THREE from "three";
+import { eyesURL } from "./portraits.js";
 import { WATER_Y, SUN } from "./level.js";
 import { MOVES } from "./anim.js";
 import { makeFoe, SPECS } from "./foes.js";
@@ -159,7 +160,7 @@ export function createGame(E) { // E: scene, camera, fx, rig, anim, hud, audio, 
   }
   // ———— 机体切换 ————
   let nz = [];
-  G.setUnit = (u, r, an) => { document.body.style.setProperty("--uc", u.accent); U = u; G.U = u; if (r) { rig = r; anim = an; E.rig = r; E.anim = an; } pl.max = u.hp; pl.hp = Math.min(pl.hp, u.hp); pl.mag = u.gun.mag; pl.en = u.en; pl.skN = u.skill.charges || 1; pl.skCd = 0;
+  G.setUnit = (u, r, an) => { document.getElementById("cutEye").src = eyesURL(u.pilot.id); document.body.style.setProperty("--uc", u.accent); U = u; G.U = u; if (r) { rig = r; anim = an; E.rig = r; E.anim = an; } pl.max = u.hp; pl.hp = Math.min(pl.hp, u.hp); pl.mag = u.gun.mag; pl.en = u.en; pl.skN = u.skill.charges || 1; pl.skCd = 0;
     const X = rig.ext; nz = (X && X.noz ? NOZ.map((n) => { const [b, sd] = n[0].split("."), e = X.noz.find((q) => q[0] === b), x = sd === "R" || (!sd && n[1][0] < 0) ? -1 : 1; return e ? [n[0], [e[1][0] * x, e[1][1], e[1][2]], [e[2][0] * x, e[2][1], e[2][2]], e[3], e[4], n[5]] : n; }) : NOZ).filter(([b]) => rig.bones[b]).map(([b, p, d, r0, l, w]) => { const rs = rig.rest[b]; const q = new THREE.Quaternion().setFromUnitVectors(UP, new V(...d).normalize()); return { b: rig.bones[b], m: new THREE.Matrix4().compose(new V(p[0] - rs.x, p[1] - rs.y, p[2] - rs.z), q, new V(1, 1, 1)), r: r0, l, w, k: 0, side: b.startsWith("pauldron") ? (p[0] > 0 ? 1 : -1) : 0 }; });
     anim.cb.step = (s, w) => { rig.bones["foot." + s].getWorldPosition(a1); G.sfx("step", null, 0.55 * w * (u.hp > 1200 ? 1.35 : 1)); cam.shake = Math.max(cam.shake, 0.16 * w); if (pl.p.y < 0.5 && fx.onWater) { fx.splash(a1, 0.42); } else fx.dust(a1, 0.4); }; };
   // ———— 新招式 ————

@@ -1,15 +1,16 @@
 // 潮汐机关 · 演出层：标题卡、机体选择、任务简报、无线电、章节、结算、片尾。
 // 纯 DOM / CSS / SVG；自己挂 <link> 和 #show 根节点，不碰现有 HUD。
+import { t as tr, html, deep, JA, SERIF } from "./i18n.js";
 import { portrait as makePortrait, hasPortrait } from "./portraits.js";
 
 // 标题字体（Tide Serif = Noto Serif SC 900 子集）里有的字；标题里出现别的字时整行退回黑体，避免一行里混两种字
 const COVER = new Set("一七三上下不与东中之九了二云五亮人他们件价任低住体作你侵光入全八六关再决出击利到制前剧务励北十单南卫去叁号名后员和器四回在地城堤塔墟声壹外夜大天失奖女她威守完家少尾山岳岸工已年序库归录影心感愿成我战技报择指按挥掘援操收救斗新日旧明星是暗最月有望未机条来果标核案档桥梦次武死水汐江沈沉没河海深港游湖潜潮澜火灯燃燧玩球生男白的目知破确章竣第简约纪线终继续老者胁胜能节落蚀蛟街装西解誓认讯记评试诺谢败贰起路跳过近返远选通道醒里重量锁长门队防阿限除雨雪零雷雾霁霆风驶驾高黎黑ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ·「」—-:./…、，。！？");
-export const CAST = {
+export const CAST = deep({
   zhi: { name: "沈知潮", role: "TD-01 PILOT", ac: "#f0700e" }, ran: { name: "岳燃", role: "TD-02 PILOT", ac: "#e2261a" }, ji: { name: "白霁", role: "TD-03 PILOT", ac: "#f4d43a" },
   xi: { name: "阿汐", role: "OPERATOR", ac: "#4fd8ff" }, deng: { name: "老灯", role: "COMMAND", ac: "#d7a23c" }, shi: { name: "「蚀」", role: "UNKNOWN SIGNAL", ac: "#ff4a1c" },
-};
+});
 const BY_NAME = { 沈知潮: "zhi", 知潮: "zhi", 岳燃: "ran", 白霁: "ji", 阿汐: "xi", 老灯: "deng", 蚀: "shi", "「蚀」": "shi" };
-const STATS = [["hp", "耐久"], ["armor", "装甲"], ["speed", "机动"], ["fire", "火力"], ["melee", "格斗"], ["energy", "能源"]];
+const STATS = deep([["hp", "耐久"], ["armor", "装甲"], ["speed", "机动"], ["fire", "火力"], ["melee", "格斗"], ["energy", "能源"]]);
 const KEYS = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", Enter: "ok", NumpadEnter: "ok", Space: "ok", Escape: "back", Backspace: "back" };
 const EMB = '<svg class="sw-emb" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29"/><path d="M8 43h48M22 48a10 4 0 0 0 20 0M14.5 48a17.5 8 0 0 0 35 0"/><path d="M29 43l1.6-20h2.8L35 43z" fill="currentColor" stroke="none"/><circle cx="32" cy="19" r="3.2" fill="var(--ac)" stroke="none"/><path d="M36.5 18L58 9.5v17z" fill="currentColor" stroke="none" opacity=".5"/></svg>';
 const ICO = {
@@ -18,8 +19,8 @@ const ICO = {
   time: '<svg class="sw-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
 };
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const el = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
-const sf = (t) => "sw-s" + ([...String(t || "")].every((c) => COVER.has(c)) ? "" : " sw-nf");
+const el = (h) => { const t = document.createElement("template"); t.innerHTML = html(h.trim()); return t.content.firstElementChild; };
+const sf = (t) => "sw-s" + ([...String(t || "")].every((c) => (JA ? SERIF : COVER).has(c)) ? "" : " sw-nf");
 const len = (t) => Math.max(1, [...String(t || "")].length);
 const RM = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const isTouch = () => document.body.classList.contains("touch") || matchMedia("(hover: none) and (pointer: coarse)").matches;
@@ -33,7 +34,7 @@ export function createShow({ sfx = () => {} } = {}) {
     if (link) return ok();
     link = document.createElement("link"); link.rel = "stylesheet"; link.dataset.show = "1"; link.href = new URL("../css/show.css", import.meta.url).href;
     link.onload = link.onerror = () => ok(); document.head.append(link); setTimeout(ok, 2500);
-  }).then(() => document.fonts && document.fonts.load ? Promise.race([document.fonts.load('900 40px "Tide Serif"', "潮"), new Promise((r) => setTimeout(r, 1200))]).catch(() => {}) : 0);
+  }).then(() => document.fonts && document.fonts.load ? Promise.race([document.fonts.load(`900 40px "${JA ? "Tide Serif JP" : "Tide Serif"}"`, "潮"), new Promise((r) => setTimeout(r, 1200))]).catch(() => {}) : 0);
   const root = document.createElement("div"); root.id = "show"; document.body.append(root);
 
   // ── 阻塞屏的栈：键盘 / 手柄都只发给最上面那一屏 ──
@@ -76,7 +77,7 @@ export function createShow({ sfx = () => {} } = {}) {
   }
   const card = (o = {}) => runCard(cardNode(o, cardBody(o)), o.dur || 3.4);
   const logo = (o = {}) => {
-    const t = { title: o.title || "潮心防线", seal: o.seal || "澜", en: o.en || "Tide Heart", sub: o.sub || "潮汐机关 · 作战记录", no: o.no || "", accent: o.accent, n: 5 };
+    const t = { title: tr(o.title || "潮心防线"), seal: tr(o.seal || "澜"), en: o.en || "Tide Heart", sub: tr(o.sub || "潮汐机关 · 作战记录"), no: tr(o.no || ""), accent: o.accent, n: 5 };
     return runCard(cardNode(t, `<div class="lg-a">${EMB}<b class="sw-s">潮汐机关</b><span class="sw-m">Tide Organ</span></div><div class="lg-b"><div class="lg-beam"></div>${cardBody(t)}</div>`), o.dur || 4.6);
   };
 
@@ -96,16 +97,16 @@ export function createShow({ sfx = () => {} } = {}) {
       const render = (dir) => {
         const u = units[i], p = u.pilot || {}; node.style.setProperty("--ac", u.accent || "#f0700e"); node.classList.toggle("lk", !!u.locked);
         $(".sl-num").textContent = num(u, i); const box = $(".sl-ptin"); pts[p.id] = pts[p.id] || (hasPortrait(p.id) ? makePortrait(p.id, { size: "100%" }) : document.createElement("i")); box.replaceChildren(pts[p.id]);
-        $(".sl-lk span").textContent = u.lockHint || ""; const h3 = $(".sl-nm h3"); h3.className = sf(p.name); h3.textContent = p.name || ""; $(".sl-nm span").textContent = [p.age && p.age + " 岁", p.sex].filter(Boolean).join(" · ");
+        $(".sl-lk span").textContent = tr(u.lockHint || ""); const h3 = $(".sl-nm h3"); h3.className = sf(p.name); h3.textContent = p.name || ""; $(".sl-nm span").textContent = [p.age && tr(p.age + " 岁"), tr(p.sex)].filter(Boolean).join(" · ");
         $(".sl-bl").textContent = p.blurb || ""; $(".sl-qt").textContent = p.quote || ""; $(".sl-qt").style.display = p.quote ? "" : "none";
         $(".sl-code .sw-m").textContent = u.code || ""; $(".sl-code b").textContent = u.no || ""; $(".sl-code b").className = sf(u.no);
         const h2 = $(".sl-name h2"); h2.className = sf(u.name); h2.textContent = u.name || ""; $(".sl-name .sw-m").textContent = typeof u.en === "string" ? u.en : String(u.id || "").toUpperCase(); $(".sl-name div span:last-child").textContent = u.role || "";
         for (const r of node.querySelectorAll(".sl-st")) { const v = Math.max(0, Math.min(5, Math.round((u.stats || {})[r.dataset.k] || 0))); r.lastElementChild.textContent = v; [...r.querySelectorAll("i")].forEach((s, j) => s.classList.toggle("f", j < v)); }
         $(".sl-arms p").textContent = (u.weapons || (u.gun ? [u.gun.name] : [])).join(" · ");
         const sk = u.skills || [["技能", u.skill], ["终结", u.finisher], ["必杀", u.ult]].filter((x) => x[1]).map(([tag, s]) => ({ tag, ...s }));
-        $(".sl-sk").innerHTML = sk.map((s) => `<div><em>${esc(s.tag || "技能")}</em><b>${esc(s.name)}</b><span>${esc(s.desc || "")}</span></div>`).join("");
+        $(".sl-sk").innerHTML = html(sk.map((s) => `<div><em>${esc(s.tag || "技能")}</em><b>${esc(s.name)}</b><span>${esc(s.desc || "")}</span></div>`).join(""));
         tabs.forEach((t, j) => { t.classList.toggle("on", j === i); t.setAttribute("aria-selected", j === i); });
-        go.classList.toggle("sw-off", !!u.locked); go.textContent = u.locked ? "尚未解锁" : "确认机体";
+        go.classList.toggle("sw-off", !!u.locked); go.textContent = tr(u.locked ? "尚未解锁" : "确认机体");
         if (dir) { const a = dir > 0 ? "sw-anR" : "sw-anL"; for (const x of [L, R]) { x.classList.remove("sw-anL", "sw-anR"); void x.offsetWidth; x.classList.add(a); } }
         if (onPreview) try { onPreview(u.id); } catch (e) { console.error(e); }
       };
@@ -171,7 +172,7 @@ export function createShow({ sfx = () => {} } = {}) {
   const tStop = () => { clearTimeout(tT); clearTimeout(tS); clearInterval(tY); if (tFace) tFace.classList.remove("pt-speak"); };
   function tNext() {
     tStop(); const l = tq.shift(); if (!l) { tOn = false; tk.classList.remove("on"); return; } tOn = true;
-    const id = CAST[l.who] ? l.who : BY_NAME[l.who], c = CAST[id], chars = [...String(l.text || "")], step = RM() ? 0 : 26, typing = chars.length * step;
+    l.text = tr(l.text || ""); const id = CAST[l.who] ? l.who : BY_NAME[l.who], c = CAST[id], chars = [...String(l.text || "")], step = RM() ? 0 : 26, typing = chars.length * step;
     tk.style.setProperty("--ac", c ? c.ac : "#e8eef0"); tk.classList.toggle("np", !c); tkNm.textContent = c ? c.name : String(l.who || ""); tkRole.textContent = c ? c.role : "";
     if (c) { tFace = tkFaces[id] = tkFaces[id] || makePortrait(id, { size: "100%", crop: "face" }); tFace.setMood(l.mood === "talk" ? "calm" : l.mood); if (tkPt.firstChild !== tFace) tkPt.replaceChildren(tFace); if (typing && (!l.mood || l.mood === "calm" || l.mood === "talk")) { tFace.classList.add("pt-speak"); tS = setTimeout(() => tFace.classList.remove("pt-speak"), typing); } } else tFace = null;
     tkTx.innerHTML = chars.map((ch, i) => `<span style="animation-delay:${i * step}ms">${esc(ch)}</span>`).join(""); tk.classList.add("on");
@@ -194,13 +195,13 @@ export function createShow({ sfx = () => {} } = {}) {
   function result(o = {}) {
     return ready.then(() => new Promise((res) => {
       const win = !!o.win, bt = win ? (o.next ? [["next", "下一章", 1], ["retry", "再来一次"], ["hangar", "返回机库"]] : [["hangar", "返回机库", 1], ["retry", "再来一次"]]) : [["retry", "再次出击", 1], ["hangar", "返回机库"]];
-      const ttl = o.heading || (win ? "任务完成" : "任务失败");
+      const ttl = tr(o.heading || (win ? "任务完成" : "任务失败"));
       const node = el(`<div class="sw-scr sw-res${win ? "" : " fail"}" style="--ac:${esc(win ? o.accent || "#f0700e" : "#ff4a1c")}"><div class="rs-in">
         <div class="rs-hd"><span class="sw-m">${win ? "Mission Complete" : "Mission Failed"}</span><div class="rs-ttl"><h1 class="${sf(ttl)}">${esc(ttl)}</h1></div><div class="rs-line"></div></div>
         <div class="rs-sub">${o.no ? `<b class="${sf(o.no)}">${esc(o.no)}</b>` : ""}${esc(o.title || "")}</div>
         ${o.rank ? `<div class="rs-rk"><b>${esc(o.rank)}</b><span class="sw-m">Rank</span></div>` : ""}
         <div class="rs-rows">${(o.rows || []).map(([a, b], j) => `<div style="--i:${j}"><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join("")}</div>
-        ${o.score != null ? `<div class="rs-sc"><span>得分</span><b>${esc(o.score)}</b></div>` : ""}${o.reward ? `<div class="rs-rw"><em>获得</em>${esc(o.reward)}</div>` : ""}
+        ${o.score != null ? `<div class="rs-sc"><span>得分</span><b>${o.best ? "<em>新纪录</em>" : ""}${esc(o.score)}</b></div>` : ""}${o.reward ? `<div class="rs-rw"><em>获得</em>${esc(o.reward)}</div>` : ""}
         <div class="rs-bt">${bt.map(([a, t, pri]) => `<button class="sw-btn${pri ? " sw-pri" : ""}" data-a="${a}">${t}</button>`).join("")}</div></div></div>`);
       const row = focusRow([...node.querySelectorAll(".rs-bt .sw-btn")], 0);
       const done = (v) => { if (ctl.dead || performance.now() - ctl.t0 < 500) return; snd("ui"); pop(ctl).then(() => res(v)); };
@@ -228,7 +229,7 @@ export function createShow({ sfx = () => {} } = {}) {
       push(node, ctl);
       (async () => {
         await T(1400);
-        for (const l of lines) { if (ctl.dead) return; const c = CAST[l.who] || CAST[BY_NAME[l.who]]; ln.firstElementChild.textContent = c ? c.name : l.who || ""; ln.lastElementChild.textContent = l.text || ""; ln.classList.add("on"); await T((l.dur || 2.6 + len(l.text) * 0.13) * 1000); ln.classList.remove("on"); await T(1100); }
+        for (const l of lines) { if (ctl.dead) return; const c = CAST[l.who] || CAST[BY_NAME[l.who]]; ln.firstElementChild.textContent = c ? c.name : l.who || ""; ln.lastElementChild.textContent = tr(l.text || ""); ln.classList.add("on"); await T((l.dur || 2.6 + len(l.text) * 0.13) * 1000); ln.classList.remove("on"); await T(1100); }
         if (ctl.dead) return;
         if (credits.length) { const rd = 9 + credits.length * 1.9; node.style.setProperty("--rd", rd + "s"); node.classList.add("roll"); await T(rd * 1000 - 600); }
         if (ctl.dead) return; if (!final) return done();
