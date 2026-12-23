@@ -79,7 +79,7 @@ export function createJet(G, { fx, hud, input, fin, snd }) {
       a2.crossVectors(UP, J.dir).normalize(); pl.v.copy(J.dir).multiplyScalar(J.sp).addScaledVector(a2, lat * (J.spinS || 1) * -1);
       // 前面有楼：没在主动转向时自动拉起
       a3.set(pl.p.x, pl.p.y + 9, pl.p.z); if (ctl && w.ray(a3, J.dir, J.sp * 0.6) < J.sp * 0.6) { cam.pitch = Math.min(1, cam.pitch + dt * 1.7); J.dir.y += dt * 1.1; J.dir.normalize(); }
-      pl.p.addScaledVector(pl.v, dt); if (w.push(pl.p, 5, pl.p.y + 5)) { if (J.hitCd <= 0) { J.hitCd = 0.7; pl.inv = 0; G.hurt(22, a1.copy(pl.p).addScaledVector(J.dir, 8), 0); fx.spark(a3, 26, 60, [5, 3, 1]); G.sfx("clamp", null, 0.9); G.shake(0.8); } J.dir.y = Math.max(J.dir.y, 0.55); J.dir.normalize(); cam.pitch = Math.max(cam.pitch, 0.4); J.sp *= 1 - dt * 3; }
+      pl.p.addScaledVector(pl.v, dt); if (w.push(pl.p, 5, pl.p.y + 5, 4)) { if (J.hitCd <= 0) { J.hitCd = 0.7; pl.inv = 0; G.hurt(22, a1.copy(pl.p).addScaledVector(J.dir, 8), 0); fx.spark(a3, 26, 60, [5, 3, 1]); G.sfx("clamp", null, 0.9); G.shake(0.8); } J.dir.y = Math.max(J.dir.y, 0.55); J.dir.normalize(); cam.pitch = Math.max(cam.pitch, 0.4); J.sp *= 1 - dt * 3; }
       const fl = w.floor(pl.p.x, pl.p.z, pl.p.y + 4, 3), lo = fl + (fl < 0.5 ? -3 : 1); if (pl.p.y < lo) { pl.p.y = lo; J.dir.y = Math.max(J.dir.y, 0.02); J.dir.normalize(); cam.pitch = Math.max(cam.pitch, -0.02); } pl.grounded = false;
       if (pl.p.y < 9 && fl < 0.5) { if (R() < dt * 70) { a3.copy(pl.p).setY(0.3).addScaledVector(J.dir, -6); fx.spray(a3, -pl.v.x * 0.35, -pl.v.z * 0.35, 1.6); } fx.ripples && fx.ripples.drop(pl.p.x, pl.p.z, 4, -0.4); }
       pl.body = Math.atan2(J.dir.x, J.dir.z); const c = a4.set(pl.p.x, pl.p.y + 9, pl.p.z); pl.look.copy(J.dir);

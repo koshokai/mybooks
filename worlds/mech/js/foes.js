@@ -34,8 +34,8 @@ class Jelly extends Foe {
   update(dt) {
     this.base(dt); const G = this.G, P = G.pl, B = this.rig.bones; this.a += this.dirS * this.sp * dt;
     const tx = P.p.x + Math.cos(this.a) * this.R0, tz = P.p.z + Math.sin(this.a) * this.R0, ty = Math.max(12, P.p.y * 0.7) + this.H + Math.sin(this.t * 1.1 + this.a) * 2.5;
-    const top = G.world.floor(this.p.x, this.p.z, 999, 7); const ay = this.p.y < top + 7 ? top + 12 : ty;
-    const k = this.st === "in" ? 0.8 : 1.3; t1.set((tx - this.p.x) * k, (ay - this.p.y) * 1.4, (tz - this.p.z) * k); const m = this.st === "in" ? 66 : 44; if (t1.length() > m) t1.setLength(m); this.v.lerp(t1, 1 - Math.exp(-dt * 1.8)); this.p.addScaledVector(this.v, dt); if (this.p.distanceTo(P.p) < 100 && this.st === "in") this.set("fly");
+    const top = G.world.floor(this.p.x, this.p.z, 999, 7); const ay = top < 34 && this.p.y < top + 7 ? top + 12 : ty; /* 矮房子从上面过，高楼绕着走 */
+    const k = this.st === "in" ? 0.8 : 1.3; t1.set((tx - this.p.x) * k, (ay - this.p.y) * 1.4, (tz - this.p.z) * k); const m = this.st === "in" ? 66 : 44; if (t1.length() > m) t1.setLength(m); this.v.lerp(t1, 1 - Math.exp(-dt * 1.8)); this.p.addScaledVector(this.v, dt); if (G.world.push(this.p, 5, this.p.y - 3, 6) && R() < dt * 2) this.dirS *= -1; if (this.p.distanceTo(P.p) < 100 && this.st === "in") this.set("fly");
     this.yaw = Math.atan2(P.p.x - this.p.x, P.p.z - this.p.z); const lv = t2.copy(this.v).applyAxisAngle(t3.set(0, 1, 0), -this.yaw); this.g.rotation.set(clamp(lv.z * 0.018, -0.4, 0.4), this.yaw, clamp(-lv.x * 0.02, -0.45, 0.45), "YXZ"); B.body.scale.y = 1 + Math.sin(this.t * 3.2) * 0.03;
     let gl = 0.55 + Math.sin(this.t * 4) * 0.1; this.cd -= dt;
     if (this.st === "fly" && this.cd <= 0 && G.canAttack()) { this.set("charge"); G.sfx("charge", this.p, 0.5); }

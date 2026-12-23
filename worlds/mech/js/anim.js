@@ -51,7 +51,7 @@ export const MOVES = {
     { t: 0.40, e: "out", root: [-3.4, 0.66, -0.15], feet: [1.6, 4.2, 1.8, -3.6], b: { spine: [0.42, -0.1, 0], chest: [0.42, -0.15, 0], "upperarm.L": [-0.7, 0, -0.1], "forearm.L": [-0.05, 0, 0], "upperarm.R": [-0.7, 0, 0.25], "forearm.R": [-0.5, 0, 0], head: [-0.6, 0.2, 0] } },
     { t: 0.95, e: "io", root: [-3.0, 0.55, -0.15], feet: [1.6, 4.0, 1.8, -3.4], b: { spine: [0.36, -0.1, 0], chest: [0.36, -0.15, 0], "upperarm.L": [-0.5, 0, -0.1], "forearm.L": [-0.2, 0, 0], "upperarm.R": [-0.5, 0, 0.2], "forearm.R": [-0.7, 0, 0], head: [-0.5, 0.2, 0] } },
   ] },
-  // 重落地：右膝砸地、左拳撑住水面、右手的枪甩向身后 → 定住 → 抬头 → 起身。feet 后四位 = 左脚[高,俯] 右脚[高,俯]
+  // 收刀跪地（打倒首领之后才用）：右膝砸地、左拳撑住水面、右手的枪甩向身后 → 定住 → 抬头 → 起身。feet 后四位 = 左脚[高,俯] 右脚[高,俯]
   land: { dur: 3.0, keys: [
     { t: 0.0, e: "io", root: [-3.4, 0.3, 0.25], feet: [1.6, 2.4, 3.4, -2.4, 0, 0, 0.4, 0.4], b: { spine: [0.22, -0.2, -0.12], chest: [0.2, -0.26, -0.1], neck: [0.15, 0, 0], head: [0.2, 0, 0], "clav.L": [0.1, 0, -0.2], "upperarm.L": [-0.9, 0.05, 0.12], "forearm.L": [-0.15, 0, 0], "upperarm.R": [0.7, 0, -1.0], "forearm.R": [-0.25, 0, 0], "hand.R": [-0.9, 0, 0] } },
     { t: 0.12, e: "out", root: [-6.3, 0.38, 0.5], feet: [1.4, 3.4, 5.6, -2.4, 0, 0, 0.3, 0.25], b: { spine: [0.22, -0.2, -0.12], chest: [0.2, -0.26, -0.1], neck: [0.15, 0, 0], head: [0.42, 0.15, 0], "clav.L": [0.1, 0, -0.2], "upperarm.L": [-0.9, 0.05, 0.12], "forearm.L": [-0.15, 0, 0], "upperarm.R": [0.85, 0.1, -1.3], "forearm.R": [-0.25, 0, 0], "hand.R": [-0.9, 0, 0] } },
@@ -59,6 +59,14 @@ export const MOVES = {
     { t: 1.42, e: "back", root: [-5.9, 0.28, 0.45], feet: [1.4, 3.4, 5.6, -2.4, 0, 0, 0.3, 0.25], b: { spine: [0.12, -0.14, -0.1], chest: [0.06, -0.18, -0.08], neck: [-0.3, 0, 0], head: [-0.5, -0.05, 0], "clav.L": [0.1, 0, -0.2], "upperarm.L": [-0.8, 0.05, 0.12], "forearm.L": [-0.25, 0, 0], "upperarm.R": [0.7, 0.1, -1.1], "forearm.R": [-0.35, 0, 0], "hand.R": [-0.9, 0, 0] } },
     { t: 2.2, e: "io", root: [-2.8, 0.18, 0.22], feet: [1.5, 2.4, 3.0, -2.4, 0, 0, 0.3, 0.3], b: { spine: [0.1, -0.05, 0], chest: [0.04, -0.05, 0], neck: [-0.1, 0, 0], head: [-0.15, 0, 0], "upperarm.L": [-0.2, 0, 0.4], "forearm.L": [-0.6, 0, 0], "upperarm.R": [0.4, 0, -0.6], "forearm.R": [-0.5, 0, 0], "hand.R": [0, 0, 0] } },
     { t: 3.0, e: "io", root: [-0.3, 0.02, 0.05], feet: [0.7, 0.8, 0.85, -0.8, 0, 0, 0, 0], b: { spine: [0, 0, 0], chest: [-0.05, 0, 0], neck: [0, 0, 0], head: [0, 0, 0], "upperarm.L": [0.1, 0, 0.25], "forearm.L": [-0.3, 0, 0], "upperarm.R": [0.1, 0, -0.25], "forearm.R": [-0.4, 0, 0], "hand.R": [0.32, 0, 0] } },
+  ] },
+  // 空降触水：双脚一前一后踩实、沉腰滑行、双臂张开稳住 → 起身举枪进入战斗架势（单膝跪地只留给打倒首领之后）
+  touch: { dur: 1.75, keys: [
+    { t: 0.0, e: "io", root: [-2.2, 0.05, 0.3], feet: [1.7, 1.8, 1.9, -2.0, 0, 0, 0, 0], b: { spine: [0.1, -0.1, 0], chest: [0.06, -0.12, 0], head: [-0.1, 0.1, 0], "upperarm.L": [-0.1, 0, 0.9], "forearm.L": [-0.4, 0, 0], "upperarm.R": [0.5, 0, -0.9], "forearm.R": [-0.4, 0, 0], "hand.R": [0, 0, 0] } },
+    { t: 0.12, e: "out", root: [-4.3, 0.42, 0.55], feet: [2.0, 3.1, 2.2, -3.0, 0, 0, 0.1, 0.12], b: { spine: [0.2, -0.2, 0], chest: [0.14, -0.24, 0], head: [-0.5, 0.3, 0], "upperarm.L": [-0.55, 0.1, 1.05], "forearm.L": [-0.35, 0, 0], "upperarm.R": [0.85, 0, -1.15], "forearm.R": [-0.45, 0, 0], "hand.R": [-0.2, 0, 0] } },
+    { t: 0.72, e: "io", root: [-3.7, 0.34, 0.5], feet: [2.0, 2.9, 2.2, -2.8, 0, 0, 0.1, 0.12], b: { spine: [0.16, -0.18, 0], chest: [0.1, -0.22, 0], head: [-0.45, 0.28, 0], "upperarm.L": [-0.5, 0.1, 0.9], "forearm.L": [-0.5, 0, 0], "upperarm.R": [0.7, 0, -1.0], "forearm.R": [-0.5, 0, 0], "hand.R": [-0.1, 0, 0] } },
+    { t: 1.12, e: "back", root: [-1.6, 0.1, 0.4], feet: [1.6, 2.2, 1.8, -2.1, 0, 0, 0.05, 0.08], b: { spine: [0.04, -0.12, 0], chest: [0.0, -0.18, 0], head: [-0.05, 0.25, 0], "upperarm.L": [-0.5, 0, 0.3], "forearm.L": [-1.0, 0, 0], "upperarm.R": [-1.05, 0.1, -0.15], "forearm.R": [-0.5, 0, 0], "hand.R": [0, 0, 0] } },
+    { t: 1.75, e: "io", root: [-0.7, 0.04, 0.2], feet: [1.0, 1.4, 1.2, -1.2, 0, 0, 0, 0], b: { spine: [0.02, -0.04, 0], chest: [-0.03, -0.06, 0], head: [0, 0.08, 0], "upperarm.L": [-0.15, 0, 0.25], "forearm.L": [-0.6, 0, 0], "upperarm.R": [-0.35, 0, -0.22], "forearm.R": [-0.6, 0, 0], "hand.R": [0.2, 0, 0] } },
   ] },
   tide: { dur: 1.7, keys: [ // 潮涌：蓄力 → 展翼
     { t: 0.0, e: "io", root: [-1.2, 0.25, 0], feet: [1.3, 0.8, 1.3, -1.0], b: { spine: [0.35, 0, 0], chest: [0.35, 0, 0], head: [0.5, 0, 0], "upperarm.L": [-0.5, 0, -0.25], "forearm.L": [-1.5, 0, 0], "upperarm.R": [-0.5, 0, 0.25], "forearm.R": [-1.5, 0, 0] } },
@@ -134,7 +142,7 @@ export function createAnimator(rig) {
     const br = Math.sin(t * 1.5) * P, bob = -Math.cos(ph * 4 * PI) * 0.28 * W;
     let dy = lerp(-0.22, -0.95, W) + bob + br * 0.05, pitch = lerp(0.02, 0.10, W) * dirz, roll = Math.sin(ph * 2 * PI) * 0.035 * W, yaw = Math.sin(ph * 2 * PI) * 0.10 * W * dirz;
     dy = lerp(dy, -2.15, st.boost); pitch = lerp(pitch, 0.34 * (dirz > -0.2 ? 1 : -0.5), st.boost); roll = lerp(roll, -dirx * 0.26 - clamp(st.ax * 0.0022, -0.2, 0.2), st.boost);
-    pitch = lerp(pitch, clamp(S.vz * 0.010, -0.35, 0.5) - clamp(S.vy * 0.006, -0.12, 0.15), st.air); roll = lerp(roll, -clamp(S.vx * 0.010, -0.4, 0.4), st.air); dy = lerp(dy, 0, st.air);
+    pitch = lerp(pitch, clamp(S.vz * 0.010, -0.35, 0.5) - clamp(S.vy * 0.006, -0.12, 0.15), st.air); roll = lerp(roll, -clamp(S.vx * 0.010, -0.4, 0.4), st.air); dy = lerp(dy, 0, st.air); st.dv = e(st.dv || 0, S.dive === 1 ? 1 : 0, 6); st.flr = e(st.flr || 0, S.dive === 2 ? 1 : 0, 9); pitch = lerp(pitch, 1.05, st.dv * st.air); pitch = lerp(pitch, -0.12, st.flr * st.air);
     pitch += clamp(st.az * 0.0016, -0.16, 0.16); dy = lerp(dy, -4.6, st.down); pitch = lerp(pitch, 0.3, st.down);
     st.crouch = e(st.crouch || 0, S.crouch || 0, 6); dy = lerp(dy, -3.3, st.crouch); pitch = lerp(pitch, 0.42, st.crouch);
     const tw = S.twist || 0, pt = S.pitch || 0; // 上半身瞄准
@@ -148,7 +156,7 @@ export function createAnimator(rig) {
     for (const s of [".L", ".R"]) { set("f1" + s, s === ".L" ? -0.25 : 0); set("f2" + s, s === ".L" ? -0.35 : 0); }
     // 滑行 / 腾空的手臂
     mixLR("upperarm", 0.55, 0, 0.42, st.boost); mixLR("forearm", -0.55, 0, 0, st.boost);
-    mixLR("upperarm", 0.25, 0, 0.62, st.air); mixLR("forearm", -0.6, 0, 0, st.air); if (st.dv > 0.01) { const a = st.dv * st.air; mix("upperarm.L", 0.75, 0, 0.75, a); mix("forearm.L", -0.45, 0, 0, a); mix("upperarm.R", 0.95, 0, -0.85, a); mix("forearm.R", -0.3, 0, 0, a); mix("spine", 0.22, 0.1, 0, a); mix("chest", 0.18, 0.12, 0, a); mix("head", -0.45, 0, 0, a); }
+    mixLR("upperarm", 0.25, 0, 0.62, st.air); mixLR("forearm", -0.6, 0, 0, st.air); if (st.dv > 0.01) { const a = st.dv * st.air; mix("upperarm.L", 0.75, 0, 0.75, a); mix("forearm.L", -0.45, 0, 0, a); mix("upperarm.R", 0.95, 0, -0.85, a); mix("forearm.R", -0.3, 0, 0, a); mix("spine", 0.22, 0.1, 0, a); mix("chest", 0.18, 0.12, 0, a); mix("head", -0.85, 0, 0, a); } if (st.flr > 0.01) { const a = st.flr * st.air; mixLR("upperarm", 0.15, 0, 1.0, a); mixLR("forearm", -0.45, 0, 0, a); mix("spine", 0.08, 0, 0, a); mix("chest", 0.05, 0, 0, a); mix("head", 0.35, 0, 0, a); }
     // 持枪
     if (st.aim > 0.01) { const a = st.aim; mix("upperarm.R", -1.12 - pt * 0.8, 0.10, -0.10, a); mix("forearm.R", -0.52, 0, 0.0, a); mix("upperarm.L", -0.55, 0, 0.12, a * (1 - st.boost * 0.4)); mix("forearm.L", -1.15, 0, 0, a * (1 - st.boost * 0.4)); mix("clav.R", 0, 0.12, 0, a); }
     // 举盾：左臂横在身前，沉腰
@@ -179,8 +187,8 @@ export function createAnimator(rig) {
     for (const s of ["L", "R"]) leg("." + s, s === "L" ? 1 : -1, Ft[s], D, st.pitch, st.roll);
     if (legAir > 0.01) {
       const fall = clamp(-S.vy / 30, 0, 1), up = clamp(S.vy / 25, 0, 1), sw = Math.sin(t * 1.7) * 0.05;
-      st.dv = e(st.dv || 0, S.dive || 0, 7); const dv = st.dv; // dv：空降姿态，左膝收在胸前、右腿拖在身后、双臂后掠
-      const A = [["L", lerp(-0.55 + up * 0.35 - fall * 0.25, -1.45, dv), lerp(0.85 - up * 0.5, 1.75, dv), 0.55], ["R", lerp(0.12 + up * 0.15 - fall * 0.45, 0.30, dv), lerp(0.70 - up * 0.2 + fall * 0.3, 0.75, dv), 0.75]];
+      const dv = st.dv || 0, fr_ = st.flr || 0, pp = st.pitch * 0.5; // dv：头朝下俯冲，双腿并拢拖在身后；fr_：收势，双腿前伸、膝盖微屈，两脚一起迎水
+      const A = [["L", lerp(lerp(-0.55 + up * 0.35 - fall * 0.25, 0.10 + pp, dv), -0.62 + pp, fr_), lerp(lerp(0.85 - up * 0.5, 0.20, dv), 0.80, fr_), lerp(lerp(0.55, 1.15, dv), 0.30, fr_)], ["R", lerp(lerp(0.12 + up * 0.15 - fall * 0.45, 0.20 + pp, dv), -0.40 + pp, fr_), lerp(lerp(0.70 - up * 0.2 + fall * 0.3, 0.34, dv), 0.72, fr_), lerp(lerp(0.75, 1.2, dv), 0.35, fr_)]];
       for (const [s, a, b, c] of A) { const sx = s === "L" ? 1 : -1; mix("thigh." + s, a + sw * sx - st.pitch * 0.5, 0, 0.10 * sx, legAir); mix("shin." + s, b, 0, 0, legAir); mix("knee." + s, b * 0.5, 0, 0, legAir); mix("foot." + s, c - fall * 0.5, 0, 0, legAir); mix("toe." + s, 0.25, 0, 0, legAir); }
     }
     // 次级运动：裙甲被大腿顶起、肩甲晃、背翼张合
@@ -213,7 +221,7 @@ export function createAnimator(rig) {
   return {
     st, cb, update,
     play(name) { st.move = name; st.mt = 0; }, stop() { st.move = null; },
-    land(k) { if (st.move === "land") return; st.vdy -= 10 + k * 16; st.vpitch += 0.8 * k; st.flap += 0.45 * k; if (k > 0.45) { st.lnd = Math.min(1, k); st.lndT = 0; } },
+    land(k) { if (st.move === "land" || st.move === "touch") return; st.vdy -= 10 + k * 16; st.vpitch += 0.8 * k; st.flap += 0.45 * k; if (k > 0.45) { st.lnd = Math.min(1, k); st.lndT = 0; } },
     recoil(k = 1) { st.vrec += 14 * k; },
     hurt(k, lx, lz) { st.hitP -= clamp(lz, -1, 1) * 0.16 * k; st.hitR += clamp(lx, -1, 1) * 0.12 * k; st.vdy -= 3 * k; },
     flap(k) { st.flap += k; },
