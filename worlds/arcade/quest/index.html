@@ -6,9 +6,15 @@
   <meta name="theme-color" content="#0b0605" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>征 · 远征</title>
-  <meta name="description" content="远征 —— 原创奇幻动作角色扮演生存游戏。群星坠落，唤醒了沉睡的魔物。选择英雄，升级法术与天赋，击败三位首领。" />
+  <title>远征 · 坠星之地</title>
+  <meta name="apple-mobile-web-app-title" content="远征" />
+  <meta name="description" content="群星坠落，唤醒了沉睡的魔物。选一位英雄，点亮祭坛、连斩攒怒、放出绝技，闯过烬原、霜林与星陨深渊，击败三位首领。原创奇幻动作生存游戏。" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <script>/* 独立应用：不显示返回游戏厅 */
+    if (/[?&]app=1\b/.test(location.search) || (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone) document.documentElement.classList.add("app");
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,600&family=Noto+Serif+SC:wght@400;600;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
@@ -38,7 +44,8 @@
           <button class="btn btn-line" id="btn-help" type="button">玩法</button>
         </div>
       </div>
-      <p class="title-meta"><span class="dust-pill" id="t-dust" title="万象游戏厅共享星尘"></span><span id="t-best"></span></p>
+      <p class="title-meta"><span class="dust-pill" id="t-dust"></span><span id="t-best"></span></p>
+      <div class="daily" id="daily" aria-label="每日委托"></div>
     </div>
     <p class="title-foot">原创作品 · 画面全部由程序绘制 · 音效实时合成</p>
   </section>
@@ -71,7 +78,7 @@
       <div class="dust-pill" id="runes-dust"></div>
     </header>
     <div class="runes-scroll">
-      <p class="runes-sub">星尘是万象游戏厅的共享财富。将它镌刻成符文，所有英雄都会永久变强。</p>
+      <p class="runes-sub">把星尘镌刻成符文，所有英雄都会永久变强。</p>
       <div class="runes" id="runes"></div>
       <div class="runes-unlock" id="runes-unlock"></div>
       <button class="btn btn-text" id="runes-reset" type="button">重置符文（全额返还星尘）</button>
@@ -85,11 +92,13 @@
         <p class="eyebrow" id="sum-eyebrow"></p>
         <h2 id="sum-title"></h2>
         <p class="sum-sub" id="sum-sub"></p>
+        <div class="sum-why" id="sum-why" hidden></div>
         <div class="sum-stats" id="sum-stats"></div>
         <div class="sum-cols">
           <div class="sum-block"><h3>伤害来源</h3><div id="sum-dmg"></div></div>
           <div class="sum-block"><h3>本局构筑</h3><div class="sum-build" id="sum-build"></div></div>
         </div>
+        <div class="sum-daily" id="sum-daily"></div>
         <div class="sum-dust" id="sum-dust"></div>
         <div class="sum-ach" id="sum-ach"></div>
         <div class="row-btns">
@@ -107,6 +116,7 @@
   </div>
   <div id="touch-ui" class="touch-ui">
     <button id="btn-dash" class="tbtn dash" type="button" aria-label="闪避"><i class="cd"></i><b>闪</b><span>闪避</span></button>
+    <button id="btn-ult" class="tbtn ult" type="button" aria-label="绝技"><i class="cd"></i><b>怒</b><span>星怒</span></button>
     <button id="btn-skill" class="tbtn skill" type="button" aria-label="技能"><i class="cd"></i><b id="skill-glyph">技</b><span>技能</span></button>
   </div>
 
@@ -148,12 +158,15 @@
             <li><span class="k">鼠标</span>瞄准（按 F 切换自动瞄准）</li>
             <li><span class="k">Q / 鼠标右键</span>释放英雄技能</li>
             <li><span class="k">空格</span>闪避，短暂无敌</li>
+            <li><span class="k">R</span>星怒攒满后放出绝技</li>
             <li><span class="k">Esc</span>暂停</li>
-            <li><span class="k">手机</span>左侧拖动为摇杆，自动瞄准，右下角「技能」「闪避」</li>
+            <li><span class="k">手机</span>左侧拖动为摇杆，自动瞄准，右下角是「技能」「闪避」「怒」</li>
           </ul>
           <h3>远征</h3>
           <ul class="rules">
             <li>英雄会自动攻击。击败魔物掉落<b>星晶</b>，攒满经验即可升级，三选一。</li>
+            <li>途中会落下<b>坠星祭坛</b>：跟着金色箭头站进光圈几秒，就能换到宝匣和治疗。</li>
+            <li>连斩会攒<b>星怒</b>。攒满后放出绝技，清开一大片，并在 7 秒内伤害、攻速、脚步都变快。</li>
             <li>每一程的尽头都有<b>首领</b>随坠星降临：留意地面的预警圈与冲锋线，用闪避穿过攻击。</li>
             <li><b>精英</b>身披护盾，击碎后会眩晕并受到额外伤害，击败后掉落<b>星辰宝匣</b>。</li>
             <li>击败第三位首领「渊曜」即远征告捷。<b>速战</b>模式节奏加倍，适合碎片时间。</li>

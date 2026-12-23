@@ -5,7 +5,7 @@
   const IN = (Q.input = {
     mx: 0, my: 0, keys: Object.create(null), mouseX: 0, mouseY: 0, hasMouse: false, touch: false,
     joy: { active: false, id: -1, ox: 0, oy: 0, x: 0, y: 0, vx: 0, vy: 0 },
-    dashQ: false, skillQ: false,
+    dashQ: false, skillQ: false, ultQ: false,
   });
   const JR = 56;
   const MOVE = { KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
@@ -38,6 +38,7 @@
       if (st === 'play') {
         if (c === 'Space') IN.dashQ = true;
         else if (c === 'KeyQ' || c === 'KeyE' || c === 'KeyK') IN.skillQ = true;
+        else if (c === 'KeyR' || c === 'KeyX') IN.ultQ = true;
         else if (c === 'Escape' || c === 'KeyP') Q.ui.pause();
         else if (c === 'KeyF') Q.ui.toggleAim();
         else if (c === 'KeyL' && e.shiftKey) Q.ui.toggleSetting('numbers');

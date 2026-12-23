@@ -349,6 +349,7 @@
     showScreen('play');
     R.camInit = false;
     R.chunks.clear();
+    R.heard = [];
     A.resetRun();
     A.setAmbience(0.9, 1.2);
     A.play('intro');
@@ -425,6 +426,8 @@
           A.play('wstep', e);
           const d = Math.hypot(e.x - p.x, e.y - p.y);
           if (d < 7) R.shake = Math.max(R.shake, (1 - d / 7) * (e.chase ? 0.6 : 0.42));
+          R.hearStep(g, e.x, e.y, e.chase);
+          if (d < 11 && !g.wLos) hint('hear', '画面边缘的<b class="r">红色声纹</b>是它的脚步，纹路越亮离你越近。', 5);
           break;
         }
         case 'door': if (e.open || Math.hypot(e.d.x - p.x, e.d.y - p.y) < 6) A.play('door', e); break;
@@ -441,15 +444,18 @@
         case 'relayDone': {
           A.play('relayDone');
           const left = e.total - e.n;
-          toast(left > 0 ? '信标已恢复 <b>' + e.n + '/' + e.total + '</b>' : '全部信标已恢复', 'ok', 2.4);
+          toast(left > 0 ? '供电恢复 <b>' + e.n + '/' + e.total + '</b>，还差 <b>' + left + '</b> 座' : '全部信标已恢复', 'ok', 2.4);
+          R.shake = Math.max(R.shake, 0.4);
           buildPips();
           break;
         }
         case 'relaySeen': A.play('relaySeen'); break;
+        case 'crateSeen': hint('crate', '那是<b>补给箱</b>，走过去就能捡：橙色是照明弹，绿色能修好面罩。', 5); break;
+        case 'supply': A.play('supply'); toast(e.kind === 'patch' ? '面罩修好了' : '照明弹 +1', 'cc', 2); if (e.kind === 'patch') { fx.cracks = null; fx.crackLvl = 0; } break;
         case 'podUnlock':
           A.play('podUnlock');
           toast('逃生舱已解锁 · 警报响起', 'big', 3.2);
-          hint('pod', '所有信标都亮了！警报惊动了它——跟随<b class="g">绿色箭头</b>赶到逃生舱。', 6);
+          hint('pod', '所有信标都亮了！警报惊动了它——跟着地上的<b class="g">绿色导引灯</b>赶到逃生舱。', 6);
           break;
         case 'chaseStart':
           A.play('notice');
@@ -515,7 +521,8 @@
   function tutorial(g) {
     const p = g.player, w = g.warden;
     if (g.t > 1.2) hint('move', touchMode ? '左下拖动<b>摇杆</b>移动，手电跟着你走的方向；在右侧空白处拖动可以单独瞄准。' : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 移动，<b>鼠标</b>控制手电方向。', 6);
-    if (g.t > 8 && !g.map.relays.some(r => r.known)) hint('scan', touchMode ? '点「扫描」可以显示信标的位置——但扫描声会被它听见。' : '按 <kbd>F</kbd> 扫描，可以显示信标的位置——但扫描声会被它听见。', 6);
+    if (g.t > 8 && g.diff !== 'nightmare') hint('guide', '跟着地上的<b>蓝色导引灯</b>走，前面就是最近的信标。', 5);
+    if (g.t > (g.diff === 'nightmare' ? 6 : 26) && w.state !== 'chase') hint('scan', touchMode ? '点「扫描」：照出信标、补给箱和附近的它，也会重新点亮导引灯。但它听得见。' : '按 <kbd>F</kbd> 扫描：照出信标、补给箱和附近的它，也会重新点亮导引灯。但它听得见。', 6);
     if (p.ctx && p.ctx.kind === 'relay') hint('relay', touchMode ? '<b>按住「互动」</b>修复信标。修复时会发出嗡嗡声。' : '<b>按住</b> <kbd>E</kbd> 修复信标。修复时会发出嗡嗡声。', 6);
     if (p.ctx && p.ctx.kind === 'locker' && g.t > 4) hint('locker', touchMode ? '点「互动」躲进储物柜——只要它<b>没看见你进去</b>，就找不到你。' : '按 <kbd>E</kbd> 躲进储物柜——只要它<b>没看见你进去</b>，就找不到你。', 6);
     if (p.ctx && p.ctx.kind === 'vent') hint('vent', touchMode ? '点「互动」钻进通风管，从另一头钻出来。' : '按 <kbd>E</kbd> 钻进通风管，会从另一头钻出来。', 5);
@@ -541,7 +548,8 @@
     const p = g.player, w = g.warden, M = g.map;
     // 目标
     const total = M.relays.length;
-    setText(el.obj, 'obj', g.podUnlocked ? '<b class="g">前往逃生舱</b>' : '修复信标 <b>' + g.relaysDone + '/' + total + '</b>');
+    const gd = g.guide, far = gd && gd.target && gd.len ? '<small>' + Math.max(1, Math.round(gd.len * 2 / 5) * 5) + ' 米</small>' : '';
+    setText(el.obj, 'obj', g.podUnlocked ? '<b class="g">前往逃生舱</b>' + far : '修复信标 <b>' + g.relaysDone + '/' + total + '</b>' + far);
     // 面罩
     setText(el.visor, 'visor', '<i class="' + (p.hp >= 1 ? 'on' : '') + '"></i><i class="' + (p.hp >= 2 ? 'on' : '') + '"></i>');
     // 眼睛
@@ -660,6 +668,22 @@
     x.fillRect(0, 0, w * left, 2);
   }
 
+  /* 失败时说清楚：它是怎么发现你的，下次怎么办 */
+  const WHY = {
+    beam: ['它的提灯照到了你', '眼睛图标开始睁开时，马上退到墙后或拐角，光照不到就会合上。'],
+    near: ['你和它贴得太近', '听到脚步声就先停下，等画面边缘的红色声纹变暗再走。'],
+    torch: ['它看见了你的手电光', '离它近的时候关掉手电，它就很难注意到你。'],
+    locker: ['它看见你躲进了柜子', '先借拐角或门挡住它的视线，再钻进储物柜。'],
+    shine: ['你的手电照到了它身上', '别拿手电对着它。看见它的灯光就转开，或者关掉手电。'],
+  };
+  const WHYN = { run: '冲刺的脚步声', spark: '校准失败的火花声', scan: '扫描声', hum: '修复信标的嗡嗡声', vent: '钻通风管的声音', door: '开门声', locker: '柜门声', alarm: '警报' };
+  function whyHTML(g) {
+    const a = WHY[g.why] || WHY.beam;
+    const n = WHYN[g.whyNoise];
+    const pod = g.podUnlocked ? '警报响起后它会直扑过来，提前留一枚照明弹给最后这段路。' : '';
+    return '<b>' + (n ? n + '把它引来，' + a[0] : a[0]) + '</b><span>' + (pod || (n && g.whyNoise === 'run' ? '它在附近时用走的。冲刺留给逃跑。' : n && g.whyNoise === 'spark' ? '校准时等两道波形完全重合再按，不用着急。' : a[1])) + '</span>';
+  }
+
   /* ---------------- 结束与结算 ---------------- */
   function finishRun() {
     const g = game;
@@ -712,6 +736,9 @@
     $('#r-eyebrow').textContent = win ? '成功逃脱' : '信号中断';
     $('#r-title').textContent = win ? '你离开了暗域站' : '守夜者找到了你';
     $('#r-time').textContent = U.fmtTime(ms);
+    const rw = $('#r-why');
+    rw.hidden = win;
+    if (!win) rw.innerHTML = whyHTML(g);
     $('#r-timelabel').innerHTML = win ? (record ? '<b class="rec">新纪录</b>' : best != null ? '最佳 ' + U.fmtTime(best) : '用时') : '坚持了';
     $('#r-stats').innerHTML = [
       ['信标', g.relaysDone + '/' + total],
@@ -733,7 +760,7 @@
     el.prompt.classList.remove('show');
     el.vent.classList.remove('show');
     A.setAmbience(0.35, 1);
-    lastResult = { win, ms, dust, record, newAch, stats: Object.assign({}, st), relays: g.relaysDone, total };
+    lastResult = { win, ms, dust, record, newAch, stats: Object.assign({}, st), relays: g.relaysDone, total, why: win ? '' : g.why + '/' + g.whyNoise };
   }
   let lastResult = null;
 

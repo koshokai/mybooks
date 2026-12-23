@@ -6,9 +6,15 @@
   <meta name="theme-color" content="#05050a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>影 · 暗域</title>
-  <meta name="description" content="暗域 · Umbra Station —— 一款原创的潜行逃生小游戏：在漂流的废弃空间站里修复信标，躲开提灯的守夜者，乘逃生舱离开。" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2307060c'/%3E%3Ctext x='32' y='45' font-size='38' text-anchor='middle' fill='%23b48cff' font-family='serif'%3E%E5%BD%B1%3C/text%3E%3C/svg%3E" />
+  <title>暗域 · 守夜者</title>
+  <meta name="apple-mobile-web-app-title" content="暗域" />
+  <meta name="description" content="漂流的废弃空间站里，有什么东西提着灯在走。跟着导引灯修复信标，听脚步、借拐角、躲进储物柜，在守夜者找到你之前乘逃生舱离开。原创俯视角潜行逃生游戏。" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <script>/* 独立应用：不显示返回游戏厅 */
+    if (/[?&]app=1\b/.test(location.search) || (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone) document.documentElement.classList.add("app");
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Noto+Serif+SC:wght@400;600;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
@@ -43,7 +49,7 @@
         <small class="daily-best" id="daily-best"></small>
       </div>
       <div class="meta">
-        <span id="t-dust" title="万象游戏厅共享星尘"></span>
+        <span id="t-dust"></span>
         <span id="t-best"></span>
       </div>
       <div class="links">
@@ -80,7 +86,7 @@
       </div>
     </div>
     <div class="hud-r">
-      <canvas id="mini" width="264" height="200" aria-label="小地图（点击隐藏）" title="小地图 · M 键开关"></canvas>
+      <canvas id="mini" width="360" height="272" aria-label="小地图（点击隐藏）" title="小地图 · M 键开关"></canvas>
     </div>
   </div>
   <div id="tray" class="tray" aria-hidden="true">
@@ -134,6 +140,7 @@
       <h2 id="r-title"></h2>
       <p class="card-sub" id="r-sub"></p>
       <div class="r-time"><b id="r-time">0:00</b><small id="r-timelabel"></small></div>
+      <div class="r-why" id="r-why" hidden></div>
       <div class="r-stats" id="r-stats"></div>
       <p class="r-dust" id="r-dust"></p>
       <p class="r-parts" id="r-parts"></p>
@@ -152,12 +159,12 @@
       <button class="icon-btn close" data-close type="button" aria-label="关闭">✕</button>
       <h2>玩法说明</h2>
       <ol class="rules">
-        <li><b>目标</b>　找到并修复全部<span class="v">信标</span>，逃生舱随即解锁；赶到逃生舱就算逃脱。</li>
+        <li><b>目标</b>　找到并修复全部<span class="v">信标</span>，逃生舱随即解锁；赶到逃生舱就算逃脱。<span class="v">地上的蓝色导引灯</span>会带你去最近的信标。</li>
         <li><b>修复</b>　在信标旁按住互动。中途会出现<span class="v">相位校准</span>：两道波形重合的瞬间再按一次。失败会爆出火花——它会听见。</li>
         <li><b>守夜者</b>　它提着一盏灯巡逻。被它的光束照到，眼睛图标会慢慢睁开；完全睁开就会追你。它会扑击，被抓到两次就输了。</li>
         <li><b>声音</b>　奔跑、扫描、修复、开门都会发出声响。冲刺很快，但它听得见。</li>
         <li><b>躲藏</b>　储物柜可以躲藏——只要它<span class="v">没看见你进去</span>。通风管能把你送到站内另一头。</li>
-        <li><b>道具</b>　照明弹能让它短暂失明；扫描会显示信标位置，但会暴露你。关掉手电更难被发现。</li>
+        <li><b>道具</b>　照明弹能让它短暂失明；扫描会照出信标和补给箱，并重新点亮导引灯，但会暴露你。空舱室里的<span class="v">补给箱</span>有照明弹，或者能修好面罩。关掉手电更难被发现。</li>
       </ol>
       <div class="keys">
         <div class="kcol"><h3>键盘 · 鼠标</h3>

@@ -503,6 +503,12 @@
     noise(A.white, t, 0.12, 0.5, d, { f: 500 + Math.random() * 600, q: 10 });
     tone('sine', 180 + Math.random() * 80, 120, t, 0.5, 0.15, d);
   };
+  S.supply = () => {
+    const t = now();
+    const d = out(0.7, { verb: 0.35 });
+    noise(A.white, t, 0.08, 0.3, d, { type: 'highpass', f: 2400 });
+    [523.3, 784, 1046.5].forEach((f, i) => tone('triangle', f, null, t + 0.05 + i * 0.07, 0.5, 0.12, d, 0.01));
+  };
   S.closeCall = () => {
     const t = now();
     const d = out(0.45, { verb: 0.4 });

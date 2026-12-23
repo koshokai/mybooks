@@ -80,6 +80,7 @@
     settings: { sfx: true, music: true, autoAim: false, numbers: true, shake: true },
     stats: { runs: 0, wins: 0, quickWins: 0, kills: 0, bestTime: 0, bestStage: 0, heroWins: {}, bossKills: 0 },
     seenHelp: false,
+    daily: { d: '', p: {}, got: {}, streak: 0, last: '' },
     lastHero: 'guard',
     lastMode: 'normal',
   });
@@ -94,6 +95,7 @@
         Object.assign(d.stats, v.stats || {});
         d.stats.heroWins = Object.assign({}, (v.stats && v.stats.heroWins) || {});
         d.seenHelp = !!v.seenHelp;
+        if (v.daily && typeof v.daily === 'object') Object.assign(d.daily, v.daily);
         if (v.lastHero) d.lastHero = v.lastHero;
         if (v.lastMode) d.lastMode = v.lastMode;
       }
@@ -105,6 +107,42 @@
     try { localStorage.setItem(KEY, JSON.stringify(Q.save)); } catch (e) { /* 存储不可用 */ }
   };
   Q.reloadSave = () => { Q.save = loadSave(); return Q.save; };
+
+  /* ---------- 每日委托：每天三件小事，按日期抽取，跨局累计 ---------- */
+  const DQ = [
+    { id: 'kills', name: '击败魔物', n: 1500, v: (r) => r.kills, w: 20 },
+    { id: 'altar', name: '点亮祭坛', n: 3, v: (r) => r.altars, w: 25 },
+    { id: 'ult', name: '放出绝技', n: 8, v: (r) => r.ults, w: 20 },
+    { id: 'combo', name: '单局连斩', n: 300, v: (r) => r.bestCombo, w: 25, max: true },
+    { id: 'boss', name: '击败首领', n: 2, v: (r) => r.bossKills, w: 30 },
+    { id: 'elite', name: '击破精英', n: 5, v: (r) => r.elites, w: 25 },
+    { id: 'time', name: '累计征战（分）', n: 12, v: (r) => Math.floor(r.time / 60), w: 20 },
+  ];
+  const dayKey = (off) => { const d = new Date(); d.setDate(d.getDate() + (off || 0)); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  Q.daily = {
+    bonus: 30,
+    list() {
+      const S = Q.save.daily, k = dayKey();
+      if (S.d !== k) { S.d = k; S.p = {}; S.got = {}; if (S.last !== dayKey(-1)) S.streak = 0; }
+      let h = 2166136261;
+      for (const c of k) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
+      const pool = DQ.slice(), out = [];
+      while (out.length < 3) { h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; out.push(pool.splice(h % pool.length, 1)[0]); }
+      return out.map((q) => ({ id: q.id, name: q.name, n: q.n, w: q.w, cur: Math.min(q.n, S.p[q.id] | 0), ok: !!S.got[q.id] }));
+    },
+    /** 一局结束时结算，返回奖励的星尘 */
+    settle(r) {
+      const S = Q.save.daily, L = this.list();
+      let gain = 0;
+      for (const t of L) {
+        const q = DQ.find((x) => x.id === t.id), v = Math.max(0, q.v(r) | 0);
+        S.p[q.id] = q.max ? Math.max(S.p[q.id] | 0, v) : (S.p[q.id] | 0) + v;
+        if (!S.got[q.id] && S.p[q.id] >= q.n) { S.got[q.id] = 1; gain += q.w; }
+      }
+      if (!S.got.all && L.every((t) => S.got[t.id])) { S.got.all = 1; gain += this.bonus; S.streak = (S.streak | 0) + 1; S.last = S.d; }
+      return gain;
+    },
+  };
 
   /* 共享星尘账户的安全包装（arcade.js 不存在时也能运行） */
   const A = () => window.WXArcade;

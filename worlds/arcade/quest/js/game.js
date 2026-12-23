@@ -108,10 +108,11 @@
     const H = G.hero, L = (id) => G.lv[id] | 0, R = Q.runeLv;
     const old = st ? st.maxHp : 0;
     st = G.st = st || freshStats();
-    st.might = H.might * (1 + 0.12 * L('might')) * (1 + 0.05 * R('dmg'));
-    st.cd = Math.max(0.4, 1 - 0.08 * L('haste'));
+    const fury = G.fury > 0;
+    st.might = H.might * (1 + 0.12 * L('might')) * (1 + 0.05 * R('dmg')) * (fury ? 1.3 : 1);
+    st.cd = Math.max(0.35, (1 - 0.08 * L('haste')) * (fury ? 0.72 : 1));
     st.area = H.area * (1 + 0.1 * L('area'));
-    st.speed = H.spd * (1 + 0.08 * L('swift')) * (1 + 0.04 * R('spd'));
+    st.speed = H.spd * (1 + 0.08 * L('swift')) * (1 + 0.04 * R('spd')) * (fury ? 1.12 : 1);
     st.magnet = 90 * (1 + 0.3 * L('magnet')) * (1 + 0.15 * R('mag'));
     st.maxHp = (H.hp + 20 * L('vital')) * (1 + 0.08 * R('hp'));
     st.regen = H.regen + 0.3 * L('vital') + 0.25 * R('regen');
@@ -146,8 +147,8 @@
       zones: [], hazards: [], teles: [], beams: [], timers: [], deferred: [], rings: [], flashes: [], slashes: [], bolts: [], meteors: [], texts: [], after: [], items: [], pillars: [],
       shake: 0, hurtFlash: 0, flash: 0, flashCol: '#ffffff', ts: 1, slowT: 0, slowK: 1, stop: 0, biomeFrom: 0, biomeFade: 1,
       reviveLeft: Q.runeLv('revive') > 0 ? 1 : 0, bossHit: 0, magnetAll: 0, aimT: 0, aimTgt: null, frostEvo: false, choiceN: 3 + Q.runeLv('choice'),
-      eAct, pAct, ebAct, gemAct, bossGen: 1, combo: 0, comboT: 0, bestCombo: 0, noHitStage: true, skillUses: 0, firstPick: true,
-      countMul: G.mobile ? 0.72 : 1, eCap: G.mobile ? 270 : 430, gemCap: G.mobile ? 380 : 600, newAch: [],
+      eAct, pAct, ebAct, gemAct, bossGen: 1, combo: 0, comboT: 0, bestCombo: 0, elites: 0, comboTier: 0, callout: null, rage: 0, fury: 0, ultUses: 0, cine: null, ultFx: [], corpses: [], altar: null, altarDone: 0, altarSeen: 0, hits: [], cause: null, openT: 1.2, noHitStage: true, skillUses: 0, firstPick: true,
+      countMul: G.mobile ? 0.8 : 1, eCap: G.mobile ? 270 : 430, gemCap: G.mobile ? 380 : 600, newAch: [],
     });
     st = null;
     P = G.p = { x: 0, y: 0, vx: 0, vy: 0, r: 13, hp: 1, aim: 0, face: 1, move: 0, moved: 0, mang: 0, dashT: 0, dvx: 0, dvy: 0, dashKind: '', dashCd: 0, skillCd: 1.5,
@@ -285,7 +286,12 @@
 
   function kill(e, src) {
     G.kills++;
-    G.combo++; G.comboT = 2.2; if (G.combo > G.bestCombo) G.bestCombo = G.combo;
+    G.combo++; G.comboT = 1.2; if (G.combo > G.bestCombo) G.bestCombo = G.combo;
+    comboStep();
+    addRage(src === 'ult' || src === 'impact' ? 0 : (e.elite ? 14 : e.r > 20 ? 3 : 1) * RAGE_KILL[G.stage] / G.countMul * (G.mode === 'quick' ? 1.35 : 1));
+    if (G.corpses.length < 46) { const kv = Math.hypot(e.kx, e.ky) || 1, kk = Math.min(1, 320 / kv); G.corpses.push({ id: e.id, x: e.x, y: e.y, r: e.r, face: e.face, vx: e.kx * kk, vy: e.ky * kk, t: 0, dur: e.r > 20 ? 0.34 : 0.24, rot: rand(-0.5, 0.5) }); }
+    if (e.elite) G.elites++;
+    if (e.r > 20 && !e.elite) { G.stop = Math.max(G.stop, 0.028); shake(0.1); }
     const d = e.d;
     if (!e.noXp) dropGem(e.x, e.y, e.xp);
     if (e.elite) {
@@ -313,7 +319,25 @@
     removeEnemy(e);
   }
 
-  function hurt(dmg, sx, sy) {
+  /** 记录最近受到的伤害，倒下时告诉玩家是谁打的 */
+  function noteHit(dmg, who, how) {
+    const H = G.hits;
+    H.push({ dmg, who: who || '魔物', how: how || 'touch', t: G.t });
+    if (H.length > 24) H.shift();
+  }
+  function deathCause() {
+    const by = {};
+    let best = null;
+    for (const h of G.hits) {
+      if (G.t - h.t > 9) continue;
+      const key = h.who + '|' + h.how, o = by[key] || (by[key] = { who: h.who, how: h.how, dmg: 0, n: 0 });
+      o.dmg += h.dmg; o.n++;
+      if (!best || o.dmg > best.dmg) best = o;
+    }
+    const last = G.hits[G.hits.length - 1];
+    return best ? { who: best.who, how: best.how, n: best.n, dmg: Math.round(best.dmg), last: last && last.who } : null;
+  }
+  function hurt(dmg, sx, sy, who, how) {
     if (G.dbg.god || P.dead || P.inv > 0 || P.iframe > 0 || G.state !== 'play') return false;
     if (P.iceShield) {
       P.iceShield = 0; P.iceT = 8; P.iframe = 0.4;
@@ -323,6 +347,8 @@
     }
     dmg = Math.max(1, dmg - st.armor) * (1 - st.dr) * (P.fortify > 0 ? 0.5 : 1);
     P.hp -= dmg; P.iframe = 0.55; P.hurtT = 0.3;
+    noteHit(dmg, who, how); addRage(2);
+    G.hurtDir = Math.atan2(sy - P.y, sx - P.x);
     G.dmgTaken += dmg; G.hurtFlash = 1; G.noHitStage = false;
     if (G.boss) G.bossHit++;
     shake(0.35); sfx('hurt');
@@ -351,7 +377,7 @@
       G.slowT = 0.6; G.slowK = 0.3;
       return;
     }
-    P.dead = true; P.hp = 0;
+    P.dead = true; P.hp = 0; G.cause = deathCause();
     G.state = 'dying'; G.deadT = 1.8;
     G.slowT = 1.6; G.slowK = 0.25;
     burst(P.x, P.y, 70, G.hero.pc, 380, 1.2, 3.4, 0);
@@ -740,17 +766,172 @@
     return true;
   }
 
+  /* ---------- 星怒：连斩攒满后释放的英雄绝技 ---------- */
+  const RAGE_KILL = [0.95, 0.27, 0.15];
+  const COMBO = [[40, '势起'], [100, '破阵'], [200, '无双'], [350, '崩山'], [550, '裂天'], [800, '星陨不止'], [1200, '万夫莫当']];
+  function addRage(v) {
+    if (!v || P.dead) return;
+    const was = G.rage;
+    G.rage = Math.min(100, G.rage + (G.fury > 0 ? v * 0.25 : v));
+    if (was < 100 && G.rage >= 100) {
+      sfx('rage'); ring(P.x, P.y, 14, 130, 0.5, '#ffcf4a', 6); flashAt(P.x, P.y, 120, 0.3, '#ffcf6b');
+      if (!G.ultUses) banner('星怒已满', Q.input.touch ? '点右下的「怒」，放出绝技' : '按 R 键，放出绝技', '#ffcf4a');
+    }
+  }
+  function comboStep() {
+    const T = COMBO[G.comboTier];
+    if (!T || G.combo < T[0]) return;
+    G.comboTier++;
+    G.callout = { text: T[1], n: T[0], t: 0 };
+    addRage(8);
+    sfx('combo');
+    ring(P.x, P.y, 20, 240, 0.5, '#ffcf4a', 5);
+    for (const g of gemAct) { const dx = g.x - P.x, dy = g.y - P.y; if (dx * dx + dy * dy < 420 * 420) g.att = true; }
+  }
+  function ultHit(x, y, r, dmg, kb, xo) {
+    query(x, y, r, QB3);
+    for (const e of QB3.slice()) {
+      const dx = e.x - x, dy = e.y - y, d = Math.hypot(dx, dy) || 1;
+      hit(e, e.boss ? Math.min(dmg * 0.8, e.mhp * 0.011) : dmg, 'ult', dx / d, dy / d, kb, xo || null);
+    }
+  }
+  const ultDmg = () => 95 * st.might * [1, 2.6, 6][G.stage];
+  const ULT = {
+    guard: {
+      name: '断岳', sub: '六剑齐落，山石俱断', glyph: '断',
+      go() {
+        const a = P.aim, n = 6;
+        for (let i = 0; i < n; i++) after(0.05 + i * 0.13, () => {
+          if (P.dead) return;
+          const d = 70 + i * 62, side = (i % 2 ? 1 : -1) * 34;
+          const x = P.x + Math.cos(a) * d - Math.sin(a) * side, y = P.y + Math.sin(a) * d * 0.9 + Math.cos(a) * side;
+          G.ultFx.push({ k: 'blade', x, y, t: 0, dur: 1.0, s: 1 });
+          after(0.12, () => { ultHit(x, y, 128, ultDmg(), 420, { stun: 0.8 }); ring(x, y, 10, 150, 0.4, '#ffcf6b', 7); flashAt(x, y, 170, 0.25, '#ffcf6b'); burst(x, y, 20, Q.C.gold, 420, 0.5, 2.8, 1); burst(x, y, 10, Q.C.ash, 220, 0.6, 4, 0); shake(0.28); sfx('slam'); });
+        });
+        after(1.0, () => {
+          if (P.dead) return;
+          G.ultFx.push({ k: 'blade', x: P.x, y: P.y, t: 0, dur: 1.2, s: 1.7 });
+          after(0.14, () => { ultHit(P.x, P.y, 330, ultDmg() * 1.3, 620, { stun: 1.2 }); ring(P.x, P.y, 20, 380, 0.7, '#ffcf6b', 14); ring(P.x, P.y, 10, 260, 0.5, '#ffffff', 5); flashAt(P.x, P.y, 420, 0.4, '#ffcf6b'); burst(P.x, P.y, 70, Q.C.gold, 760, 0.8, 3.2, 1); shake(0.9); G.flash = 0.5; G.flashCol = '#ffcf6b'; G.stop = Math.max(G.stop, 0.09); sfx('bomb'); });
+        });
+      },
+    },
+    mage: {
+      name: '群星坠', sub: '把天上的星，还给大地', glyph: '坠',
+      go() {
+        const R = Math.min(G.vw, G.vh) * 0.62, n = 20;
+        G.ultFx.push({ k: 'sigil', x: P.x, y: P.y, t: 0, dur: 2.6, r: R, follow: true });
+        for (let i = 0; i < n; i++) after(0.1 + i * 0.095, () => {
+          if (P.dead) return;
+          query(P.x, P.y, R * 1.15, QB3);
+          let x, y;
+          if (QB3.length && i % 4) { const e = QB3[(Math.random() * QB3.length) | 0]; x = e.x; y = e.y; }
+          else { const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * R; x = P.x + Math.cos(a) * d; y = P.y + Math.sin(a) * d * 0.8; }
+          G.meteors.push({ x, y, t: 0, dur: 0.42, R: 118, dmg: ultDmg() * 0.62, evo: true, done: false, ult: true });
+        });
+      },
+    },
+    ranger: {
+      name: '万羽', sub: '一弓拉满，漫天皆箭', glyph: '羽',
+      go() {
+        const n = 9;
+        for (let i = 0; i < n; i++) after(0.04 + i * 0.13, () => {
+          if (P.dead) return;
+          const m = 14, off = i * 0.21;
+          for (let j = 0; j < m; j++) shoot('beam', P.x, P.y - 10, off + (j / m) * TAU, 900, ultDmg() * 0.3, { r: 12, life: 0.62, pierce: 99, src: 'ult', kb: 150 });
+          ring(P.x, P.y, 16, 150 + i * 8, 0.3, '#c8ff6b', 4); sfx('arrow'); shake(0.08);
+        });
+        after(1.32, () => { if (P.dead) return; ultHit(P.x, P.y, 280, ultDmg() * 1.2, 500, { root: 1.5 }); ring(P.x, P.y, 20, 330, 0.6, '#6bffb5', 11); flashAt(P.x, P.y, 340, 0.35, '#6bffb5'); burst(P.x, P.y, 60, Q.C.jade, 640, 0.8, 3, 1); shake(0.6); sfx('bomb'); });
+      },
+    },
+  };
+  Q.ULT = ULT;
+  function tryUlt() {
+    if (G.rage < 100 || P.dead || P.dashT > 0 || G.state !== 'play' || G.starfall) return false;
+    G.rage = 0; G.ultUses++;
+    G.cine = { t: 0, dur: 0.72, hero: G.hero.id };
+    if (Q.ui && Q.ui.hideBanner) Q.ui.hideBanner();
+    G.stop = Math.max(G.stop, 0.62);
+    clearEnemyBullets();
+    P.inv = Math.max(P.inv, 2.1);
+    G.fury = 7; recalc();
+    heal(st.maxHp * 0.12);
+    query(P.x, P.y, 210, QB3);
+    for (const e of QB3) { if (e.boss) continue; const dx = e.x - P.x, dy = e.y - P.y, d = Math.hypot(dx, dy) || 1; e.kx += (dx / d) * 420 / e.mass; e.ky += (dy / d) * 420 / e.mass; e.stun = Math.max(e.stun, 0.5); }
+    ULT[G.hero.id].go();
+    sfx('ult');
+    return true;
+  }
+
+  /* ---------- 坠星祭坛：途中的目标。站进光圈充能，换宝匣与治疗 ---------- */
+  function spawnAltar() {
+    if (G.altar || G.boss || G.bossPending) return;
+    const D = clamp(Math.min(G.vw, G.vh) * 0.62, 300, 460);
+    let a = Math.random() * TAU;
+    if (P.vx * P.vx + P.vy * P.vy > 400) a = Math.atan2(P.vy, P.vx) + rand(-0.7, 0.7);
+    const need = G.stage === 0 ? 5 : 6;
+    G.altar = { x: P.x + Math.cos(a) * D, y: P.y + Math.sin(a) * D, r: 112, p: 0, need, life: 48, t: -0.55, inside: false, woke: false, done: 0 };
+    G.altarSeen++;
+    G.meteors.push({ x: G.altar.x, y: G.altar.y, t: 0, dur: 0.55, R: 0, dmg: 0, evo: true, done: true, enemy: true });
+    sfx('meteor');
+  }
+  function updateAltar(dt) {
+    const A = G.altar;
+    if (!A) return;
+    const was = A.t;
+    A.t += dt;
+    if (was < 0 && A.t >= 0) {
+      aoe(A.x, A.y, 150, 60 * st.might * (1 + G.stage * 1.6), 'impact', 380, { noCrit: true });
+      ring(A.x, A.y, 10, 190, 0.6, '#ffe08a', 8); flashAt(A.x, A.y, 220, 0.4, '#ffd76b'); burst(A.x, A.y, 40, Q.C.gold, 420, 0.8, 3, 1);
+      G.pillars.push({ x: A.x, y: A.y, t: 0, dur: 1.4, col: '#ffe08a' });
+      shake(0.35); sfx('boom');
+      banner('坠星祭坛', '跟着金色箭头，站进光圈 ' + A.need + ' 秒，换一只宝匣', '#ffd76b');
+    }
+    if (A.t < 0) return;
+    if (A.done) { A.done += dt; if (A.done > 1.2) G.altar = null; return; }
+    if (G.bossPending || G.boss) { G.altar = null; return; }
+    const dx = (P.x - A.x) / A.r, dy = (P.y + 8 - A.y) / (A.r * 0.8);
+    A.inside = !P.dead && dx * dx + dy * dy < 1;
+    if (A.inside) {
+      if (!A.woke) {
+        A.woke = true;
+        const n = Math.round((9 + G.stage * 5) * G.countMul), R = Math.max(230, Math.min(G.vw, G.vh) * 0.5), id = Q.STAGES[G.stage].ring;
+        for (let i = 0; i < n; i++) { const a = (i / n) * TAU; const e = spawnEnemy(id, A.x + Math.cos(a) * R, A.y + Math.sin(a) * R); if (e) burst(e.x, e.y, 4, e.d.pc, 120, 0.4, 2.4, 0); }
+        sfx('warn');
+      }
+      const st0 = Math.floor(A.p);
+      A.p = Math.min(A.need, A.p + dt);
+      if (Math.floor(A.p) !== st0) { sfx('charge'); ring(A.x, A.y, A.r, A.r * 0.3, 0.35, '#ffe08a', 4); }
+      if (Math.random() < dt * 26 * G.pq) { const a = Math.random() * TAU; pt(A.x + Math.cos(a) * A.r, A.y + Math.sin(a) * A.r * 0.8, -Math.cos(a) * 130, -Math.sin(a) * 110 - 40, 0.6, 2.8, Q.C.gold, 0, 1); }
+      if (A.p >= A.need) {
+        A.done = 0.001; G.altarDone++;
+        aoe(A.x, A.y, 340, 110 * st.might * [1, 2.6, 6][G.stage], 'altar', 520, { stun: 0.8 });
+        ring(A.x, A.y, 20, 400, 0.8, '#ffe08a', 12); ring(A.x, A.y, 10, 260, 0.5, '#ffffff', 5); flashAt(A.x, A.y, 380, 0.45, '#ffd76b');
+        burst(A.x, A.y, 80, Q.C.gold, 620, 1.1, 3.4, 0); G.flash = 0.35; G.flashCol = '#ffd76b'; shake(0.6);
+        dropItem('chest', A.x, A.y - 6); dropItem('heal', A.x + 34, A.y + 12);
+        for (let i = 0; i < 4; i++) dropItem('dust', A.x + rand(-40, 40), A.y + rand(-30, 30));
+        addRage(30); sfx('evolve');
+        banner('祭坛点亮', '捡起宝匣', '#ffe9b0');
+      }
+    } else {
+      if (A.p > 0) A.p = Math.max(0, A.p - dt * 0.3);
+      A.life -= dt;
+      if (A.life <= 0) { ring(A.x, A.y, A.r, 10, 0.5, '#8a7a70', 3); G.altar = null; }
+    }
+  }
+
   /* ---------- 玩家 ---------- */
   function updatePlayer(dt) {
     const IN = Q.input;
     if (G.bot) botInput(dt);
+    if (G.fury > 0) { G.fury -= dt; if (G.fury <= 0) recalc(); else if (Math.random() < dt * 30 * G.pq) pt(P.x + rand(-12, 12), P.y + rand(-10, 14), rand(-14, 14), rand(-90, -40), 0.5, rand(2, 3.6), Math.random() < 0.6 ? Q.C.gold : G.hero.pc, 2, 1, -40); }
     P.inv -= dt; P.iframe -= dt; P.dashCd -= dt; P.skillCd -= dt; P.fortify -= dt; P.slowT -= dt; P.hurtT -= dt;
     P.swing = Math.max(0, P.swing - dt * 5); P.draw = Math.max(0, P.draw - dt * 4);
     if (!P.dead) {
       // 输入缓冲：冲刺/技能进行中按下的闪避与技能，会在 0.3 秒内自动补上
       if (IN.dashQ) { if (tryDash()) { IN.dashQ = false; P.dBuf = 0; } else if ((P.dBuf = (P.dBuf || 0) + dt) > 0.3 || P.dashCd > 0.3) { IN.dashQ = false; P.dBuf = 0; } }
       if (IN.skillQ) { if (trySkill()) { IN.skillQ = false; P.sBuf = 0; } else if ((P.sBuf = (P.sBuf || 0) + dt) > 0.3 || P.skillCd > 0.3) { IN.skillQ = false; P.sBuf = 0; } }
-    } else { IN.dashQ = IN.skillQ = false; }
+      if (IN.ultQ) { IN.ultQ = false; tryUlt(); }
+    } else { IN.dashQ = IN.skillQ = IN.ultQ = false; }
     let moved = 0;
     if (P.dashT > 0) {
       const h = Math.min(dt, P.dashT);
@@ -854,6 +1035,7 @@
     for (let k = 0; k < gemAct.length; k += 2) { const g = gemAct[k]; const dx = g.x - P.x, dy = g.y - P.y, d = dx * dx + dy * dy; if (d < bd) { bd = d; bg = g; } }
     for (const it of G.items) { const dx = it.x - P.x, dy = it.y - P.y, d = dx * dx + dy * dy; if (d < 500 * 500 && (it.k === 'chest' || it.k === 'heal' && P.hp < st.maxHp * 0.7)) { const dd = Math.sqrt(d) || 1; fx += (dx / dd) * 1.2; fy += (dy / dd) * 1.2; } }
     if (bg) { const dx = bg.x - P.x, dy = bg.y - P.y, d = Math.sqrt(bd) || 1, gw = brave && nd > 70 ? 1.7 : 0.6; fx += (dx / d) * gw; fy += (dy / d) * gw; }
+    if (G.altar && G.altar.t > 0 && !G.altar.done) { const dx = G.altar.x - P.x, dy = G.altar.y - P.y, d = Math.hypot(dx, dy) || 1, w = d > 60 ? 1.9 : 0; fx += (dx / d) * w; fy += (dy / d) * w; }
     // 场地中心（防止被逼到结界边缘）
     const ar = G.arena;
     if (ar && ar.on) { const dx = ar.x - P.x, dy = ar.y - P.y, d = Math.hypot(dx, dy) || 1; if (d > ar.r * 0.55) { fx += (dx / d) * 1.5 * (d / ar.r); fy += (dy / d) * 1.5 * (d / ar.r); } }
@@ -863,6 +1045,7 @@
     IN.mx = m > 0.05 ? fx / m : 0; IN.my = m > 0.05 ? fy / m : 0;
     if (close >= 3) IN.dashQ = true;
     if (QB4.length >= 6 || (G.boss && Math.random() < dt)) IN.skillQ = true;
+    if (G.rage >= 100 && (QB4.length >= 9 || (bo && nd < 260))) IN.ultQ = true;
   }
 
   /* ---------- 敌人行为 ---------- */
@@ -909,7 +1092,7 @@
             e.charging = e.shotT < 0.5;
             if (e.shotT <= 0) {
               e.shotT = e.d.shotCd * rand(0.85, 1.2);
-              if (d < 620) { fireBullet(e.d.shot, e.x, e.y - e.r * 0.6, Math.atan2(py - e.y, px - e.x), 170 + G.stage * 12, e.dmg); sfx('cast'); }
+              if (d < 620) { shooter = e.d.name; fireBullet(e.d.shot, e.x, e.y - e.r * 0.6, Math.atan2(py - e.y, px - e.x), 170 + G.stage * 12, e.dmg); shooter = ''; sfx('cast'); }
             }
             break;
           }
@@ -932,7 +1115,7 @@
             else {
               e.stT -= dt;
               if (e.stT <= 0) {
-                G.deferred.push(['blast', e.x, e.y, 80, e.dmg, true, e.d.pc]);
+                G.deferred.push(['blast', e.x, e.y, 80, e.dmg, true, e.d.pc, e.d.name]);
                 burst(e.x, e.y, 12, e.d.pc, 200, 0.4, 3, 0);
                 removeEnemy(e);
                 continue;
@@ -946,7 +1129,7 @@
             e.charging = e.shotT < 0.6;
             if (e.shotT <= 0) {
               e.shotT = 3.4;
-              if (d < 640) { const a = Math.atan2(py - e.y, px - e.x); for (let i = -2; i <= 2; i++) fireBullet(e.d.shot, e.x, e.y - e.r * 0.5, a + i * 0.2, 160 + G.stage * 10, e.dmg * 0.8); sfx('cast'); }
+              if (d < 640) { shooter = e.d.name; const a = Math.atan2(py - e.y, px - e.x); for (let i = -2; i <= 2; i++) fireBullet(e.d.shot, e.x, e.y - e.r * 0.5, a + i * 0.2, 160 + G.stage * 10, e.dmg * 0.8); shooter = ''; sfx('cast'); }
             }
             break;
           }
@@ -960,7 +1143,7 @@
       if (!frozen && e.spawnT <= 0) {
         const rr = e.r + P.r - 3;
         const ddx = px - e.x, ddy = py - e.y;
-        if (ddx * ddx + ddy * ddy < rr * rr) hurt(e.arch === 'charger' && e.st === 2 ? e.dmg * 1.25 : e.dmg, e.x, e.y);
+        if (ddx * ddx + ddy * ddy < rr * rr) hurt(e.arch === 'charger' && e.st === 2 ? e.dmg * 1.12 : e.dmg, e.x, e.y, e.d.name, e.arch === 'charger' && e.st === 2 ? 'charge' : 'touch');
       }
     }
   }
@@ -997,11 +1180,13 @@
   }
 
   /* ---------- 敌方弹幕、预警、光束、危险区 ---------- */
+  let shooter = '';
+  function bossName() { return G.boss ? G.boss.boss.def.name : '首领'; }
   function fireBullet(k, x, y, a, spd, dmg, o) {
     const b = ebFree.pop();
     if (!b) return null;
     b.alive = true; b.k = k; b.x = x; b.y = y; b.vx = Math.cos(a) * spd; b.vy = Math.sin(a) * spd; b.spd = spd;
-    b.r = k === 'star' ? 10 : 7; b.dmg = dmg; b.life = (o && o.life) || 7; b.t = 0; b.turn = (o && o.turn) || 0;
+    b.r = k === 'star' ? 10 : 7; b.dmg = dmg; b.life = (o && o.life) || 7; b.t = 0; b.turn = (o && o.turn) || 0; b.from = shooter || bossName();
     ebAct.push(b);
     return b;
   }
@@ -1017,7 +1202,7 @@
       b.x += b.vx * dt; b.y += b.vy * dt;
       const dx = P.x - b.x, dy = P.y - b.y, rr = b.r + P.r * 0.62;
       let dead = b.life <= 0 || dx * dx + dy * dy > 1600 * 1600;
-      if (!dead && dx * dx + dy * dy < rr * rr && !P.dead && P.inv <= 0) { hurt(b.dmg, b.x, b.y); dead = true; }
+      if (!dead && dx * dx + dy * dy < rr * rr && !P.dead && P.inv <= 0) { hurt(b.dmg, b.x, b.y, b.from, 'bullet'); dead = true; }
       if (dead) {
         if (b.life > 0) burst(b.x, b.y, 4, b.k === 'fire' ? Q.C.orange : b.k === 'ice' ? Q.C.ice : b.k === 'void' ? Q.C.magenta : Q.C.gold, 120, 0.25, 2, 1);
         b.alive = false;
@@ -1047,7 +1232,7 @@
       if (t.t >= t.dur) {
         G.teles.splice(i, 1);
         if (t.k === 'circle') {
-          if (t.dmg && inEll(P.x, P.y + 10, t.x, t.y, t.r + P.r * 0.3, 0.78)) hurt(t.dmg, t.x, t.y);
+          if (t.dmg && inEll(P.x, P.y + 10, t.x, t.y, t.r + P.r * 0.3, 0.78)) hurt(t.dmg, t.x, t.y, bossName(), 'tele');
           const col = t.fx === 'ice' ? Q.C.ice : t.fx === 'void' ? Q.C.magenta : t.fx === 'star' ? Q.C.gold : Q.C.orange;
           ring(t.x, t.y, t.r * 0.3, t.r * 1.15, 0.35, Q.PAL[col], 5);
           flashAt(t.x, t.y, t.r * 1.3, 0.22, Q.PAL[col]);
@@ -1057,7 +1242,7 @@
           shake(t.r > 90 ? 0.22 : 0.1);
           sfx(t.fx === 'ice' ? 'frost' : 'boom');
         } else if (t.k === 'line' && t.dmg) {
-          if (segDist(P.x, P.y, t.x, t.y, t.ang, t.len) < t.w / 2 + P.r * 0.35) hurt(t.dmg, t.x, t.y);
+          if (segDist(P.x, P.y, t.x, t.y, t.ang, t.len) < t.w / 2 + P.r * 0.35) hurt(t.dmg, t.x, t.y, bossName(), 'charge');
         }
         if (t.cb) t.cb();
       }
@@ -1070,7 +1255,7 @@
       if (b.e && b.e.alive) { b.x = b.e.x; b.y = b.e.y; } else if (b.t < b.tele) { G.beams.splice(i, 1); continue; }
       if (b.t > b.tele) {
         b.ang += b.va * dt;
-        if (segDist(P.x, P.y, b.x, b.y, b.ang, b.len) < b.w / 2 + P.r * 0.45) hurt(b.dmg, b.x, b.y);
+        if (segDist(P.x, P.y, b.x, b.y, b.ang, b.len) < b.w / 2 + P.r * 0.45) hurt(b.dmg, b.x, b.y, bossName(), 'beam');
         if (Math.random() < 0.6 * G.pq) { const d = rand(40, b.len); pt(b.x + Math.cos(b.ang) * d, b.y + Math.sin(b.ang) * d, rand(-40, 40), rand(-40, 40), 0.35, 2.6, Q.C.magenta, 0, 2); }
       }
       if (b.t > b.tele + b.dur) G.beams.splice(i, 1);
@@ -1084,7 +1269,7 @@
       if (inEll(P.x, P.y + 10, h.x, h.y, h.r, 0.75)) {
         if (h.k === 'frost') P.slowT = Math.max(P.slowT, 0.15);
         h.tt -= dt;
-        if (h.tt <= 0) { h.tt = 0.5; if (h.dmg) hurt(h.dmg, h.x, h.y); }
+        if (h.tt <= 0) { h.tt = 0.5; if (h.dmg) hurt(h.dmg, h.x, h.y, h.k === 'fire' ? '地上的火' : '地上的寒冰', 'hazard'); }
       }
       if (Math.random() < dt * 6 * G.pq) {
         const a = Math.random() * TAU, d = Math.sqrt(Math.random()) * h.r;
@@ -1142,7 +1327,7 @@
             } else if (p.hit.indexOf(e.uid) >= 0) continue;
             else p.hit.push(e.uid);
             const sp = Math.hypot(p.vx, p.vy) || 1;
-            hit(e, p.dmg, p.src, p.vx / sp, p.vy / sp, p.kb, p.crit ? { crit: true } : null);
+            hit(e, p.src === 'ult' && e.boss ? Math.min(p.dmg * 0.6, e.mhp * 0.004) : p.dmg, p.src, p.vx / sp, p.vy / sp, p.kb, p.crit ? { crit: true } : null);
             if (p.k === 'bolt' || p.k === 'mini') burst(p.x, p.y, 4, p.k === 'bolt' ? Q.C.violet : Q.C.cyan, 120, 0.25, 2, 1);
             else if (p.k === 'arrow' || p.k === 'beam') pt(p.x, p.y, -p.vx * 0.1, -p.vy * 0.1, 0.2, 2, Q.C.jade, 1, 3);
             else if (p.k === 'sword') burst(p.x, p.y, 3, Q.C.jade, 120, 0.25, 2, 1);
@@ -1201,11 +1386,11 @@
       m.t += dt;
       if (!m.done && m.t >= m.dur) {
         m.done = true;
-        aoe(m.x, m.y, m.R, m.dmg, 'meteor', 180, { burn: m.evo ? m.dmg * 0.12 : 0 }, QB3);
+        if (m.ult) ultHit(m.x, m.y, m.R, m.dmg, 240, null); else aoe(m.x, m.y, m.R, m.dmg, 'meteor', 180, { burn: m.evo ? m.dmg * 0.12 : 0 }, QB3);
         ring(m.x, m.y, 6, m.R * 1.1, 0.4, '#ffd76b', 6); flashAt(m.x, m.y, m.R * 1.5, 0.25, '#ffb86b');
         burst(m.x, m.y, 22, Q.C.orange, m.R * 3.2, 0.55, 3, 0);
         burst(m.x, m.y, 10, Q.C.white, m.R * 3.6, 0.35, 1.8, 1);
-        if (m.evo) G.zones.push({ k: 'fire', x: m.x, y: m.y, r: m.R * 0.6, life: 1.6, max: 1.6, tick: 0.33, tt: 0.1, dmg: m.dmg * 0.12, src: 'meteor', burn: 0 });
+        if (m.evo && !m.ult) G.zones.push({ k: 'fire', x: m.x, y: m.y, r: m.R * 0.6, life: 1.6, max: 1.6, tick: 0.33, tt: 0.1, dmg: m.dmg * 0.12, src: 'meteor', burn: 0 });
         shake(0.12); sfx('boom');
       }
       if (m.t >= m.dur + 0.1) G.meteors.splice(i, 1);
@@ -1224,7 +1409,7 @@
       } else if (ev[0] === 'blast') {
         const [, x, y, r, dmg, hurtsP, pc] = ev;
         aoe(x, y, r, hurtsP ? dmg * 0.6 : dmg, 'blast', 200, { noCrit: true }, QB3);
-        if (hurtsP && inEll(P.x, P.y + 10, x, y, r + P.r * 0.3, 0.75)) hurt(dmg, x, y);
+        if (hurtsP && inEll(P.x, P.y + 10, x, y, r + P.r * 0.3, 0.75)) hurt(dmg, x, y, ev[7] || '自爆魔物', 'blast');
         ring(x, y, 6, r, 0.32, Q.PAL[pc], 5); flashAt(x, y, r * 1.4, 0.2, Q.PAL[pc]);
         burst(x, y, 16, pc, r * 3, 0.45, 3, 0);
         shake(0.12); sfx('boom');
@@ -1298,7 +1483,10 @@
     }
     for (let i = G.after.length - 1; i >= 0; i--) { const a = G.after[i]; a.t += dt; if (a.t > 0.28) G.after.splice(i, 1); }
     for (let i = G.texts.length - 1; i >= 0; i--) { const tx = G.texts[i]; tx.t += dt; tx.y += tx.vy * dt; tx.vy *= 1 - dt * 2.5; if (tx.t >= tx.life) G.texts.splice(i, 1); }
-    if (G.comboT > 0) { G.comboT -= dt; if (G.comboT <= 0) G.combo = 0; }
+    if (G.comboT > 0) { G.comboT -= dt; if (G.comboT <= 0) { G.combo = 0; G.comboTier = 0; } }
+    for (let i = G.ultFx.length - 1; i >= 0; i--) { const u = G.ultFx[i]; u.t += dt; if (u.follow) { u.x = P.x; u.y = P.y; } if (u.t >= u.dur) G.ultFx.splice(i, 1); }
+    for (let i = G.corpses.length - 1; i >= 0; i--) { const c = G.corpses[i]; c.t += dt; c.x += c.vx * dt; c.y += c.vy * dt; if (c.t >= c.dur) G.corpses.splice(i, 1); }
+    if (G.callout) { G.callout.t += dt; if (G.callout.t > 1.5) G.callout = null; }
   }
   function updateParticles(dt) {
     const n = PT.n;
@@ -1326,7 +1514,8 @@
     const S = Q.STAGES[G.stage];
     const s = clamp(G.stageT / G.stageDur, 0, 1);
     G.hpMul = S.hpMul * (1 + 0.75 * s);
-    G.dmgMul = S.dmgMul * (1 + 0.3 * s);
+    // 手机上魔物少一些，后两程每下更疼一点，免得太松
+    G.dmgMul = S.dmgMul * (1 + 0.3 * s) * (G.mobile && G.stage ? 1.22 : 1);
     G.spdMul = 1 + 0.08 * G.stage + 0.06 * s;
     if (G.nextStageT > 0) {
       G.nextStageT -= dt;
@@ -1336,6 +1525,8 @@
     // 存活上限与刷新速率（每秒魔物数）分开控制：玩家再强，经验也不会泛滥
     let cap = lerp(S.count[0], S.count[1], Math.pow(s, 0.85)) * G.countMul;
     let rate = lerp(S.rate[0], S.rate[1], s) * G.countMul * (1 + 0.25 * Math.sin(G.stageT * TAU / 34));
+    // 开局几秒先送一小群上门，不让第一分钟空着
+    if (G.openT > 0) { G.openT -= dt; if (G.openT <= 0) { const a0 = Math.random() * TAU, R0 = Math.min(400, Math.max(G.vw, G.vh) * 0.42); for (let i = 0; i < 9; i++) { const a = a0 + (i % 3) * TAU / 3 + rand(-0.16, 0.16); spawnEnemy(S.ring, P.x + Math.cos(a) * (R0 + i * 9), P.y + Math.sin(a) * (R0 + i * 9)); } } }
     if (G.surgeT > 0) { G.surgeT -= dt; cap *= 1.6; rate *= 2.6; }
     if (G.boss || G.bossPending) { cap *= 0.35; rate *= 0.4; }
     cap = Math.min(cap, G.eCap);
@@ -1378,6 +1569,10 @@
       if (e) { G.pillars.push({ x: e.x, y: e.y, t: 0, dur: 1.2, col: '#ffd76b' }); ring(e.x, e.y, 10, 120, 0.6, '#ffd76b', 5); }
       if (e) banner('精英', Q.ENEMIES[S.elite].name + ' · 击碎护盾可使其眩晕', '#ffd76b');
       sfx('warn');
+    } else if (k === 'altar') {
+      spawnAltar();
+    } else if (k === 'altar2') {
+      if (G.mode !== 'quick') spawnAltar();
     } else if (k === 'swarm') {
       G.surgeT = 10; banner('怪潮', '坠星之力涌动，魔物倍增', '#ff6b4a'); sfx('warn');
     } else if (k === 'rush') {
@@ -1418,7 +1613,7 @@
     const e = eFree.pop();
     if (!e) return;
     Object.assign(e, mkEnemy(e.i));
-    const hp = bd.hp * Q.MODES[G.mode].bossMul * (G.mobile ? 0.88 : 1) * (1 + 0.025 * Math.max(0, G.level - [14, 23, 31][G.stage]));
+    const hp = bd.hp * Q.MODES[G.mode].bossMul * (1 + 0.025 * Math.max(0, G.level - [14, 23, 31][G.stage]));
     Object.assign(e, { uid: ++G.uidc, alive: true, id: S.boss, d: bd, arch: 'boss', x, y, r: bd.r, hp, mhp: hp, spd: bd.spd, dmg: bd.dmg, mass: 80, big: true, face: 1, spawnT: 0,
       boss: { id: S.boss, def: bd, phase: 1, state: 'intro', stT: 1.9, inv: 1.9, t: 0, pat: '', last: '', anim: 'idle', animT: 0, charging: 0, chargesLeft: 0, cdx: 0, cdy: 0, trailT: 0, strafe: 1, vanish: false, alpha: 1, emit: 0, emitT: 0, spA: 0, arms: 2, bgT: 0, bgA: 0, stagger: 0, enraged: false, fightT: 0, moving: false } });
     e.ai = eAct.length; eAct.push(e); G.big.push(e);
@@ -1470,7 +1665,7 @@
     }
     // 接触伤害
     const dx = P.x - e.x, dy = P.y - e.y, rr = e.r * 0.78 + P.r;
-    if (!b.vanish && dx * dx + dy * dy < rr * rr) hurt(b.charging > 0 ? e.dmg * 1.5 : e.dmg, e.x, e.y);
+    if (!b.vanish && dx * dx + dy * dy < rr * rr) hurt(b.charging > 0 ? e.dmg * 1.5 : e.dmg, e.x, e.y, b.def.name, b.charging > 0 ? 'charge' : 'touch');
     // 结界
     const ar = G.arena;
     if (ar) { const ax = e.x - ar.x, ay = e.y - ar.y, d = Math.hypot(ax, ay), lim = ar.r - e.r * 0.6; if (d > lim) { e.x = ar.x + (ax / d) * lim; e.y = ar.y + (ay / d) * lim; } }
@@ -1534,7 +1729,7 @@
   function nextStage() {
     G.biomeFrom = Q.STAGES[G.stage].biome;
     G.stage++;
-    G.stageT = 0; G.warned = false; G.biomeFade = 0; G.arena = null;
+    G.stageT = 0; G.warned = false; G.biomeFade = 0; G.arena = null; G.altar = null;
     buildEvents();
     const B = Q.BIOMES[Q.STAGES[G.stage].biome];
     banner('踏入 ' + B.name, B.sub, B.accent);
@@ -1891,6 +2086,7 @@
     processDeferred();
     updateGems(dt);
     updateItems(dt);
+    updateAltar(dt);
     updateFx(dt);
     updateParticles(dt);
     director(dt);
@@ -1904,6 +2100,7 @@
     G.shake = Math.max(0, G.shake - rdt * 1.8);
     G.hurtFlash = Math.max(0, G.hurtFlash - rdt * 2.4);
     G.flash = Math.max(0, G.flash - rdt * 1.6);
+    if (G.cine) { G.cine.t += rdt; if (G.cine.t >= G.cine.dur) G.cine = null; }
     if (G.state === 'level' || G.state === 'pause') return;
     if (G.slowT > 0) { G.slowT -= rdt; G.ts = lerp(G.ts, G.slowK, Math.min(1, rdt * 12)); }
     else G.ts = lerp(G.ts, 1, Math.min(1, rdt * 3));
@@ -1946,7 +2143,8 @@
     let base = parts.reduce((s, p) => s + p[1], 0) * M.dustMul;
     const mul = 1 + 0.1 * Q.runeLv('dust');
     const dust = Math.max(1, Math.round((base + G.dustPicked) * mul));
-    const total = Q.arcade.add(dust);
+    const dailyGain = Q.daily.settle({ kills: G.kills, altars: G.altarDone, ults: G.ultUses, bestCombo: G.bestCombo, bossKills: G.bossKills, elites: G.elites, time: sec });
+    const total = Q.arcade.add(dust + dailyGain);
     const prevBest = Q.arcade.getBest();
     const newBest = Q.arcade.best(sec);
     if (G.kills >= 1000) ach('kills-1000');
@@ -1962,9 +2160,9 @@
     const res = {
       victory, hero: G.hero, mode: G.mode, time: sec, kills: G.kills, level: G.level, stage: G.stage, bossKills: G.bossKills, dmg: G.totalDmg, dmgTaken: G.dmgTaken,
       dmgBy: Object.entries(G.dmgBy).filter(([k, v]) => v > 0 && k !== 'impact' && k !== 'debug').sort((a, b) => b[1] - a[1]),
-      dust, dustParts: parts, dustPicked: G.dustPicked, dustMul: mul, total, newBest: !!newBest, prevBest,
+      dailyGain, dust: dust + dailyGain, dustParts: parts, dustPicked: G.dustPicked, dustMul: mul, total, newBest: !!newBest, prevBest,
       build: G.weapons.map((w) => ({ id: w.id, lvl: w.lvl, evo: w.evo })).concat(Q.PASSIVES.filter((id) => G.lv[id]).map((id) => ({ id, lvl: G.lv[id] }))),
-      skillLv: G.skillLv, ach: G.newAch.slice(), unlocked, bestCombo: G.bestCombo,
+      skillLv: G.skillLv, ach: G.newAch.slice(), unlocked, bestCombo: G.bestCombo, cause: victory ? null : G.cause, bossLeft: G.boss ? Math.max(1, Math.round(G.boss.hp / G.boss.mhp * 100)) : 0, bossName: G.boss ? G.boss.boss.def.name : '',
     };
     G.result = res;
     if (Q.ui && !silent) Q.ui.summary(res);
@@ -1972,7 +2170,7 @@
 
   function srcName(src) {
     if (Q.UPG[src]) { const U = Q.UPG[src]; if (U.evo && G.evo && G.evo[src]) return Q.EVOS[U.evo].name; return U.name; }
-    return { blast: '连锁爆炸', bomb: '天雷符', revive: '涅槃', impact: '坠星冲击' }[src] || src;
+    return { ult: '绝技 · ' + (G.hero ? ULT[G.hero.id].name : ''), altar: '祭坛', blast: '连锁爆炸', bomb: '天雷符', revive: '涅槃', impact: '坠星冲击' }[src] || src;
   }
 
   /* ---------- 对外接口 ---------- */
@@ -1992,6 +2190,6 @@
     describe, srcName, skillCd: () => (st ? skillCd() : 1), endRun, hit, hurt, spawnEnemy, spawnPos, startBoss, kill, dropGem, dropItem, addXp, applyUpgrade, recalc, rollChoices, openChoices,
     get eAct() { return eAct; }, get pAct() { return pAct; }, get ebAct() { return ebAct; }, get gemAct() { return gemAct; },
     get P() { return P; }, get st() { return st; },
-    SK, W, query,
+    SK, W, query, tryUlt, addRage, spawnAltar,
   };
 })();

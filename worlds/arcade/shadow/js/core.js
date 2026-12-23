@@ -109,7 +109,7 @@
       cols: 3, rows: 3, cellW: 14, cellH: 12, relays: 3,
       hubChance: 0.12, loopChance: 0.5, doorChance: 0.72,
       wPatrol: 1.7, wInvest: 2.45, wChase: 3.55,
-      vision: 7, half: 0.48, glimpse: 9, hearing: 0.75, memory: 1.4,
+      vision: 6.2, half: 0.46, glimpse: 7.5, hearing: 0.5, memory: 1.2,
       lungeRange: 2.1, windup: 0.5, lungeCd: 3.0, searchTime: 7,
       flares: 3, scanCd: 10, restore: 6, checks: 1, calibWin: 0.34, calibPeriod: 2.2,
       stunTime: 3.8, grace: 26, calmLimit: 46, dust: 20, par: 300,

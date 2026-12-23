@@ -880,19 +880,42 @@
       g.strokeStyle = k === 1 ? 'rgba(120,255,200,.35)' : 'rgba(127,232,255,.3)'; g.lineWidth = 7 - k * 2; g.lineCap = 'round'; g.stroke();
     }
     g.restore();
-    // 腿（虚化）
-    for (const [x, ph] of [[-34, 0], [-14, 1.5], [22, 3], [40, 4.5]]) {
-      const sw = Math.sin(t * 2 + ph) * 5;
-      g.strokeStyle = lin(g, 0, -50, 0, 10, [[0, 'rgba(220,245,255,.85)'], [1, 'rgba(220,245,255,0)']]); g.lineWidth = 6; g.lineCap = 'round';
-      g.beginPath(); g.moveTo(x, -52); g.quadraticCurveTo(x + sw, -24, x + sw * 1.5, 6); g.stroke();
-    }
-    // 身体
-    ell(g, 0, -64, 56, 28); g.fillStyle = rad(g, -14, -76, 4, 64, [[0, 'rgba(255,255,255,.98)'], [0.5, 'rgba(190,232,255,.9)'], [1, 'rgba(70,140,210,.75)']]); g.fill(); ol(g, 2, 'rgba(20,60,100,.9)');
-    glow(g, 0, -64, 70, ph2 ? '#9fe8ff' : '#7fe8ff', 0.35);
-    // 颈与头
-    g.beginPath(); g.moveTo(30, -82); g.quadraticCurveTo(52, -104, 58, -118); g.lineTo(76, -110); g.quadraticCurveTo(64, -86, 50, -60); g.closePath();
-    g.fillStyle = 'rgba(214,240,255,.95)'; g.fill(); ol(g, 1.8, 'rgba(20,60,100,.9)');
-    ell(g, 74, -118, 20, 12, 0.3); g.fillStyle = rad(g, 70, -124, 2, 24, [[0, '#ffffff'], [1, '#9fd2f0']]); g.fill(); ol(g, 1.8, 'rgba(20,60,100,.9)');
+    // 腿：大腿、膝、胫三段，蹄边结霜，越往下越化作寒雾
+    const limb = (x, y, ph, back, far) => {
+      const sw = Math.sin(t * 2 + ph) * 5, kx = x + (back ? 9 : -2) + sw * 0.4, ky = y + 27, fx = x + (back ? -3 : 3) + sw * 1.4, fy = 6;
+      g.beginPath(); g.moveTo(x - 9, y - 8); g.quadraticCurveTo(x - 9, y + 12, kx - 3.6, ky); g.lineTo(fx - 3.4, fy - 4); g.lineTo(fx + 4.6, fy - 4); g.lineTo(kx + 4, ky + 2); g.quadraticCurveTo(x + 13, y + 10, x + 11, y - 6); g.closePath();
+      g.fillStyle = lin(g, 0, y, 0, fy, far ? [[0, 'rgba(70,120,170,.95)'], [0.6, 'rgba(90,150,200,.75)'], [1, 'rgba(120,200,240,.1)']] : [[0, 'rgba(176,222,248,1)'], [0.55, 'rgba(120,186,228,.95)'], [1, 'rgba(180,235,255,.25)']]); g.fill();
+      if (!far) ol(g, 1.6, 'rgba(18,50,90,.75)');
+      poly(g, [fx - 4.4, fy - 4, fx + 5.6, fy - 4, fx + 7, fy + 3, fx - 5, fy + 3]); g.fillStyle = far ? '#2c5478' : '#d8f6ff'; g.fill();
+    };
+    limb(-32, -62, 0.8, true, true); limb(34, -60, 2.2, false, true);
+    limb(-42, -64, 0, true, false); limb(24, -60, 3, false, false);
+    // 躯干：胸厚腰收的鹿身，背脊结着冰甲
+    const breath = Math.sin(t * 1.6) * 1.4;
+    g.beginPath(); g.moveTo(-58, -72); g.bezierCurveTo(-56, -96 - breath, -22, -92 - breath, 4, -90); g.bezierCurveTo(24, -90, 40, -100, 52, -112);
+    g.lineTo(66, -92); g.bezierCurveTo(62, -66, 50, -42 + breath, 26, -42 + breath); g.bezierCurveTo(4, -44, -16, -50, -34, -44); g.bezierCurveTo(-54, -42, -62, -56, -58, -72); g.closePath();
+    g.fillStyle = lin(g, 0, -108, 0, -40, [[0, '#f4fcff'], [0.35, '#b4dcf4'], [0.75, '#4f8cbc'], [1, '#22507e']]); g.fill(); ol(g, 2.2, 'rgba(14,42,78,.95)');
+    g.save(); g.clip();
+    g.fillStyle = rad(g, 40, -58, 2, 34, [[0, 'rgba(255,255,255,.55)'], [1, 'rgba(255,255,255,0)']]); g.fillRect(0, -100, 80, 70);
+    g.fillStyle = rad(g, -40, -78, 2, 30, [[0, 'rgba(255,255,255,.5)'], [1, 'rgba(255,255,255,0)']]); g.fillRect(-80, -110, 80, 80);
+    g.strokeStyle = 'rgba(16,52,92,.35)'; g.lineWidth = 2; g.beginPath(); g.moveTo(-26, -88); g.quadraticCurveTo(-16, -66, -30, -46); g.moveTo(16, -88); g.quadraticCurveTo(6, -64, 20, -44); g.stroke();
+    // 体内的寒光脉络
+    g.globalCompositeOperation = 'lighter'; g.strokeStyle = `rgba(127,232,255,${0.5 + 0.3 * Math.sin(t * 3)})`; g.lineWidth = 1.6;
+    g.beginPath(); g.moveTo(-50, -66); g.lineTo(-34, -72); g.lineTo(-24, -62); g.lineTo(-6, -74); g.lineTo(8, -62); g.lineTo(26, -74); g.lineTo(44, -66); g.moveTo(-6, -74); g.lineTo(-2, -88); g.moveTo(26, -74); g.lineTo(34, -90); g.stroke();
+    g.restore();
+    glow(g, 0, -66, 74, ph2 ? '#bff4ff' : '#7fe8ff', 0.3);
+    // 冰甲与背刺
+    for (let i = 0; i < 6; i++) { const x = -46 + i * 15, y = -88 - breath * 0.6 - (i > 3 ? (i - 3) * 3 : 0), hh = 13 + (i % 2) * 7 + (ph2 ? 7 : 0); poly(g, [x - 6, y + 4, x - 5 - i * 0.4, y - hh, x + 7, y + 3]); g.fillStyle = lin(g, 0, y - hh, 0, y + 4, [[0, '#ffffff'], [1, '#6ac0ee']]); g.fill(); ol(g, 1.2, 'rgba(18,60,104,.85)'); }
+    // 胸前的长鬃
+    for (let i = 0; i < 7; i++) { const x = 48 + i * 2.4, y = -96 + i * 6, w2 = Math.sin(t * 2.4 + i * 0.7) * 3; g.beginPath(); g.moveTo(x - 7, y - 8); g.quadraticCurveTo(x + 7 + w2, y + 6, x - 3 + w2 * 1.6, y + 26); g.quadraticCurveTo(x - 8, y + 10, x - 7, y - 8); g.fillStyle = i % 2 ? 'rgba(232,248,255,.95)' : 'rgba(170,216,244,.95)'; g.fill(); }
+    // 尾
+    g.beginPath(); g.moveTo(-56, -76); g.quadraticCurveTo(-76, -72 + Math.sin(t * 3) * 4, -80, -50 + Math.sin(t * 3 + 1) * 5); g.quadraticCurveTo(-66, -58, -56, -62); g.closePath(); g.fillStyle = 'rgba(220,244,255,.9)'; g.fill(); ol(g, 1.4, 'rgba(18,50,90,.7)');
+    // 头：长吻、耳与额前冰冠
+    g.beginPath(); g.moveTo(50, -104); g.quadraticCurveTo(52, -128, 68, -131); g.quadraticCurveTo(80, -130, 90, -118); g.quadraticCurveTo(101, -112, 101, -106); g.quadraticCurveTo(98, -100, 86, -102); g.quadraticCurveTo(74, -100, 66, -92); g.closePath();
+    g.fillStyle = lin(g, 60, -132, 74, -92, [[0, '#ffffff'], [0.55, '#bfe2f6'], [1, '#5f9cc8']]); g.fill(); ol(g, 2, 'rgba(14,42,78,.95)');
+    g.fillStyle = '#1a3a5a'; ell(g, 98.5, -107.5, 2.2, 1.6, 0.4); g.fill();
+    g.beginPath(); g.moveTo(58, -124); g.quadraticCurveTo(44, -132, 38, -126); g.quadraticCurveTo(46, -116, 58, -116); g.closePath(); g.fillStyle = '#9fd0ee'; g.fill(); ol(g, 1.4, 'rgba(14,42,78,.9)');
+    poly(g, [66, -129, 71, -143, 76, -129]); g.fillStyle = lin(g, 0, -143, 0, -128, [[0, '#ffffff'], [1, '#7fe8ff']]); g.fill(); ol(g, 1, 'rgba(18,60,104,.85)');
     // 鹿角
     g.save(); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round';
     const antler = (s) => {
@@ -907,7 +930,9 @@
     antler(-1); g.strokeStyle = 'rgba(127,232,255,.35)'; g.lineWidth = 9; g.stroke(); g.strokeStyle = '#e6fbff'; g.lineWidth = 2.6; g.stroke();
     antler(1.2); g.strokeStyle = 'rgba(127,232,255,.25)'; g.lineWidth = 7; g.stroke(); g.strokeStyle = 'rgba(230,251,255,.85)'; g.lineWidth = 2; g.stroke();
     g.restore();
-    eye(g, 80, -121, 3, ph2 ? '#ffffff' : '#7fe8ff');
+    eye(g, 79, -118, 3.2, ph2 ? '#ffffff' : '#7fe8ff'); glow(g, 79, -118, 14, '#7fe8ff', 0.8);
+    // 鼻息
+    const br = (t * 0.7) % 1; glow(g, 104 + br * 16, -104 + br * 3, 5 + br * 9, '#d8f6ff', 0.5 * (1 - br));
     shards(true);
     g.restore();
   };

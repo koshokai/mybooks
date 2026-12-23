@@ -41,6 +41,14 @@
     this.freeze = false; // 调试：冻结守夜者
     this.stats = { hits: 0, closeCalls: 0, calibOk: 0, calibTotal: 0, chases: 0, flaresUsed: 0, scans: 0, stuns: 0, sparks: 0 };
     M.pod.known = true;
+    // 导引灯：轻松一直亮；标准在开局、扫描后与逃生时亮；噩梦只在扫描后与逃生时亮
+    this.guide = { target: null, path: null, t: 0, pickT: 0, k: 0, on: diff === 'easy' ? 1e9 : diff === 'normal' ? 40 : 0 };
+    this.crates = [];
+    this.waves = [];
+    this.why = '';
+    this.noticeBy = '';
+    this.lastNoise = null;
+    if (!this.attract) this.placeCrates();
 
     this.player = {
       x: M.start.x, y: M.start.y, vx: 0, vy: 0, r: PL.r,
@@ -119,6 +127,79 @@
     for (const R of M.relays) if (R.done) { const d = Math.hypot(R.x - x, R.y - y); if (d < 3.5) v += (1 - d / 3.5) * 0.6; }
     return v;
   };
+  /** 补给箱：放在没有信标的舱室里，给探索一个理由 */
+  G.placeCrates = function () {
+    const M = this.map, rng = U.mulberry32((this.seed ^ 0x2c9b17) >>> 0);
+    const rooms = M.rooms.filter(r => !r.hub && r.relay == null && r !== M.startRoom && r !== M.podRoom);
+    for (let i = rooms.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); const t = rooms[i]; rooms[i] = rooms[j]; rooms[j] = t; }
+    const kinds = this.diff === 'nightmare' ? ['patch', 'flare'] : ['patch', 'flare', 'flare'];
+    for (let i = 0; i < kinds.length && i < rooms.length; i++) {
+      let best = null, bs = -1;
+      for (let k = 0; k < 12; k++) {
+        const q = M.randomFloorIn(rooms[i], rng);
+        let n = 0;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const x = Math.floor(q.x) + dx, y = Math.floor(q.y) + dy; if (M.inb(x, y) && M.walkBase[M.I(x, y)]) n++; }
+        if (!M.walkBase[M.I(Math.floor(q.x), Math.floor(q.y))]) continue;
+        if (n > bs) { bs = n; best = q; }
+      }
+      if (best) this.crates.push({ x: best.x, y: best.y, kind: kinds[i], known: false, taken: false, takenT: 0, room: rooms[i].id });
+    }
+  };
+  G.updateCrates = function () {
+    const p = this.player;
+    if (p.hidden || p.vent) return;
+    for (const c of this.crates) {
+      if (c.taken) continue;
+      const d = Math.hypot(c.x - p.x, c.y - p.y);
+      if (!c.known && d < 8 && this.map.los(p.x, p.y, c.x, c.y)) { c.known = true; this.emit('crateSeen', { c }); }
+      if (d < 0.62) {
+        c.taken = true; c.takenT = this.t; c.known = true;
+        let got = c.kind;
+        if (got === 'patch' && p.hp < 2) p.hp = 2;
+        else { got = 'flare'; p.flares++; }
+        p.stamina = 1; p.exhausted = false;
+        this.stats.crates = (this.stats.crates | 0) + 1;
+        this.burst(c.x, c.y, 16, 0, 2.6);
+        this.flashes.push({ x: c.x, y: c.y, r: 3, col: got === 'patch' ? [120, 255, 190] : [255, 190, 110], t: 0, life: 0.6, k: 0.9 });
+        this.emit('supply', { kind: got, x: c.x, y: c.y });
+      }
+    }
+  };
+  /** 导引灯：算出最近的目标和走过去的路 */
+  G.updateGuide = function (dt) {
+    const g = this.guide, M = this.map, p = this.player;
+    g.on -= dt;
+    const want = this.podUnlocked || g.on > 0;
+    g.k = clamp(g.k + (want ? dt * 1.5 : -dt), 0, 1);
+    g.t -= dt; g.pickT -= dt;
+    if (g.t > 0 || p.vent) return;
+    g.t = 0.3;
+    const sx = p.hidden && p.hidden.cx != null ? p.hidden.cx : p.x, sy = p.hidden && p.hidden.cy != null ? p.hidden.cy : p.y;
+    const len = q => { let L = 0; for (let i = 1; i < q.length; i++) L += Math.hypot(q[i].x - q[i - 1].x, q[i].y - q[i - 1].y); return L; };
+    if (this.podUnlocked) {
+      g.target = { x: M.pod.hx, y: M.pod.hy, pod: true };
+      g.path = M.findPath(sx, sy, M.pod.hx, M.pod.hy, null, 0.3);
+      g.len = g.path ? len(g.path) : 0;
+      return;
+    }
+    if (g.pickT <= 0 || !g.relay || g.relay.done) {
+      g.pickT = 2;
+      let best = null, bl = 1e9;
+      for (const R of M.relays) {
+        if (R.done || (this.diff === 'nightmare' && !R.known)) continue;
+        const q = M.findPath(sx, sy, R.x, R.y, null, 0.3);
+        // 稍微偏爱当前目标，免得箭头来回跳
+        const L = q ? len(q) - (R === g.relay ? 4 : 0) : 1e8;
+        if (L < bl) { bl = L; best = R; }
+      }
+      g.relay = best;
+      if (best) best.known = true;
+    }
+    if (!g.relay) { g.target = null; g.path = null; return; }
+    g.target = { x: g.relay.x, y: g.relay.y, relay: g.relay };
+    g.path = M.findPath(sx, sy, g.relay.x, g.relay.y, null, 0.3);
+    g.len = g.path ? len(g.path) : 0;
+  };
   G.closeCall = function (kind) {
     if (this.t - this.ccT < 3.5 || this.ending) return;
     this.ccT = this.t;
@@ -140,6 +221,7 @@
     const los = this.map.los(w.x, w.y, x, y);
     const eff = radius * this.D.hearing * (los ? 1 : 0.72);
     if (d > eff) return false;
+    if (Math.hypot(this.player.x - x, this.player.y - y) < 16) this.lastNoise = { kind, t: this.t };
     if (w.state === 'chase') {
       if (!w.seeing) { w.lastHeardT = this.t; w.heard = { x, y }; }
       return true;
@@ -165,6 +247,7 @@
     if (!this.attract) this.updatePlayer(dt, inp || {});
     this.updateDoors(dt);
     this.updateFlares(dt);
+    if (!this.attract) { this.updateCrates(); this.updateGuide(dt); }
     if (!this.freeze) this.updateWarden(dt);
     this.updateFx(dt);
     this.updateDanger(dt);
@@ -189,6 +272,8 @@
     this.sparks = this.sparks.filter(s => s.t < s.life);
     for (const f of this.flashes) f.t += dt;
     this.flashes = this.flashes.filter(f => f.t < f.life);
+    for (const v of this.waves) v.t += dt;
+    this.waves = this.waves.filter(v => v.t < 1.6);
     if (this.scan) { this.scan.t += dt; if (this.scan.t > 4) this.scan = null; }
   };
 
@@ -415,6 +500,9 @@
     this.player.restoring = null;
     this.emit('relayDone', { relay: R, n: this.relaysDone, total: this.map.relays.length });
     this.flashes.push({ x: R.x, y: R.y, r: 5, col: [180, 140, 255], t: 0, life: 1.2, k: 1 });
+    this.waves.push({ x: R.x, y: R.y, t: 0 });
+    this.burst(R.x, R.y, 40, 3, 5);
+    this.guide.relay = null; this.guide.pickT = 0; this.guide.on = Math.max(this.guide.on, this.diff === 'nightmare' ? 0 : 12);
     this.noise(R.x, R.y, 5, 'chime', false);
     if (this.relaysDone >= this.map.relays.length) this.unlockPod();
   };
@@ -575,6 +663,8 @@
     const wd = Math.hypot(w.x - p.x, w.y - p.y);
     this.scan = { x: p.x, y: p.y, t: 0, range: 28, warden: wd < 15 ? { x: w.x, y: w.y } : null };
     for (const R of M.relays) if (Math.hypot(R.x - p.x, R.y - p.y) < 28) R.known = true;
+    for (const c of this.crates) if (Math.hypot(c.x - p.x, c.y - p.y) < 28) c.known = true;
+    this.guide.on = Math.max(this.guide.on, 25); this.guide.pickT = 0; this.guide.t = 0;
     this.emit('scan', { warden: !!this.scan.warden });
     this.noise(p.x, p.y, 9, 'scan', true);
   };
@@ -654,6 +744,11 @@
     w.sniff = null;
     w.minRecent = 99;
     this.stats.chases++;
+    // 记下它是怎么发现你的，失败时告诉玩家
+    const N = this.lastNoise;
+    this.why = this.noticeBy || this.why || 'beam';
+    this.whyNoise = N && this.t - N.t < 9 ? N.kind : '';
+    this.noticeBy = '';
     this.lastTension = this.t;
     this.emit('chaseStart', {});
   };
@@ -762,7 +857,7 @@
     // 看见你躲进储物柜
     if (w.sawHide && w.state !== 'stunned' && w.state !== 'grab' && w.state !== 'openLocker' && w.state !== 'recover') {
       if (p.hidden === w.sawHide) {
-        w.state = 'openLocker';
+        w.state = 'openLocker'; this.why = 'locker';
         w.ripT = 0;
         this.setGoal(w.sawHide.cx, w.sawHide.cy);
       } else w.sawHide = null;
@@ -951,16 +1046,21 @@
       if (d < D.vision * 1.75) w.seeing = true;
     } else {
       let rate = 0;
-      if (off < D.half && d < range) rate = Math.max(rate, (1.3 - d / range) * 2.6);
-      if (d < 1.7) rate = Math.max(rate, 4);
-      if (p.torch && d < D.glimpse && off < 1.75) rate = Math.max(rate, (1 - d / D.glimpse) * 0.85 + 0.1);
+      let by = '';
+      if (off < D.half && d < range) { rate = Math.max(rate, (1.3 - d / range) * 2.6); by = 'beam'; }
+      if (d < 1.7) { if (rate < 4) by = 'near'; rate = Math.max(rate, 4); }
+      if (p.torch && d < D.glimpse && off < 1.75) { const v = (1 - d / D.glimpse) * 0.85 + 0.1; if (v > rate) by = 'torch'; rate = Math.max(rate, v); }
       // 手电照到它身上
       if (p.torch && d < PL.flashRange) {
         const back = Math.abs(U.angDiff(p.aim, Math.atan2(-dy, -dx)));
-        if (back < PL.flashHalf * 0.85) rate = Math.max(rate, 1.7 * (1 - d / 12) + 0.45);
+        if (back < PL.flashHalf * 0.85) { const v = 1.7 * (1 - d / 12) + 0.45; if (v > rate) by = 'shine'; rate = Math.max(rate, v); }
       }
+      // 轻松难度它更迟钝；开局一段时间内也留足反应时间（噩梦除外）
+      if (this.diff === 'easy') rate *= 0.6;
+      if (this.diff !== 'nightmare' && this.t < D.grace + 14 && this.stats.chases === 0) rate *= 0.5;
       if (rate > 0) {
         w.noticing = rate;
+        this.noticeBy = by;
         w.susp = Math.min(1, w.susp + rate * dt);
         if (w.susp > 0.18 && w.state !== 'investigate') w.stare = Math.max(w.stare, 0.35);
         if (w.state === 'investigate' && w.urgency < 0.9) w.stare = Math.max(w.stare, 0.2);
@@ -1088,7 +1188,7 @@
     w.lastSeen = { x: p.x, y: p.y };
     w.lastVel = { x: p.vx, y: p.vy };
     w.state = 'recover';
-    w.recoverT = 1.65;
+    w.recoverT = this.diff === 'easy' ? 3 : this.diff === 'normal' ? 2 : 1.65;
     w.windup = 0; w.dash = 0; w.path = null;
     w.lungeCd = D.lungeCd + 0.6;
     this.emit('hit', { hp: p.hp });

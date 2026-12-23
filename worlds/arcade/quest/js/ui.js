@@ -30,6 +30,8 @@
     if (best != null) parts.push(`最长远征 ${Q.fmtTime(best)}`);
     if (S.wins) parts.push(`告捷 ${S.wins} 次`);
     if (S.runs) parts.push(`共出征 ${S.runs} 次`);
+    const DL = Q.daily.list(), done = DL.filter((q) => q.ok).length;
+    $('#daily').innerHTML = `<h3>每日委托<em>${done === 3 ? '今日已完成' : `全部完成再得 ✦ ${Q.daily.bonus}`}${Q.save.daily.streak > 1 ? ` · 连续 ${Q.save.daily.streak} 天` : ''}</em></h3>` + DL.map(dqHTML).join('');
     $('#t-best').textContent = parts.join(' · ') || '群星在等待第一位远征者';
   }
 
@@ -96,6 +98,8 @@
     go.textContent = locked ? '尚未解锁' : '出征';
     requestAnimationFrame(sizePortraits);
   }
+
+  const dqHTML = (q) => `<div class="dq ${q.ok ? 'ok' : ''}" style="--p:${(q.ok ? 1 : q.cur / q.n).toFixed(3)}"><span>${q.name}</span><small>${q.ok ? '已完成' : q.cur + '/' + q.n}</small><em>✦ ${q.w}</em></div>`;
 
   /* ---------- 符文盘 ---------- */
   function refreshRunes() {
@@ -164,11 +168,10 @@
     const runId = (UI.runId = (UI.runId || 0) + 1);
     setTimeout(() => {
       if (UI.runId !== runId || (G.state !== 'play' && G.state !== 'level')) return;
-      UI.banner(B.name, Q.input.touch ? '左侧拖动移动 · 自动攻击 · 右下技能与闪避' : 'WASD 移动 · 鼠标瞄准 · Q 技能 · 空格闪避', B.accent);
+      UI.banner(B.name, Q.input.touch ? '左侧拖动移动，攻击是自动的' : 'WASD 移动 · 自动攻击，鼠标瞄准 · Q 技能 · 空格闪避', B.accent);
     }, 400);
     if ((Q.save.stats.runs | 0) < 2) {
-      setTimeout(() => { if (UI.runId === runId && G.state === 'play') UI.banner('', '拾取星晶升级 · 法术满级再配上对应天赋，即可进化', '#ffe9b0'); }, 3600);
-      setTimeout(() => { if (UI.runId === runId && G.state === 'play') UI.banner('', Q.MODES[mode].stageDur + ' 秒后，首领将随坠星降临 · 留意地面的预警圈', '#ff9a3c'); }, 7400);
+      setTimeout(() => { if (UI.runId === runId && G.state === 'play' && !G.altar) UI.banner('', '拾取蓝色星晶，攒满就升级', '#7fe8ff'); }, 4200);
     }
   }
   UI.startRun = startRun;
@@ -245,7 +248,28 @@
   };
 
   /* ---------- 结算 ---------- */
-  const SRC = { blast: ['爆', '#ff9a3c'], bomb: ['雷', '#c58bff'], revive: ['涅', '#ffe9b0'], impact: ['坠', '#ffffff'] };
+  /** 倒下时：说清楚是谁打的，下次怎么躲 */
+  const WHY = {
+    touch: ['贴身撞伤', '被围住时别站着打，点「闪避」从缝里穿出去，再回头收拾。'],
+    charge: ['冲撞', '它蓄力时地上会出现红色长条，往旁边走两步就能躲开。'],
+    bullet: ['弹幕', '子弹飞得比你慢，横着走比往后退安全。'],
+    tele: ['预警圈', '圈里填满颜色的瞬间才会炸，看到圈就先走出来。'],
+    beam: ['旋转光束', '顺着光束转的方向跑，或者用「闪避」穿过去。'],
+    blast: ['自爆', '它停下来闪白光时，往外走一小段就炸不到你。'],
+    hazard: ['', '别在发光的地面上停留。'],
+  };
+  function why(r) {
+    const el = $('#sum-why'), c = r.cause;
+    if (r.victory || !c) { el.hidden = true; return; }
+    const w = WHY[c.how] || WHY.touch;
+    const near = r.bossLeft ? `${esc(r.bossName)}只剩 ${r.bossLeft}% 生命。` : '';
+    let next = '';
+    const S = Q.RUNES.filter((x) => Q.runeLv(x.id) < x.max).map((x) => [x, Q.runeCost(x, Q.runeLv(x.id))]).filter((x) => x[1] <= r.total).sort((a, b) => ['hp', 'dmg', 'armor', 'regen'].indexOf(b[0].id) - ['hp', 'dmg', 'armor', 'regen'].indexOf(a[0].id));
+    if (S.length) next = `<button class="btn btn-line sm" data-act="runes" type="button">星尘够刻「${S[0][0].name}」了，去变强</button>`;
+    el.innerHTML = `<b>倒在「${esc(c.who)}」${w[0] ? '的' + w[0] : ''}下</b><span>${near}${w[1]}</span>${next}`;
+    el.hidden = false;
+  }
+  const SRC = { ult: ['怒', '#ffcf4a'], altar: ['坛', '#ffd76b'], blast: ['爆', '#ff9a3c'], bomb: ['雷', '#c58bff'], revive: ['涅', '#ffe9b0'], impact: ['坠', '#ffffff'] };
   UI.summary = (r) => {
     $('#m-pause').classList.remove('show');
     $('#ov-level').classList.remove('show');
@@ -256,6 +280,7 @@
     $('#sum-eyebrow').textContent = (r.victory ? '远征告捷' : '远征止步') + ' · ' + M.name;
     $('#sum-title').innerHTML = r.victory ? '群星归位' : `止步${B.name}`;
     $('#sum-sub').innerHTML = `${r.hero.cls} · ${r.hero.name}　坚持 ${Q.fmtTime(r.time)}${r.newBest ? '<span class="new-best">新纪录</span>' : ''}`;
+    why(r);
     const stats = [
       [Q.fmtTime(r.time), '用时', r.newBest], [r.kills.toLocaleString(), '击杀'], [r.level, '等级'],
       [r.bossKills + '/3', '首领', r.bossKills === 3], [Q.fmtNum(r.dmg), '总伤害'], [r.bestCombo, '最高连斩'],
@@ -278,6 +303,8 @@
     bi.splice(1, 0, `<div class="sb-item">${gl(K.glyph, K.color, 'sm')}<span>${K.name}</span><small>Lv${r.skillLv}</small></div>`);
     $('#sum-build').innerHTML = bi.join('');
     const chips = r.dustParts.filter((p) => p[1] > 0).map(([n, v]) => `<span class="chip">${n} ${Math.round(v * M.dustMul)}</span>`);
+    if (r.dailyGain) chips.push(`<span class="chip">每日委托 ${r.dailyGain}</span>`);
+    $('#sum-daily').innerHTML = Q.daily.list().map(dqHTML).join('');
     if (r.dustPicked) chips.push(`<span class="chip">拾取 ${r.dustPicked}</span>`);
     if (r.dustMul > 1) chips.push(`<span class="chip">星运 ×${r.dustMul.toFixed(1)}</span>`);
     $('#sum-dust').innerHTML = `<span class="big">${r.dust}</span>${chips.join('')}<span class="tot">星尘总计 ✦ ${r.total} · 可在「符文盘」镌刻永久强化</span>`;
@@ -289,6 +316,7 @@
   };
 
   /* ---------- 横幅、首领名片、成就 ---------- */
+  UI.hideBanner = () => { bannerT = 0; $('#banner').classList.remove('show'); };
   UI.banner = (big, small, col) => {
     const b = $('#banner');
     b.querySelector('b').textContent = big || '';
@@ -332,6 +360,10 @@
       const bs = $('#btn-skill'), bd = $('#btn-dash');
       bs.style.setProperty('--cd', sk.toFixed(3)); bd.style.setProperty('--cd', da.toFixed(3));
       bs.classList.toggle('ready', sk <= 0); bd.classList.toggle('ready', da <= 0);
+      const bu = $('#btn-ult'), rg = clamp01(G.rage / 100);
+      bu.style.setProperty('--rg', rg.toFixed(3)); bu.classList.toggle('full', rg >= 1);
+      const ut = rg >= 1 ? '绝技' : '星怒';
+      if (bu.lastElementChild.textContent !== ut) bu.lastElementChild.textContent = ut;
     }
   };
   const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -367,11 +399,13 @@
       G.state = 'off';
       if (act === 'again') startRun(selHero = G.hero.id, G.mode);
       else if (act === 'select') show('select');
+      else if (act === 'runes') { show('runes'); Q.audio.music('title'); }
       else { show('title'); Q.audio.music('title'); }
     });
     const press = (el, fn) => el.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); Q.audio.init(); fn(); }, { passive: false });
     press($('#btn-skill'), () => { Q.input.skillQ = true; });
     press($('#btn-dash'), () => { Q.input.dashQ = true; });
+    press($('#btn-ult'), () => { if (G.rage >= 100) Q.input.ultQ = true; });
     $('#btn-sound').addEventListener('click', () => {
       Q.audio.init();
       const S = Q.save.settings, on = !(S.sfx || S.music);

@@ -125,6 +125,21 @@
       });
       noise({ f: 6000, to: 9000, q: 0.7, dur: 0.6, v: 0.04, ft: 'highpass', verb: 0.4 });
     },
+    /** 连斩破段：越高越亮的两声 */
+    combo() {
+      [0, 7, 12].forEach((s, i) => tone({ f: mtof(74 + s), dur: 0.22, v: 0.07, type: 'sawtooth', lp: 3200, at: i * 0.05, verb: 0.45 }));
+      tone({ f: 130, to: 60, dur: 0.25, v: 0.16, type: 'sine' });
+    },
+    rage() {
+      tone({ f: 110, to: 440, dur: 0.5, v: 0.1, type: 'sawtooth', lp: 1800 });
+      [0, 5, 12].forEach((s, i) => tone({ f: mtof(69 + s), dur: 0.5, v: 0.06, type: 'triangle', at: 0.22 + i * 0.07, verb: 0.6 }));
+    },
+    charge() { tone({ f: mtof(81), to: mtof(86), dur: 0.22, v: 0.06, type: 'triangle', verb: 0.5 }); },
+    ult() {
+      noise({ f: 400, to: 6000, q: 0.8, dur: 0.6, v: 0.16, ft: 'bandpass', verb: 0.4 });
+      tone({ f: 55, to: 30, dur: 1.1, v: 0.34, type: 'sine' });
+      [0, 7, 12, 19].forEach((s, i) => tone({ f: mtof(57 + s), dur: 1.0, v: 0.07, type: 'sawtooth', lp: 2400, at: 0.1 + i * 0.09, verb: 0.7 }));
+    },
     pick() {
       tone({ f: mtof(84), dur: 0.25, v: 0.07, type: 'triangle', verb: 0.4 });
       tone({ f: mtof(91), dur: 0.35, v: 0.06, type: 'sine', at: 0.06, verb: 0.4 });

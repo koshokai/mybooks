@@ -14,6 +14,11 @@
     medbay: [114, 122, 132], engine: [104, 96, 86], hydro: [78, 100, 88], obs: [86, 94, 114], storage: [96, 98, 102], hub: [80, 86, 98],
   };
   const CORR = [78, 84, 96];
+  // 舱室底色（只影响画面，不影响潜行判定）
+  const ACCENT = {
+    start: [150, 170, 255], podbay: [255, 110, 90], cargo: [255, 170, 90], quarters: [255, 190, 130], control: [90, 170, 255],
+    medbay: [110, 240, 230], engine: [255, 130, 60], hydro: [110, 255, 150], obs: [150, 120, 255], storage: [230, 210, 120],
+  };
 
   const QUAL = [
     { ls: 0.36, los: 180, flash: 60, beam: 36, dust: 36, grain: false, dpr: 1.25 },
@@ -92,6 +97,17 @@
     for (const r of M.relays) {
       r.poly = new Float32Array(2 * 97);
       r.np = M.visPoly(r.x, r.y, 0, TAU, 96, 4.2, 0.3, r.poly, null);
+    }
+    // 每间舱室一层淡淡的底色，房间之间有区别；信标恢复后整间屋子亮起来
+    M.accents = [];
+    for (const r of M.rooms) {
+      if (r.hub) continue;
+      const rel = r.relay != null ? M.relays[r.relay] : null;
+      let ax = rel ? rel.x : r.mx, ay = rel ? rel.y : r.my;
+      const ni = M.nearestWalk(M.I(Math.floor(ax), Math.floor(ay)));
+      if (!rel && ni >= 0) { ax = (ni % M.W) + 0.5; ay = ((ni / M.W) | 0) + 0.5; }
+      const rad = Math.max(r.w, r.h) * 0.75 + 1.2, poly = new Float32Array(2 * 121);
+      M.accents.push({ x: ax, y: ay, r: rad, col: ACCENT[r.type] || [120, 130, 200], relay: rel, poly, np: M.visPoly(ax, ay, 0, TAU, 120, rad, 0.3, poly, null) });
     }
     const P = M.pod;
     P.poly = new Float32Array(2 * 97);
@@ -828,6 +844,22 @@
     c.beginPath(); c.arc(x, y, 0.14, 0, TAU); c.fill();
   }
 
+  // 补给箱：小手提箱，盖缝透光
+  function drawCrate(c, o, t) {
+    const col = o.kind === 'patch' ? '#8dffc4' : '#ffbd6e';
+    c.save();
+    c.translate(o.x, o.y);
+    c.rotate(0.35);
+    c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(-0.3, -0.18, 0.68, 0.48);
+    c.fillStyle = '#596173'; c.fillRect(-0.34, -0.24, 0.68, 0.48);
+    c.fillStyle = '#7d869b'; c.fillRect(-0.34, -0.24, 0.68, 0.2);
+    c.fillStyle = '#2b303b'; c.fillRect(-0.34, -0.05, 0.68, 0.05); c.fillRect(-0.12, -0.31, 0.24, 0.07);
+    c.fillStyle = col; c.fillRect(-0.34, -0.035, 0.68, 0.02);
+    if (o.kind === 'patch') { c.fillRect(-0.035, 0.03, 0.07, 0.17); c.fillRect(-0.085, 0.08, 0.17, 0.07); }
+    else { c.beginPath(); c.moveTo(0, 0.02); c.lineTo(0.07, 0.13); c.lineTo(0, 0.2); c.lineTo(-0.07, 0.13); c.closePath(); c.fill(); }
+    c.restore();
+  }
+
   function drawPod(c, P, t) {
     const pr = P.prop;
     const cx = pr.x + 1, cy = pr.y + 1;
@@ -1170,6 +1202,7 @@
     for (const L of M.lockers) if (inView(L.x, L.y, 2)) drawLocker(ctx, L, t, ctxObj === L ? hl : 0);
     for (const V of M.vents) if (inView(V.x, V.y, 2)) drawVent(ctx, V, t, ctxObj === V ? hl : 0);
     for (const r of M.relays) if (inView(r.x, r.y, 2)) drawRelay(ctx, r, t);
+    for (const c of g.crates) if (!c.taken && inView(c.x, c.y, 1)) drawCrate(ctx, c, t);
     if (inView(M.pod.cx, M.pod.cy, 3)) drawPod(ctx, M.pod, t);
     for (const f of g.flares) {
       if (!inView(f.x, f.y, 2)) continue;
@@ -1200,7 +1233,7 @@
     const ls = TS * Q.ls;
     L.setTransform(1, 0, 0, 1, 0, 0);
     L.globalCompositeOperation = 'source-over';
-    L.fillStyle = attract ? 'rgb(58,60,92)' : 'rgb(50,52,80)';
+    L.fillStyle = attract ? 'rgb(58,60,92)' : 'rgb(62,64,96)';
     L.fillRect(0, 0, lw, lh);
     L.setTransform(ls, 0, 0, ls, lw / 2 + (R.cam.sx * Q.ls) - R.cam.x * ls, lh / 2 + (R.cam.sy * Q.ls) - R.cam.y * ls);
     L.globalCompositeOperation = 'lighter';
@@ -1211,6 +1244,30 @@
       if (kk < 0.02) continue;
       L.fillStyle = radial(L, S.x, S.y, S.r, S.col, Math.min(1, kk), 0.4);
       fillPoly(L, S.poly, S.np, false);
+    }
+    // 舱室底色与恢复供电的房间
+    if (!attract) {
+      for (const S of M.accents) {
+        if (!inView(S.x, S.y, S.r + 1)) continue;
+        const done = S.relay && S.relay.done;
+        L.fillStyle = radial(L, S.x, S.y, S.r, S.col, 0.24, 0.55);
+        fillPoly(L, S.poly, S.np, false);
+        if (done) {
+          const e = t - (S.relay.doneT || 0);
+          // 供电恢复：先闪两下，再稳定亮起
+          const kk = e < 0.9 ? (U.noise1(e * 16, 3) > 0.45 ? 0.85 : 0.15) : 0.5;
+          L.fillStyle = radial(L, S.x, S.y, S.r * 1.15, [208, 188, 255], kk, 0.6);
+          fillPoly(L, S.poly, S.np, false);
+        }
+      }
+    }
+    // 补给箱
+    for (const c of g.crates) {
+      if (c.taken || !inView(c.x, c.y, 3)) continue;
+      const col = c.kind === 'patch' ? [120, 255, 190] : [255, 176, 90];
+      if (!c.poly) { c.poly = new Float32Array(2 * 49); c.np = M.visPoly(c.x, c.y, 0, TAU, 48, 2.4, 0.3, c.poly, null); }
+      L.fillStyle = radial(L, c.x, c.y, 2.4, col, 0.5 + 0.12 * Math.sin(t * 3), 0.35);
+      fillPoly(L, c.poly, c.np, false);
     }
     // 信标
     for (const r of M.relays) {
@@ -1263,7 +1320,7 @@
     // 工程师：宇航服灯 + 手电
     if (!attract) {
       if (!p.hidden && !p.vent) {
-        L.fillStyle = radial(L, p.x, p.y, 3.6, [140, 132, 220], 0.5, 0.42);
+        L.fillStyle = radial(L, p.x, p.y, 4.2, [150, 142, 226], 0.58, 0.42);
         fillPoly(L, R.losBuf, losN, false);
       } else if (p.hidden && p.hidden.cx != null) {
         L.fillStyle = radial(L, viewer.x, viewer.y, 1.6, [90, 80, 150], 0.3, 0.4);
@@ -1480,7 +1537,7 @@
     for (const s of g.sparks) {
       if (!seen(s.x, s.y)) continue;
       const a = 1 - s.t / s.life;
-      ctx.strokeStyle = s.col === 2 ? 'rgba(255,150,90,' + a + ')' : 'rgba(255,230,170,' + a + ')';
+      ctx.strokeStyle = s.col === 3 ? 'rgba(206,176,255,' + a + ')' : s.col === 2 ? 'rgba(255,150,90,' + a + ')' : 'rgba(255,230,170,' + a + ')';
       ctx.lineWidth = 0.035;
       ctx.beginPath();
       ctx.moveTo(s.x, s.y);
@@ -1527,6 +1584,32 @@
         ctx.beginPath(); ctx.arc(p.x, p.y, 0.48, 0, TAU); ctx.stroke();
         ctx.strokeStyle = rgba(col2, 0.85);
         ctx.beginPath(); ctx.arc(p.x, p.y, 0.48, -Math.PI / 2, -Math.PI / 2 + TAU * p.stamina); ctx.stroke();
+      }
+    }
+    // 地面导引灯：一串向前流动的箭头，指向当前目标
+    if (!attract) drawGuide(ctx, g, now);
+    // 补给箱的微光
+    for (const c of g.crates) {
+      if (c.taken || !inView(c.x, c.y, 1.5) || (!seen(c.x, c.y) && !c.known)) continue;
+      const col = c.kind === 'patch' ? [120, 255, 190] : [255, 176, 90], s = seen(c.x, c.y), b = 0.6 + 0.4 * Math.sin(t * 3.4 + c.x);
+      if (s) { ctx.fillStyle = radial(ctx, c.x, c.y, 0.85, col, 0.38 * b, 0.3); ctx.beginPath(); ctx.arc(c.x, c.y, 0.85, 0, TAU); ctx.fill(); }
+      ctx.strokeStyle = rgba(col, s ? 0.75 * b : 0.4); ctx.lineWidth = 0.05;
+      const q = 0.5 + 0.05 * Math.sin(t * 3.4), e = 0.17;
+      ctx.beginPath();
+      for (const [ax, ay] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.moveTo(c.x + ax * q, c.y + ay * (q - e)); ctx.lineTo(c.x + ax * q, c.y + ay * q); ctx.lineTo(c.x + ax * (q - e), c.y + ay * q); }
+      ctx.stroke();
+    }
+    // 信标恢复：一圈光浪扫过站体
+    for (const v of g.waves) {
+      const q = v.t / 1.6, rad = 17 * (1 - Math.pow(1 - q, 2.4)), a = 1 - q;
+      ctx.strokeStyle = rgba([206, 178, 255], 0.7 * a); ctx.lineWidth = 0.06 + 0.12 * a;
+      ctx.beginPath(); ctx.arc(v.x, v.y, rad, 0, TAU); ctx.stroke();
+      ctx.strokeStyle = rgba([150, 190, 255], 0.13 * a); ctx.lineWidth = 0.8 * a + 0.1;
+      ctx.beginPath(); ctx.arc(v.x, v.y, Math.max(0, rad - 0.45), 0, TAU); ctx.stroke();
+      if (q < 0.5) {
+        const bw = 0.5 * (1 - q * 2) + 0.05, gr = ctx.createLinearGradient(0, v.y - 9, 0, v.y);
+        gr.addColorStop(0, rgba([190, 150, 255], 0)); gr.addColorStop(1, rgba([240, 228, 255], 0.9 * (1 - q * 2)));
+        ctx.fillStyle = gr; ctx.fillRect(v.x - bw / 2, v.y - 9, bw, 9);
       }
     }
     // 声响波纹（自己的声响，帮助理解“噪音”）
@@ -1614,6 +1697,31 @@
     x.fillRect(0, 0, 7, 2); x.fillRect(0, 0, 2, 7); x.fillRect(121, 0, 7, 2); x.fillRect(0, 121, 2, 7);
     return c;
   }
+
+  function drawGuide(c, g, now) {
+    const G = g.guide, P = G.path;
+    if (!P || P.length < 2 || G.k < 0.02 || g.ending) return;
+    const col = G.target && G.target.pod ? [110, 255, 180] : [130, 214, 255];
+    const step = 0.95, span = 10, off = ((now * 0.0016) % 1) * step;
+    let want = 1.2 + off, acc = 0;
+    for (let i = 1; i < P.length && want < span; i++) {
+      const a = P[i - 1], b = P[i], L = Math.hypot(b.x - a.x, b.y - a.y);
+      if (L < 1e-3) continue;
+      const ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
+      while (want <= acc + L && want < span) {
+        const q = want - acc, x = a.x + ux * q, y = a.y + uy * q;
+        const al = G.k * clamp01((want - 1.1) / 0.8) * clamp01((span - want) / 4) * 0.8;
+        c.strokeStyle = rgba(col, al * 0.3); c.lineWidth = 0.2; c.lineCap = 'round'; c.lineJoin = 'round';
+        const s = 0.15;
+        c.beginPath(); c.moveTo(x - ux * s - uy * s, y - uy * s + ux * s); c.lineTo(x + ux * s * 0.6, y + uy * s * 0.6); c.lineTo(x - ux * s + uy * s, y - uy * s - ux * s); c.stroke();
+        c.strokeStyle = rgba(col, al); c.lineWidth = 0.06; c.stroke();
+        want += step;
+      }
+      acc += L;
+    }
+    c.lineCap = 'butt'; c.lineJoin = 'miter';
+  }
+  const clamp01 = v => (v < 0 ? 0 : v > 1 ? 1 : v);
 
   function drawDiamond(c, x, y, s, col, a, filled) {
     c.beginPath();
@@ -1706,16 +1814,49 @@
       ctx.setTransform(R.dpr, 0, 0, R.dpr, 0, 0);
     }
     // 屏幕边缘的目标指示
-    if (!g.attract && !g.ending && opts.markers !== false) R.edgeMarkers(g, now);
+    if (!g.attract && !g.ending && opts.markers !== false) { R.hearMarks(g, dt); R.edgeMarkers(g, now); }
+  };
+
+  /* 听声辨位：看不见它的时候，脚步声在画面边缘泛起红纹 */
+  R.heard = [];
+  R.hearStep = function (g, x, y, chase) {
+    const p = g.player, d = Math.hypot(x - p.x, y - p.y), max = chase ? 18 : 12;
+    if (d > max) return;
+    R.heard.push({ x, y, chase, t: 0, k: Math.pow(1 - d / max, 0.7) });
+    if (R.heard.length > 8) R.heard.shift();
+  };
+  R.hearMarks = function (g, dt) {
+    const ctx = R.ctx, cw = R.cw, ch = R.ch, w = g.warden;
+    const vis = Math.hypot(w.x - g.player.x, w.y - g.player.y) < 9 && R.vis[Math.floor(w.y) * g.map.W + Math.floor(w.x)] === R.stamp;
+    for (const h of R.heard) h.t += dt;
+    R.heard = R.heard.filter(h => h.t < 0.9);
+    if (vis) return;
+    const rx = cw / 2 - 16, ry = ch / 2 - (R.mobile && ch > cw ? 120 : 26);
+    for (const h of R.heard) {
+      const s = R.worldToScreen(h.x, h.y), a = Math.atan2(s.y - ch / 2, s.x - cw / 2), q = h.t / 0.9;
+      const k = Math.min(rx / Math.max(1e-3, Math.abs(Math.cos(a))), ry / Math.max(1e-3, Math.abs(Math.sin(a))));
+      const inside = Math.hypot(s.x - cw / 2, s.y - ch / 2) < k;
+      const px = inside ? s.x : cw / 2 + Math.cos(a) * k, py = inside ? s.y : ch / 2 + Math.sin(a) * k;
+      const al = h.k * (1 - q), R0 = (h.chase ? 60 : 44) * (0.6 + 0.6 * h.k);
+      ctx.fillStyle = radial(ctx, px, py, R0 * 1.7, [255, 70, 54], 0.42 * al, 0.35);
+      ctx.beginPath(); ctx.arc(px, py, R0 * 1.7, 0, TAU); ctx.fill();
+      ctx.strokeStyle = rgba([255, 120, 96], 0.85 * al); ctx.lineWidth = h.chase ? 3 : 2;
+      for (let i = 0; i < 2; i++) {
+        const r = R0 * (0.35 + q * 0.7) + i * 9;
+        ctx.beginPath();
+        if (inside) ctx.arc(px, py, r * 0.6, 0, TAU); else ctx.arc(px, py, r, a + Math.PI - 0.7, a + Math.PI + 0.7);
+        ctx.stroke();
+      }
+    }
   };
 
   R.edgeMarkers = function (g, now) {
     const ctx = R.ctx, cw = R.cw, ch = R.ch, M = g.map, p = g.player;
     const targets = [];
-    for (const r of M.relays) if (r.known && !r.done) targets.push({ x: r.x, y: r.y, col: [150, 215, 255], label: '信标' });
+    for (const r of M.relays) if (r.known && !r.done) targets.push({ x: r.x, y: r.y, col: [150, 215, 255], label: '信标', main: g.guide.relay === r });
     if (g.podUnlocked) targets.push({ x: M.pod.hx, y: M.pod.hy, col: [100, 255, 180], label: '逃生舱', big: true });
     const m = 30;
-    const top = 70, bottom = R.mobile ? 210 : 60;
+    const short = R.ch < 560, top = short ? 84 : 118, bottom = R.mobile ? (short ? 78 : 250) : 138;
     for (const T2 of targets) {
       const s = R.worldToScreen(T2.x, T2.y);
       if (s.x > m && s.x < cw - m && s.y > top && s.y < ch - bottom) continue;
@@ -1725,24 +1866,30 @@
       const kk = Math.min(kx, ky);
       const px = cx + dx * kk, py = cy + dy * kk;
       const a = Math.atan2(dy, dx);
-      const dist = Math.round(Math.hypot(T2.x - p.x, T2.y - p.y) * 2);
+      // 主目标按要走的路程算，和顶部的数字一致；其余按直线距离
+      const dist = (T2.main || T2.big) && g.guide.len ? Math.max(1, Math.round(g.guide.len * 2 / 5) * 5) : Math.round(Math.hypot(T2.x - p.x, T2.y - p.y) * 2);
       const pul = 0.7 + 0.3 * Math.sin(now * 0.006);
       ctx.save();
       ctx.translate(px, py);
       ctx.rotate(a);
-      ctx.fillStyle = rgba(T2.col, 0.85 * pul);
+      const dim = T2.main || T2.big ? 1 : 0.45;
+      if (dim === 1) { ctx.shadowColor = rgba(T2.col, 0.9); ctx.shadowBlur = 12; }
+      ctx.fillStyle = rgba(T2.col, 0.9 * pul * dim);
       ctx.beginPath();
-      const sz = T2.big ? 13 : 10;
+      const sz = T2.big ? 15 : T2.main ? 13 : 8;
       ctx.moveTo(sz, 0); ctx.lineTo(-sz * 0.6, -sz * 0.7); ctx.lineTo(-sz * 0.25, 0); ctx.lineTo(-sz * 0.6, sz * 0.7);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
-      ctx.font = '600 11px "Noto Serif SC", serif';
-      ctx.textAlign = 'center';
+      const main = T2.main || T2.big;
+      ctx.font = (main ? '600 13px' : '500 12px') + ' "Noto Serif SC", serif';
+      ctx.textAlign = Math.cos(a) > 0.5 ? 'right' : Math.cos(a) < -0.5 ? 'left' : 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillStyle = rgba(T2.col, 0.8);
-      const lx = px - Math.cos(a) * 26, ly = py - Math.sin(a) * 20;
-      ctx.fillText(dist + 'm', lx, ly);
+      ctx.fillStyle = rgba(T2.col, main ? 0.95 : 0.5);
+      const lx = px - Math.cos(a) * 22, ly = py - Math.sin(a) * 22;
+      ctx.shadowColor = '#000'; ctx.shadowBlur = 4;
+      ctx.fillText(main ? T2.label + ' ' + dist + '米' : dist + '米', lx, ly);
+      ctx.shadowBlur = 0;
     }
   };
 
@@ -1761,7 +1908,11 @@
     for (let i = 0; i < M.N; i++) {
       const o = i * 4;
       const t = M.tile[i];
-      if (!M.explored[i]) { d[o + 3] = 0; continue; }
+      if (!M.explored[i]) {
+        // 站体蓝图：没去过的地方只有淡淡的轮廓（噩梦没有蓝图）
+        if (g.diff === 'nightmare' || !isFloorT(t)) { d[o + 3] = 0; continue; }
+        d[o] = 84; d[o + 1] = 86; d[o + 2] = 140; d[o + 3] = t === T.CORR ? 46 : 78; continue;
+      }
       if (t === T.WALL) { d[o] = 120; d[o + 1] = 110; d[o + 2] = 170; d[o + 3] = 200; }
       else if (isFloorT(t)) { d[o] = 50; d[o + 1] = 48; d[o + 2] = 74; d[o + 3] = M.block[i] ? 120 : 170; }
       else d[o + 3] = 0;
@@ -1773,13 +1924,22 @@
     x.imageSmoothingEnabled = false;
     x.drawImage(R.mmCanvas, ox, oy, M.W * sc, M.H * sc);
     const P = (wx, wy) => [ox + wx * sc, oy + wy * sc];
+    // 恢复供电的房间
+    for (const r of M.rooms) if (r.relay != null && M.relays[r.relay].done) { const [ax, ay] = P(r.x, r.y); x.fillStyle = 'rgba(180,140,255,.42)'; x.fillRect(ax, ay, r.w * sc, r.h * sc); }
+    // 导引路线
+    if (g.guide && g.guide.path && g.guide.k > 0.05 && !g.ending) {
+      x.strokeStyle = g.podUnlocked ? 'rgba(110,255,180,.85)' : 'rgba(130,214,255,.75)'; x.lineWidth = 2; x.setLineDash([5, 4]); x.lineDashOffset = -now * 0.012;
+      x.beginPath(); g.guide.path.forEach((q, i) => { const [ax, ay] = P(q.x, q.y); i ? x.lineTo(ax, ay) : x.moveTo(ax, ay); }); x.stroke(); x.setLineDash([]);
+    }
+    // 补给箱
+    for (const c of g.crates) if (c.known && !c.taken) { const [ax, ay] = P(c.x, c.y), s = Math.max(2.6, sc * 0.8); x.fillStyle = c.kind === 'patch' ? '#8dffc4' : '#ffbd6e'; x.fillRect(ax - s, ay - s, s * 2, s * 2); }
     // 信标
     for (const r of M.relays) {
       if (!r.known) continue;
       const [px, py] = P(r.x, r.y);
       x.fillStyle = r.done ? '#b48cff' : '#8fd8ff';
       x.beginPath();
-      const s = Math.max(2.5, sc * 1.1);
+      const s = Math.max(5, sc * 1.5);
       x.moveTo(px, py - s); x.lineTo(px + s * 0.75, py); x.lineTo(px, py + s); x.lineTo(px - s * 0.75, py);
       x.closePath();
       if (r.done) x.fill(); else { x.strokeStyle = '#8fd8ff'; x.lineWidth = 1.2; x.stroke(); }
