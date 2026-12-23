@@ -150,7 +150,7 @@ export function createSim(opt = {}) {
   const jammedAt = (p) => { for (const f of S.foes) if (f.kind === "jing" && f.jam && f.p.distanceTo(p) < f.jam) return f; return null; };
 
   // ———————————————— 玩家：锁定与瞄准 ————————————————
-  const CAM = (out, z) => (P.jet ? out.copy(P.p).addScaledVector(P.U, 8).addScaledVector(P.F, -50) : out.copy(P.p).addScaledVector(P.U, z ? 13 : 12.5).addScaledVector(P.X, z ? -6 : -5).addScaledVector(P.F, z ? 6 : -42)); S.camPos = CAM;
+  const CAM = (out, z) => (P.jet ? out.copy(P.p).addScaledVector(P.U, 17).addScaledVector(P.F, -52) : out.copy(P.p).addScaledVector(P.U, z ? 13 : 12.5).addScaledVector(P.X, z ? -6 : -5).addScaledVector(P.F, z ? 6 : -42)); S.camPos = CAM;
   function intercept(from, tp, tv, sp, out) { a1.copy(tp).sub(from); const A = tv.lengthSq() - sp * sp, B = 2 * a1.dot(tv), C = a1.lengthSq(); let t; const Q = B * B - 4 * A * C; if (Q < 0 || Math.abs(A) < 1e-3) t = Math.sqrt(C) / sp; else { const s = Math.sqrt(Q), t1 = (-B - s) / (2 * A), t2 = (-B + s) / (2 * A); t = Math.min(t1 > 0 ? t1 : 9, t2 > 0 ? t2 : 9); if (t > 8) t = Math.sqrt(C) / sp; } return out.copy(tp).addScaledVector(tv, t); }
   /** 自动选部位：核心敞开打核心；看得见背后打喷口；否则打武器 */
   function pickPart(f) {

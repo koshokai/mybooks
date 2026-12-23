@@ -12,7 +12,7 @@ if NAME in UNITS:
             for v in o.data.vertices: v.co+=OFF[o['bone']]
     BONES=unit.BONES; n=unit.axis
 else:
-    foes=__import__('ejets' if NAME in ('emote','ewing') else 'foes'); reset(); OFF={}; BONES=[(b,p,V(c)) for b,p,c in getattr(foes,NAME)()]; n=V((0,0,1))
+    foes=__import__('ejets' if NAME in ('emote','ewing') else 'jshuang' if NAME=='jshuang' else 'foes'); reset(); OFF={}; BONES=[(b,p,V(c)) for b,p,c in getattr(foes,NAME)()]; n=V((0,0,1))
 BI={b[0]:i for i,b in enumerate(BONES)}
 CENTER={b[0] for b in BONES if not b[0].endswith('.L')}
 SLOTS=['A','A2','B','C','F','S','G','K','V']
