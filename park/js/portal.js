@@ -11,7 +11,7 @@ export function createPortal({ onOpen, onClose }) {
   const root = $("#portal"), back = $("#backBtn");
   const curtain = $("#curtain"), cGlyph = $("#curtainGlyph"), cText = $("#curtainText");
   const parkRoot = new URL("./", location.href);
-  let iframe = null, open = null, loads = 0, closing = false, curtainTimer = 0;
+  let iframe = null, open = null, loads = 0, closing = false, curtainTimer = 0, watch = 0;
 
   const isParkRoot = (u) => {
     if (u.origin !== location.origin) return false;
@@ -44,10 +44,26 @@ export function createPortal({ onOpen, onClose }) {
       root.hidden = false;
       document.body.classList.add("in-attraction");
       back.classList.remove("dim", "gone");
-      setTimeout(() => { back.classList.add("dim"); try { if (a.ownBack && open === spot && iframe.contentDocument.querySelector("a.back")) back.classList.add("gone"); } catch {} }, 4000); // 自带返回按钮的世界：挡住画面的这个就收起来
+      back.classList.add("gone"); clearInterval(watch); let n = 0;
+      watch = setInterval(() => { n++; back.classList.toggle("gone", n < 4 || ownBack()); back.classList.toggle("dim", n > 12); }, 600); // 世界自带的返回按钮看得见时，就不再叠一个
       try { history.pushState({ wxAtt: a.id }, "", "#" + a.id); } catch {}
       curtainTimer = setTimeout(hideCurtain, 8000); // 网络慢也别一直挡着
     }, 420);
+  }
+
+  /** 当前页面里有没有「看得见、点得到」、通往乐园的返回链接 */
+  function ownBack() {
+    try {
+      const d = iframe.contentDocument, W = iframe.clientWidth, H = iframe.clientHeight;
+      for (const el of d.querySelectorAll("a[href]")) {
+        if (!isParkRoot(new URL(el.getAttribute("href"), d.baseURI))) continue;
+        const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        if (r.width < 8 || r.height < 8 || x < 0 || y < 0 || x > W || y > H) continue;
+        const top = d.elementFromPoint(x, y);
+        if (top && (el === top || el.contains(top)) && +iframe.contentWindow.getComputedStyle(el).opacity > 0.2) return true;
+      }
+    } catch {}
+    return false;
   }
 
   function onLoad() {
@@ -80,6 +96,7 @@ export function createPortal({ onOpen, onClose }) {
   function close(fromPop = false) {
     if (!open || closing) return;
     closing = true;
+    clearInterval(watch);
     const spot = open;
     showCurtain("园", "回到乐园…", "#e3b866");
     setTimeout(() => {
