@@ -3,7 +3,11 @@ import * as THREE from "three";
 
 export const T = { W: 10, H: 6, D: 5, X0: -5, X1: 5, Z0: -2.5, Z1: 2.5, WATER: 5.55 };
 
+const tCaus = new THREE.TextureLoader().load(new URL("../assets/caus.webp", import.meta.url).href); tCaus.wrapS = tCaus.wrapT = THREE.RepeatWrapping;
+const scan = (n, srgb) => { const t = new THREE.TextureLoader().load(new URL(`../assets/${n}.webp`, import.meta.url).href); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return { value: t }; };
 export const U = {
+  tSand: scan("sandc", 1), tRock: scan("reefc", 1),
+  tCaus: { value: tCaus },
   uTime: { value: 0 },
   uCaustK: { value: 1 },
   uCaustCol: { value: new THREE.Color(1, 0.97, 0.88) },
@@ -121,17 +125,14 @@ export function icosphere(detail = 4) {
 
 /* ---------------- 材质补丁 ---------------- */
 export const CAUST = /* glsl */ `
-float aqCaust(vec2 p, float t){
-  p = mod(p * 6.28318, 6.28318) - 250.0;
-  vec2 i = p; float c = 1.0; float inten = 0.005;
-  for (int n = 0; n < 3; n++) {
-    float tt = t * (1.0 - (3.5 / float(n + 1)));
-    i = p + vec2(cos(tt - i.x) + sin(tt + i.y), sin(tt - i.y) + cos(tt + i.x));
-    c += 1.0 / max(length(vec2(p.x / (sin(i.x + tt) / inten), p.y / (cos(i.y + tt) / inten))), 1e-3);
-  }
-  c /= 3.0; c = 1.17 - pow(max(c, 0.0), 1.4);
-  return clamp(pow(abs(c), 8.0), 0.0, 1.6);
+uniform sampler2D tCaus;
+float aqCaust(vec2 p, float t){ // 两层真实折射光斑错开流动，取交叠处
+  vec2 w = vec2(sin(p.y * 1.7 + t * 0.6), cos(p.x * 1.9 - t * 0.5)) * 0.05;
+  float a = texture2D(tCaus, p * 0.42 + w + t * vec2(0.045, 0.03)).g, b = texture2D(tCaus, p.yx * vec2(-0.37, 0.37) + w - t * vec2(0.035, 0.05)).g;
+  float c = min(a, b); return clamp(c * c * 5.2 - 0.18, 0.0, 2.2);
 }
+float aqH13(vec3 p);
+float aqN(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(aqH13(i), aqH13(i + vec3(1,0,0)), f.x), mix(aqH13(i + vec3(0,1,0)), aqH13(i + vec3(1,1,0)), f.x), f.y), mix(mix(aqH13(i + vec3(0,0,1)), aqH13(i + vec3(1,0,1)), f.x), mix(aqH13(i + vec3(0,1,1)), aqH13(i + vec3(1,1,1)), f.x), f.y), f.z); }
 float aqH13(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 `;
 
@@ -193,22 +194,38 @@ uniform float uPhase; uniform float uAmp; uniform float uWave; uniform float uTu
   aqw = modelMatrix * aqw; vCW = aqw.xyz;
   vCNy = normalize(mat3(modelMatrix) * objectNormal).y;`);
     sh.fragmentShader = defs + /* glsl */ `
-uniform float uTime; uniform float uCaustK; uniform vec3 uCaustCol; uniform float uSurf; uniform float uAlgae; uniform vec3 uAbs; uniform float uAbsK; uniform vec3 uCaustCol2; uniform vec3 uTrans; uniform float uGlow; uniform vec3 uGlowCol;
+uniform float uTime; uniform float uCaustK; uniform vec3 uCaustCol; uniform float uSurf; uniform float uAlgae; uniform vec3 uAbs; uniform float uAbsK; uniform vec3 uCaustCol2; uniform vec3 uTrans; uniform float uGlow; uniform vec3 uGlowCol; uniform sampler2D tSand, tRock; float aqDet = 0.3;
 varying vec3 vCW; varying float vCNy; varying float vB; varying float vA2;
 ` + CAUST + sh.fragmentShader
       .replace("#include <color_fragment>", /* glsl */ `#include <color_fragment>
 #ifdef AQ_GRAIN
-  float aqg = aqH13(floor(vCW * 48.0));
-  diffuseColor.rgb *= 0.7 + 0.6 * aqg;
+  { // 沙是扫描的沙；水草泥是一粒粒烧结的小圆球
+    vec3 tn = pow(abs(normalize(cross(dFdx(vCW), dFdy(vCW)))), vec3(4.0)); tn /= tn.x + tn.y + tn.z;
+    vec3 sd = texture2D(tSand, vCW.zy * 0.45).rgb * tn.x + texture2D(tSand, vCW.xz * 0.45).rgb * tn.y + texture2D(tSand, vCW.xy * 0.45).rgb * tn.z;
+    vec2 gq = (tn.y > 0.5 ? vCW.xz : tn.x > tn.z ? vCW.zy : vCW.xy) * 17.0, gi = floor(gq); float gd = 1.0, gh = 0.0;
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { vec2 c = gi + vec2(float(i), float(j)); float h = aqH13(vec3(c, 3.0)), h2 = aqH13(vec3(c, 7.0)); float d = length(gq - c - 0.2 - 0.6 * vec2(h, h2)) / (0.55 + 0.3 * h); if (d < gd) { gd = d; gh = h2; } }
+    float isS = smoothstep(0.10, 0.34, diffuseColor.r), fd = smoothstep(0.85, 0.2, length(fwidth(gq)));
+    vec3 soil = diffuseColor.rgb * mix(0.85, (1.35 - 1.15 * gd * gd) * (0.6 + 0.8 * gh), fd);
+    diffuseColor.rgb = mix(soil, diffuseColor.rgb * sd * 2.6, isS);
+  }
 #endif
 #ifdef AQ_GRAIN2
-  diffuseColor.rgb *= 0.86 + 0.28 * aqH13(floor(vCW * 70.0));
+  { vec3 tn = pow(abs(normalize(cross(dFdx(vCW), dFdy(vCW)))), vec3(4.0)); tn /= tn.x + tn.y + tn.z;
+    float a = dot(texture2D(tRock, vCW.zy * 0.8).rgb * tn.x + texture2D(tRock, vCW.xz * 0.8).rgb * tn.y + texture2D(tRock, vCW.xy * 0.8).rgb * tn.z, vec3(0.333)), b = dot(texture2D(tRock, vCW.zy * 2.3 + 0.3).rgb * tn.x + texture2D(tRock, vCW.xz * 2.3 + 0.3).rgb * tn.y + texture2D(tRock, vCW.xy * 2.3 + 0.3).rgb * tn.z, vec3(0.333));
+    aqDet = a * 0.6 + b * 0.4; diffuseColor.rgb *= clamp(0.1 + aqDet * 3.4, 0.25, 1.7); }
 #endif
 #ifdef AQ_PLANT
-  diffuseColor.rgb *= 0.5 + 0.5 * smoothstep(0.0, 0.22, vA2); // 根部互相遮挡，暗一些
+  diffuseColor.rgb *= 0.45 + 0.55 * smoothstep(0.0, 0.22, vA2); // 根部互相遮挡，暗一些
+  { float n1 = aqN(vCW * 3.1), n2 = aqN(vCW * vec3(17.0, 9.0, 17.0)), n3 = aqN(vCW * vec3(70.0, 34.0, 70.0));
+    diffuseColor.rgb *= vec3(0.74, 0.70, 0.60) * (0.66 + 0.4 * n1 + 0.34 * n2 + 0.26 * n3); // 叶脉与新老叶的深浅
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.085, 0.03), smoothstep(0.74, 0.86, n2 * 0.6 + n3 * 0.4) * 0.6); }
 #endif
 #ifdef AQ_ALGAE
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.20, 0.05), uAlgae * smoothstep(0.25, 0.9, vCNy) * 0.75);
+#endif`)
+      .replace("#include <normal_fragment_maps>", /* glsl */ `#include <normal_fragment_maps>
+#ifdef AQ_GRAIN2
+  { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float dt = dot(sx, r1), hs = 0.05; vec3 gr = sign(dt) * (dFdx(aqDet) * hs * r1 + dFdy(aqDet) * hs * r2); normal = normalize(max(abs(dt), 1e-9) * normal - gr); }
 #endif`)
       .replace("#include <emissivemap_fragment>", /* glsl */ `#include <emissivemap_fragment>
   {
@@ -221,7 +238,7 @@ varying vec3 vCW; varying float vCNy; varying float vB; varying float vA2;
 #endif
 #endif
     float aqd = clamp((uSurf - vCW.y) / uSurf, 0.0, 1.0);
-    float aqc = aqCaust(vCW.xz * 0.75 + vec2(vCW.y * 0.08, 0.0), uTime * 0.5);
+    float aqc = aqCaust(vCW.xz * 0.75 + vCW.y * vec2(0.34, 0.42), uTime * 0.5);
     vec3 aqcc = mix(uCaustCol, uCaustCol2, 0.5 + 0.5 * sin(vCW.x * 0.9 + vCW.z * 0.6 + uTime * 0.35));
     totalEmissiveRadiance += aqcc * diffuseColor.rgb * aqc * aqn * uCaustK * 0.42 * (1.0 - 0.5 * aqd) * step(vCW.y, uSurf);
 #ifdef AQ_FISH
@@ -249,6 +266,6 @@ varying vec3 vCW; varying float vCNy; varying float vB; varying float vA2;
   float aqab = clamp((uSurf - vCW.y) * uAbsK, 0.0, 0.35) * step(vCW.y, uSurf + 0.3);
   gl_FragColor.rgb = mix(gl_FragColor.rgb, uAbs, aqab);`);
   };
-  mat.customProgramCacheKey = () => "aq-" + kind;
+  mat.customProgramCacheKey = () => "aq-" + kind + "3";
   return mat;
 }

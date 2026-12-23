@@ -21,6 +21,11 @@ import { Editor } from "./editor.js";
 import { FISH_PHOTOS } from "./fish-photos.js";
 const PHOTO_KEY = { neon: "neon", betta: "betta", angel: "angel", discus: "discus", guppy: "guppy", goldfish: "goldfish", zebra: "zebra", oto: "oto", shrimp: "cherry" };
 
+/* 作为水族馆的「水草厅」嵌在馆里时：把照料动作告诉外层，外层告诉这里今天该做什么 */
+const EMB = new URLSearchParams(location.search).has("hall") && parent !== window;
+const tell = (m, v) => { if (EMB) parent.postMessage({ aq: m, v }, location.origin); };
+if (EMB) document.documentElement.classList.add("emb");
+let forceWater = false;
 const $ = (s) => document.querySelector(s);
 const A = window.WXArcade || { getStardust: () => 0, addStardust: () => 0, spendStardust: () => false, unlock: () => false, achievements: () => [], on() {} };
 const loadEl = $("#load");
@@ -218,7 +223,7 @@ function feedAt() {
   food.drop(x, z, 9); env.ripple(x, z, 1); audio.sprinkle();
   state.stats.feeds++;
   if (A.unlock("aquarium:first-feed", "第一次喂食")) toast("解锁成就 · <b>第一次喂食</b>");
-  credit("fed", 2, "喂食");
+  credit("fed", 2, "喂食"); tell("feed");
 }
 function onEat(f) {
   f.d.hunger = Math.max(0, f.d.hunger - 14); f.d.happy = Math.min(100, f.d.happy + 1.5);
@@ -248,7 +253,7 @@ function finishWipe() {
     env.glassU.uWipe.value = U.uTime.value;
     if (!state.daily.clean) { state.stats.cleans++; audio.chime(); }
     if (A.unlock("aquarium:clean", "窗明几净")) toast("解锁成就 · <b>窗明几净</b>");
-    credit("clean", 1, "擦玻璃");
+    credit("clean", 1, "擦玻璃"); tell("clean");
   }
   updateMeters(); save();
 }
@@ -264,14 +269,14 @@ function trimAt() {
   state.stats.trims++;
   toast(`修剪了${info.name}`);
   if (A.unlock("aquarium:trim", "小园丁")) toast("解锁成就 · <b>小园丁</b>");
-  credit("trim", 1, "修剪水草"); updateMeters(); save();
+  credit("trim", 1, "修剪水草"); updateMeters(); save(); tell("trim");
 }
 
 /* 换水 */
 let waterAnim = 0;
 function changeWater() {
   if (waterAnim > 0) return;
-  if (state.water > 92) return toast("水还很清澈，过几天再换吧");
+  if (state.water > 92 && !forceWater) return toast("水还很清澈，过几天再换吧");
   waterAnim = 3.6; audio.pour();
   school.startle(new THREE.Vector3(0, T.WATER, 0), 2.5);
   setMode("view");
@@ -368,10 +373,12 @@ const LIGHT_ICON = {
   night: '<svg viewBox="0 0 24 24"><path d="M19 15A8 8 0 0 1 9 5a8 8 0 1 0 10 10z"/></svg>',
 };
 const LIGHT_NAME = { auto: "灯光跟随真实时间", day: "开灯（白天）", night: "关灯（月光）" };
+const IN_HALL = /[?&]hall=1/.test(location.search); if (IN_HALL) LIGHT_NAME.auto = "白天，缸灯亮着";
 function curHour() {
   if (hourOverride != null) return hourOverride;
   if (state.settings.light === "day") return 12;
   if (state.settings.light === "night") return 23;
+  if (IN_HALL) return 12; // 当班时展厅的灯都开着，想看夜景可以手动关灯
   const d = new Date(); return d.getHours() + d.getMinutes() / 60;
 }
 function updateLightBtn() { $("#bLight").innerHTML = LIGHT_ICON[state.settings.light]; $("#bLight").title = LIGHT_NAME[state.settings.light]; }
@@ -674,7 +681,7 @@ function step(dt) {
       state.water = Math.min(100, state.water + 60); state.stats.changes++;
       toast("换水完成 · 水变得清澈透亮"); audio.chime();
       if (A.unlock("aquarium:water", "清水一缸")) setTimeout(() => toast("解锁成就 · <b>清水一缸</b>"), 2700);
-      credit("water", 1, "换水"); updateMeters(); save();
+      credit("water", 1, "换水"); updateMeters(); save(); forceWater = false; tell("water");
     }
   }
   school.update(dt, simT); food.update(dt, simT);
@@ -782,13 +789,22 @@ window.__aq = {
 
 /* ---------------- 开始 ---------------- */
 say("灯光亮起…");
+if (EMB) addEventListener("message", (e) => {
+  if (e.origin !== location.origin || !e.data || !e.data.aqh) return; const { aqh, v } = e.data;
+  if (aqh === "job") { forceWater = v === "water"; for (const b of document.querySelectorAll(".dock button")) b.classList.toggle("lead", !!v && (b.dataset.mode === v || b.dataset.act === v)); if (!v) setMode("view"); }
+  if (aqh === "use") { const b = document.querySelector(`.dock [data-mode="${v}"], .dock [data-act="${v}"]`); if (b && !b.classList.contains("on")) b.click(); }
+  if (aqh === "mute") { state.settings.mute = v; syncSound(); save(); }
+  if (aqh === "card") openDex();
+  if (aqh === "bye") { save(); cancelAnimationFrame(raf); raf = 0; }
+});
+if (EMB) { let was = null; setInterval(() => { const c = document.body.classList, on = ["#sheet", "#editor", "#away", "#lb"].some((k) => !$(k).hidden) || c.contains("saver") || c.contains("showing") || c.contains("photo") || c.contains("editing"); if (on !== was) { was = on; tell("cover", on); } }, 150); }
 resize();
 dailyCheck();
 refreshFromState();
 syncSound();
 updateDust();
 setTimeout(() => {
-  document.body.classList.add("ready");
+  document.body.classList.add("ready"); tell("ready", { clean: algaeMean(state), trim: state.layout.items.some((i) => i.t === "plant" && (i.g ?? 0.8) >= 0.97) });
   const away = showAway(summary);
   if (fresh) setTimeout(() => toast("欢迎来到你的水族箱 · 送你一缸小鱼和 <b>✦ 20</b> 星尘", 4500), 1400);
   else if (gifted2) setTimeout(() => toast(`鱼缸换了新的灯光 · 送你 <b>${gifted2} 条红绿灯</b>`, 4500), away ? 5000 : 1400);

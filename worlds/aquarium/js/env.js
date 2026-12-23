@@ -5,9 +5,9 @@ import { AG, algaeMult } from "./state.js";
 
 /* ---------------- 昼夜关键帧 ---------------- */
 const K = {
-  night: { sun: 0.16, sunC: "#8ea6ff", sky: "#22355e", gnd: "#0a0c14", hemi: 0.42, top: "#06122c", bot: "#1c4a86", fog: "#081c3a", ck: 0.05, cc: "#8fb0ff", rays: 0.0, exp: 1.0, rim: 0.35, lamp: "#2a3e8a", lampK: 0.5, n: 1, pc: "#6f86c8" },
+  night: { sun: 0.16, sunC: "#aebcd6", sky: "#2c3a4c", gnd: "#0c0d10", hemi: 0.5, top: "#0a121a", bot: "#24384a", fog: "#101c26", ck: 0.05, cc: "#a9b8d0", rays: 0.0, exp: 1.0, rim: 0.35, lamp: "#3a4660", lampK: 0.5, n: 1, pc: "#7c8698" },
   dawn: { sun: 1.5, sunC: "#ffb48c", sky: "#ffc7a6", gnd: "#2a2018", hemi: 0.62, top: "#14304c", bot: "#f0c0a0", fog: "#24394a", ck: 0.5, cc: "#ffd2a4", rays: 0.32, exp: 1.0, rim: 0.5, lamp: "#ffc79a", lampK: 1.6, n: 0.35, pc: "#ffd8b8" },
-  day: { sun: 3.3, sunC: "#fff7ea", sky: "#cfeaff", gnd: "#2a2014", hemi: 0.75, top: "#0a3850", bot: "#8edcd6", fog: "#1a5563", ck: 1.15, cc: "#fff3da", rays: 0.95, exp: 1.05, rim: 0.7, lamp: "#fffaf0", lampK: 1.7, n: 0, pc: "#ffffff" },
+  day: { sun: 3.3, sunC: "#fff7ea", sky: "#dfeaec", gnd: "#3a3122", hemi: 0.8, top: "#4d6a70", bot: "#b9cbc6", fog: "#5a7674", ck: 1.15, cc: "#fff3da", rays: 0.35, exp: 1.05, rim: 0.7, lamp: "#fffaf0", lampK: 1.7, n: 0, pc: "#ffffff" },
   dusk: { sun: 1.5, sunC: "#ff9c6c", sky: "#ffb28f", gnd: "#2a1c18", hemi: 0.58, top: "#1c2448", bot: "#e8a078", fog: "#2a2c42", ck: 0.48, cc: "#ffb68a", rays: 0.3, exp: 1.0, rim: 0.5, lamp: "#ffb27a", lampK: 1.5, n: 0.35, pc: "#ffc8a8" },
 };
 const KEYS = [[0, "night"], [5.5, "night"], [6.6, "dawn"], [8.4, "day"], [17.3, "day"], [18.8, "dusk"], [20.3, "night"], [24, "night"]];
@@ -31,7 +31,7 @@ export function phaseName(h) {
 export const THEMES = [
   { id: "natural", name: "自然", en: "Natural", sw: "linear-gradient(135deg,#fff3da,#3f7a78)" },
   { id: "deep", name: "深海蓝", en: "Deep Blue", sw: "linear-gradient(135deg,#4a7aff,#020a3a)" },
-  { id: "neon", name: "霓虹", en: "Neon", sw: "linear-gradient(135deg,#ff3ad0,#3affe0,#ffd23a)" },
+  { id: "neon", name: "彩灯", en: "Neon", sw: "linear-gradient(135deg,#ff3ad0,#3affe0,#ffd23a)" },
   { id: "aurora", name: "极光", en: "Aurora", sw: "linear-gradient(135deg,#5fffc0,#8a5cff)" },
   { id: "moon", name: "月光", en: "Moonlight", sw: "linear-gradient(135deg,#dfe8ff,#12305a)" },
 ];
@@ -42,7 +42,7 @@ function applyTheme(L, id, t) {
   const aqua = C("#a8ecff"), tint = L.sunC.clone().multiply(aqua); // 光穿过水：红色先被吸收，光柱偏青
   L.rayC = tint.clone(); L.rayC2 = L.sunC.clone().lerp(tint, 0.5); L.cc2 = L.cc.clone();
   L.glow = smooth(0.45, 1, L.n); L.dark = L.n; L.aurora = 0;
-  L.bloom = 0.32 + 0.22 * L.n; L.bloomT = 0.93 - 0.12 * L.n; L.glowC = C("#5fe8ff");
+  L.bloom = 0.14; L.bloomT = 0.95; L.glow *= 0.12; L.glowC = C("#5fe8ff");
   if (id === "deep") {
     Object.assign(L, { sun: 1.5, hemi: 0.5, ck: 0.95, rays: 0.5, exp: 1.12, rim: 0.6, lampK: 1.6, glow: 0.85, dark: 0.6, bloom: 0.62, bloomT: 0.76 });
     L.sunC = C("#4a66ff"); L.sky = C("#2a48d0"); L.gnd = C("#060818"); L.top = C("#050c2a"); L.bot = C("#1450b8"); L.fog = C("#030c30");
@@ -61,6 +61,7 @@ function applyTheme(L, id, t) {
     L.sunC = C("#c4d4ff"); L.sky = C("#3a4f86"); L.gnd = C("#0a0c14"); L.top = C("#0a1a36"); L.bot = C("#2a5c9a"); L.fog = C("#081830");
     L.cc = C("#bcd0ff"); L.cc2 = C("#9fb8ff"); L.rayC = C("#c8d8ff"); L.rayC2 = C("#a8c0ff"); L.lamp = C("#aebfff"); L.pc = C("#9fb4e8"); L.glowC = C("#7fd0ff");
   }
+  if (id !== "natural") { const g = new THREE.Color(); for (const k in L) if (L[k].isColor) { const c = L[k], y = c.r * 0.3 + c.g * 0.59 + c.b * 0.11; c.lerp(g.setRGB(y, y, y), 0.42); } L.bloom = Math.min(L.bloom, 0.25); L.bloomT = 0.9; L.glow *= 0.3; } // 有色灯光也按真实的水族灯来，不发荧光
   return L;
 }
 
@@ -79,7 +80,7 @@ float stemsAt(float x, float y, float t){
     float w = 0.34 * (1.0 - smoothstep(0.0, h, y) * 0.75);
     s = max(s, smoothstep(w, w * 0.45, abs(fract(sx + wv * y) - 0.5)) * smoothstep(h, h - 0.12, y) * (0.7 - fi * 0.18));
   }
-  return s;
+  return s * 0.22;
 }
 vec3 backAt(float x, float y, float t){
   vec3 c = mix(uBot, uTop, smoothstep(0.08, 0.98, y));
@@ -98,9 +99,9 @@ vec3 tankAt(vec3 o, vec3 d, float t){
   if (tx < tz) wall = backAt(clamp(p.z / 10.0 + 0.5, 0.0, 1.0), y, t) * 0.75;
   if (d.z > 0.0 && tz <= tx) wall = mix(uTop, uBot, 0.2) * 0.35;
   float q = tx < tz ? p.z : p.x;
-  float g = 0.03 * sin(q * 31.0) * sin(q * 13.0 + 1.0) + 0.02 * sin(q * 71.0);
-  vec3 floorC = mix(uBot, uTop, 0.55) * vec3(0.24, 0.46, 0.22) * (0.8 + 0.2 * sin(q * 9.0 + p.y * 5.0));
-  return mix(wall, floorC, smoothstep(0.31, 0.2, y + g));
+  float g = 0.02 * sin(q * 3.1) + 0.012 * sin(q * 7.3);
+  vec3 floorC = mix(uBot, uTop, 0.55) * vec3(0.20, 0.30, 0.16) * (0.8 + 0.2 * sin(q * 9.0 + p.y * 5.0));
+  return mix(wall, floorC, smoothstep(0.42, 0.12, y + g));
 }`;
 
 export class Env {
@@ -217,9 +218,9 @@ export class Env {
       g.rotation.y = sx * Math.PI / 2; g.position.set(sx * (T.X1 + 0.012), T.H / 2, 0); g.renderOrder = 9; s.add(g);
     }
     // 玻璃边（超白玻璃的青绿色断面）
-    const edgeM = new THREE.MeshStandardMaterial({ color: 0x9fe0d2, transparent: true, opacity: 0.42, roughness: 0.08, metalness: 0.1, emissive: 0x1d5a50, emissiveIntensity: 0.5, depthWrite: false });
+    const edgeM = new THREE.MeshStandardMaterial({ color: 0x7fa198, transparent: true, opacity: 0.3, roughness: 0.08, metalness: 0.1, emissive: 0x1c2f2a, emissiveIntensity: 0.25, depthWrite: false });
     edgeM.fog = false;
-    const e = 0.07, add = (w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), edgeM); m.position.set(x, y, z); m.renderOrder = 11; s.add(m); };
+    const e = 0.04, add = (w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), edgeM); m.position.set(x, y, z); m.renderOrder = 11; s.add(m); };
     for (const x of [T.X0, T.X1]) for (const z of [T.Z0, T.Z1]) add(e, T.H, e, x, T.H / 2, z);
     for (const y of [0.02, T.H]) { for (const z of [T.Z0, T.Z1]) add(T.W + e, e, e, 0, y, z); for (const x of [T.X0, T.X1]) add(e, e, T.D, x, y, 0); }
     // 底玻璃
@@ -248,7 +249,7 @@ export class Env {
 
   buildSurface() {
     const g = new THREE.PlaneGeometry(T.W, T.D, 80, 40); g.rotateX(-Math.PI / 2);
-    this.surfU = {
+    this.surfU = { tCaus: U.tCaus,
       uTime: U.uTime, uRip: { value: this.ripples }, uSky: { value: new THREE.Color() }, uDeep: { value: new THREE.Color() }, uSun: { value: new THREE.Color() }, uK: { value: 1 }, uTop: this.backU.uTop, uBot: this.backU.uBot,
     };
     const H = /* glsl */ `uniform float uTime; uniform vec4 uRip[10];
@@ -369,8 +370,8 @@ export class Env {
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           float tw = pow(max(0.0, sin(uTime * (0.4 + aS.w) + aS.y * 50.0)), 30.0);
           float show = step(aS.w, 0.35 + uDirt * 0.6);
-          vA = (0.22 + 0.5 * aS.z + tw * 1.6) * show;
-          gl_PointSize = (0.008 + 0.012 * aS.x + tw * 0.012) * uScale / -mv.z;
+          vA = (0.22 + 0.5 * aS.z + tw * 0.2) * show * 0.5;
+          gl_PointSize = (0.006 + 0.007 * aS.x) * uScale / -mv.z;
           gl_Position = projectionMatrix * mv; }`,
       fragmentShader: /* glsl */ `uniform vec3 uCol; uniform float uDirt; varying float vA;
         void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float a = smoothstep(1.0, 0.0, d); a *= a;

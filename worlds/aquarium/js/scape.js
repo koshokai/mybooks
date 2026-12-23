@@ -180,15 +180,15 @@ export function plantGeo(kind, seed) {
         const s01 = k / nodes, y = s01 * H;
         const cx = bx + lean * s01 * s01, cz = bz;
         const tip = smooth(0.5, 1, s01) * (0.7 + 0.3 * R());
-        const c0 = red ? mix(col("#6a2a16"), col("#d0283a"), tip) : mix(col("#2f7a26"), col("#d87088"), tip * 0.85);
-        const c1 = red ? mix(col("#b84030"), col("#ff5a50"), tip) : mix(col("#6ab040"), col("#ff98a8"), tip * 0.85);
+        const c0 = red ? mix(col("#4a2216"), col("#8a2a2c"), tip) : mix(col("#2f6a26"), col("#a8606a"), tip * 0.85);
+        const c1 = red ? mix(col("#7a3a26"), col("#b04a3c"), tip) : mix(col("#5f9640"), col("#c88488"), tip * 0.85);
         const L = (red ? 0.17 : 0.095) * (1 - s01 * 0.35) * (0.8 + 0.4 * R()), Wd = red ? 0.05 : 0.026;
         const nl = red ? 2 : 3;
         for (let q = 0; q < nl; q++) {
           const a = k * 2.4 + (q / nl) * Math.PI * 2 + R() * 0.5;
           const up = 0.6 + s01 * 0.9 + R() * 0.3;
           const dir = V(Math.cos(a), up, Math.sin(a)).normalize();
-          leaf(g, V(cx, y, cz), dir, V(0, 1, 0), L, Wd, c0, c1, 0.7 * y, 0.85, red ? 0.05 : 0.12, 0.4, red ? 3 : 2);
+          leaf(g, V(cx, y, cz), dir, V(0, 1, 0), L * (red ? 1.05 : 1), Wd * (red ? 0.72 : 0.9), c0, c1, 0.7 * y, 0.85, red ? -0.3 : -0.1, 0.4, red ? 5 : 3);
         }
       }
     }
@@ -200,15 +200,15 @@ export function plantGeo(kind, seed) {
     }
     top = 3.2; spread = 0.3;
   } else if (kind === "sword") {
-    for (let i = 0; i < 15; i++) {
-      const a = (i / 15) * 6.28 + R() * 0.4, out = 0.25 + R() * 0.45;
+    for (let i = 0; i < 22; i++) {
+      const a = (i / 11) * 6.28 + R() * 0.4, out = 0.25 + R() * 0.45;
       const L = 0.75 + R() * 0.6;
       const dir = V(Math.cos(a) * out, 1, Math.sin(a) * out).normalize();
       // 叶柄
       blade(g, 0, 0, a, L * 0.35 * dir.y, 0.008, L * 0.35 * out, col("#4a7a2a"), col("#5f9a32"), 0.6, 3);
       const b = V(Math.cos(a) * L * 0.35 * out * 0.9, L * 0.35 * dir.y, Math.sin(a) * L * 0.35 * out * 0.9);
       const d2 = V(Math.cos(a) * (out + 0.35), 1, Math.sin(a) * (out + 0.35)).normalize();
-      leaf(g, b, d2, V(-Math.sin(a), 0, Math.cos(a)).cross(d2).normalize().negate(), L * 0.75, 0.075, col("#2f7a24"), col("#6cc040"), 0.35, 0.75, -0.08, 0.8);
+      leaf(g, b, d2, V(-Math.sin(a), 0, Math.cos(a)).cross(d2).normalize().negate(), L * 0.75, 0.05 + 0.02 * R(), col("#2f6a24"), col(R() < 0.25 ? "#7a7a34" : "#5a9438"), 0.35, 0.75, 0.22 + R() * 0.3, 0.8, 9);
     }
     top = 1.0; spread = 0.5;
   } else if (kind === "anubias") {

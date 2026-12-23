@@ -163,6 +163,7 @@ export class Fish {
       let x = lerp(T.X0 + 0.9, T.X1 - 0.9, Math.random()), z = lerp(T.Z0 + 0.7, T.Z1 - 0.7, Math.random());
       if (night > 0.5 || this.d.happy < 35) { const h = W.hide[Math.floor(Math.random() * W.hide.length)]; if (h) { x = h[0] + (Math.random() - 0.5); z = h[2] + (Math.random() - 0.5) * 0.6; } }
       this.wt.set(x, lerp(lo, hi, Math.random()), z);
+      if (this.home) { this.wt.copy(this.home); this.wt.x += (Math.random() - 0.5) * 1.3; this.wt.y += (Math.random() - 0.35) * 0.6; this.wt.z += (Math.random() - 0.3) * 0.7; this.wtT = 1.5 + Math.random() * 2; }
     }
     if (sT) D.add(tmp2.copy(sT).sub(p).setLength(0.9));
     else D.add(tmp2.copy(this.wt).sub(p).setLength(1));
@@ -415,7 +416,7 @@ export class School {
       // 夜里红绿灯 / 红鼻剪刀的颜色变淡
       const ud = f.obj.userData;
       // 自带荧光条纹的鱼（红绿灯等）：夜光越强越亮
-      if (ud.glowable) ud.bodyM.emissiveIntensity = lerp(ud.bodyM.emissiveIntensity, (1 + 2.4 * (this.W.glow || 0)) * (f.d.happy < 35 ? 0.5 : 1), 0.05);
+      if (ud.glowable) ud.bodyM.emissiveIntensity = lerp(ud.bodyM.emissiveIntensity, (0.3 + 0.5 * (this.W.glow || 0)) * (f.d.happy < 35 ? 0.5 : 1), 0.05);
     }
   }
   startle(pt, r = 3.2) {

@@ -196,8 +196,8 @@ export const SPEC = {
           { at: "top", t0: 0.48, t1: 0.62, f: (u) => [-0.2 - 0.05 * u, 0.09 * (1 - u * 0.4)], col: (u, r) => ({ c: L3(C(P[1]), C(P[0]), r), a: 0.6 }), fl: 0.9, rays: 9 },
           { at: "bot", t0: 0.55, t1: 0.66, f: (u) => [-0.08, -0.06], col: clearFin(P[1], 0.4), fl: 0.5, rays: 6 },
           {
-            at: "tail", len: 0.46, f: (u) => { const k = u * 2 - 1; return [-0.44 * (0.92 + 0.08 * (1 - k * k)), k * 0.34]; },
-            col: (u, r) => { const sp = noise3(u * 7, r * 5, 1, 7); const c0 = L3(C(P[0]), C(P[1]), smooth(-0.2, 0.5, sp)); const ret = Math.abs(Math.sin(u * 46 + noise3(u * 9, r * 9, 2, 3) * 4)) * Math.abs(Math.sin(r * 30 + noise3(u * 8, r * 8, 5, 3) * 4)); return { c: L3(c0, C(P[2]), smooth(0.25, 0.55, ret) * 0.9 * smooth(0.05, 0.25, r)), a: 0.78 + 0.18 * smooth(0.0, 0.25, r) }; }, fl: 1.3, rays: 26, pleat: 0.012,
+            at: "tail", len: 0.46, f: (u) => { const k = u * 2 - 1; return [-0.44 * (0.72 + 0.28 * Math.sqrt(1 - k * k * 0.92)), k * 0.3]; },
+            col: (u, r) => { const sp = noise3(u * 7, r * 5, 1, 7); const c0 = L3(C(P[0]), C(P[1]), smooth(-0.2, 0.5, sp)); const ret = Math.abs(Math.sin(u * 46 + noise3(u * 9, r * 9, 2, 3) * 4)) * Math.abs(Math.sin(r * 30 + noise3(u * 8, r * 8, 5, 3) * 4)); return { c: L3(c0, C(P[2]), smooth(0.25, 0.55, ret) * 0.6 * smooth(0.05, 0.25, r)), a: 0.78 + 0.18 * smooth(0.0, 0.25, r) }; }, fl: 1.3, rays: 26, pleat: 0.012,
           },
           { at: "side", t: 0.2, f: () => [-0.07, -0.02, 0.05], col: clearFin(), fl: 1, rays: 8, y: -0.4 },
         ],
@@ -366,7 +366,7 @@ function profAt(prof, t) {
 function paintTex(sp) {
   scaleNormal();
   const [ru, rv] = scaleRep(sp), sk = (sp.scaleShade ?? 0.35) * 0.6;
-  const W = 512, H = 256;
+  const W = 512 * (sp.res || 1), H = 256 * (sp.res || 1);
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   const ctx = cv.getContext("2d"), img = ctx.createImageData(W, H);
   const gv = document.createElement("canvas"); gv.width = W / 2; gv.height = H / 2;

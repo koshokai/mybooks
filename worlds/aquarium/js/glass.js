@@ -1,0 +1,17 @@
+// 观景窗上的藻膜：画布贴图，用海绵擦掉
+import * as THREE from "three";
+import { ZF } from "./stage.js";
+const W = 128, H = 192;
+export class GlassDirt {
+  constructor(scene) {
+    this.cv = document.createElement("canvas"); this.cv.width = W; this.cv.height = H; this.c = this.cv.getContext("2d", { willReadFrequently: true }); this.tex = new THREE.CanvasTexture(this.cv); this.tex.colorSpace = THREE.SRGBColorSpace;
+    this.m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.tex, transparent: true, depthWrite: false, fog: false, opacity: 0.9 })); this.m.position.z = ZF - 0.01; this.m.renderOrder = 55; scene.add(this.m); this.left = 0; this.m.visible = false;
+    const g = new THREE.Group(), a = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.36, 0.2, 8, 6, 3), new THREE.MeshStandardMaterial({ color: 0xffd24a, roughness: 0.95, fog: false })), b = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.36, 0.07, 8, 6, 1), new THREE.MeshStandardMaterial({ color: 0x2f8a5a, roughness: 1, fog: false })); for (const q of [a, b]) { const p = q.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / 0.31, y = p.getY(i) / 0.18, k = 1 - 0.09 * Math.pow(Math.abs(x), 4) * Math.pow(Math.abs(y), 4) * 2.4; p.setXY(i, p.getX(i) * k + Math.sin(i * 7.7) * 0.004, p.getY(i) * k + Math.sin(i * 3.3) * 0.004); } q.geometry.computeVertexNormals(); q.renderOrder = 58; } b.position.z = -0.13; g.add(a, b); g.visible = false; scene.add(g); this.sponge = g;
+  }
+  layout(w) { this.w = w; this.m.scale.set(w.hx * 2, w.hy * 2, 1); this.m.position.x = w.cx; this.m.position.y = w.cy; }
+  soil(k = 1) { const c = this.c; c.globalCompositeOperation = "source-over"; c.clearRect(0, 0, W, H); for (let i = 0; i < 260 * k; i++) { const e = Math.random(), x = Math.random() < 0.55 ? (Math.random() < 0.5 ? 0 : W) + (Math.random() - 0.5) * 70 : Math.random() * W, y = H - Math.pow(Math.random(), 1.3) * H, r = 5 + e * 17, g = c.createRadialGradient(x, y, 0, x, y, r), h = 85 + Math.random() * 35; g.addColorStop(0, `hsla(${h},45%,${18 + e * 14}%,${0.3 * k + 0.12})`); g.addColorStop(1, `hsla(${h},45%,20%,0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); } this.a0 = this.sum(); this.left = 1; this.m.visible = true; this.tex.needsUpdate = true; }
+  sum() { const d = this.c.getImageData(0, 0, W, H).data; let s = 0; for (let i = 3; i < d.length; i += 16) s += d[i]; return s || 1; }
+  wipe(p) { const w = this.w, u = ((p.x - w.x0) / (w.hx * 2)) * W, v = (1 - (p.y - w.y0) / (w.hy * 2)) * H, c = this.c, rx = (0.5 / (w.hx * 2)) * W, ry = (0.42 / (w.hy * 2)) * H; const o = this.lu; c.globalCompositeOperation = "destination-out"; const n = o ? Math.max(1, Math.ceil(Math.hypot(u - o.u, v - o.v) / 5)) : 1; for (let i = 1; i <= n; i++) { const x = o ? o.u + ((u - o.u) * i) / n : u, y = o ? o.v + ((v - o.v) * i) / n : v; c.save(); c.translate(x, y); c.scale(rx, ry); const g = c.createRadialGradient(0, 0, 0.5, 0, 0, 1); g.addColorStop(0, "rgba(0,0,0,.92)"); g.addColorStop(1, "rgba(0,0,0,0)"); c.fillStyle = g; c.fillRect(-1, -1, 2, 2); c.restore(); } this.lu = { u, v }; this.tex.needsUpdate = true; this.n = (this.n || 0) + 1; if (this.n % 6 === 0) this.left = this.sum() / this.a0; this.sponge.visible = true; this.sponge.position.set(p.x, p.y, ZF + 0.14); return this.left; }
+  end() { this.lu = null; this.sponge.visible = false; }
+  clear() { this.c.clearRect(0, 0, W, H); this.left = 0; this.m.visible = false; this.tex.needsUpdate = true; }
+}

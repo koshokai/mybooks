@@ -73,3 +73,9 @@ export function scapeThumb(t, k) {
   const url = shoot(m, Math.max(s.x, s.z) * 1.15, s.y * 1.25, c, 0.35);
   cache.set(key, url); return url;
 }
+
+/** 任意物体的缩略图（珊瑚、螺壳、水母、徽章……） */
+export function objThumb(key, make, { fw = 1, fh = 1, c = [0, 0, 0], elev = 0.2, yaw = 0 } = {}) {
+  key = "o:" + key; if (cache.has(key)) return cache.get(key); if (!init()) return "";
+  const o = make(); o.rotation.y += yaw; const url = shoot(o, fw, fh, new THREE.Vector3(...c), elev); cache.set(key, url); return url;
+}

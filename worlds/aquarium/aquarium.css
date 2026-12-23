@@ -93,7 +93,7 @@ body.m-clean #scene, body.m-trim #scene { cursor: none; }
 .cthumbs button { width: 52px; height: 36px; padding: 0; border-radius: 8px; overflow: hidden; opacity: 0.55; border: 1px solid transparent; }
 .cthumbs button.on { opacity: 1; border-color: var(--acc); }
 .cthumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.cphoto figcaption, .lightbox figcaption { margin-top: 5px; font-size: 11px; color: var(--mute); letter-spacing: 0.02em; }
+.cphoto figcaption, .lightbox figcaption { margin-top: 5px; font-size: 12px; color: var(--mute); letter-spacing: 0.02em; }
 .cphoto figcaption a, .lightbox figcaption a { color: #bfefff; }
 .lightbox { position: fixed; inset: 0; z-index: 60; background: rgba(2, 8, 12, 0.92); display: grid; place-items: center; padding: 16px; animation: fade 0.3s; }
 .lightbox figure { margin: 0; max-width: 100%; text-align: center; }
@@ -128,7 +128,7 @@ body.m-clean #scene, body.m-trim #scene { cursor: none; }
 .scard img, .scard .ph { width: 100%; aspect-ratio: 16 / 10; object-fit: contain; border-radius: 10px; background: radial-gradient(ellipse at 50% 60%, rgba(70, 150, 190, 0.35), rgba(0, 0, 0, 0)); }
 .scard b { font-size: 15px; letter-spacing: 0.12em; margin-top: 4px; }
 .scard i { font-family: var(--latin); font-size: 13px; color: var(--mute); }
-.scard small { font-size: 11px; color: var(--mute); }
+.scard small { font-size: 12px; color: var(--mute); }
 .scard .buy { margin-top: 6px; color: var(--gold); padding: 6px 14px; }
 .scard .buy[disabled] { opacity: 0.4; cursor: default; }
 .scard.row { flex-direction: row; text-align: left; gap: 10px; align-items: center; }
@@ -144,7 +144,7 @@ body.m-clean #scene, body.m-trim #scene { cursor: none; }
 .ebody::-webkit-scrollbar, .etabs::-webkit-scrollbar { display: none; }
 .ecard { flex: 0 0 auto; width: 96px; border-radius: 14px; padding: 6px 6px 7px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(190, 240, 255, 0.1); display: flex; flex-direction: column; align-items: center; gap: 1px; font-size: 13px; letter-spacing: 0.06em; }
 .ecard img, .ecard .ph { width: 84px; height: 58px; object-fit: contain; border-radius: 8px; background: radial-gradient(ellipse at 50% 70%, rgba(70, 150, 190, 0.3), transparent 70%); }
-.ecard small { font-size: 11px; color: var(--gold); }
+.ecard small { font-size: 12px; color: var(--gold); }
 .ecard small.st { color: var(--acc); }
 .ecard.on { border-color: var(--acc); background: rgba(127, 232, 255, 0.14); box-shadow: 0 0 16px rgba(127, 232, 255, 0.3); }
 .ecard.wide { width: 190px; text-align: left; align-items: flex-start; padding: 10px 12px; gap: 4px; }
@@ -196,15 +196,15 @@ input[type="range"] { width: 100%; accent-color: var(--acc); }
 @media (max-width: 640px) {
   .top { padding: calc(10px + var(--st)) 10px 0; }
   .brand { display: none; }
-  .back { height: 38px; padding: 0 12px 0 10px; font-size: 13px; }
-  .dust { height: 38px; padding: 0 12px; font-size: 18px; }
-  .ibtn { width: 38px; height: 38px; }
+  .back { height: 40px; padding: 0 12px 0 10px; font-size: 13px; }
+  .dust { height: 40px; padding: 0 12px; font-size: 18px; }
+  .ibtn { width: 40px; height: 40px; }
   .meters { top: calc(58px + var(--st)); gap: 9px; padding: 6px 12px; width: calc(100% - 20px); justify-content: space-between; }
-  .meter { flex-direction: column; gap: 3px; font-size: 11px; }
+  .meter { flex-direction: column; gap: 3px; font-size: 12px; }
   .meter i { width: 46px; }
   .clock { font-size: 12px; }
   .dock { width: calc(100% - 16px); justify-content: space-between; bottom: calc(10px + var(--sb)); padding: 5px; gap: 2px; }
-  .dock button { flex: 1; width: auto; height: 58px; font-size: 11px; }
+  .dock button { flex: 1; width: auto; height: 58px; font-size: 12px; }
   #hint { bottom: calc(86px + var(--sb)); font-size: 12px; letter-spacing: 0.06em; }
   #toast { top: calc(118px + var(--st)); font-size: 13px; }
   .card { left: 8px; right: 8px; width: auto; top: auto; bottom: calc(8px + var(--sb)); max-height: 62%; border-radius: 22px 22px 18px 18px; padding: 16px 16px 14px; }
@@ -215,7 +215,7 @@ input[type="range"] { width: 100%; accent-color: var(--acc); }
   .editor { width: calc(100% - 10px); bottom: calc(5px + var(--sb)); padding: 6px 6px 8px; }
   .ecard { width: 86px; }
   .ecard img, .ecard .ph { width: 74px; height: 50px; }
-  .etop { top: calc(56px + var(--st)); left: 10px; right: 10px; transform: none; max-width: none; justify-content: space-between; border-radius: 18px; font-size: 11.5px; line-height: 1.45; padding: 6px 6px 6px 14px; }
+  .etop { top: calc(56px + var(--st)); left: 10px; right: 10px; transform: none; max-width: none; justify-content: space-between; border-radius: 18px; font-size: 12px; line-height: 1.45; padding: 6px 6px 6px 14px; }
   .esel { right: 8px; left: 8px; width: auto; top: auto; bottom: calc(176px + var(--sb)); flex-direction: row; flex-wrap: wrap; align-items: center; padding: 10px 12px; }
   .esel b { width: 100%; font-size: 14px; }
   .esel label { flex: 1; min-width: 120px; }
@@ -250,3 +250,19 @@ body::before { top: 0; transform: translateY(-100%); } body::after { bottom: 0; 
   .themes { right: 8px; top: calc(54px + var(--st)); }
   .tr { gap: 6px; }
 }
+
+/* 嵌在水族馆里（水草厅）：让出顶部的条子和底部的展厅切换 */
+.emb .back, .emb .brand, .emb #intro { display: none !important; }
+.emb .top { top: calc(108px + var(--st)); padding-top: 0; justify-content: flex-end; }
+.emb .menu { top: calc(154px + var(--st)); } .emb .themes { top: calc(154px + var(--st)); }
+.emb .meters { top: calc(156px + var(--st)); }
+.emb #toast { top: calc(196px + var(--st)); }
+.emb .dock { bottom: calc(58px + var(--sb)); } .emb #hint { bottom: calc(136px + var(--sb)); }
+.emb .card { top: calc(112px + var(--st)); }
+.dock button.lead { color: #3a2604; background: radial-gradient(circle at 50% 30%, #fff6dc, #ffd98a 85%); animation: lead 1.3s ease-in-out infinite; }
+@keyframes lead { 50% { box-shadow: 0 0 0 7px rgba(255, 217, 138, 0.22); } }
+@media (max-height: 500px) and (orientation: landscape) {
+  .emb .top { top: calc(54px + var(--st)); } .emb .menu, .emb .themes { top: calc(100px + var(--st)); } .emb .meters { top: calc(58px + var(--st)); left: 14px; transform: none; }
+  .emb .dock { bottom: calc(8px + var(--sb)); } .emb .card { top: calc(54px + var(--st)); max-height: calc(100% - 64px); } .emb #toast { top: 100px; } .emb #hint { bottom: 82px; }
+}
+@media (min-width: 900px) and (min-height: 501px) { .emb .top { top: calc(70px + var(--st)); } .emb .menu, .emb .themes { top: calc(116px + var(--st)); } .emb .meters { top: calc(74px + var(--st)); } .emb #toast { top: 124px; } .emb .dock { bottom: calc(16px + var(--sb)); } .emb #hint { bottom: 100px; } .emb .card { top: calc(118px + var(--st)); } }
