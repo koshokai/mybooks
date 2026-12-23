@@ -1,107 +1,66 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#f3ede0" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>色 · 中国传统色</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%239D2933'/%3E%3Ctext x='32' y='45' font-size='38' text-anchor='middle' fill='%23f6efe2' font-family='serif'%3E色%3C/text%3E%3C/svg%3E" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Serif+SC:wght@400;600;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
-  <noscript><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Noto+Serif+SC:wght@400;600;900&display=swap" rel="stylesheet" /></noscript>
-  <link rel="stylesheet" href="style.css" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#14060a">
+<title>绛唇 · 口红工坊</title>
+<meta name="description" content="亲手做一支只属于你的口红：称色粉、化蜡、浇模、过火、装管、刻字、系上丝带，再听它旋出时那一声轻响。">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="绛唇">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preload" href="assets/jiang-serif.woff2" as="font" type="font/woff2" crossorigin>
+<script type="importmap">{"imports":{"three":"../../shared/vendor/three/three.module.min.js","three/addons/":"../../shared/vendor/three/addons/"}}</script>
+<link rel="preload" as="image" type="image/webp" href="assets/still_p.webp" media="(orientation: portrait)">
+<link rel="preload" as="image" type="image/webp" href="assets/still_w.webp" media="(orientation: landscape)">
+<link rel="stylesheet" href="style.css">
 </head>
-<body>
-  <!-- 背景：颗粒与墨云 -->
-  <canvas id="landA" class="land" aria-hidden="true"></canvas>
-  <canvas id="landB" class="land" aria-hidden="true"></canvas>
-  <canvas id="fx" class="fx" aria-hidden="true"></canvas>
-  <div class="paper" aria-hidden="true"></div>
-
-  <!-- 顶栏 -->
-  <header class="top">
-    <a class="back" href="../../index.html" aria-label="返回角色选择">← 返回 <b>色</b></a>
-    <div class="top-title">中国传统色<span id="counter">01 / 85</span></div>
-    <nav class="top-actions">
-      <button class="pill" id="btnToday" title="今日之色">今日</button>
-      <button class="pill" id="btnMap" title="色谱总览">色谱</button>
-    </nav>
-  </header>
-
-  <!-- 筛选 -->
-  <div class="filters" id="filters" role="toolbar" aria-label="筛选"></div>
-
-  <!-- 主视图：一色一屏 -->
-  <main class="track" id="track" aria-live="polite"></main>
-
-  <!-- 右侧色带索引 -->
-  <aside class="rail" id="rail" aria-label="颜色索引"></aside>
-
-  <!-- 滑动提示 -->
-  <div class="hint" id="hint"><span>上下滑动 · 换一种颜色</span><i></i></div>
-
-  <!-- 色谱总览 -->
-  <section class="atlas" id="atlas" hidden aria-label="色谱">
-    <div class="atlas-head">
-      <h2>色 谱</h2>
-      <div class="seg" role="tablist">
-        <button class="on" data-mode="wheel" role="tab">色轮</button>
-        <button data-mode="grid" role="tab">色系</button>
-      </div>
-      <button class="x" id="atlasClose" aria-label="关闭">×</button>
-    </div>
-    <div class="atlas-body">
-      <div class="wheel-wrap" id="wheelWrap">
-        <div class="wheel" id="wheel">
-          <div class="wheel-core" id="wheelCore"><b>色</b><small>按色相排列</small></div>
-        </div>
-      </div>
-      <div class="grid" id="grid" hidden></div>
-    </div>
-  </section>
-
-  <!-- 详情 -->
-  <section class="sheet" id="sheet" hidden aria-label="颜色详情">
-    <div class="sheet-scrim" data-close></div>
-    <div class="sheet-panel" id="sheetPanel">
-      <div class="sheet-grip" data-close></div>
-      <button class="x" data-close aria-label="关闭">×</button>
-      <div id="sheetBody"></div>
-    </div>
-  </section>
-
-  <!-- 色卡预览 -->
-  <section class="poster" id="poster" hidden aria-label="色卡">
-    <div class="poster-inner">
-      <img id="posterImg" alt="色卡预览" />
-      <div class="poster-actions">
-        <a class="btn solid" id="posterDl" download="色卡.png">保存图片</a>
-        <button class="btn" id="posterClose">关闭</button>
-      </div>
-      <p class="poster-tip">手机上也可长按图片保存</p>
-    </div>
-  </section>
-
-  <!-- 开场：墨色晕染 -->
-  <section class="intro" id="intro">
-    <canvas id="ink"></canvas>
-    <div class="intro-text">
-      <h1 class="intro-glyph">色</h1>
-      <p class="intro-sub">中 国 传 统 色</p>
-      <p class="intro-today" id="introToday"></p>
-      <button class="intro-go" id="introGo">入 色</button>
-    </div>
-  </section>
-
-  <div class="toast" id="toast" role="status"></div>
-
-  <script type="module" src="app.js"></script>
-  <script>/* 离线缓存：第二次打开更快，断网也能看已打开过的世界 */
-    if ("serviceWorker" in navigator && (location.protocol === "https:" || /[?&]sw\b/.test(location.search)))
-      addEventListener("load", () => navigator.serviceWorker.register("../../sw.js", { scope: "../../" }).catch(() => {}));
-  </script>
+<body class="m-load">
+<div id="still" aria-hidden="true"></div>
+<script>
+/* 三维画面准备好之前，先摆上同一机位的定妆照。图是预先拍好的，按首页的构图换算大小和位置 */
+(function () {
+  var W = innerWidth, H = innerHeight, l = W > H, e = document.getElementById("still"), own = null, s = {};
+  try { s = JSON.parse(localStorage.getItem("wx.colors.v1")) || {}; own = JSON.parse(localStorage.getItem("wx.colors.still")); } catch (x) {}
+  var mine = (s.album && s.album[0]) || (s.theme && s.theme !== "jiang");
+  if (mine) { if (own && own.w === W && own.h === H && own.k === (s.theme || "jiang") + ((s.album && s.album[0] && s.album[0].id) || 0)) { e.style.backgroundImage = "url(" + own.u + ")"; e.style.backgroundSize = "100% 100%"; } return; }
+  /* 每厘米多少像素；镜头对准的那一点落在屏幕哪里 */
+  var c = l ? { f: "still_w.webp", w: 24, h: 11.5, k: Math.min((H - 30) / 9, W / 13), y: 20 + (H - 30) / 2 } : { f: "still_p.webp", w: 14, h: 24, k: Math.min((H - 434) / 7.7, W / 5.6), y: 172 + (H - 434) / 2 };
+  if (!(c.k > 8)) return;
+  e.style.backgroundImage = "url(assets/" + c.f + ")"; e.style.backgroundSize = c.w * c.k + "px " + c.h * c.k + "px"; e.style.backgroundPosition = W / 2 - (c.w * c.k) / 2 + "px " + (c.y - (c.h * c.k) / 2) + "px";
+})();
+</script>
+<canvas id="cv" aria-label="口红工坊的展台，拖动可以转动"></canvas>
+<div id="fade" aria-hidden="true"></div>
+<header class="bar">
+  <a class="ic" id="back" href="../../index.html" aria-label="返回乐园"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></a>
+  <button class="ic" id="home" aria-label="回到首页" hidden><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg></button>
+  <span class="sp"></span>
+  <span class="pill" id="dust" title="星尘"><i>✦</i><b>0</b></span>
+  <button class="ic" id="snd" aria-label="声音"></button>
+</header>
+<section id="title">
+  <div class="logo"><p class="en">ROUGE ATELIER</p><h1>绛唇</h1><p class="sub">一支口红，从一匙色粉开始</p></div>
+  <div class="menu">
+    <button class="today" id="today"></button>
+    <button class="btn" id="go"></button>
+    <div class="quad"><button data-go="free"><svg viewBox="0 0 24 24"><path d="M9 21V11h6v10zM10 11V6l4-3v8"/></svg>自由创作</button><button data-go="guest"><svg viewBox="0 0 24 24"><path d="M12 4a4 4 0 110 8 4 4 0 010-8zM4 21c0-5 4-7 8-7s8 2 8 7"/></svg><span>今日来客</span></button><button data-go="lib"><svg viewBox="0 0 24 24"><path d="M12 3s6 7 6 11a6 6 0 01-12 0c0-4 6-11 6-11z"/></svg><span>色谱</span></button><button data-go="van"><svg viewBox="0 0 24 24"><path d="M12 3a6 6 0 110 12 6 6 0 010-12zM5 21h14M12 15v6"/></svg>妆台</button></div>
+    <p class="lv" id="lv"></p>
+  </div>
+</section>
+<section id="order" hidden aria-label="客人的要求"></section>
+<button id="mirror" hidden aria-label="试色"><canvas></canvas><span>试色</span></button>
+<section id="panel" hidden><nav id="steps" aria-label="步骤"></nav><div id="tray"></div></section>
+<div id="cue" hidden></div>
+<script src="../../shared/arcade.js"></script>
+<script type="module" src="app.js"></script>
+<script>
+/* 离线缓存：第二次打开更快，断网也能玩 */
+if ("serviceWorker" in navigator && (location.protocol === "https:" || /[?&]sw\b/.test(location.search))) addEventListener("load", () => navigator.serviceWorker.register("../../sw.js", { scope: "../../" }).catch(() => {}));
+</script>
 </body>
 </html>

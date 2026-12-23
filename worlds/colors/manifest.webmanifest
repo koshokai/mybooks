@@ -1,0 +1,21 @@
+{
+  "name": "绛唇 · 口红工坊",
+  "short_name": "绛唇",
+  "description": "亲手做一支只属于你的口红：称色粉、化蜡、浇模、过火、装管、刻字、系上丝带，再听它旋出时那一声轻响。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "id": "./index.html?app=1",
+  "start_url": "./index.html?app=1",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#14060a",
+  "theme_color": "#14060a",
+  "categories": ["games", "beauty", "lifestyle"],
+  "icons": [
+    { "src": "icon.svg", "type": "image/svg+xml", "sizes": "any" },
+    { "src": "icon-192.png", "type": "image/png", "sizes": "192x192", "purpose": "any" },
+    { "src": "icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any" },
+    { "src": "icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
+  ]
+}

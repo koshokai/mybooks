@@ -1,791 +1,170 @@
-// 色 · 中国传统色 —— 交互
-import { COLORS, FAMILIES, SEASONS, SOLAR_TERMS } from './data.js';
+/* 绛唇 · 口红工坊 */
+import * as THREE from "three";
+import { COLORS, FAMILIES, SEASONS } from "./data.js";
+import { PIG, MAX, mixHex, total, lab, dE, like, nearest, read, solve, hint, todayColor, dayKey } from "./js/mix.js";
+import { Stage, THEMES, uTime, ready } from "./js/stage.js";
+import { MATS, METALS, FINS, GEMC } from "./js/shell.js";
+import { Lipstick, DEF, BODY, SHAPES, GEMS, TOPS } from "./js/parts.js";
+import { PATS, CARVES, thumb } from "./js/motif.js";
+import { Bowl, Mould, Box, Vanity, BOXC, RIBC } from "./js/sets.js";
+import { SKIN, BASE, drawSmear, drawStrip } from "./js/swatch.js";
+import { ORDERS, START, PRICE, label, level, LEVELS, daily } from "./js/orders.js";
+import { music, sfx, mute, isMuted, pourSound } from "./js/sound.js";
+import { poster, card } from "./js/poster.js";
 
-const $ = (s, r = document) => r.querySelector(s);
-const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const pad = (n) => String(n).padStart(2, '0');
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-const DPR = Math.min(window.devicePixelRatio || 1, 2);
-const canHover = matchMedia('(hover: hover)').matches;
-
-/* =========================================================
-   色彩计算
-   ========================================================= */
-const hexToRgb = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
-const rgbToHex = (rgb) => '#' + rgb.map((v) => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('').toUpperCase();
-function rgbToHsl([r, g, b]) {
-  r /= 255; g /= 255; b /= 255;
-  const max = Math.max(r, g, b), min = Math.min(r, g, b), l = (max + min) / 2;
-  let h = 0, s = 0;
-  if (max !== min) {
-    const d = max - min;
-    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-    if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
-    else if (max === g) h = (b - r) / d + 2;
-    else h = (r - g) / d + 4;
-    h *= 60;
-  }
-  return [h, s, l];
-}
-function hslToRgb(h, s, l) {
-  h = ((h % 360) + 360) % 360 / 360;
-  if (s === 0) return [l * 255, l * 255, l * 255];
-  const q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
-  const f = (t) => { t = (t + 1) % 1; if (t < 1 / 6) return p + (q - p) * 6 * t; if (t < 1 / 2) return q; if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6; return p; };
-  return [f(h + 1 / 3) * 255, f(h) * 255, f(h - 1 / 3) * 255];
-}
-function toCmyk([r, g, b]) {
-  r /= 255; g /= 255; b /= 255;
-  const k = 1 - Math.max(r, g, b);
-  if (k >= 1) return [0, 0, 0, 100];
-  return [(1 - r - k) / (1 - k), (1 - g - k) / (1 - k), (1 - b - k) / (1 - k), k].map((v) => Math.round(v * 100));
-}
-function lum([r, g, b]) {
-  const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
-  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
-}
-const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
-const rgba = (rgb, a) => `rgba(${rgb.map(Math.round).join(',')},${a})`;
-const chroma = (c) => c.hsl[1] * (1 - Math.abs(2 * c.hsl[2] - 1));
-const hueDist = (a, b) => { const d = Math.abs(((a - b) % 360 + 360) % 360); return Math.min(d, 360 - d) / 180; };
-
-const FAM = Object.fromEntries(FAMILIES.map((f) => [f.id, f]));
-const SEA = Object.fromEntries(SEASONS.map((s) => [s.id, s]));
-
-COLORS.forEach((c, i) => {
-  c.i = i;
-  c.rgb = hexToRgb(c.h);
-  c.hsl = rgbToHsl(c.rgb);
-  c.lum = lum(c.rgb);
-  // 与深墨/浅纸的对比度，取较高者
-  const cDark = (c.lum + 0.05) / (0.012 + 0.05), cLight = (0.88 + 0.05) / (c.lum + 0.05);
-  c.light = cLight > cDark; // 背景深 → 用浅色字
-  const ink = c.light ? mix(c.rgb, [250, 246, 238], 0.9) : mix(c.rgb, [14, 10, 8], 0.84);
-  c.ink = rgbToHex(ink);
-  c.inkRgb = ink;
-  c.chroma = chroma(c);
-});
-
-/* =========================================================
-   状态
-   ========================================================= */
-const state = { list: COLORS.slice(), cur: null, fam: null, season: null, atlasMode: 'wheel' };
-const track = $('#track'), rail = $('#rail'), root = document.documentElement;
-const metaTheme = $('meta[name="theme-color"]');
-
-/* =========================================================
-   宣纸纹理
-   ========================================================= */
-function makePaper(size = 256) {
-  const cv = document.createElement('canvas'); cv.width = cv.height = size;
-  const x = cv.getContext('2d'), img = x.createImageData(size, size);
-  for (let i = 0; i < img.data.length; i += 4) {
-    const v = 128 + (Math.random() - 0.5) * 70;
-    img.data[i] = img.data[i + 1] = img.data[i + 2] = v; img.data[i + 3] = 255;
-  }
-  x.putImageData(img, 0, 0);
-  // 纤维
-  x.globalAlpha = 0.18;
-  for (let i = 0; i < 60; i++) {
-    x.strokeStyle = Math.random() < 0.5 ? '#fff' : '#555';
-    x.lineWidth = Math.random() * 0.8 + 0.2;
-    x.beginPath();
-    const sx = Math.random() * size, sy = Math.random() * size, a = Math.random() * Math.PI * 2, L = 8 + Math.random() * 30;
-    x.moveTo(sx, sy);
-    x.quadraticCurveTo(sx + Math.cos(a + 0.6) * L * 0.5, sy + Math.sin(a + 0.6) * L * 0.5, sx + Math.cos(a) * L, sy + Math.sin(a) * L);
-    x.stroke();
-  }
-  return cv;
-}
-const paperCanvas = makePaper();
-root.style.setProperty('--paper', `url(${paperCanvas.toDataURL()})`);
-
-/* =========================================================
-   背景粒子 / 墨云
-   ========================================================= */
-const fx = (() => {
-  const cv = $('#fx'), ctx = cv.getContext('2d');
-  let w = 0, h = 0;
-  const motes = [], clouds = [];
-  const cur = { a: [200, 200, 200], b: [180, 180, 180] }, tgt = { a: [200, 200, 200], b: [180, 180, 180] };
-  let spriteA = null, spriteB = null, lastA = '', lastB = '';
-  let scrollKick = 0;
-
-  function resize() {
-    w = innerWidth; h = innerHeight;
-    cv.width = w * DPR; cv.height = h * DPR;
-    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  }
-  function seed() {
-    const n = w < 600 ? 46 : 80;
-    motes.length = 0; clouds.length = 0;
-    for (let i = 0; i < n; i++) motes.push({ x: Math.random() * w, y: Math.random() * h, r: 1 + Math.random() ** 2 * 7, vx: (Math.random() - 0.5) * 0.15, vy: -0.08 - Math.random() * 0.3, ph: Math.random() * 6.28, a: 0.3 + Math.random() * 0.6 });
-    for (let i = 0; i < 6; i++) clouds.push({ x: Math.random() * w, y: Math.random() * h, r: (0.25 + Math.random() * 0.35) * Math.max(w, h), vx: (Math.random() - 0.5) * 0.12, vy: (Math.random() - 0.5) * 0.1, ph: Math.random() * 6.28 });
-  }
-  function sprite(rgb) {
-    const s = 128, c = document.createElement('canvas'); c.width = c.height = s;
-    const x = c.getContext('2d'), g = x.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
-    g.addColorStop(0, rgba(rgb, 1)); g.addColorStop(0.18, rgba(rgb, 0.7)); g.addColorStop(0.5, rgba(rgb, 0.18)); g.addColorStop(1, rgba(rgb, 0));
-    x.fillStyle = g; x.fillRect(0, 0, s, s);
-    return c;
-  }
-  function setColor(c) {
-    const [hh, s, l] = c.hsl;
-    const sat = clamp(Math.max(s, 0.22), 0.22, 0.75);
-    const la = l > 0.74 ? l - 0.3 : clamp(l + 0.3, 0.74, 0.93);
-    tgt.a = hslToRgb(hh + 180, c.chroma < 0.08 ? 0.2 : sat * 0.8, la);
-    tgt.b = c.light ? hslToRgb(hh, clamp(s, 0, 0.6), clamp(l - 0.12, 0, 1)) : hslToRgb(hh, clamp(s * 1.1, 0, 0.8), clamp(l - 0.16, 0, 1));
-  }
-  let t = 0, lastT = 0;
-  function frame(now = 0) {
-    const fk = clamp((now - lastT) / 16.7, 0, 4); lastT = now; // 高刷屏与低帧率手机上速度一致
-    t += fk;
-    for (const k of ['a', 'b']) cur[k] = mix(cur[k], tgt[k], 1 - Math.pow(0.965, fk));
-    const ka = cur.a.map(Math.round).join(), kb = cur.b.map(Math.round).join();
-    if (ka !== lastA) { spriteA = sprite(cur.a); lastA = ka; }
-    if (kb !== lastB) { spriteB = sprite(cur.b); lastB = kb; }
-    ctx.clearRect(0, 0, w, h);
-    const kick = scrollKick; scrollKick *= Math.pow(0.9, fk);
-    // 墨云
-    ctx.globalAlpha = 0.34;
-    for (const c of clouds) {
-      c.x += (c.vx + Math.sin(t * 0.002 + c.ph) * 0.15) * fk; c.y += c.vy * fk + kick * 0.1;
-      if (c.x < -c.r) c.x = w + c.r; if (c.x > w + c.r) c.x = -c.r;
-      if (c.y < -c.r) c.y = h + c.r; if (c.y > h + c.r) c.y = -c.r;
-      const r = c.r * (1 + Math.sin(t * 0.003 + c.ph) * 0.08);
-      ctx.drawImage(spriteB, c.x - r, c.y - r, r * 2, r * 2);
-    }
-    // 颗粒
-    for (const m of motes) {
-      m.x += (m.vx + Math.sin(t * 0.01 + m.ph) * 0.12) * fk; m.y += m.vy * fk + kick * (0.2 + m.r * 0.05);
-      if (m.y < -20) { m.y = h + 20; m.x = Math.random() * w; }
-      if (m.y > h + 20) { m.y = -20; m.x = Math.random() * w; }
-      if (m.x < -20) m.x = w + 20; if (m.x > w + 20) m.x = -20;
-      ctx.globalAlpha = m.a * (0.55 + 0.45 * Math.sin(t * 0.02 + m.ph));
-      const r = m.r * 3;
-      ctx.drawImage(spriteA, m.x - r, m.y - r, r * 2, r * 2);
-    }
-    ctx.globalAlpha = 1;
-    requestAnimationFrame(frame);
-  }
-  addEventListener('resize', () => { resize(); seed(); });
-  resize(); seed();
-  requestAnimationFrame(frame);
-  return { setColor, kick: (v) => { scrollKick = clamp(scrollKick + v, -30, 30); }, snap(c) { setColor(c); cur.a = tgt.a.slice(); cur.b = tgt.b.slice(); } };
-})();
-
-/* =========================================================
-   水墨山水：用当前颜色的浓淡画远山、云雾、渔舟与飞鸟，每个颜色一幅
-   ========================================================= */
-const land = (() => {
-  const cvs = [$('#landA'), $('#landB')];
-  let front = 0, timer = 0, cur = null;
-  const rng = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  function noise1(R) {
-    const g = Array.from({ length: 256 }, () => R());
-    const n = (x) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return g[i & 255] * (1 - u) + g[(i + 1) & 255] * u; };
-    // 山脊：大形 + 尖峰 + 细碎皴边
-    return (x) => (1 - Math.abs(n(x) * 2 - 1)) * 0.6 + (1 - Math.abs(n(x * 2.3 + 9) * 2 - 1)) * 0.26 + n(x * 6.1 + 31) * 0.1 + n(x * 19 + 77) * 0.04;
-  }
-  function draw(c, cv) {
-    const w = innerWidth, h = innerHeight, pr = Math.min(DPR, 1.5), R = rng(c.i * 7919 + 13);
-    cv.width = w * pr; cv.height = h * pr;
-    const x = cv.getContext('2d'); x.scale(pr, pr);
-    const dark = mix(c.rgb, [10, 12, 18], c.light ? 0.62 : 0.72), pale = mix(c.rgb, [255, 252, 244], c.light ? 0.3 : 0.7);
-    const U = Math.min(w, h * 0.9), side = R() < 0.5 ? 0 : 1;
-    // 日 / 月
-    const sx = w * (side ? 0.16 + R() * 0.08 : 0.6 + R() * 0.14), sy = h * (0.3 + R() * 0.1), sr = U * (0.055 + R() * 0.02);
-    let g = x.createRadialGradient(sx, sy, sr * 0.2, sx, sy, sr * 3.4);
-    g.addColorStop(0, rgba(pale, 0.42)); g.addColorStop(0.28, rgba(pale, 0.2)); g.addColorStop(1, rgba(pale, 0));
-    x.fillStyle = g; x.fillRect(sx - sr * 4, sy - sr * 4, sr * 8, sr * 8);
-    x.fillStyle = rgba(pale, 0.55); x.beginPath(); x.arc(sx, sy, sr, 0, 7); x.fill();
-    // 由远及近五层山
-    const N = 5, water = h * 0.93;
-    for (let k = 0; k < N; k++) {
-      const f = k / (N - 1), base = h * (0.72 + f * 0.17), amp = U * (0.34 - f * 0.16), nz = noise1(R), sc = 1.5 + f * 1.4, off = R() * 90;
-      const heavy = R() * w, col = mix(c.rgb, dark, 0.2 + f * 0.62), al = 0.32 + f * 0.46;
-      const ys = [];
-      for (let px = -4; px <= w + 4; px += 2) {
-        const env = 0.35 + 0.65 * Math.exp(-(((px - heavy) / (w * 0.42)) ** 2));
-        ys.push([px, base - amp * env * nz(off + (px / U) * sc)]);
-      }
-      const top = Math.min(...ys.map((q) => q[1]));
-      g = x.createLinearGradient(0, top, 0, base + U * 0.1);
-      g.addColorStop(0, rgba(col, al)); g.addColorStop(0.45, rgba(col, al * 0.55)); g.addColorStop(1, rgba(col, 0));
-      x.fillStyle = g; x.beginPath(); x.moveTo(-4, h); for (const q of ys) x.lineTo(q[0], q[1]); x.lineTo(w + 4, h); x.closePath(); x.fill();
-      // 皴：顺着山势的干笔
-      x.lineWidth = 0.7; x.strokeStyle = rgba(dark, 0.05 + f * 0.09); x.beginPath();
-      for (let i = 2; i < ys.length - 2; i += 2) if (R() < 0.6) {
-        const s = ys[i + 2][1] - ys[i - 2][1], L = U * (0.012 + R() * 0.05) * (1 - f * 0.4), o = R() * U * 0.05;
-        x.moveTo(ys[i][0], ys[i][1] + o + 1); x.quadraticCurveTo(ys[i][0] - s * 0.5, ys[i][1] + o + L * 0.5, ys[i][0] - s * 1.1 + (R() - 0.5) * 3, ys[i][1] + o + L);
-      }
-      x.stroke();
-      // 近山山脊上的树影
-      if (k >= 2) { x.fillStyle = rgba(dark, 0.18 + f * 0.3);
-        for (let i = 3; i < ys.length; i += 1) if (R() < 0.05 + f * 0.1) { const th = U * (0.006 + R() * 0.012) * (0.6 + f), q = ys[i]; x.beginPath(); x.ellipse(q[0], q[1] - th * 0.4, th * 0.34, th, 0, 0, 7); x.fill(); } }
-      // 山脚云雾
-      g = x.createLinearGradient(0, base - U * 0.05, 0, base + U * 0.12);
-      g.addColorStop(0, rgba(c.rgb, 0)); g.addColorStop(0.6, rgba(mix(c.rgb, pale, 0.25), 0.42)); g.addColorStop(1, rgba(c.rgb, 0));
-      x.fillStyle = g; x.fillRect(0, base - U * 0.05, w, U * 0.17);
-    }
-    // 水面细纹
-    x.lineWidth = 0.8;
-    for (let i = 0; i < 26; i++) { const yy = h * (0.9 + R() * 0.095), L = w * (0.03 + R() * 0.12), xx = R() * w; x.strokeStyle = rgba(R() < 0.5 ? pale : dark, 0.1 + R() * 0.12); x.beginPath(); x.moveTo(xx, yy); x.quadraticCurveTo(xx + L / 2, yy - 1.5, xx + L, yy); x.stroke(); }
-    // 渔舟
-    { const bx = w * (side ? 0.62 + R() * 0.2 : 0.18 + R() * 0.2), by = water - U * 0.012, s = U * 0.03; x.fillStyle = rgba(dark, 0.72);
-      x.beginPath(); x.moveTo(bx - s * 1.5, by - s * 0.18); x.quadraticCurveTo(bx, by + s * 0.42, bx + s * 1.6, by - s * 0.26); x.quadraticCurveTo(bx, by + s * 0.08, bx - s * 1.5, by - s * 0.18); x.fill();
-      x.beginPath(); x.ellipse(bx + s * 0.1, by - s * 0.02, s * 0.55, s * 0.4, 0, Math.PI, 0); x.fill();
-      x.beginPath(); x.ellipse(bx - s * 0.85, by - s * 0.42, s * 0.1, s * 0.3, 0, 0, 7); x.fill(); x.beginPath(); x.moveTo(bx - s * 1.12, by - s * 0.62); x.lineTo(bx - s * 0.58, by - s * 0.62); x.lineTo(bx - s * 0.85, by - s * 0.86); x.fill();
-      x.strokeStyle = rgba(dark, 0.6); x.lineWidth = 1; x.beginPath(); x.moveTo(bx - s * 0.7, by - s * 1.3); x.lineTo(bx - s * 1.25, by + s * 0.35); x.stroke();
-      g = x.createLinearGradient(0, by, 0, by + s * 1.1); g.addColorStop(0, rgba(dark, 0.24)); g.addColorStop(1, rgba(dark, 0)); x.fillStyle = g; x.fillRect(bx - s * 1.2, by + s * 0.1, s * 2.5, s); }
-    // 飞鸟
-    x.strokeStyle = rgba(dark, 0.55); x.lineWidth = 1.3; x.lineCap = 'round';
-    const fx0 = sx + (side ? 1 : -1) * sr * 1.8, fy0 = sy + sr * 0.6;
-    for (let i = 0; i < 5; i++) { const bx = fx0 + (R() - 0.5) * sr * 3 + i * sr * 0.4, by = fy0 + (R() - 0.5) * sr * 1.4, s = U * (0.006 + R() * 0.006); x.beginPath(); x.moveTo(bx - s, by - s * 0.35); x.quadraticCurveTo(bx - s * 0.4, by - s * 0.6, bx, by); x.quadraticCurveTo(bx + s * 0.4, by - s * 0.6, bx + s, by - s * 0.3); x.stroke(); }
-  }
-  function show(c) { cur = c; const cv = cvs[1 - front]; draw(c, cv); cv.classList.add('on'); cvs[front].classList.remove('on'); front = 1 - front; }
-  addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => cur && draw(cur, cvs[front]), 200); });
-  return { set(c, now) { clearTimeout(timer); cvs[front].classList.remove('on'); if (now) show(c); else timer = setTimeout(() => show(c), 160); } };
-})();
-
-/* =========================================================
-   今日之色 / 节气
-   ========================================================= */
-function solarTerm(d = new Date()) {
-  const m = d.getMonth() + 1, day = d.getDate();
-  let term = SOLAR_TERMS[SOLAR_TERMS.length - 1];
-  for (const t of SOLAR_TERMS) if (m > t[0] || (m === t[0] && day >= t[1])) term = t;
-  return { name: term[2], season: term[3] };
-}
-function todayColor() {
-  const d = new Date(), term = solarTerm(d);
-  const pool = COLORS.filter((c) => c.s === term.season);
-  const key = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
-  let hsh = key; hsh = ((hsh >>> 16) ^ hsh) * 0x45d9f3b; hsh = ((hsh >>> 16) ^ hsh) * 0x45d9f3b; hsh = (hsh >>> 16) ^ hsh;
-  return { c: pool[Math.abs(hsh) % pool.length], term };
-}
-const TODAY = todayColor();
-
-/* =========================================================
-   主轨道
-   ========================================================= */
-// 竖排：逐字堆叠，不依赖字体的竖排度量
-const vt = (t) => [...t].map((ch) => `<i>${ch}</i>`).join('');
-function slideHTML(c, idx) {
-  const fam = FAM[c.f], sea = SEA[c.s];
-  return `<section class="slide" data-i="${c.i}" style="--len:${[...c.n].length}">
-    <div class="name-col"><div class="nw">
-      <div class="seal">${vt(fam.name.length > 1 ? fam.name : fam.name + '色')}</div>
-      <h2 class="v-name" aria-label="${c.n}">${vt(c.n)}</h2>
-      <div class="v-pin">${c.p}</div>
-    </div></div>
-    <div class="info-col">
-      <div class="meta"><span>No.${pad(idx + 1)}</span><span class="fam">${fam.label}</span><span class="fam">${sea.name}</span></div>
-      <div class="hexline" data-copy="${c.h}" title="点击复制"><b>${c.h}</b><small>参考色值</small></div>
-      <p class="desc">${c.d}</p>
-      ${c.q ? `<blockquote class="quote">${c.q}<cite>—— ${c.a}</cite></blockquote>` : ''}
-      <div><button class="more" data-detail="${c.i}">详 情 <span aria-hidden="true">→</span></button></div>
-    </div>
-  </section>`;
-}
-let io = null, booted = false;
-function buildTrack(keep) {
-  track.innerHTML = state.list.map(slideHTML).join('');
-  rail.innerHTML = state.list.map((c) => `<button data-go="${c.i}" style="background:${c.h}" aria-label="${c.n}"><span>${c.n}</span></button>`).join('');
-  io && io.disconnect();
-  io = new IntersectionObserver((ents) => {
-    for (const e of ents) if (e.isIntersecting) setActive(COLORS[+e.target.dataset.i]);
-  }, { root: track, threshold: 0.55 });
-  $$('.slide', track).forEach((s) => io.observe(s));
-  const target = keep && state.list.includes(keep) ? keep : state.list[0];
-  jump(target, false);
-}
-function setActive(c) {
-  if (state.cur === c) return;
-  const first = !booted; booted = true;
-  state.cur = c;
-  root.style.setProperty('--bg', c.h);
-  root.style.setProperty('--ink', c.ink);
-  root.style.setProperty('--ink-2', rgba(c.inkRgb, 0.66));
-  root.style.setProperty('--ink-3', rgba(c.inkRgb, 0.22));
-  root.style.setProperty('--glass', c.light ? 'rgba(255,255,255,.08)' : 'rgba(255,255,255,.24)');
-  root.style.setProperty('--seal-bg', c.f === 'red' || c.f === 'purple' ? c.ink : '#b3261e');
-  metaTheme.setAttribute('content', c.h);
-  first ? fx.snap(c) : fx.setColor(c);
-  land.set(c, first);
-  $$('.slide', track).forEach((s) => s.classList.toggle('on', +s.dataset.i === c.i));
-  $$('button', rail).forEach((b) => b.classList.toggle('on', +b.dataset.go === c.i));
-  $('#counter').textContent = `${pad(state.list.indexOf(c) + 1)} / ${pad(state.list.length)}`;
-  try { history.replaceState(null, '', '#' + encodeURIComponent(c.n)); } catch (e) { /* file:// */ }
-  if (!first) $('#hint').classList.add('gone');
-}
-function jump(c, smooth = true) {
-  let idx = state.list.indexOf(c);
-  if (idx < 0) { state.fam = null; state.season = null; renderFilters(); state.list = COLORS.slice(); buildTrack(c); return; }
-  const far = state.cur && Math.abs(state.list.indexOf(state.cur) - idx) > 2;
-  track.scrollTo({ top: idx * track.clientHeight, behavior: smooth && !far ? 'smooth' : 'instant' });
-  if (!smooth || far) setActive(c);
-}
-function step(d) {
-  const idx = state.list.indexOf(state.cur);
-  const n = state.list[clamp(idx + d, 0, state.list.length - 1)];
-  if (n) jump(n);
-}
-let lastTop = 0;
-track.addEventListener('scroll', () => { const t = track.scrollTop; fx.kick((lastTop - t) * 0.05); lastTop = t; }, { passive: true });
-addEventListener('resize', () => { if (state.cur) track.scrollTop = state.list.indexOf(state.cur) * track.clientHeight; });
-
-/* ---------- 筛选 ---------- */
-function renderFilters() {
-  const f = $('#filters');
-  f.innerHTML = `<button class="chip ${!state.fam && !state.season ? 'on' : ''}" data-all>全部</button>`
-    + FAMILIES.map((x) => `<button class="chip ${state.fam === x.id ? 'on' : ''}" data-fam="${x.id}">${x.name}</button>`).join('')
-    + '<i class="chip-sep"></i>'
-    + SEASONS.map((x) => `<button class="chip ${state.season === x.id ? 'on' : ''}" data-season="${x.id}">${x.name}</button>`).join('');
-}
-$('#filters').addEventListener('click', (e) => {
-  const b = e.target.closest('.chip'); if (!b) return;
-  let fam = state.fam, season = state.season;
-  if (b.hasAttribute('data-all')) { fam = null; season = null; }
-  if (b.dataset.fam) fam = fam === b.dataset.fam ? null : b.dataset.fam;
-  if (b.dataset.season) season = season === b.dataset.season ? null : b.dataset.season;
-  const list = COLORS.filter((c) => (!fam || c.f === fam) && (!season || c.s === season));
-  if (!list.length) { toast(`${FAM[fam].name}色之中，暂无${SEA[season].name}日之色`); return; }
-  state.fam = fam; state.season = season; state.list = list;
-  renderFilters();
-  const keep = state.cur;
-  state.cur = null;
-  buildTrack(keep);
-  const tag = [fam && FAM[fam].label, season && SEA[season].name + '日'].filter(Boolean).join(' · ');
-  toast(tag ? `${tag} · 共 ${list.length} 色` : `全部 ${list.length} 色`);
-});
-
-/* =========================================================
-   复制 / 提示
-   ========================================================= */
-let toastTimer = 0;
-function toast(msg, color) {
-  const t = $('#toast');
-  t.innerHTML = (color ? `<i style="background:${color}"></i>` : '') + `<span>${msg}</span>`;
-  t.classList.add('on');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('on'), 2000);
-}
-async function copy(text, color) {
-  let ok = false;
-  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
-    const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;opacity:0';
-    document.body.appendChild(ta); ta.select();
-    try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
-    ta.remove();
-  }
-  toast(ok ? `已复制 ${text}` : `色值 ${text}`, color);
-}
-
-/* =========================================================
-   配色
-   ========================================================= */
-function harmonies(c) {
-  const [h, , l] = c.hsl, used = new Set([c.i]), out = [];
-  const pick = (label, note, fn) => {
-    let best = null, bs = Infinity;
-    for (const d of COLORS) { if (used.has(d.i)) continue; const s = fn(d); if (s < bs) { bs = s; best = d; } }
-    if (best) { used.add(best.i); out.push({ c: best, label, note }); }
-  };
-  const grey = (d) => d.chroma < 0.1;
-  if (c.chroma >= 0.1) {
-    pick('邻近', '色相相近，柔和过渡', (d) => hueDist(d.hsl[0], h + 26) * 3 + Math.abs(d.hsl[2] - l) * 0.5 + (grey(d) ? 3 : 0) + (hueDist(d.hsl[0], h) < 0.05 ? 1 : 0));
-    pick('互补', '对面之色，相激相生', (d) => hueDist(d.hsl[0], h + 180) * 3 + Math.abs(d.chroma - c.chroma * 0.8) + (grey(d) ? 3 : 0));
-    pick('分补', '偏开一步，更显雅致', (d) => hueDist(d.hsl[0], h + 140) * 3 + Math.abs(d.hsl[2] - 0.5) * 0.5 + (grey(d) ? 3 : 0));
-  } else {
-    pick('点睛', '素底之上一点暖红', (d) => hueDist(d.hsl[0], 355) * 2 + Math.abs(d.chroma - 0.5) + (d.chroma < 0.2 ? 3 : 0));
-    pick('相衬', '清冷青蓝，相映成趣', (d) => hueDist(d.hsl[0], 205) * 2 + Math.abs(d.chroma - 0.35) + (d.chroma < 0.15 ? 3 : 0));
-    pick('同调', '同一色调，深浅相宜', (d) => hueDist(d.hsl[0], h) + (d.chroma > 0.25 ? 1.5 : 0) + Math.abs(Math.abs(d.hsl[2] - l) - 0.3) * 2);
-  }
-  pick(l > 0.55 ? '压色' : '留白', l > 0.55 ? '以深色压住画面' : '以素白留出呼吸', (d) => (d.chroma > 0.12 ? 3 : 0) + (l > 0.55 ? d.hsl[2] : 1 - d.hsl[2]) * 2 + hueDist(d.hsl[0], h) * 0.4);
-  return out;
-}
-
-/* =========================================================
-   详情
-   ========================================================= */
-const sheet = $('#sheet');
-function openDetail(c) {
-  const [r, g, b] = c.rgb, [hh, s, l] = c.hsl, cm = toCmyk(c.rgb), hs = harmonies(c);
-  const swInk = c.ink;
-  $('#sheetPanel').style.setProperty('--sw-ink', swInk);
-  $('#sheetBody').innerHTML = `
-    <div class="sw" style="background:${c.h}">
-      <canvas id="swc"></canvas>
-      <div class="sw-name"><h2>${c.n}</h2><p>${c.p}</p></div>
-    </div>
-    <div class="sheet-content">
-      <div class="codes">
-        <button class="code wide" data-copy="${c.h}"><span><small>HEX · 参考色值</small><b>${c.h}</b></span><em>点击复制</em></button>
-        <button class="code" data-copy="rgb(${r}, ${g}, ${b})"><small>RGB</small><b>${r}, ${g}, ${b}</b></button>
-        <button class="code" data-copy="cmyk(${cm.join('%, ')}%)"><small>CMYK</small><b>${cm.join(', ')}</b></button>
-        <button class="code" data-copy="hsl(${Math.round(hh)}, ${Math.round(s * 100)}%, ${Math.round(l * 100)}%)"><small>HSL</small><b>${Math.round(hh)}°, ${Math.round(s * 100)}%, ${Math.round(l * 100)}%</b></button>
-        <div class="code"><small>色系 · 时令</small><b style="font-family:var(--serif);font-size:15px">${FAM[c.f].label} · ${SEA[c.s].name}</b></div>
-      </div>
-      <p class="s-note">色名的取值在不同典籍与色谱中各有出入，此处为参考色值；CMYK 由 RGB 直接换算，仅供参考。</p>
-      <div class="s-label">色 说</div>
-      <p class="s-desc">${c.d}</p>
-      ${c.q ? `<div class="s-label">出 处</div><blockquote class="s-quote">${c.q}<cite>—— ${c.a}</cite></blockquote>` : ''}
-      <div class="s-label">配 色</div>
-      <div class="harmony">
-        <button data-go="${c.i}" style="background:${c.h};color:${c.ink}"><b>${c.n}</b><small>主色</small></button>
-        ${hs.map((x) => `<button data-go="${x.c.i}" style="background:${x.c.h};color:${x.c.ink}"><b>${x.c.n}</b><small>${x.label}</small></button>`).join('')}
-      </div>
-      <div class="h-list">
-        ${hs.map((x) => `<button class="h-item" data-go="${x.c.i}"><i style="background:${x.c.h}"></i><span>${x.c.n}<small>${x.label} · ${x.note}</small></span></button>`).join('')}
-      </div>
-      <div class="s-actions">
-        <button class="btn" data-copy="${c.h}">复制色值</button>
-        <button class="btn solid" data-poster="${c.i}">生成色卡</button>
-      </div>
-    </div>`;
-  sheet.hidden = false;
-  $('#sheetPanel').scrollTop = 0;
-  requestAnimationFrame(() => paintSwatch($('#swc'), c, hs));
-}
-function closeDetail() { sheet.hidden = true; }
-function paintSwatch(cv, c, hs) {
-  const w = cv.clientWidth, h = cv.clientHeight;
-  cv.width = w * DPR; cv.height = h * DPR;
-  const x = cv.getContext('2d'); x.scale(DPR, DPR);
-  const blobs = [[w * 0.92, h * 0.1, h * 0.9], [w * 0.75, h * 1.05, h * 0.7], [w * 1.02, h * 0.75, h * 0.5]];
-  hs.slice(0, 3).forEach((hx, k) => {
-    const [bx, by, br] = blobs[k];
-    const g = x.createRadialGradient(bx, by, 0, bx, by, br);
-    g.addColorStop(0, rgba(hx.c.rgb, 0.55)); g.addColorStop(0.5, rgba(hx.c.rgb, 0.2)); g.addColorStop(1, rgba(hx.c.rgb, 0));
-    x.fillStyle = g; x.fillRect(0, 0, w, h);
-  });
-  x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'soft-light'; x.globalAlpha = 0.35;
-  x.fillStyle = x.createPattern(paperCanvas, 'repeat'); x.fillRect(0, 0, cv.width, cv.height);
-}
-
-/* =========================================================
-   色谱
-   ========================================================= */
-const atlas = $('#atlas');
-let wheelBuilt = false, gridBuilt = false, preview = null;
-function buildWheel() {
-  const wheel = $('#wheel');
-  const pts = COLORS.map((c) => {
-    const neutral = c.chroma < 0.1;
-    const a = (c.hsl[0] - 90) * Math.PI / 180;
-    const r = 0.62 + clamp(c.chroma, 0, 0.7) / 0.7 * 0.34;
-    return { c, a, r, neutral, x: Math.cos(a) * r, y: Math.sin(a) * r, rMin: 0.58, rMax: 1.0 };
-  });
-  // 无彩之色（白、灰、黑）按明度排成内环
-  const ns = pts.filter((p) => p.neutral).sort((p, q) => q.c.hsl[2] - p.c.hsl[2]);
-  ns.forEach((p, k) => { const a = -Math.PI / 2 + (k / ns.length) * Math.PI * 2; p.x = Math.cos(a) * 0.44; p.y = Math.sin(a) * 0.44; p.rMin = 0.42; p.rMax = 0.47; });
-  // 简单的斥力松弛，避免重叠
-  const D = 0.118;
-  for (let it = 0; it < 200; it++) {
-    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
-      const p = pts[i], q = pts[j], dx = q.x - p.x, dy = q.y - p.y, d = Math.hypot(dx, dy) || 1e-4;
-      if (d < D) { const m = (D - d) / 2 / d; p.x -= dx * m; p.y -= dy * m; q.x += dx * m; q.y += dy * m; }
-    }
-    for (const p of pts) {
-      const d = Math.hypot(p.x, p.y), r = clamp(d, p.rMin, p.rMax);
-      if (d !== r) { p.x *= r / d; p.y *= r / d; }
-    }
-  }
-  wheel.insertAdjacentHTML('beforeend', pts.map((p, k) => `<button class="dot" data-dot="${p.c.i}" aria-label="${p.c.n}"
-    style="left:${50 + p.x * 50}%;top:${50 + p.y * 50}%;background:${p.c.h};--sz:5.8%;animation-delay:${(k % 30) * 12}ms"></button>`).join(''));
-  wheelBuilt = true;
-}
-function coreShow(c, hint) {
-  const core = $('#wheelCore');
-  core.style.background = c ? c.h : '#1f1a17';
-  core.style.color = c ? c.ink : '#f4eee2';
-  core.innerHTML = c ? `<b>${c.n}</b><small>${c.h}</small><small>${hint || ''}</small>` : '<b>色</b><small>按色相排列</small>';
-}
-function buildGrid() {
-  $('#grid').innerHTML = FAMILIES.map((f) => {
-    const cs = COLORS.filter((c) => c.f === f.id);
-    return `<h3>${f.label}<small style="font-family:var(--latin);letter-spacing:.1em;opacity:.5">${cs.length}</small></h3>
-      <div class="tiles">${cs.map((c, k) => `<button class="tile" data-dot="${c.i}" style="background:${c.h};color:${c.ink};animation-delay:${k * 25}ms"><b>${vt(c.n)}</b><small>${c.h}</small></button>`).join('')}</div>`;
-  }).join('');
-  gridBuilt = true;
-}
-function setAtlasMode(m) {
-  state.atlasMode = m;
-  $$('.seg button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
-  $('#wheelWrap').hidden = m !== 'wheel';
-  $('#grid').hidden = m !== 'grid';
-  if (m === 'wheel' && !wheelBuilt) buildWheel();
-  if (m === 'grid' && !gridBuilt) buildGrid();
-  markCur();
-}
-function markCur() { $$('[data-dot]', atlas).forEach((d) => d.classList.toggle('cur', state.cur && +d.dataset.dot === state.cur.i)); }
-function openAtlas() { atlas.hidden = false; setAtlasMode(state.atlasMode); preview = null; coreShow(state.cur, '当前'); }
-function closeAtlas() { atlas.hidden = true; }
-$('.seg').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setAtlasMode(b.dataset.mode); });
-atlas.addEventListener('pointerover', (e) => { const d = e.target.closest('.dot'); if (d && canHover) coreShow(COLORS[+d.dataset.dot], '点击进入'); });
-atlas.addEventListener('pointerleave', () => canHover && coreShow(state.cur, '当前'), true);
-atlas.addEventListener('click', (e) => {
-  const d = e.target.closest('[data-dot]');
-  if (d) {
-    const c = COLORS[+d.dataset.dot];
-    if (d.classList.contains('dot') && !canHover && preview !== c) { preview = c; coreShow(c, '再点一下 · 进入'); return; }
-    closeAtlas(); jump(c); return;
-  }
-  if (e.target.closest('#wheelCore') && preview) { const c = preview; closeAtlas(); jump(c); }
-});
-$('#atlasClose').addEventListener('click', closeAtlas);
-
-/* =========================================================
-   色卡海报
-   ========================================================= */
-async function fontsReady(text) {
-  if (!document.fonts) return;
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-  await Promise.race([Promise.all([
-    document.fonts.load(`900 200px "Noto Serif SC"`, text),
-    document.fonts.load(`400 40px "Noto Serif SC"`, text),
-    document.fonts.load(`italic 400 40px "Cormorant Garamond"`, 'abc'),
-  ]).catch(() => {}), wait(1800)]);
-}
-const SERIF = '"Noto Serif SC","Songti SC","STSong","SimSun",serif';
-const LATIN = '"Cormorant Garamond","Times New Roman",Georgia,serif';
-function vText(x, str, cx, top, size, gap = 1.06) {
-  [...str].forEach((ch, k) => x.fillText(ch, cx, top + k * size * gap));
-}
-async function makePoster(c) {
-  toast('正在研墨…', c.h);
-  await fontsReady(c.n + (c.q || c.d) + (c.a || '') + '中国传统色参考色值今日');
-  const W = 1080, H = 1620, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const x = cv.getContext('2d');
-  const ink = c.ink, inkRgb = c.inkRgb, hs = harmonies(c);
-  x.fillStyle = c.h; x.fillRect(0, 0, W, H);
-  // 晕染
-  const blobs = [[W * 0.05, H * 0.08, 760], [W * 1.0, H * 0.62, 640], [W * 0.15, H * 1.02, 560]];
-  const blobCols = hs.filter((hx) => hx.c.chroma >= 0.1 && hx.c.hsl[2] > 0.32).concat([{ c }]).slice(0, 3);
-  blobCols.forEach((hx, k) => {
-    const [bx, by, br] = blobs[k];
-    for (let j = 0; j < 4; j++) {
-      const ox = bx + (Math.random() - 0.5) * 160, oy = by + (Math.random() - 0.5) * 160, rr = br * (0.6 + Math.random() * 0.5);
-      const g = x.createRadialGradient(ox, oy, 0, ox, oy, rr);
-      g.addColorStop(0, rgba(hx.c.rgb, 0.22)); g.addColorStop(0.6, rgba(hx.c.rgb, 0.08)); g.addColorStop(1, rgba(hx.c.rgb, 0));
-      x.fillStyle = g; x.fillRect(0, 0, W, H);
-    }
-  });
-  x.save(); x.globalCompositeOperation = 'soft-light'; x.globalAlpha = 0.7;
-  x.fillStyle = x.createPattern(paperCanvas, 'repeat'); x.fillRect(0, 0, W, H); x.restore();
-  // 边框
-  x.strokeStyle = rgba(inkRgb, 0.35); x.lineWidth = 2; x.strokeRect(50, 50, W - 100, H - 100);
-  x.strokeStyle = rgba(inkRgb, 0.18); x.lineWidth = 1; x.strokeRect(62, 62, W - 124, H - 124);
-  x.fillStyle = ink; x.textAlign = 'center'; x.textBaseline = 'top';
-  // 页眉
-  x.font = `400 26px ${SERIF}`;
-  x.textAlign = 'left'; x.fillStyle = rgba(inkRgb, 0.7);
-  x.fillText('中 国 传 统 色', 110, 110);
-  x.textAlign = 'right'; x.font = `italic 400 32px ${LATIN}`;
-  x.fillText(`No.${pad(c.i + 1)}  ·  ${FAM[c.f].label}  ·  ${SEA[c.s].name}`, W - 110, 106);
-  // 大字
-  const chars = [...c.n], size = Math.min(300, 1000 / chars.length);
-  const nameX = W * 0.68, nameTop = 210;
-  x.textAlign = 'center'; x.fillStyle = ink; x.font = `900 ${size}px ${SERIF}`;
-  vText(x, c.n, nameX, nameTop, size, 1.04);
-  const nameBottom = nameTop + chars.length * size * 1.04;
-  // 拼音（竖排旋转）
-  x.save(); x.translate(nameX + size / 2 + 50, nameTop + 10); x.rotate(Math.PI / 2);
-  x.textAlign = 'left'; x.font = `italic 400 44px ${LATIN}`; x.fillStyle = rgba(inkRgb, 0.75);
-  x.fillText(c.p.toUpperCase().split('').join(' '), 0, -22); x.restore();
-  // 印章
-  const sx = nameX - size / 2 - 70, sy = nameBottom - 100;
-  x.fillStyle = c.f === 'red' || c.f === 'purple' ? ink : '#b3261e';
-  roundRect(x, sx - 34, sy, 68, 92, 6); x.fill();
-  x.fillStyle = c.f === 'red' || c.f === 'purple' ? c.h : '#fbf3e6'; x.font = `600 40px ${SERIF}`; x.textAlign = 'center';
-  x.fillText('色', sx, sy + 10); x.font = `400 24px ${SERIF}`; x.fillText('谱', sx, sy + 56);
-  // 诗句 / 描述（竖排）
-  const text = c.q || c.d;
-  const cols = text.split(/[，。；：！？、“”]/).map((s) => s.trim()).filter(Boolean);
-  const colsSplit = [];
-  cols.forEach((s) => { const a = [...s]; while (a.length) colsSplit.push(a.splice(0, 11).join('')); });
-  const fz = c.q ? 44 : 38;
-  x.font = `400 ${fz}px ${SERIF}`; x.fillStyle = ink;
-  let cx = sx - 110;
-  const maxCols = Math.min(colsSplit.length, 7);
-  colsSplit.slice(0, maxCols).forEach((s, k) => vText(x, s, cx - k * (fz + 26), 260, fz, 1.18));
-  if (c.q) {
-    x.font = `400 26px ${SERIF}`; x.fillStyle = rgba(inkRgb, 0.68);
-    vText(x, '—' + c.a.replace(/[《》·]/g, (m) => (m === '·' ? '・' : m === '《' ? '︽' : '︾')), cx - maxCols * (fz + 26) + 4, 300, 26, 1.12);
-  }
-  // 色值
-  const by = H - 330;
-  if (c.q) { // 色说（横排）
-    x.font = `400 28px ${SERIF}`; x.fillStyle = rgba(inkRgb, 0.78); x.textAlign = 'left';
-    const lines = []; let line = '';
-    for (const ch of c.d) { if (x.measureText(line + ch).width > W - 240) { lines.push(line); line = ch; } else line += ch; }
-    if (line) lines.push(line);
-    lines.forEach((ln, k) => x.fillText(ln, 112, by - 46 - (lines.length - k) * 50));
-  }
-  x.strokeStyle = rgba(inkRgb, 0.3); x.beginPath(); x.moveTo(110, by); x.lineTo(W - 110, by); x.stroke();
-  x.textAlign = 'left'; x.fillStyle = ink; x.font = `500 92px ${LATIN}`;
-  x.fillText(c.h, 106, by + 34);
-  x.font = `400 24px ${SERIF}`; x.fillStyle = rgba(inkRgb, 0.65);
-  x.fillText('参考色值', 112, by + 140);
-  const cm = toCmyk(c.rgb);
-  x.font = `500 30px ${LATIN}`; x.fillStyle = rgba(inkRgb, 0.85);
-  x.fillText(`RGB  ${c.rgb.join(' · ')}`, 112, by + 190);
-  x.fillText(`CMYK  ${cm.join(' · ')}`, 112, by + 232);
-  // 配色条
-  const sw = 64;
-  hs.slice(0, 4).forEach((hx, k) => {
-    const px = W - 110 - (4 - k) * (sw + 12);
-    x.fillStyle = hx.c.h; x.fillRect(px, by + 44, sw, sw);
-    x.strokeStyle = rgba(inkRgb, 0.25); x.strokeRect(px + 0.5, by + 44.5, sw - 1, sw - 1);
-    x.fillStyle = rgba(inkRgb, 0.75); x.font = `400 20px ${SERIF}`; x.textAlign = 'center';
-    x.fillText(hx.c.n, px + sw / 2, by + 120);
-  });
-  x.textAlign = 'right'; x.font = `400 22px ${SERIF}`; x.fillStyle = rgba(inkRgb, 0.6);
-  const d = new Date();
-  x.fillText(`${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())} · ${TODAY.term.name}`, W - 110, by + 232);
-  x.fillText('配 色', W - 110, by + 16 - 4);
-  return cv.toDataURL('image/png');
-}
-function roundRect(x, X, Y, w, h, r) {
-  x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + w, Y, X + w, Y + h, r); x.arcTo(X + w, Y + h, X, Y + h, r);
-  x.arcTo(X, Y + h, X, Y, r); x.arcTo(X, Y, X + w, Y, r); x.closePath();
-}
-async function openPoster(c) {
-  const url = await makePoster(c);
-  $('#posterImg').src = url;
-  const a = $('#posterDl'); a.href = url; a.download = `中国传统色-${c.n}.png`;
-  $('#poster').hidden = false;
-  $('#toast').classList.remove('on');
-}
-$('#posterClose').addEventListener('click', () => { $('#poster').hidden = true; });
-$('#poster').addEventListener('click', (e) => { if (e.target.id === 'poster') $('#poster').hidden = true; });
-
-/* =========================================================
-   全局事件
-   ========================================================= */
-document.addEventListener('click', (e) => {
-  const cp = e.target.closest('[data-copy]');
-  if (cp) { copy(cp.dataset.copy, state.cur && state.cur.h); return; }
-  const dt = e.target.closest('[data-detail]');
-  if (dt) { openDetail(COLORS[+dt.dataset.detail]); return; }
-  const pst = e.target.closest('[data-poster]');
-  if (pst) { openPoster(COLORS[+pst.dataset.poster]); return; }
-  const go = e.target.closest('[data-go]');
-  if (go) {
-    const c = COLORS[+go.dataset.go];
-    if (!sheet.hidden) { closeDetail(); jump(c); setTimeout(() => openDetail(c), 350); } else jump(c);
-    return;
-  }
-  if (e.target.closest('[data-close]')) closeDetail();
-});
-$('#btnMap').addEventListener('click', openAtlas);
-$('#btnToday').addEventListener('click', () => { closeAtlas(); jump(TODAY.c); toast(`今日 ${TODAY.term.name} · ${TODAY.c.n}`, TODAY.c.h); });
-document.addEventListener('keydown', (e) => {
-  if (!$('#intro').classList.contains('gone')) { if (e.key === 'Enter' || e.key === ' ') enter(); return; }
-  if (e.key === 'Escape') { if (!$('#poster').hidden) $('#poster').hidden = true; else if (!sheet.hidden) closeDetail(); else closeAtlas(); return; }
-  if (!sheet.hidden || !atlas.hidden || !$('#poster').hidden) return;
-  if (['ArrowDown', 'PageDown', 'j'].includes(e.key)) { e.preventDefault(); step(1); }
-  else if (['ArrowUp', 'PageUp', 'k'].includes(e.key)) { e.preventDefault(); step(-1); }
-  else if (e.key === 'Enter' && state.cur) openDetail(state.cur);
-  else if (e.key === 'm') openAtlas();
-});
-// 详情面板：手机上下拉关闭
-(() => {
-  const p = $('#sheetPanel'); let y0 = null, dy = 0;
-  p.addEventListener('touchstart', (e) => { if (p.scrollTop <= 0) { y0 = e.touches[0].clientY; dy = 0; } }, { passive: true });
-  p.addEventListener('touchmove', (e) => { if (y0 == null) return; dy = e.touches[0].clientY - y0; if (dy > 0) p.style.transform = `translateY(${dy}px)`; }, { passive: true });
-  p.addEventListener('touchend', () => { if (y0 == null) return; p.style.transform = ''; if (dy > 110) closeDetail(); y0 = null; });
-})();
-
-/* =========================================================
-   开场：墨色晕染
-   ========================================================= */
-const intro = $('#intro');
-const inkAnim = (() => {
-  const cv = $('#ink'), x = cv.getContext('2d');
-  let w, h, run = true, t0 = performance.now();
-  const pal = ['胭脂', '石青', '藤黄', '石绿', '海棠红', '天水碧', '琥珀', '群青', '杏红', '丁香紫'].map((n) => COLORS.find((c) => c.n === n));
-  let blooms = [];
-  function setup() {
-    w = innerWidth; h = innerHeight;
-    cv.width = w * DPR; cv.height = h * DPR; x.setTransform(DPR, 0, 0, DPR, 0, 0);
-    x.fillStyle = '#f3ede0'; x.fillRect(0, 0, w, h);
-    x.save(); x.globalAlpha = 0.25; x.globalCompositeOperation = 'multiply';
-    x.fillStyle = x.createPattern(paperCanvas, 'repeat'); x.fillRect(0, 0, w, h); x.restore();
-    const m = Math.min(w, h), n = w < 600 ? 7 : 10;
-    blooms = [];
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + Math.random() * 0.5;
-      const dist = (0.62 + Math.random() * 0.3) * Math.hypot(w, h) / 2;
-      const c = pal[i % pal.length];
-      blooms.push({
-        x: w / 2 + Math.cos(a) * dist * (w / Math.hypot(w, h)) * 1.3,
-        y: h / 2 + Math.sin(a) * dist * (h / Math.hypot(w, h)) * 1.3,
-        R: m * (0.2 + Math.random() * 0.16), rgb: c.rgb,
-        start: i * 180 + Math.random() * 200, dur: 2600 + Math.random() * 1600,
-        harm: Array.from({ length: 6 }, (_, k) => ({ k: k + 2, amp: (0.5 + Math.random()) * 0.11 / (k * 0.5 + 1), ph: Math.random() * 6.28, sp: (Math.random() - 0.5) * 0.0012 })),
-        drops: Array.from({ length: 5 + Math.floor(Math.random() * 6) }, () => ({ a: Math.random() * 6.28, d: 1.02 + Math.random() * 0.4, r: 0.02 + Math.random() * 0.06 })),
-      });
-    }
-  }
-  function blob(b, r, time) {
-    x.beginPath();
-    const N = 64;
-    for (let i = 0; i <= N; i++) {
-      const a = (i / N) * Math.PI * 2;
-      let k = 1;
-      for (const hm of b.harm) k += hm.amp * Math.sin(hm.k * a + hm.ph + time * hm.sp);
-      const px = b.x + Math.cos(a) * r * k, py = b.y + Math.sin(a) * r * k;
-      i ? x.lineTo(px, py) : x.moveTo(px, py);
-    }
-    x.closePath();
-  }
-  function frame(now) {
-    if (!run) return;
-    const time = now - t0;
-    x.globalCompositeOperation = 'multiply';
-    for (const b of blooms) {
-      const p = clamp((time - b.start) / b.dur, 0, 1);
-      if (p <= 0 || p >= 1) continue;
-      const e = 1 - (1 - p) ** 3, r = b.R * e;
-      blob(b, r, time);
-      const g = x.createRadialGradient(b.x, b.y, 0, b.x, b.y, Math.max(r, 1) * 1.15);
-      g.addColorStop(0, rgba(b.rgb, 0.002)); g.addColorStop(0.75, rgba(b.rgb, 0.007)); g.addColorStop(1, rgba(b.rgb, 0.016));
-      x.fillStyle = g;
-      x.fill();
-      x.lineWidth = 1.6; x.strokeStyle = rgba(b.rgb, 0.05 * (1 - p)); x.stroke();
-      for (const d of b.drops) {
-        const q = clamp((p - 0.25 - d.r * 4) / 0.5, 0, 1);
-        if (q <= 0 || q >= 1) continue;
-        const dx = b.x + Math.cos(d.a) * b.R * d.d, dy = b.y + Math.sin(d.a) * b.R * d.d;
-        x.beginPath(); x.arc(dx, dy, b.R * d.r * (1 - (1 - q) ** 3), 0, 6.29);
-        x.fillStyle = rgba(b.rgb, 0.014); x.fill();
-      }
-    }
-    x.globalCompositeOperation = 'source-over';
-    requestAnimationFrame(frame);
-  }
-  setup();
-  requestAnimationFrame(frame);
-  return { stop() { run = false; } };
-})();
-
-function enter() {
-  if (intro.classList.contains('gone')) return;
-  intro.classList.add('leaving', 'gone');
-  $('#hint').classList.remove('gone');
-  setTimeout(() => { inkAnim.stop(); intro.hidden = true; }, 1300);
-}
-$('#introToday').innerHTML = `今日 ${TODAY.term.name} · 宜 <b>${TODAY.c.n}</b>`;
-$('#introToday').style.setProperty('--td', TODAY.c.h);
-setTimeout(() => intro.classList.add('show'), 900);
-intro.addEventListener('click', () => { if (intro.classList.contains('show')) enter(); });
-$('#introGo').addEventListener('click', (e) => { e.stopPropagation(); enter(); });
-
-/* =========================================================
-   启动
-   ========================================================= */
-renderFilters();
-const fromHash = (() => { try { const n = decodeURIComponent(location.hash.slice(1)); return COLORS.find((c) => c.n === n); } catch (e) { return null; } })();
-buildTrack(fromHash || TODAY.c);
-if (fromHash) setTimeout(enter, 400); // 分享链接直接进入
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), wait = (ms) => new Promise((r) => setTimeout(r, ms)), clone = (o) => JSON.parse(JSON.stringify(o));
+const el = (h) => { const t = document.createElement("template"); t.innerHTML = h.trim(); return t.content.firstElementChild; }, esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const dark = (hex) => lab(hex)[0] < 62, X = '<button class="x" data-x aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button>', STAR = (on, i) => `<svg viewBox="0 0 24 24" class="${on ? "on" : ""}" style="animation-delay:${i * 0.2}s"><path d="M12 2.5l2.7 6.3 6.8.6-5.2 4.5 1.6 6.7L12 17l-5.9 3.6 1.6-6.7L2.500 9.400l6.800-.6z"/></svg>`;
+let tt; function toast(s, ms = 2200) { let t = $(".toast"); if (!t) document.body.append((t = el('<div class="toast" role="status"></div>'))); t.textContent = s; t.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("on"), ms); }
+/* ---------- 存档 ---------- */
+const KEY = "wx.colors.v1", Sv = Object.assign({ n: 0, stars: {}, own: [], album: [], found: [], day: {}, streak: 0, last: "", tone: 1, theme: "jiang", draft: null, seen: {}, made: 0 }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })());
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(Sv)); } catch {} };
+const A = window.WXArcade, dust = { get: () => (A ? A.getStardust() : 0), add(n) { A && A.addStardust(n, "colors"); dust.paint(); }, spend(n) { const ok = A ? A.spendStardust(n) : false; dust.paint(); return ok; }, paint() { $("#dust b").textContent = dust.get(); } };
+const owned = (k) => [...START[k], ...Sv.own.filter((s) => s.startsWith(k + ":")).map((s) => s.slice(k.length + 1))], has = (k, v) => owned(k).includes(v), give = (key) => { const [k, v] = key.split(":"); if (has(k, v)) return false; Sv.own.push(key); save(); return true; }, ownAll = () => Object.fromEntries(Object.keys(START).map((k) => [k, owned(k)]));
+const stars = () => Object.values(Sv.stars).reduce((a, b) => a + b, 0) + (Sv.extra || 0);
+const today = todayColor(); const lineOf = (hex) => Math.min(88, Math.round(100 - 2.6 * solve(hex).e) - 2);
+/* ---------- 舞台 ---------- */
+const cv = $("#cv"), st = new Stage(cv), R = st.R; const lip = new Lipstick(st); lip.capX = 2.1; st.S.add(lip.g); let bowl, mould, box, van; const need = { bowl: () => (bowl ||= put(new Bowl(st))), mould: () => (mould ||= put(new Mould(st))), box: () => (box ||= put(new Box(st))), van: () => (van ||= put(new Vanity(st))) }; const put = (o) => (st.S.add(o.g), o);
+function scene(...on) { lip.g.visible = on.includes("lip"); for (const k of ["bowl", "mould", "box", "van"]) { if (on.includes(k)) need[k]().g.visible = true; else { const o = { bowl, mould, box, van }[k]; if (o) o.g.visible = false; } } const th = (mode === "edit" && step < 2) || mode === "pour" ? "lab" : Sv.theme; if (st.th !== th) st.theme(th); }
+const fade = async (f) => { $("#fade").classList.add("on"); await wait(260); await f(); await wait(60); $("#fade").classList.remove("on"); };
+let live = false, boot = true, mode = "load", land = false, D = clone(DEF), step = 0, ord = null, T = null, sug = -1, sub = "mat", rot = 0, rv = 0, spin = 0.12, anim = null, sel = 0, vl = [], drag = null, busy = false, hold = false;
+const DEMOS = [{ hex: "#9D2933", mat: "lacquer", tint: 0, pat: "vine", gem: "ring", fin: "satin", cv: "peony", sh: "slant" }, { hex: "#C93756", mat: "enamel", tint: 2, pat: "lattice", body: "octa", top: "gem", gc: 1, fin: "gloss", sh: "facet" }, { hex: "#DB5A6B", mat: "porcelain", tint: 0, pat: "peony", body: "waist", top: "pearl", fin: "matte", sh: "drop" }, { hex: "#8C4356", mat: "nacre", tint: 1, pat: "butterfly", body: "round", top: "moon", gem: "double", metal: "rose", fin: "pearl", sh: "slant", cv: "moon" }, { hex: "#C9402B", mat: "cloison", tint: 0, pat: "peony", body: "round", top: "jade", fin: "satin", sh: "petal" }].map((d) => ({ ...DEF, ...d }));
+/* ---------- 布局 ---------- */
+function layout(snap) { land = innerWidth > innerHeight; const W = innerWidth, H = innerHeight, P = $("#panel"), p = { l: 0, r: 0, t: 0, b: 0 }; const pr = P.hidden ? 0 : land ? P.offsetWidth : 0, pb = P.hidden || land ? 0 : P.offsetHeight; p.r = pr; p.b = pb; const o = $("#order"); let top = 54; if (!o.hidden) top = Math.max(top, o.offsetTop + o.offsetHeight + 4); $("#mirror").style.top = (land ? H - 78 : H - pb - 72) + "px"; if (land && !o.hidden) { p.l = H < 520 ? Math.min(250, W * 0.28) : 0; p.t = H < 520 ? 30 : top; } else p.t = top;
+  let v = { fit: [6, 8], at: [0, 3.5, 0], yaw: 0, pitch: 0.12, sway: 1 };
+  if (mode === "home") { p.t = land ? 20 : 172; p.b = land ? 10 : 262; if (land) p.r = 0; v = { fit: land ? [13, 9] : [5.6, 7.7], at: [land ? 2.1 : 0.7, 3.4, 0], pitch: 0.13 }; }
+  if (mode === "edit") { v = [{ fit: [9.3, 8.6], at: [0, 1, -1.1], pitch: 0.74, sway: 0.4 }, { fit: [4, 4.6], at: [0, 5.0, 0], pitch: 0.17 }, { fit: [4.6, 8.9], at: [0, 3.9, 0], pitch: 0.13 }, { fit: [3.6, 5.0], at: [0, 4.75, 0], pitch: 0.08, sway: 0.6 }, { fit: [8.2, 9.8], at: [0.2, 4.4, 0], pitch: 0.13 }][step]; if (step === 0 && !land) p.t += 6; }
+  if (mode === "pour") v = mould && ["flame", "done"].includes(mould.state) ? { fit: [5.6, 6.2], at: [0, 2.7, 0], pitch: 0.13, sway: 0.3 } : { fit: [5.6, 7.6], at: [0, 3.6, 0], pitch: 0.13, sway: 0.3 }; if (mode === "reveal") { p.b = land ? 50 : 150; p.t = 60; v = { fit: [6.2, 9.8], at: [lip.open > 0.4 ? 0.8 : 0, 4.2, 0], pitch: 0.12 }; } if (mode === "result") { if (land) p.r = Math.min(W * 0.5, 460); else p.b = Math.min(H * 0.56, 470); p.t = 50; v = { fit: [6, 7.8], at: [0.8, 3.5, 0], pitch: 0.13 }; } if (mode === "van") v = { fit: land ? [12, 11.2] : [9.6, 10.6], at: [0, land ? 4.3 : 4.5, 0], pitch: 0.13, sway: 0.6 };
+  st.look({ ...v, pad: p }, snap); }
+addEventListener("resize", () => { st.size(); layout(true); });
+function setMode(m) { mode = m; document.body.className = "m-" + (m === "pour" ? "edit" : m) + (standalone ? " standalone" : "") + (live ? " live" : boot ? " m-boot" : ""); $("#title").hidden = m !== "home"; if (live && m !== "home") $("#still").hidden = true; /* 首页一直垫着定妆照：画布贴上屏幕前不会露黑 */ $("#home").hidden = m === "home"; $("#panel").hidden = !["edit", "pour", "van"].includes(m); $("#order").hidden = !(ord && (m === "edit" || m === "pour")); $("#mirror").hidden = !(m === "edit" && step < 2); $("#cue").hidden = true; }
+const standalone = /[?&]app=1/.test(location.search) || matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+/* ---------- 首页 ---------- */
+let demo = 0, demoT = 0;
+async function home(first) { if (mode === "edit" || mode === "pour") keep(); ord = null; T = null; const go = () => { clearVan(); setMode("home"); scene("lip"); demo = 0; demoT = 0; lip.hideCap = false; lip.capZ = 0.7; lip.set(Sv.album[0] ? Sv.album[0].d : DEMOS[0]); lip.pose(1, 1); lip.g.position.set(0, 0, 0); rot = lip.g.rotation.y = -0.25; spin = 0; paintHome(); layout(true); }; first ? go() : await fade(go); music("atelier"); if (!first) setTimeout(keepStill, 2500); }
+function paintHome() { const t = today, done = Sv.day.key === t.key && Sv.day.shade; $("#today").innerHTML = `<i style="background:${t.c.h}"></i><span><small>${t.term.name} · 今日之色</small><b>${t.c.n}</b></span><em>${done ? `已调出${Sv.streak > 1 ? ` · 连续 ${Sv.streak} 天` : ""}` : "去调它 ✦30"}</em>`; const dr = Sv.draft, o = ORDERS[Sv.n]; $("#go").textContent = dr ? `接着做${dr.who ? "：" + dr.who + "的口红" : "上次那支"}` : o ? `接待第 ${Sv.n + 1} 位客人` : "接待今天的客人"; $("[data-go=guest] span").textContent = Sv.n < 2 ? "今日来客" : `来客 ${3 - guests().filter((g) => (Sv.day.guests || []).includes(g.id)).length}`; $("[data-go=lib] span").textContent = `色谱 ${Sv.found.length}/${COLORS.length}`; const L = level(stars()); $("#lv").innerHTML = `${L.n} · <b>★ ${stars()}</b>${L.next ? ` · 再得 ${L.next[0] - stars()} 颗星升为${L.next[1]}` : " · 工坊的主人"}`; dust.paint(); }
+$("#go").onclick = () => { sfx("bell"); if (Sv.draft) return resume(); if (ORDERS[Sv.n]) return meet(ORDERS[Sv.n], "s" + Sv.n); guestList(); };
+$("#today").onclick = () => { sfx("tap"); begin(null, { target: today.c }); };
+$(".quad").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; sfx("tap"); const g = b.dataset.go; if (g === "free") begin(null, {}); if (g === "lib") library(); if (g === "van") vanity(); if (g === "guest") Sv.n < 2 ? toast("先接待前两位客人，街坊就会知道你了") : guestList(); };
+$("#home").onclick = () => { sfx("tap"); if (busy && mode !== "result") return; closeAll(); if (mode === "edit" && total(D.mix || [0])) toast("已经替你收好，随时可以接着做"); home(); };
+$("#snd").onclick = () => { mute(!isMuted()); paintSnd(); sfx("tap"); }; const paintSnd = () => { $("#snd").innerHTML = isMuted() ? '<svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10zM17 9.500l5 5M22 9.500l-5 5"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16.500 9a4.500 4.500 0 010 6M19 6.500a8 8 0 010 11"/></svg>'; }; paintSnd();
+/* ---------- 弹层 ---------- */
+function open(html, cls = "", sh = "") { const m = el(`<div class="mask ${cls}" role="dialog" aria-modal="true"><div class="sheet ${sh}">${html}</div></div>`); m.close = () => { m.remove(); m.onclose && m.onclose(); }; m.addEventListener("click", (e) => { if ((e.target === m && !m.lock) || e.target.closest("[data-x]")) { sfx("tap"); m.close(); } }); document.body.append(m); return m; }
+const closeAll = () => $$(".mask").forEach((m) => m.remove()); addEventListener("keydown", (e) => { if (e.key === "Escape") { const m = $$(".mask").pop(); if (m && !m.lock) m.close(); } });
+/** 客人上门 */
+function meet(o, id) { const m = open(`${X}<h2>${o.who}</h2><p class="job">${o.job} · ${SKIN[o.tone].n}肤色，${SKIN[o.tone].u}</p><p class="say">「${o.say}」</p><ul class="need">${o.want.map((w) => `<li>${w.t}</li>`).join("")}<li class="wish">小心愿：${o.wish.t}</li></ul><div class="row"><button class="btn" data-ok>接下委托</button></div>`); $("[data-ok]", m).onclick = () => { m.remove(); (o.pre || []).forEach((k) => { if (give(k)) setTimeout(toast, 900, `新到：${label(k)}`); }); begin({ ...o, id }, {}); }; }
+function guests() { if (Sv.day.key !== today.key) { Sv.day = { key: today.key, guests: [], own: ownAll() }; save(); } Sv.day.own ||= ownAll(); return daily(Sv.day.own); }
+function guestList() { const G = guests(), dn = Sv.day.guests; const m = open(`${X}<h2>今日来客</h2><p class="job">每天三位，明天换一批</p><div style="display:grid;gap:9px;margin:14px 0 4px">${G.map((g, i) => `<button class="today" data-i="${i}" ${dn.includes(g.id) ? "disabled style='opacity:.5'" : ""}><span class="face" style="background:${g.c}">${g.who[0]}</span><span><b>${g.who}</b><small>${g.job}</small></span><em>${dn.includes(g.id) ? "已送走" : "接待"}</em></button>`).join("")}</div>`); m.addEventListener("click", (e) => { const b = e.target.closest("[data-i]"); if (!b || b.disabled) return; m.remove(); const g = G[+b.dataset.i]; meet(g, g.id); }); }
+/* ---------- 开始与存稿 ---------- */
+function refFor(o) { const w = o.want.find((q) => q.shade); if (!w) return null; if (w.shade.m) return { c: COLORS.find((c) => c.n === w.shade.m), exact: true, z: null }; if (!Object.keys(w.shade).length) return null; const z = w.shade, mid = (k) => (z[k] ? (z[k][0] + z[k][1]) / 2 : null); let b = null, be = 9; for (const c of COLORS) { const s = solve(c.h), h = mixHex(s.d); if (100 - 2.6 * s.e < 88 || !w.f({ n: 1, hex: h })) continue; const r = read(h), e = ["warm", "deep", "vivid"].reduce((a, k) => a + (mid(k) == null ? 0 : Math.abs(r[k] - mid(k))), 0) + (c.f === "red" ? 0 : 0.15); if (e < be) { be = e; b = c; } } return { c: b || COLORS[0], z }; }
+async function begin(o, { target, d, s = 0 } = {}) { closeAll(); ord = o; D = d ? { ...DEF, ...clone(d) } : { ...clone(DEF), mix: [0, 0, 0, 0, 0, 0, 0, 0], hex: mixHex([0]), n: 0, mat: "lacquer", pat: "none", cv: "none" }; D.mix ||= [0, 0, 0, 0, 0, 0, 0, 0]; D.n = total(D.mix); T = o ? refFor(o) : target ? { c: target, exact: true } : null; sug = o && o.id === "s0" && !D.n ? 0 : -1; if (o) $("#order").innerHTML = `<button class="face" style="background:${o.c}" aria-label="再看一遍她说的话">${o.who[0]}</button><ul>${o.want.map((w) => `<li>${w.t}</li>`).join("")}<li class="wish">${o.wish.t}</li></ul>`; await fade(() => { clearVan(); step = s; setMode("edit"); enter(true); }); music("atelier"); }
+$("#order").addEventListener("click", (e) => { if (!e.target.closest(".face") || !ord) return; const m = open(`${X}<h2>${ord.who}</h2><p class="say">「${ord.say}」</p><ul class="need">${ord.want.map((w) => `<li>${w.t}</li>`).join("")}<li class="wish">小心愿：${ord.wish.t}</li></ul><p class="job">三颗星：要求全满足、成型分 80 以上、小心愿</p>`); void m; });
+function keep() { if (!D.n && !ord) { return; } if (!D.n) return; Sv.draft = { d: clone(D), id: ord ? ord.id : null, who: ord ? ord.who : "", step: mode === "pour" ? 1 : step, t: T && !ord ? T.c.n : null }; save(); }
+function resume() { const r = Sv.draft; let o = null; if (r.id) { if (r.id[0] === "s") o = ORDERS[+r.id.slice(1)] && { ...ORDERS[+r.id.slice(1)], id: r.id }; else { const g = guests().find((q) => q.id === r.id); o = g || null; } } begin(o, { d: r.d, s: r.step, target: r.t ? COLORS.find((c) => c.n === r.t) : null }); }
+/* ---------- 每一步的台面 ---------- */
+function enter(snap) { const s = step; $("#mirror").hidden = s > 1; if (s === 0) { scene("bowl"); bowl.color(D.hex); bowl.grams(D.n); } else if (s === 4) { scene("lip", "box"); box.set(D); box.pose(0); box.g.position.set(-1.5, 0, -0.6); box.g.rotation.y = 0.32; lip.hideCap = false; lip.set(D).pose(0, 0); lip.g.position.set(2.0, 0, 1.0); } else { scene("lip"); lip.g.position.set(0, 0, 0); lip.hideCap = s === 1; lip.set(D).pose(0, s === 1 ? 1 : 0); } rot = 0; rv = 0; spin = s === 2 ? 0.16 : 0; if (box && s === 4) box.g.scale.setScalar(1); paintSteps(); tray(true); check(true); layout(snap); lips(); }
+async function goStep(s) { if (busy || (s === step && mode === "edit")) return; if (s > 0 && !D.n) { sfx("no"); return toast("先称几匙色粉"); } if (s > 1 && !D.craft) { sfx("no"); return toast("先把膏体浇出来"); } sfx("tap"); keep(); if (step === 0 && s === 1 && mode === "edit") { busy = true; bowl.sp = 11; sfx("stone"); setTimeout(sfx, 420, "stone"); setTimeout(sfx, 840, "stone"); const h = $("#tray .hint"); if (h) h.innerHTML = "<b>研磨、化蜡。</b>色粉和油一起碾细，再拌进加热融化的蜡里。"; await wait(1500); busy = false; if (mode !== "edit") return; } const cut = [0, 4].includes(s) || [-1, 0, 4].includes(step) || mode === "pour" || s < 2 !== step < 2; const f = () => { step = s; setMode("edit"); enter(cut); }; cut ? await fade(f) : f(); }
+const STEPS = ["调色", "成型", "外壳", "刻字", "礼盒"];
+function paintSteps() { const pour = mode === "pour"; const nx = pour ? "" : `<button class="next ${step === 0 && !D.n ? "wait" : ""}" data-next>${step === 1 && !D.craft ? "浇注" : step === 4 ? "完成" : "下一步"}</button>`; $("#steps").innerHTML = STEPS.map((n, i) => `<button data-s="${i}" ${i === step ? 'aria-current="step"' : ""} class="${i < step ? "done" : ""}">${n}</button>`).join("") + nx; }
+$("#steps").onclick = (e) => { const b = e.target.closest("button"); if (!b || busy) return; if (b.dataset.next != null) { if (step === 1 && !D.craft) return startPour(); if (step === 4) return finish(); return goStep(step + 1); } if (mode === "pour") return leavePour(); goStep(+b.dataset.s); };
+function check(quiet) { if (!ord) return; const L = [...ord.want, ord.wish], x = { used: Sv.album.map((a) => a.d.mat) }; $$("#order li").forEach((li, i) => { let ok = false; try { ok = !!L[i].f(D, x); } catch {} if (ok && !li.classList.contains("ok") && !quiet) sfx("ok"); li.classList.toggle("ok", ok); li.classList.toggle("now", !ok && L[i].step === step); }); }
+function lips() { if ($("#mirror").hidden) return; drawSmear($("#mirror canvas"), 220, 156, 0, D.n ? D.hex : null, D.fin); }
+$("#mirror").onclick = () => { sfx("tap"); tryOn(D.n ? D.hex : null, D.fin); };
+/* ---------- 面板 ---------- */
+const sw = (c, on, k, v, lab2) => `<button class="sw ${on ? "on" : ""}" style="background:${c}" data-k="${k}" data-v="${v}" aria-label="${lab2 || ""}" title="${lab2 || ""}"></button>`, chips = (k, O, cur, key) => Object.entries(O).map(([v, o]) => `<button class="chip ${cur === v ? "on" : ""} ${START[k] && !has(k, v) ? "lock" : ""}" data-k="${k}" data-v="${v}">${key ? o[key] : o}</button>`).join(""), pics = (k, O, cur, f, cls = "") => Object.entries(O).map(([v, o]) => `<button class="pt ${cls} ${cur === v ? "on" : ""} ${has(k, v) ? "" : "lock"}" data-k="${k}" data-v="${v}"><i style="background-image:url(${f(v)})"></i>${typeof o === "string" ? o : o.n}</button>`).join(""), th = {}, tc = (id, kind) => (th[kind + id] ||= thumb(id, kind));
+function tray(top) { const E = $("#tray"), sc = E.scrollTop, xs = $$(".line", E).map((l) => l.scrollLeft); let h = "";
+  if (mode === "pour") h = `<p class="hint" id="ph">按住下面的按钮，或直接按住画面，膏体就会流下来。<b>液面碰到红线时松手。</b></p><button class="pourb" id="pb">按住倒</button><div class="line"><button class="chip" data-k="back" data-v="1">返回换形状</button></div>`;
+  else if (step === 0) h = mixTray(); else if (step === 1) h = `<div class="line">${pics("sh", SHAPES, D.sh, (v) => pic("sh", v))}</div><div class="line"><label>质地</label>${chips("fin", FINS, D.fin, "n")}</div><div class="line"><label>雕花</label>${chips("cv", CARVES, D.cv)}</div><p class="hint">${FINS[D.fin].n}：${FINS[D.fin].d}。${D.cv === "text" ? "刻的字和管身一样，在“刻字”里改，最多显示四个字。" : ""}${D.craft ? `这支已经浇好，成型分 <b>${D.craft}</b>。改动后要重新浇。` : ""}</p>`;
+  else if (step === 2) { const M = MATS[D.mat]; h = `<div class="seg" role="tablist">${[["mat", "材质"], ["pat", "纹饰"], ["body", "管身"], ["gem", "镶钻"], ["top", "帽顶"]].map(([k, n]) => `<button role="tab" data-sub="${k}" aria-selected="${sub === k}">${n}</button>`).join("")}</div>`;
+    if (sub === "mat") h += `<div class="line">${pics("mat", MATS, D.mat, (v) => pic("mat", v), "mat")}</div><div class="line"><label>${M.k ? "颜色" : "金属"}</label>${M.t.map((t, i) => sw(t[2] ? `linear-gradient(135deg, ${t[1]} 52%, ${t[2]} 53%)` : t[1], D.tint === i, "tint", i, t[0])).join("")}</div>${M.k ? `<div class="line"><label>包边</label>${Object.entries(METALS).map(([k, m]) => sw(m.c, D.metal === k, "metal", k, m.n)).join("")}</div>` : ""}<p class="hint">${M.n} · ${M.t[D.tint][0]}：${M.d}。</p>`;
+    if (sub === "pat") h += `<div class="line">${pics("pat", PATS, D.pat, (v) => tc(v, "pat"))}</div><p class="hint">同一种纹样，放在不同材质上会变成描金、浮雕、贝片或釉彩。</p>`; if (sub === "body") h += `<div class="line">${pics("body", BODY, D.body, (v) => pic("body", v))}</div>`; if (sub === "gem") h += `<div class="line">${chips("gem", GEMS, D.gem)}</div><div class="line"><label>颜色</label>${GEMC.map(([n, c], i) => sw(c, D.gc === i, "gc", i, n)).join("")}</div><p class="hint">颜色也会用在主石帽顶上。</p>`; if (sub === "top") h += `<div class="line">${pics("top", TOPS, D.top, (v) => pic("top", v))}</div>`; }
+  else if (step === 3) { const s = [ord && ord.want.concat(ord.wish).find((w) => w.w)?.w, "绛唇", "岁岁年年", "见字如面", "晚风", "LUNA", "Amour", "平安喜乐"].filter(Boolean); h = `<div class="inp"><input id="txt" maxlength="10" placeholder="名字、缩写，或一句短话" value="${esc(D.txt)}" autocomplete="off" enterkeyhint="done" aria-label="刻字内容"><button class="btn s" data-k="txtok" data-v="1">刻上</button></div><div class="line">${[...new Set(s)].map((w) => `<button class="chip" data-k="txt" data-v="${w}">${w}</button>`).join("")}<button class="chip" data-k="txt" data-v="">不刻</button></div><div class="line"><label>字体</label>${["宋体", "楷体"].map((n, i) => `<button class="chip ${D.font === i ? "on" : ""}" data-k="font" data-v="${i}">${n}</button>`).join("")}<label style="margin-left:6px">牌框</label>${["无", "有"].map((n, i) => `<button class="chip ${D.frame === i ? "on" : ""}" data-k="frame" data-v="${i}">${n}</button>`).join("")}</div><p class="hint">中文竖着刻，字母超过四个会横着绕上去。盒面也会烫上同样的字。</p>`; }
+  else h = `<div class="line"><label>礼盒</label>${BOXC.map(([n, c], i) => sw(c, D.box === i, "box", i, n)).join("")}</div><div class="line"><label>丝带</label>${RIBC.map(([n, c], i) => sw(c, D.rib === i, "rib", i, n)).join("")}</div><p class="hint">${BOXC[D.box][0]}盒，${RIBC[D.rib][0]}丝带。</p><button class="btn wide" data-k="fin!" data-v="1">系好丝带，交给${ord ? ord.who : "自己"}</button>`;
+  E.innerHTML = h; E.scrollTop = top ? 0 : sc; if (!top) $$(".line", E).forEach((l, i) => (l.scrollLeft = xs[i] || 0)); else $$(".line", E).forEach((l) => { const o = $(".on", l); if (o && o.offsetLeft > l.clientWidth - 60) l.scrollLeft = o.offsetLeft - l.clientWidth / 2; }); const pb = $("#pb"); if (pb) { pb.onpointerdown = (e) => { e.preventDefault(); pb.setPointerCapture(e.pointerId); pourOn(); }; pb.onpointerup = pb.onpointercancel = pourOff; pb.oncontextmenu = (e) => e.preventDefault(); } }
+function mixTray() { const n = D.n, cur = D.hex, N = nearest(cur), tg = T && T.c, p = tg && n ? like(cur, tg.h) : null, r = read(cur), z = (T && T.z) || {}, tr = tg ? read(tg.h) : null, ink = (c) => `background:${c};color:${dark(c) ? "#fff" : "#2a1015"}`; const L = tg ? `<div style="${ink(tg.h)}"><small>${T.exact ? "目标" : "参考"}</small><b>${tg.n}</b></div>` : `<div style="${ink(n ? N.c.h : "#2a1016")}"><small>${n ? "最接近的色名" : "还没有颜色"}</small><b>${n ? N.c.n : "随你喜欢"}</b></div>`;
+  const okz = tg && ord ? ord.want.some((w) => w.shade && w.f(D)) : p != null && p >= lineOf(tg?.h || cur); let say = !n ? "<b>点色粉瓶，舀下第一匙。</b>天平会记下用量。" : tg ? okz ? "<b>颜色对了。</b>满意就点“下一步”。" : diffSay(r, tr, p) : `现在接近<b>${N.c.n}</b>，相似 ${N.p}%。`; if (sug >= 0 && !okz && n < MAX) say = n || T ? `${n ? diffSay(r, tr, p) : ""}试试加一匙<b>${PIG[sug].n}</b>：${PIG[sug].t}。` : say;
+  const G = (k, a, b, v) => { const zz = z[k] || (T && T.exact && tr[k] != null ? [Math.max(0, tr[k] - 0.05), Math.min(1, tr[k] + 0.05)] : null), ok = n && zz && v != null && v >= zz[0] && v <= zz[1]; return `<div class="${ok ? "ok" : ""}">${a}<i>${zz ? `<u style="left:${zz[0] * 100}%;width:${(zz[1] - zz[0]) * 100}%"></u>` : ""}${n && v != null ? `<s style="left:${v * 100}%"></s>` : ""}</i>${b}</div>`; };
+  return `<div class="cmp">${L}<div class="r" style="${ink(n ? cur : "#1c0b10")}"><small>${n ? `你的颜色 · ${n}/${MAX} 匙` : "你的颜色"}</small><b>${n ? (p != null ? `${p}%<em>相似</em>` : N.p >= 88 ? N.c.n : N.c.n + "调") : "空碗"}</b></div></div><div class="gau">${G("warm", "冷", "暖", r.warm)}${G("deep", "浅", "深", r.deep)}${G("vivid", "柔", "艳", r.vivid)}</div><div class="pig">${PIG.map((q, i) => `<button data-pig="${i}" class="${sug === i && !okz ? "sug" : ""}" aria-label="加一匙${q.n}，${q.t}"><i style="background:${q.c}"></i>${q.n}${D.mix[i] ? `<em>${D.mix[i]}</em>` : ""}</button>`).join("")}</div><p class="hint">${say}</p><div class="act"><button class="chip" data-k="hint" data-v="1" ${tg ? "" : "disabled style='opacity:.4'"}>提示</button><button class="chip" data-k="undo" data-v="1">退一匙</button><button class="chip" data-k="clear" data-v="1">倒掉</button><button class="chip" data-k="lib" data-v="1">色谱</button></div>`; }
+function diffSay(r, t, p) { if (!t) return ""; const D2 = [["deep", "浅了一点，", "深了一点，"], ["vivid", "不够艳，", "太艳了，"], ["warm", "偏冷了，", "偏暖了，"]].map(([k, a, b]) => [t[k] == null || r[k] == null ? 0 : r[k] - t[k], a, b]).sort((a, b) => Math.abs(b[0]) - Math.abs(a[0]))[0]; return Math.abs(D2[0]) < 0.02 ? `只差一点点（${p}%）。` : `比${T.exact ? "目标" : "参考"}${D2[0] < 0 ? D2[1] : D2[2]}`; }
+const mixHist = [];
+function addPig(i) { if (D.n >= MAX) { sfx("no"); return toast(`碗满了（${MAX} 匙）。退一匙，或倒掉重来`); } mixHist.push(D.mix.slice()); D.mix[i]++; D.craft = 0; D.n = total(D.mix); D.hex = mixHex(D.mix); nameIt(); sug = -1; sfx("jar"); const hex = D.hex; bowl.add(i, hex, () => { sfx("brush"); bowl.grams(D.n); }); if (ord && ord.id === "s0" && T) suggest(); after(); }
+function suggest() { const h = hint(D.mix, T.c.h); sug = h.over ? -1 : h.i; return h; }
+function nameIt() { const N = nearest(D.hex); D.name = N.p >= 85 ? N.c.n : N.c.n + "调"; }
+function after() { tray(); paintSteps(); check(); lips(); if (!D.n) return; const N = nearest(D.hex); if (!Sv.found.includes(N.c.n) && N.p >= lineOf(N.c.h)) { Sv.found.push(N.c.n); save(); dust.add(3); const k = Sv.found.length; setTimeout(() => { sfx("find"); toast(`收录新色：${N.c.n}（${k}/${COLORS.length}）`, 2600); }, 750); for (const [q, t] of [[10, "十色在手"], [40, "半部色谱"], [COLORS.length, "色谱全收"]]) if (k >= q && A) A.unlock("colors:found" + q, t); }
+  if (!ord && T && T.c.n === today.c.n && !(Sv.day.key === today.key && Sv.day.shade) && like(D.hex, T.c.h) >= lineOf(T.c.h)) { guests(); Sv.day.shade = true; const y = new Date(); y.setDate(y.getDate() - 1); Sv.streak = Sv.last === dayKey(y) ? Sv.streak + 1 : 1; Sv.last = today.key; save(); dust.add(30); setTimeout(() => { sfx("win"); st.flash(0.4); open(`${X}<div style="width:84px;height:84px;border-radius:50%;margin:0 auto 12px;background:${today.c.h};box-shadow:0 0 0 2px var(--gold)"></div><h2>今日之色 · ${today.c.n}</h2><p class="say">${today.c.d}</p><p class="gift">✦ +30　连续 ${Sv.streak} 天</p><div class="row"><button class="btn" data-x>接着做成口红</button></div>`); }, 1000); } }
+$("#tray").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; const q = b.dataset; if (q.pig != null) return addPig(+q.pig); if (q.sub) { sub = q.sub; sfx("tap"); tray(true); return; } if (q.k) act(q.k, q.v); });
+$("#tray").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.id === "txt") { act("txtok"); e.target.blur(); } });
+const SND = { mat: "stone", tint: "brush", metal: "metal", pat: "engrave", body: "metal", gem: "gem", gc: "gem", top: "gem", sh: "brush", fin: "brush", cv: "engrave", font: "engrave", frame: "engrave", txt: "engrave", box: "box", rib: "cloth" };
+function act(k, v) { if (k === "hint") { const h = suggest(); sfx("tap"); if (h.over) toast(D.n ? "已经走远了。退一匙，或倒掉重来更快" : ""); return tray(); } if (k === "undo") { if (!mixHist.length || !D.n) { sfx("no"); return; } D.mix = mixHist.pop(); D.craft = 0; D.n = total(D.mix); D.hex = mixHex(D.mix); nameIt(); sug = -1; bowl.color(D.hex); bowl.grams(D.n); sfx("brush"); return after(); } if (k === "clear") { mixHist.length = 0; D.mix = [0, 0, 0, 0, 0, 0, 0, 0]; D.n = 0; D.craft = 0; D.hex = mixHex(D.mix); sug = ord && ord.id === "s0" ? 0 : -1; if (sug === 0) suggest(); bowl.color(D.hex); bowl.grams(0); sfx("cloth"); return after(); } if (k === "lib") { sfx("tap"); return library(true); } if (k === "back") return leavePour(); if (k === "fin!") return finish(); if (k === "txtok") { k = "txt"; v = $("#txt").value; }
+  if (START[k] && !has(k, v)) return buy(k, v); const num = ["tint", "gc", "font", "frame", "box", "rib"].includes(k); if (k === "txt") v = [...v.replace(/\s+/g, " ").trim()].slice(0, 10).join(""); D[k] = num ? +v : v; if (k === "mat") D.tint = 0; if (["sh", "fin", "cv"].includes(k)) D.craft = 0; if (k === "txt" && !v) sfx("tap"); else sfx(SND[k]);
+  if (step === 4) { box.set(D); lip.set(D); } else { lip.set(D); if (step === 2) { spin = 0.16; } if (k === "txt" && v) { rot = 0; lip.m.shell.userData.u.uGlow.value = 1.6; } } if (step === 1) { lip.m.wax.userData.u.uSweep.value = 0; lips(); } tray(); paintSteps(); check(); }
+function buy(k, v) { const c = PRICE[k], ok = dust.get() >= c, n = label(k + ":" + v), who = ORDERS.findIndex((o, i) => i >= Sv.n && (o.gift || []).includes(k + ":" + v)); sfx("tap"); const m = open(`${X}<h2>${n}</h2><p class="say">${who >= 0 ? `第 ${who + 1} 位客人会送你这个。<br>也可以现在就用星尘换。` : "用星尘换来，以后一直能用。"}</p><p class="gift">✦ ${c}　你有 ✦ ${dust.get()}</p><div class="row"><button class="btn" data-ok ${ok ? "" : "disabled"}>${ok ? "换下它" : "星尘不够"}</button></div>`); $("[data-ok]", m).onclick = () => { if (!dust.spend(c)) return; give(k + ":" + v); m.remove(); sfx("star"); toast("到手了：" + n); act(k, v); }; }
+/* ---------- 部件小图：用同一支口红现拍 ---------- */
+const pc = {}; let pk; function pic(kind, id) { if (pc[kind + id]) return pc[kind + id]; if (!pk) { const s = new THREE.Scene(), c = new THREE.PerspectiveCamera(20, 1, 0.1, 80), l = new Lipstick(st); s.environment = st.S.environment; const k = new THREE.DirectionalLight("#fff0dd", 2.2); k.position.set(-5, 8, 9); s.add(k, new THREE.HemisphereLight("#ffe6d2", "#3a1410", 0.6), l.g); pk = { s, c, l, t: new THREE.WebGLRenderTarget(132, 132, { samples: 4 }), b: new Uint8Array(132 * 132 * 4) }; } const { s, c, l, t, b } = pk, d = { ...DEF, hex: "#B32A3A", pat: "none", txt: "" }; let y = 3.4, z = 22, h = 0.12; l.hideCap = kind === "sh"; l.g.rotation.y = 0;
+  if (kind === "sh") { d.sh = id; d.fin = "satin"; y = 5.45; z = 8.4; h = 0.2; } if (kind === "mat") { d.mat = id; d.pat = { metal: "ray", lacquer: "vine", enamel: "none", nacre: "peony", jade: "none", porcelain: "peony", cloison: "peony", dust: "none" }[id]; y = 5.1; z = 7; h = 0.05; } if (kind === "body") { d.body = id; d.mat = "metal"; d.tint = 0; l.g.rotation.y = 0.35; } if (kind === "top") { d.top = id; y = 6.9; z = 7.6; h = 0.42; l.g.rotation.y = 0.2; }
+  l.set(d).pose(0, kind === "sh" ? 1 : 0); c.position.set(0, y + Math.sin(h) * z, Math.cos(h) * z); c.lookAt(0, y, 0); const cl = R.getClearAlpha(), cc = R.getClearColor(new THREE.Color()); R.setRenderTarget(t); R.setClearColor("#0c0306", 1); R.clear(); R.render(s, c); R.readRenderTargetPixels(t, 0, 0, 132, 132, b); R.setRenderTarget(null); R.setClearColor(cc, cl); const k = document.createElement("canvas"); k.width = k.height = 132; const x = k.getContext("2d"), im = x.createImageData(132, 132); for (let j = 0; j < 132; j++) for (let i = 0; i < 132; i++) { const a = (j * 132 + i) * 4, q = ((131 - j) * 132 + i) * 4; for (let m = 0; m < 3; m++) im.data[a + m] = 255 * (b[q + m] / 255) ** 0.4545; im.data[a + 3] = 255; } x.putImageData(im, 0, 0); return (pc[kind + id] = k.toDataURL()); }
+/* ---------- 浇注 ---------- */
+let pt = 0; async function startPour() { sfx("metal"); keep(); await fade(() => { setMode("pour"); scene("mould"); mould.reset(D); paintSteps(); tray(true); check(true); layout(true); }); }
+function pourOn() { if (mode !== "pour" || hold || busy) return; if (mould.state === "flame") { hold = true; mould.fire = true; return; } if (mould.state !== "pour") return; hold = true; mould.pour = true; mould.n++; pt = 0; }
+function pourOff() { if (!hold) return; hold = false; mould.pour = false; mould.fire = false; pourSound(false); if (mode !== "pour") return; if (mould.state === "flame") { if (mould.heat < 0.12) return; if (mould.heat < 0.45) { $("#ph").innerHTML = "亮了一点。<b>再按住扫一遍。</b>"; return; } return endFlame(); } if (mould.state !== "pour") return; const f = mould.f; if (f < 0.02) { mould.n = 0; return; } const ph = $("#ph"); if (f < 0.9) { if (ph) ph.innerHTML = "还没到红线。<b>再按住补一次</b>，不过会留下一点接痕。"; sfx("no"); return; } endPour(f); }
+const leavePour = () => { if (busy) return; pourOff0(); mode = "edit"; step = -1; goStep(1); }, pourOff0 = () => { hold = false; if (mould) mould.pour = mould.fire = false; pourSound(false); };
+async function endPour(f) { busy = true; pourOff0(); const sc = Math.round(clamp(100 - Math.max(0, Math.abs(f - 1) - 0.008) * 520 - (mould.n - 1) * 8, 40, 100)); mould.sc = sc; mould.state = "cool"; mould.t = 0; $("#ph").innerHTML = `浇注 <b>${sc}</b>。正在冷台上降温，等它收缩、离模……`; $("#pb").disabled = true; sfx("hiss"); await wait(1600); if (mode !== "pour") return (busy = false); mould.state = "open"; mould.t = 0; sfx("open"); await wait(2050); if (mode !== "pour") return (busy = false); layout(); const pb = $("#pb"); pb.disabled = false; pb.textContent = "按住过火"; $("#ph").innerHTML = "刚脱模的膏体有点发白。小火快速扫过，表面化开一层就亮了。<b>发亮时松手，太久会塌。</b>"; busy = false; }
+/** 过火：热量 0.62 到 0.92 最好 */
+async function endFlame() { busy = true; const h = mould.heat; pourOff0(); const fl = Math.round(clamp(100 - Math.max(0, 0.62 - h) * 160 - Math.max(0, h - 0.92) * 170, 40, 100)), sc = Math.round(mould.sc * 0.6 + fl * 0.4); D.craft = sc; mould.state = "done"; mould.t = 0; $("#pb").disabled = true; mould.wax.userData.u.uSweep.value = -1; $("#ph").innerHTML = `成型分 <b>${sc}</b>　浇注 ${mould.sc}，过火 ${fl}。${h > 0.98 ? "火大了，边缘有点软。" : h < 0.5 ? "火候浅了些，表面还有点涩。" : mould.sc >= 95 ? "边缘干净，表面像镜子。" : "光泽正好。"}`; sfx(sc >= 80 ? "star" : "ok"); keepCraft(); await wait(1700); busy = false; if (mode !== "pour") return; if (sc >= 80) return goStep(2); const pb = $("#pb"); pb.disabled = false; pb.textContent = "装进管子，继续"; pb.onpointerdown = null; pb.onclick = () => goStep(2); const b = $("#tray [data-k=back]"); b.textContent = "重新浇一次"; b.onclick = (e) => { e.stopPropagation(); D.craft = 0; startPour(); }; }
+const keepCraft = () => { keep(); if (Sv.draft) { Sv.draft.step = 2; save(); } };
+/* ---------- 完成、开箱 ---------- */
+let rs = 0; function finish() { if (busy) return; if (ord) { const bad = ord.want.filter((w) => !w.f(D)); if (bad.length) { sfx("no"); const m = open(`${X}<h2>还差一点</h2><ul class="need" style="margin-top:12px">${bad.map((w) => `<li class="bad">${w.t}</li>`).join("")}</ul><div class="row"><button class="btn" data-ok>去改：${STEPS[bad[0].step]}</button></div>`); $("[data-ok]", m).onclick = () => { m.remove(); goStep(bad[0].step); }; return; } } reveal(); }
+async function reveal() { busy = true; sfx("cloth"); await fade(() => { setMode("reveal"); scene("lip", "box"); box.set(D); box.pose(0); box.g.position.set(0, 0, 0); box.g.rotation.y = 0; box.g.scale.setScalar(1); lip.hideCap = false; lip.capX = 2.35; lip.capZ = 1.25; lip.tw = 0; lip.set(D).pose(0, 0); lip.g.position.set(0, 0.9, 0); rot = 0.35; spin = 0; rs = 0; layout(true); st.cam.yT = 0.28; cue("tap", "轻点盒子", "拆开它"); }); busy = false; }
+function cue(k, a, b) { const c = $("#cue"); c.hidden = !a; if (!a) return; c.innerHTML = `<svg class="gx ${k === "side" ? "side" : ""}" viewBox="0 0 24 24">${k === "side" ? '<path d="M4 12h16M14 6l6 6-6 6"/>' : k === "up" ? '<path d="M12 20V4M6 10l6-6 6 6"/>' : '<circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="9"/>'}</svg>${a}${b ? `<small>${b}</small>` : ""}`; }
+const tween = (ms, f) => new Promise((r) => { anim = { t: 0, ms, f, r }; });
+async function openBox() { if (rs) return; rs = 1; cue(); sfx("cloth"); setTimeout(sfx, 620, "box"); st.cam.yT = 0; await tween(2300, (k) => box.pose(k)); rs = 2; rot = 0; cue("up", "向上划，打开盖子"); }
+async function openCap() { if (rs !== 2) return; rs = 3; cue(); sfx("pop"); const y0 = lip.g.position.y; setTimeout(sfx, 900, "stone"); await tween(1250, (k) => { lip.pose(k, 0); lip.g.position.y = y0; }); layout(); rs = 4; cue("side", "横着划，把它旋出来", "听那一声轻响"); }
+let tk = 0; function twist(dx) { if (rs !== 4) return; const u = clamp(lip.up + dx); lip.tw += (u - lip.up) * 6.4; lip.pose(1, u); const n = Math.floor(u * 16); if (n !== tk) { tk = n; sfx("tick"); if (navigator.vibrate) try { navigator.vibrate(6); } catch {} } if (u >= 0.999) clickUp(); }
+async function clickUp() { rs = 5; tk = 0; cue(); sfx("click"); if (navigator.vibrate) try { navigator.vibrate([18, 30, 26]); } catch {} st.flash(0.55); lip.m.wax.userData.u.uSweep.value = 0; await wait(260); sfx("win"); await wait(1300); result(); }
+function result() { const x = { used: Sv.album.map((a) => a.d.mat) }, wish = ord ? !!ord.wish.f(D, x) : false, full = D.craft >= 80, s = ord ? 1 + (full ? 1 : 0) + (wish ? 1 : 0) : 0, main = ord && ord.id === "s" + Sv.n, pay = ord ? [0, 25, 40, 60][s] : 10; let gifts = []; Sv.made++; const entry = { id: Date.now(), t: Date.now(), d: clone(D), who: ord ? ord.who : "", st: s, no: Sv.made }; Sv.album.unshift(entry); if (Sv.album.length > 60) Sv.album.length = 60; if (ord) { Sv.stars[ord.id] = Math.max(Sv.stars[ord.id] || 0, 0); if (ord.id[0] === "s") Sv.stars[ord.id] = Math.max(Sv.stars[ord.id], s); else { delete Sv.stars[ord.id]; Sv.extra = (Sv.extra || 0) + s; Sv.day.guests = [...(Sv.day.guests || []), ord.id]; } if (main) { gifts = (ord.gift || []).filter(give); Sv.n++; } if (A) { A.unlock("colors:first", "第一支口红"); if (s === 3) A.unlock("colors:three", "三星委托"); if (Sv.n >= ORDERS.length) A.unlock("colors:all", "送走所有客人"); } } if (A) A.recordBest("colors", stars(), "high"); Sv.draft = null; save(); dust.add(pay); setMode("result"); layout(); $("#home").hidden = true;
+  const spec = ord && Sv.n === 3 && main ? "粉盒送到了妆台上" : ord && Sv.n === 6 && main ? "香水送到了妆台上" : ""; const m = open(ord ? `<div class="two"><div><div class="stars">${[0, 1, 2].map((i) => STAR(i < s, i)).join("")}</div><div class="why"><span class="on">要求全满足</span><span class="${full ? "on" : ""}">成型分 ${D.craft}${full ? "" : "，要 80"}</span><span class="${wish ? "on" : ""}">${wish ? "小心愿实现" : "小心愿没做到"}</span></div><div class="duo"><span><canvas></canvas>抹在卡纸上</span><span><canvas></canvas>抹在布上</span></div></div><div><p class="say">「${ord.thx}」</p><p class="gift">✦ +${pay}${gifts.length ? `　新部件：<b>${gifts.map(label).join("、")}</b>` : ""}${spec ? `<br>${spec}` : ""}</p><div class="row"><button class="btn" data-a="next">${ORDERS[Sv.n] ? "下一位客人" : "回工坊"}</button><button class="btn g" data-a="poster">做成海报</button><button class="btn g" data-a="van">放上妆台</button></div></div></div>` : `<h2>${esc(D.name)}</h2><p class="job">第 ${entry.no} 支 · 成型分 ${D.craft}　✦ +${pay}</p><div class="duo" style="margin-top:12px"><span><canvas></canvas>抹在卡纸上</span><span><canvas></canvas>抹在布上</span></div><div class="row"><button class="btn" data-a="poster">做成海报</button><button class="btn g" data-a="van">放上妆台</button><button class="btn g" data-a="home">回工坊</button></div>`, "low", "wideo"); m.lock = true; const [a, b] = $$(".duo canvas", m); drawSmear(a, 276, 192, 0, D.hex, D.fin); drawStrip(b, 276, 192, 5, D.hex, D.fin); for (let i = 0; i < s; i++) setTimeout(sfx, 200 + i * 220, "star"); const w = ord; m.addEventListener("click", (e) => { const k = e.target.closest("[data-a]")?.dataset.a; if (!k) return; sfx("tap"); if (k === "poster") return posterSheet(entry); m.remove(); ord = null; if (k === "van") return vanity(0); home().then(() => { if (k === "next" && w && ORDERS[Sv.n] && w.id[0] === "s") meet(ORDERS[Sv.n], "s" + Sv.n); }); }); }
+/* ---------- 海报 ---------- */
+function posterSheet(en) { let kind = "a", vis = null; const m = open(`${X}<img alt="口红海报"><div class="line" data-kinds><button class="chip on" data-p="a">海报</button><button class="chip" data-p="b">试色卡</button></div><div class="line" data-ths>${scenes()}</div><div class="row"><a class="btn" download="绛唇-${esc(en.d.name)}.jpg">保存图片</a><button class="btn g" data-share hidden>分享</button></div><p>手机上长按图片也能保存</p>`, "", "post"); const img = $("img", m); let blob = null; const make = async () => { await document.fonts?.ready; const g = kind === "a" ? shotLip(en.d, (w, h, o) => st.shot(w, h, o), (s) => poster(s, en, THEMES[Sv.theme])) : card(en); const u = g.toDataURL("image/jpeg", 0.93); img.src = u; $("a", m).href = u; g.toBlob((b) => { blob = b; const f = b && new File([b], "绛唇.jpg", { type: "image/jpeg" }); $("[data-share]", m).hidden = !(f && navigator.canShare && navigator.canShare({ files: [f] })); }, "image/jpeg", 0.93); }; sfx("camera"); setTimeout(make, 30);
+  m.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.p) { kind = b.dataset.p; $$("[data-p]", m).forEach((q) => q.classList.toggle("on", q === b)); $("[data-ths]", m).style.visibility = kind === "a" ? "" : "hidden"; sfx("tap"); make(); } if (b.dataset.th) { setTh(b.dataset.th); $$("button[data-th]", m).forEach((q) => q.classList.toggle("on", q === b)); make(); } if (b.dataset.share != null && blob) navigator.share({ files: [new File([blob], "绛唇.jpg", { type: "image/jpeg" })], title: "绛唇" }).catch(() => {}); }); void vis; }
+/** 临时把主角口红摆好拍一张，再放回原样 */
+function shotLip(d, shot, done) { const S = [lip.d, lip.open, lip.up, lip.g.position.clone(), lip.g.rotation.y, lip.hideCap, lip.capX, lip.capZ, lip.tw], V = [lip, bowl, mould, box, van].map((o) => o && o.g.visible), sw0 = lip.m.wax.userData.u.uSweep.value; [bowl, mould, box, van].forEach((o) => o && (o.g.visible = false)); vp.forEach((l) => (l.g.visible = false)); lip.g.visible = true; lip.hideCap = false; lip.capX = 2.15; lip.capZ = 0.55; lip.tw = 0; lip.m.wax.userData.u.uSweep.value = -1; lip.set(d).pose(1, 1); lip.g.position.set(0, 0, 0); lip.g.rotation.y = -0.12; const g = shot(1080, 1440, { fit: [6.6, 11.8], at: [0.55, 3.3, 0], yaw: 0, pitch: 0.12 }); lip.hideCap = S[5]; lip.capX = S[6]; lip.capZ = S[7]; lip.tw = S[8]; if (S[0]) lip.set(S[0]).pose(S[1], S[2]); lip.g.position.copy(S[3]); lip.g.rotation.y = S[4]; lip.m.wax.userData.u.uSweep.value = sw0; [lip, bowl, mould, box, van].forEach((o, i) => o && (o.g.visible = V[i])); vp.forEach((l) => (l.g.visible = true)); return done(g); }
+/* ---------- 试色 ---------- */
+function tryOn(hex, fin, base = 0) { const h = hex || today.c.h, f = fin || "satin"; const m = open(`${X}<h2>试色</h2><div class="bodyy"><div class="try"><canvas></canvas><div><div class="arms">${BASE.map((t, i) => `<button data-i="${i}"><canvas></canvas><span>${t.n}</span></button>`).join("")}</div><p class="hint" style="margin-top:10px">同一支颜色，抹在不同底色的纸和布上，深浅看起来会不一样。${hex ? "" : "还没调色，先用今日之色示意。"}屏幕颜色会有偏差，仅供参考。</p></div></div></div>`, "", "page"); const big = $(".try > canvas", m), draw = (i) => { drawSmear(big, 690, 480, i, h, f); $$(".arms button", m).forEach((b, k) => b.classList.toggle("on", k === i)); }; $$(".arms canvas", m).forEach((c, i) => drawStrip(c, 171, 250, i, h, f)); draw(base); m.addEventListener("click", (e) => { const b = e.target.closest("[data-i]"); if (!b) return; sfx("brush"); draw(+b.dataset.i); }); }
+/* ---------- 色谱 ---------- */
+let ff = "red", fs = ""; function library(pick, focus) { const m = open(`${X}<h2>中国传统色 · 色谱</h2><p class="job">调出相近的颜色就会收录，收录后可以直接取用</p><div class="prog"><i></i></div><div class="line" data-f></div><div class="bodyy"></div>`, "", "page"); const B = $(".bodyy", m); const list = () => { $(".prog i", m).style.width = (Sv.found.length / COLORS.length) * 100 + "%"; $("[data-f]", m).innerHTML = [["", `全部 ${Sv.found.length}/${COLORS.length}`], ...FAMILIES.map((f) => [f.id, f.name])].map(([k, n]) => `<button class="chip ${ff === k && !fs ? "on" : ""}" data-fam="${k}">${n}</button>`).join("") + SEASONS.map((s) => `<button class="chip ${fs === s.id ? "on" : ""}" data-sea="${s.id}">${s.name}</button>`).join(""); B.innerHTML = `<div class="cg">${COLORS.filter((c) => (fs ? c.s === fs : !ff || c.f === ff)).map((c) => `<button data-c="${c.n}" class="${Sv.found.includes(c.n) ? "got" : ""}"><i style="background:${c.h}"></i>${c.n}</button>`).join("")}</div>`; B.scrollTop = 0; }; list(); m.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; const q = b.dataset; if (q.fam != null) { ff = q.fam; fs = ""; sfx("tap"); const x = $("[data-f]", m).scrollLeft; list(); $("[data-f]", m).scrollLeft = x; } if (q.sea) { fs = q.sea; sfx("tap"); const x = $("[data-f]", m).scrollLeft; list(); $("[data-f]", m).scrollLeft = x; } if (q.c) { sfx("brush"); detail(COLORS.find((c) => c.n === q.c), pick, m); } }); if (focus) detail(focus, pick, m); }
+function detail(c, pick, lib) { const got = Sv.found.includes(c.n), F = FAMILIES.find((f) => f.id === c.f), se = SEASONS.find((s) => s.id === c.s), lock = pick && ord; const s = solve(c.h); const m = open(`${X}<div class="bodyy" style="margin-top:-16px;padding-top:0"><div class="det"><div class="big" style="margin:0 -16px;border-radius:0;height:190px;background:${c.h};color:${dark(c.h) ? "#fff" : "#2a1015"}"><b>${c.n}</b><span>${c.p}　${F.name} · ${se.name}　${c.h}</span></div><p>${c.d}</p>${c.q ? `<q>${c.q}<cite>${c.a}</cite></q>` : ""}<canvas class="smr" style="margin:4px auto"></canvas><p class="hint" style="text-align:center">${got ? `配方：${s.d.map((n, i) => (n ? PIG[i].n + n : "")).filter(Boolean).join(" · ")}` : `还没收录。调到 ${lineOf(c.h)}% 相似就行。`}<br>色值为参考值，不同典籍与色谱的取值会有出入</p><div class="row"><button class="btn" data-a="to">照着调</button>${got ? '<button class="btn g" data-a="use">直接取用</button>' : ""}</div></div></div>`, "", "page"); $(".sheet", m).style.cssText = "max-width:460px"; drawSmear($(".smr", m), 570, 396, 1, c.h, "satin"); m.addEventListener("click", (e) => { const a = e.target.closest("[data-a]")?.dataset.a; if (!a) return; m.remove(); lib && lib.remove(); const mixing = mode === "edit" && step === 0; if (a === "to") { sfx("tap"); if (mixing) { if (!lock) T = { c, exact: true }; else toast(`参考换成了${c.n}`), (T = { c, z: T && T.z, exact: false }); suggest(); tray(true); } else begin(null, { target: c }); } else { sfx("find"); const set = () => { mixHist.length = 0; D.mix = s.d.slice(); D.n = total(D.mix); D.hex = mixHex(D.mix); D.craft = 0; nameIt(); bowl.color(D.hex); bowl.grams(D.n); after(); }; mixing ? set() : begin(null, { target: c }).then(set); } }); }
+/* ---------- 妆台 ---------- */
+let vp = [], samp = false; function clearVan() { vp.forEach((l) => { st.S.remove(l.g); l.dispose(); }); vp = []; }
+async function vanity(i = 0) { sel = i; await fade(() => { setMode("van"); scene("van"); samp = !Sv.album.length; stand(); layout(true); }); music("vanity"); }
+const items = () => (samp ? DEMOS.map((d, i) => ({ d: { ...d, name: nearest(d.hex).c.n, craft: 100 }, who: "", st: 0, no: i + 1 })) : Sv.album);
+function stand() { const L = items(), n = L.length; sel = (sel + n) % n; clearVan(); const back = []; for (let k = 1; k < n && back.length < 4; k++) back.push((sel + k) % n); [sel, ...back].forEach((ix, j) => { const l = new Lipstick(st); l.set(L[ix].d); l.ix = ix; if (!j) { l.hideCap = true; l.pose(1, 0); l.g.position.set(0, 0, 1.1); anim = { t: 0, ms: 900, f: (k) => { if (vp[0] === l) l.pose(1, k * k * (3 - 2 * k)); }, r: () => { sfx("click"); l.m.wax.userData.u.uSweep.value = 0; } }; } else { l.pose(0, 0); l.rise.visible = false; l.g.position.set([-1.12, 1.12, -3.36, 3.36][j - 1], 1.42, -2.4 + (j % 2) * 0.12); l.g.rotation.y = j * 0.9; } st.S.add(l.g); vp.push(l); }); van.cp.visible = van.ea.visible = Sv.n >= 3; van.pf.visible = Sv.n >= 6; van.coT = 0; van.suit(L[sel].d, vp[0].m); vtray(); }
+const scenes = () => ["jiang", "mo", "dai", "xue"].map((k) => `<button class="chip ${Sv.theme === k ? "on" : ""}" data-th="${k}">${THEMES[k].n}</button>`).join(""), setTh = (k) => { Sv.theme = k; save(); st.theme(k); sfx("cloth"); };
+function vtray() { const L = items(), a = L[sel], d = a.d, M = MATS[d.mat]; $("#steps").innerHTML = ""; $("#steps").hidden = true; $("#tray").innerHTML = `<div class="vinfo"><button class="ic" data-v="-1" aria-label="上一支"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><i style="background:${d.hex}"></i><div class="sp"><b>${esc(d.name)}</b><p>${samp ? "样品" : `第 ${a.no} 支${a.who ? " · 给" + a.who : ""}${a.st ? " · " + "★".repeat(a.st) : ""}`}<br>${FINS[d.fin].n} · ${M.t[d.tint][0]}${M.k ? M.n : ""}${PATS[d.pat] && d.pat !== "none" ? " · " + PATS[d.pat] : ""}${d.txt ? " · 刻" + esc(d.txt) : ""}</p></div><button class="ic" data-v="1" aria-label="下一支"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div><div class="line wrap"><button class="chip" data-a="poster">海报</button><button class="chip" data-a="try">试色</button><button class="chip" data-a="open">再拆一次</button><button class="chip" data-a="copy">照样再做</button>${samp ? "" : '<button class="chip" data-a="del">收起来</button>'}</div><div class="line"><label>布景</label>${scenes()}</div><p class="hint">${samp ? "这些是店里的样品。做好第一支，它就会站在这里。" : Sv.n < 3 ? `再接待 ${3 - Sv.n} 位客人，会送来一只同款粉盒。` : Sv.n < 6 ? `点粉盒可以打开。再接待 ${6 - Sv.n} 位客人，会送来同款香水。` : "粉盒和香水会跟着主角换装。点粉盒可以打开。"}</p>`; }
+$("#tray").addEventListener("click", (e) => { if (mode !== "van") return; const b = e.target.closest("button"); if (!b) return; const L = items(), a = L[sel]; if (b.dataset.v) { sfx("tap"); sel += +b.dataset.v; stand(); return; } if (b.dataset.th) { setTh(b.dataset.th); return vtray(); } const k = b.dataset.a; if (!k) return; sfx("tap"); if (k === "poster") posterSheet(a); if (k === "try") tryOn(a.d.hex, a.d.fin); if (k === "copy") begin(null, { d: { ...a.d, craft: 0, mix: a.d.mix || solve(a.d.hex).d }, s: 1 }).then(() => toast("配方和外壳都照原样摆好了")); if (k === "open") { D = { ...DEF, ...clone(a.d) }; again = true; clearVan(); reveal(); } if (k === "del") { const m = open(`${X}<h2>收起这支${esc(a.d.name)}？</h2><p class="say">收起后不能找回，星数和奖励不受影响。</p><div class="row"><button class="btn g" data-ok>收起来</button><button class="btn" data-x>再留着</button></div>`); $("[data-ok]", m).onclick = () => { m.remove(); Sv.album.splice(sel, 1); save(); samp = !Sv.album.length; stand(); }; } });
+let again = false; const result0 = result; result = function () { if (!again) return result0(); again = false; setMode("result"); layout(); const a = sel; $("#home").hidden = false; const c = open(`<h2>${esc(D.name)}</h2><p class="job">${FINS[D.fin].n} · ${MATS[D.mat].n}</p><div class="row" style="margin-top:14px"><button class="btn" data-ok>放回妆台</button></div>`, "low"); c.lock = true; $("[data-ok]", c).onclick = () => { c.remove(); vanity(a); }; };
+/* ---------- 画面上的手势 ---------- */
+const ray = new THREE.Raycaster(), m2 = new THREE.Vector2(), hit = (e, objs) => { m2.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(m2, st.C); return ray.intersectObjects(objs, true).find((h) => { let o = h.object; while (o) { if (!o.visible) return false; o = o.parent; } return true; }); };
+cv.addEventListener("pointerdown", (e) => { cv.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, mv: 0 }; if (mode === "pour") pourOn(); });
+cv.addEventListener("pointermove", (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.mv += Math.abs(dx) + Math.abs(dy); if (mode === "pour") return; if (mode === "reveal") { if (rs === 4) return twist(Math.abs(dx) / Math.min(420, innerWidth * 0.8)); if (rs === 2 && drag.y0 - e.clientY > 40) return openCap(); if (rs < 4) rot += dx * 0.006; return; } if (mode === "edit" && step === 0) { st.cam.yT = clamp(st.cam.yT - dx * 0.003, -0.6, 0.6); return; } if (mode === "van") { st.cam.yT = clamp(st.cam.yT - dx * 0.004, -0.7, 0.7); return; } rot += dx * 0.009; rv = dx * 0.009; spin = 0; st.cam.pT = clamp(st.cam.pT + dy * 0.002, 0.02, 0.55); });
+const upE = (e) => { const d = drag; drag = null; if (mode === "pour") return pourOff(); if (!d || d.mv > 12 || e.type === "pointercancel") return; if (mode === "reveal") { if (rs === 0) openBox(); else if (rs === 2) openCap(); else if (rs === 4) autoTwist(); return; } if (mode === "edit" && step === 0 && bowl) { const h = hit(e, bowl.jars); if (h && h.object.userData.pig != null) addPig(h.object.userData.pig); return; } if (mode === "van") { const h = hit(e, [van.cp, van.pf, ...vp.map((l) => l.g)]); if (!h) return; const u = h.object.userData; if (u.it === "compact") { van.coT = van.coT ? 0 : 1; sfx("click"); } else if (u.it === "perfume") { sfx("hiss"); } else if (u.lip && vp.indexOf(u.lip) > 0) { sel = u.lip.ix; sfx("tap"); stand(); } else if (u.lip) { lip.g.visible = false; sfx("tap"); tween(1300, (k) => { const l = vp[0]; l && l.pose(1, k < 0.45 ? 1 - k / 0.45 : clamp((k - 0.55) / 0.45)); }).then(() => sfx("click")); } } }; cv.addEventListener("pointerup", upE); cv.addEventListener("pointercancel", upE); cv.addEventListener("contextmenu", (e) => e.preventDefault());
+const autoTwist = async () => { while (rs === 4) { twist(0.03); await wait(30); } };
+addEventListener("keydown", (e) => { if (mode === "reveal" && (e.key === "Enter" || e.key === " ") && !$(".mask")) { if (rs === 0) openBox(); else if (rs === 2) openCap(); else if (rs === 4) autoTwist(); } if (mode === "pour" && e.key === " " && !e.repeat) { e.preventDefault(); pourOn(); } }); addEventListener("keyup", (e) => { if (mode === "pour" && e.key === " ") pourOff(); });
+/* ---------- 每帧 ---------- */
+let last = performance.now(); const sweep = (l, dt) => { const u = l.m.wax.userData.u.uSweep; if (u.value >= 0) { u.value += dt * 0.9; if (u.value > 1.6) u.value = -1; } const g = l.m.shell.userData.u.uGlow; g.value = Math.max(0, g.value - dt * 1.3); };
+function frame(now) { requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (document.hidden) return; const dt = Math.min(0.05, raw); if (anim) { const a = anim; a.t += Math.min(0.12, raw) * 1000; const k = clamp(a.t / a.ms); a.f(k); if (k >= 1 && anim === a) { anim = null; a.r && a.r(); } }
+  if (mode === "home") { demoT += dt; rot += dt * 0.0; lip.g.rotation.y = rot + Math.sin(uTime.value * 0.35) * 0.35; rot += rv; rv *= 0.94; if (demoT > 9 && !drag && !$(".mask")) { demoT = 0; const P = [...Sv.album.slice(0, 3).map((a) => a.d), ...DEMOS]; demo = (demo + 1) % P.length; tween(700, (k) => lip.pose(1, 1 - k)).then(() => { if (mode !== "home") return; lip.set(P[demo]); lip.m.wax.userData.u.uSweep.value = -1; tween(1100, (k) => mode === "home" && lip.pose(1, k * k * (3 - 2 * k))).then(() => (lip.m.wax.userData.u.uSweep.value = 0)); }); } } else if (mode !== "van") { rot += spin * dt + (drag ? 0 : rv); rv *= 0.92; if (step === 3 && mode === "edit" && !drag) rot += (Math.round(rot / 6.2832) * 6.2832 - rot) * Math.min(1, dt * 1.4); if (rs >= 4 && (mode === "reveal" || mode === "result")) rot += (0 - rot) * Math.min(1, dt * 2); lip.g.rotation.y = rot; }
+  if (bowl && bowl.g.visible) bowl.tick(dt); if (mould && mould.g.visible) { mould.tick(dt); if (hold && mould.state === "flame") { pourSound(true, 1.6); if (mould.heat >= 1.28) endFlame(); } else if (hold) { pourSound(mould.tilt > 0.6, mould.f); if (mould.f >= 1.09) { hold = false; mould.pour = false; endPour(mould.f); } } } if (van && van.g.visible) van.tick(dt); sweep(lip, dt); vp.forEach((l) => sweep(l, dt)); st.camera(dt); st.render(dt); st.q.tick(raw); if (st.dirty) st.dirty = 0; }
+let early = null; const boots = (e) => { const b = e.target.closest("button, a"); if (!b) return; e.preventDefault(); e.stopPropagation(); early = b; b.classList.add("wait"); };
+/** 界面先出来；模型和贴图齐了再把三维画面淡入，这期间点的按钮记下来，好了就执行 */
+function curtain() { setMode("home"); paintHome(); $("#title").addEventListener("click", boots, true); }
+/** 等显卡真的画完这一帧再回来，不卡住页面 */
+function drawn(f, max = 20000) { const g = st.R.getContext(), y = g.fenceSync && g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0), t0 = performance.now(); if (!y) return f(); g.flush(); const go = () => { const r = g.clientWaitSync(y, 0, 0); if (r === g.TIMEOUT_EXPIRED && performance.now() - t0 < max) return setTimeout(go, 30); g.deleteSync(y); f(); }; setTimeout(go, 0); }
+function start() { st.size(); boot = false; home(true); st.camera(0); st.render(0); const show = () => { live = true; document.body.classList.add("live"); $("#title").removeEventListener("click", boots, true); if (early) { const b = early; early = null; b.classList.remove("wait"); b.click(); } };
+  drawn(() => requestAnimationFrame((t) => { last = t; frame(t); drawn(() => requestAnimationFrame(show), 2500); })); window.ready = 1;
+  const h = (() => { try { return decodeURIComponent(location.hash.slice(1)); } catch { return ""; } })(), c = COLORS.find((q) => q.n === h); if (c) { ff = c.f; library(false, c); } setTimeout(keepStill, 2500); }
+/** 首页摆的是自己做的那支时，拍一张小照片存着，下次打开先用它垫底 */
+function keepStill() { const a = Sv.album[0]; if (mode !== "home" || demo || $(".mask") || (!a && Sv.theme === "jiang")) return; const k = Sv.theme + ((a && a.id) || 0), W = innerWidth, H = innerHeight, K = "wx.colors.still"; try { const o = JSON.parse(localStorage.getItem(K)); if (o && o.k === k && o.w === W && o.h === H) return; } catch {} const y = lip.g.rotation.y, t = uTime.value; lip.g.rotation.y = -0.25; uTime.value = 0; st.render(0); const c = document.createElement("canvas"), q = Math.min(1, 900 / Math.max(W, H)); c.width = W * q; c.height = H * q; c.getContext("2d").drawImage(st.R.domElement, 0, 0, c.width, c.height); lip.g.rotation.y = y; uTime.value = t; try { localStorage.setItem(K, JSON.stringify({ k, w: W, h: H, u: c.toDataURL("image/jpeg", 0.72) })); } catch {} }
+window.__jc = { get d() { return D; }, get mode() { return mode; }, get step() { return step; }, get rs() { return rs; }, Sv, st, get mould() { return mould; }, get lip() { return lip; }, get ord() { return ord; }, get busy() { return busy; }, get sug() { return sug; }, goStep, suggest, begin };
+const stepsShow = new MutationObserver(() => { $("#steps").hidden = mode === "van"; }); stepsShow.observe(document.body, { attributes: true, attributeFilter: ["class"] });
+curtain(); Promise.all([ready(), Promise.race([document.fonts ? document.fonts.load('600 40px "Jiang Serif"', "绛唇") : 0, wait(1800)]).catch(() => {})]).then(start);
+addEventListener("pagehide", () => { if (mode === "edit") keep(); }); void dE; void LEVELS;
