@@ -15,6 +15,7 @@ import { createInput } from "./input.js";
 
 const $ = (s) => document.querySelector(s), V = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, ex = (dt, k) => 1 - Math.exp(-dt * k), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const qs = new URLSearchParams(location.search), TEST = qs.has("test");
+const FOE_MODELS = [];
 const SAVE = "wx.mech.space", save = Object.assign({ dex: {}, unl: {}, diff: "normal", auto: 2, gun: "pulse", pod: "swarm", mod: "mirror", sens: 1, reach: 0, best: null, parts: 0, bay: 0, bayGun: 0 }, (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || {}; } catch { return {}; } })());
 const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch {} };
 const LOCK = { rail: ["yuan", "gun"], pierce: ["bi", "pod"], emp: ["jing", "pod"], vector: ["ace", "mod"] }, open = (id) => !LOCK[id] || !!save.unl[id];
@@ -27,7 +28,7 @@ let port = null, ship = null, S, M, view, hud, sky, rocks, dock, dust, mode = "l
 // ———————————————— 载入 ————————————————
 let done = 0; const TOTAL = 20, tick = () => { done++; $("#ldBar i").style.transform = `scaleX(${Math.min(1, done / TOTAL)})`; };
 async function boot() {
-  audio.preload(); const [T, ...ms] = await Promise.all([loadTextures(tier, tick), ...["lan", "sui", "ting", "jshi", "jlan", "luan"].map((n) => loadModel(n, "assets/lan/", tick))]), models = Object.fromEntries(["lan", "sui", "ting", "jshi", "jlan", "luan"].map((n, i) => [n, ms[i]]));
+  audio.preload(); const [T, ...ms] = await Promise.all([loadTextures(tier, tick), ...["lan", "sui", "ting", "jshi", "jlan", "luan"].map((n) => loadModel(n, "assets/lan/", tick))]), models = Object.fromEntries(["lan", "sui", "ting", "jshi", "jlan", "luan"].map((n, i) => [n, ms[i]])); for (const [n, m] of await Promise.all(FOE_MODELS.map((n) => loadModel(n, "assets/lan/", () => {}).then((m) => [n, m], () => [n, null])))) if (m) models[n] = m;
   sky = createSky(T, tier); scene.environment = makeEnv(renderer, sky); scene.environmentIntensity = 1; scene.add(sky.group); sky.group.traverse((o) => { const m = o.material; if (m && m.transparent) { m.transparent = false; if (m.blending === THREE.NormalBlending) { m.blending = THREE.CustomBlending; m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; } } }); dust = createDust(tier); scene.add(dust.mesh);
   newSim(); rocks = createRocks(S.W, T, T.buf, tier); dock = createDock(S.W, T); scene.add(rocks.group, dock.group); port = createPort(T, PORT, GATE); scene.add(port.group); try { ship = await loadCarrier({ base: "assets/space/", tier, onProgress: tick }); ship.group.position.copy(CARRIER.p); scene.add(ship.group); } catch (e) { console.warn(e); ship = null; }
   view = createView({ scene, camera, tier, models, sun, fin }); view.sunDir.copy(SUN); view.bind(S); hud = createHud(S, camera);
