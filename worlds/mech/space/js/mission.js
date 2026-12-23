@@ -44,7 +44,7 @@ export function createMission(S) {
 
   const FLOW = [
     function* () {
-      A.carrier(CARRIER.p); e("music", { n: "calm" }); yield 0.8; say("xi", "夜航一号，弹射完成。链路正常，弹道我替你算。", 3.8); yield 3.4; jets(3); say("yan", "雨燕编队跟上了。小沈，前面交给我们开路。", 3.4); yield 3; say("deng", "先别往里冲。石头缝里有东西在动。", 3);
+      A.carrier(CARRIER.p); e("music", { n: "calm" }); e("cat", {}); yield 3; say("xi", "夜航一号，弹射完成。链路正常，弹道我替你算。", 3.8); yield 3.4; jets(3); say("yan", "雨燕编队跟上了。小沈，前面交给我们开路。", 3.4); yield 3; say("deng", "先别往里冲。石头缝里有东西在动。", 3);
       pack(8, 330, 0, 0.7); e("goal", { h: "清掉前哨", s: "准星大致对着它们，自动跟枪" }); e("tut", { k: "fire" }); e("music", { n: "battle" }); yield clear(2);
       say("xi", "后面还有！一大群！长明号，请求炮火掩护！", 3); pack(16, 310, 0.2, 1.5); e("tut", { k: "mis" }); yield clear(3); yield 0.6;
       say("deng", "蚀翼。它俯冲的时候别站着不动。", 3.2); pack(3, 330, 0.3, 0.9, "wing"); pack(4, 300, -0.5, 0.6); e("tut", { k: "dash" }); later(5, () => e("tut", { k: "guard" })); yield clear(); yield 0.8;
@@ -78,10 +78,13 @@ export function createMission(S) {
 
   function run(i) { M.i = i; S.stage = i; M.state = "fight"; S.travel = false; S.site = SITES[i]; M.beacon = null; side = []; S.foes.length = 0; S.wrecks.length = 0; S.poi = null; S.clearOrd(); A.clear(); e("link", { on: true }); co = FLOW[i](); wait = 0; cond = null; e("stage", { i, ...STAGES[i] }); }
   /** 从某一段开始（首次进入或失败重来）；第一段第一次是从长明号弹射 */
-  M.start = (i, fresh = true) => { S.place(i); if (i === 0 && !M.fails) { const c = CARRIER; P.p.set(c.p.x + c.cat[1][0], c.p.y + c.cat[1][1] + 14, c.p.z + c.cat[1][2] + 30); P.v.set(0, 6, 210); P.yaw = 0; P.pitch = 0; S.axes(P); S.camPos(P.cam, false); } S.revive(fresh ? P.max : P.max * 0.8); run(i); };
+  M.start = (i, fresh = true) => { S.place(i); if (i === 0 && !M.fails) { M.deck(); P.v.set(0, 0, 0); M.catT = 2.3; } S.revive(fresh ? P.max : P.max * 0.8); run(i); if (M.catT > 0) S.travel = true; };
+  /** 站到长明号的弹射轨起点 */
+  M.deck = () => { const c = CARRIER; P.p.set(c.p.x + c.cat[0][0], c.p.y + c.cat[0][1] + 10.6, c.p.z + c.cat[0][2] + 6); P.v.set(0, 0, 0); P.yaw = 0; P.pitch = 0; S.axes(P); S.camPos(P.cam, false); };
   /** 连败支援：同一段每失败一次，受到的伤害少一成二，最多少四成 */
-  M.fails = 0; M.retry = () => { M.fails++; S.aid = Math.max(0.6, 1 - M.fails * 0.12); M.start(M.i); };
+  M.fails = 0; M.catT = 0; M.retry = () => { M.fails++; S.aid = Math.max(0.6, 1 - M.fails * 0.12); M.start(M.i); };
   S.script = (dt) => {
+    if (M.catT > 0) { M.catT -= dt; P.v.x = 0; P.v.y = M.catT < 0.4 ? 14 : 0; P.v.z = M.catT > 1.5 ? 0 : Math.min(240, P.v.z + 300 * dt); if (M.catT <= 0) { S.travel = false; e("catOff", {}); } }
     chat -= dt; for (const q of [...side]) if (q.c ? q.c() : (q.t -= dt) <= 0) { side.splice(side.indexOf(q), 1); q.fn(); }
     for (const v of S.ev) if (v.t === "ally" && !v.seen) { v.seen = 1; radio(v); }
     if (M.state === "travel") { const b = M.beacon; if (P.p.distanceTo(b) < 70) { const hp = Math.max(P.hp, P.max * 0.7); P.hp = hp; M.fails = 0; S.aid = 1; run(M.i + 1); } return; }

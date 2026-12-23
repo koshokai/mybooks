@@ -8,6 +8,7 @@ import { createSim, GUNS, PODS, MODS, DEX, DIFF } from "./sim.js";
 import { createMission, STAGES, OPENING } from "./mission.js";
 import { createSky, createRocks, createDock, createDust, createPort, loadTextures, makeEnv, SUN, PLANET } from "./scene.js";
 import { CARRIER, PORT, GATE } from "./world.js";
+import { loadCarrier } from "./carrier.js";
 import { createView } from "./view.js";
 import { createHud } from "./hud.js";
 import { createInput } from "./input.js";
@@ -28,7 +29,7 @@ let done = 0; const TOTAL = 20, tick = () => { done++; $("#ldBar i").style.trans
 async function boot() {
   audio.preload(); const [T, ...ms] = await Promise.all([loadTextures(tier, tick), ...["lan", "sui", "ting", "jshi", "jlan", "luan"].map((n) => loadModel(n, "assets/lan/", tick))]), models = Object.fromEntries(["lan", "sui", "ting", "jshi", "jlan", "luan"].map((n, i) => [n, ms[i]]));
   sky = createSky(T, tier); scene.environment = makeEnv(renderer, sky); scene.environmentIntensity = 1; scene.add(sky.group); dust = createDust(tier); scene.add(dust.mesh);
-  newSim(); rocks = createRocks(S.W, T, T.buf, tier); dock = createDock(S.W, T); scene.add(rocks.group, dock.group); port = createPort(T, PORT, GATE); scene.add(port.group);
+  newSim(); rocks = createRocks(S.W, T, T.buf, tier); dock = createDock(S.W, T); scene.add(rocks.group, dock.group); port = createPort(T, PORT, GATE); scene.add(port.group); try { ship = await loadCarrier({ base: "assets/space/", tier, onProgress: tick }); ship.group.position.copy(CARRIER.p); scene.add(ship.group); } catch (e) { console.warn(e); ship = null; }
   view = createView({ scene, camera, tier, models, sun, fin }); view.sunDir.copy(SUN); view.bind(S); hud = createHud(S, camera);
   quality = autoQuality({ id: "mechspace", maxPR: Math.min(devicePixelRatio || 1, tier.pr), setPR: (p) => { prS = p; resize(); }, setBloom: (b) => { PL.bloomOn = b; fin.uBloom.value = b ? 0.5 : 0; } }); resize(); addEventListener("resize", resize);
   // 先把所有机体和特效的着色器编好，免得第一次出场时卡一下
@@ -42,13 +43,14 @@ function resize() { const w = innerWidth, h = innerHeight; PL.setSize(w, h, prS)
 const pick = (id, L, cur, on) => { const box = $(id); box.innerHTML = ""; for (const k in L) { const o = L[k], ok = open(k), b = document.createElement("button"); b.className = (k === cur ? "on" : "") + (ok ? "" : " lk"); b.innerHTML = `<b>${o.name}</b><span>${ok ? o.desc : "扫描或拆解「" + DEX[LOCK[k][0]].name + "」后可用"}</span>`; b.setAttribute("aria-pressed", k === cur); b.disabled = !ok; b.onclick = () => { audio.play("ui", 0.8); on(k); keep(); hubUI(); }; box.append(b); } };
 const AUTO = { 2: { name: "自动", desc: "枪口和镜头自动跟目标，你只管走位和判断" }, 1: { name: "辅助", desc: "大致对准就能命中，镜头跟得很轻" }, 0: { name: "手动", desc: "全靠自己瞄提前量" } };
 const DD = { easy: { name: "学员", desc: "敌人慢半拍，一次只有一台进攻" }, normal: { name: "标准", desc: "两台会配合着进攻" }, hard: { name: "王牌", desc: "三台同时进攻，反应更快，伤害更高" } };
+function shipHome() { if (ship) { ship.group.position.copy(CARRIER.p); ship.group.rotation.set(0, 0, 0); } }
 function hubUI() {
   pick("#sGun", GUNS, save.gun, (k) => (save.gun = k)); pick("#sPod", PODS, save.pod, (k) => (save.pod = k)); pick("#sMod", MODS, save.mod, (k) => (save.mod = k)); pick("#sDiff", DD, save.diff, (k) => (save.diff = k)); pick("#sAuto", AUTO, String(save.auto), (k) => (save.auto = +k));
   { const el = $("#sBay"); el.innerHTML = ""; $("#partN").textContent = `零件 ${save.parts}`; for (const [k, name, desc] of [["bay", "重型弹舱", "飞机形态的重型弹多带一发"], ["bayGun", "机炮供弹", "飞机形态的机炮伤害 +15%"]]) { const lv = save[k], cost = 2 + lv, b = document.createElement("button"); b.className = lv >= 3 ? "on" : ""; b.innerHTML = `<b>${name} · ${lv}/3</b><span>${desc}${lv >= 3 ? "（已满）" : ` · 需要 ${cost} 个零件`}</span>`; b.disabled = lv >= 3 || save.parts < cost; b.onclick = () => { save.parts -= cost; save[k]++; keep(); audio.play("card", 0.8); hubUI(); }; el.append(b); } }
   const dx = $("#dex"); dx.innerHTML = ""; for (const k in DEX) { const d = DEX[k], on = save.dex[k], q = document.createElement("div"); q.className = on ? "" : "un"; q.innerHTML = on ? `<b>${d.name}</b><i>${d.role}</i><p>${d.tip}</p>` : `<b>？？？</b><i>未扫描</i><p>战斗中按住扫描，读出它的弱点。</p>`; dx.append(q); }
   const r = $("#bCont"); r.hidden = !(save.reach > 0); if (save.reach > 0) r.querySelector("span").textContent = STAGES[save.reach].title;
 }
-function hub() { mode = "hub"; document.body.dataset.mode = "hub"; input.on = false; input.release(); document.exitPointerLock && document.exitPointerLock(); hubUI(); newSim(); S.place(0); view.reset(); view.me.anim.reset(); fadeTo = 1; fin.uBars.value = 0; ans = 0; sky.uAns.value = 0; cine = null; say(null); hint(null); if (audio) audio.music("hangar"); }
+function hub() { mode = "hub"; document.body.dataset.mode = "hub"; input.on = false; input.release(); document.exitPointerLock && document.exitPointerLock(); hubUI(); newSim(); S.place(0); if (ship) { M.deck(); shipHome(); } view.reset(); view.me.anim.reset(); fadeTo = 1; fin.uBars.value = 0; ans = 0; sky.uAns.value = 0; cine = null; say(null); hint(null); if (audio) audio.music("hangar"); }
 document.querySelectorAll("#tabs button").forEach((b) => (b.onclick = () => { audio.play("ui", 0.7); document.querySelectorAll("#tabs button").forEach((q) => q.classList.toggle("on", q === b)); document.querySelectorAll("#hub .tab").forEach((q) => (q.hidden = q.id !== b.dataset.t)); }));
 $("#bGo").onclick = () => start(0); $("#bCont").onclick = () => start(save.reach);
 async function start(i) { if (mode !== "hub") return; mode = "story"; audio.unlock(); shell && shell.full(); audio.play("launch", 0.8); fadeTo = 0; document.body.dataset.mode = "story"; if (i === 0) await story(OPENING); launch(i); }
@@ -89,15 +91,16 @@ function onEv(e) {
     case "break": sfx("break", 1, e.p); toast(`${DEX[e.f.kind].name} · ${e.q.name}已打坏`, "ok"); break; case "stagger": sfx("slam", 0.6, e.f.p); break; case "foeOver": sfx("steam", 0.8, e.f.p); if (e.f.T.parts) toast(`${DEX[e.f.kind].name}过热了 · 趁现在`, "ok"); break; case "crash": sfx("slam", 0.9, e.p); toast("它撞上了石头", "ok"); break;
     case "kill": sfx(e.f.T.small ? "boom" : "boom2", e.f.T.small ? 0.7 : 1, e.f.p); if (e.f.flee && e.how !== "fled") { save.parts += 2; keep(); toast("截住信使 · 零件 +2", "ok"); } if (!e.f.T.small) toast(`击破 · ${DEX[e.f.kind].name}`, "ok"); break; case "exec": sfx("iai", 1); cinematic(1.25); break; case "execHit": sfx("cleave2", 1); break;
     case "tele": sfx({ rush: "horn", snipe: "chargeup", pulse: "relay", deflect: "slash", lunge: "blink", mis: "lock" }[e.kind] || "beep", e.kind === "rush" ? 0.4 : 0.8, e.f.p, e.kind === "rush" ? 1.7 : undefined); break; case "aimLock": sfx("beep", 0.9); break; case "snipe": sfx("beam", 1, e.b); break; case "rush": case "lunge": sfx("whoosh", 1, e.f.p); break; case "pulse": sfx("tide", 0.8, e.p); break;
-    case "ashot": if (e.big) sfx("cannon", 0.5, e.p); else if (Math.random() < 0.3) sfx("smg", 0.5, e.p); break; case "flak": sfx("boom", 0.35, e.p); break; case "link": info.link = e.on; if (!e.on) { sfx("alarm", 0.5); toast("链路中断 · 自动跟枪失效", "bad"); } break; case "carrier": sfx("horn", 0.9); big("长明号", "全舰火力支援"); break;
+    case "ashot": if (e.big) sfx("cannon", 0.5, e.p); else if (Math.random() < 0.3) sfx("smg", 0.5, e.p); break; case "flak": sfx("boom", 0.35, e.p); break; case "link": info.link = e.on; if (!e.on) { sfx("alarm", 0.5); toast("链路中断 · 自动跟枪失效", "bad"); } break; case "carrier": if (ship) { ship.group.position.copy(e.p); ship.group.lookAt(S.site.p.x, e.p.y, S.site.p.z); } sfx("horn", 0.9); big("长明号", "全舰火力支援"); break;
     case "ally": if (e.k === "in" && e.a.kind === "sui") toast("援军 · 岳燃的「燧」", "ok"); if (e.k === "down") sfx("alarm", 0.4); break;
     case "form": sfx("servo", 0.9); sfx(e.jet ? "launch" : "land", 0.5); if (e.jet && !seen.jet2) { seen.jet2 = 1; hintQ.push("jet2"); } break; case "roll": sfx("dash", 0.8); if (e.n) toast(`甩掉 ${e.n} 枚导弹`, "ok"); break; case "bomb": sfx("cannon", 0.9); break; case "blast": sfx("boom2", 1, e.p); view.addShake(0.5); break; case "noBomb": sfx("tick", 0.7); toast("重型弹用完了 · 正在装填"); break; case "bombUp": sfx("tick", 0.5); break;
+    case "cat": sfx("launch", 1); view.addShake(0.5); break; case "catOff": sfx("dash", 1); big("夜航一号", "弹射升空"); break;
     case "courier": big("信使", "变形追击", "red"); break;
     case "fled": toast("信使逃走了 · 敌方增援", "bad"); sfx("alarm", 0.5); break;
     case "bump": sfx("land", 0.5 * e.k); break; case "scan": sfx("servo", 0.6); break; case "scanned": sfx("card", 0.8); learn(e.kind); break; case "salvage": sfx("heal", 0.8); save.parts++; keep(); toast("拆到零件 · 装甲 +220", "ok"); learn(e.T.kind); break; case "poi": sfx("card", 1); break; case "target": sfx("tick", 0.6); break; case "part": sfx("tick", 0.5); break;
     case "phase2": sfx("roar", 0.8, null, 1.3); cinematic(2.2, foeShot(e.f, 40, 1)); big("第二形态", "它不再等你先动手", "red"); break;
     case "say": say(e.who, e.text, e.d); break; case "goal": $("#goal").innerHTML = `<b>${e.h}</b><span>${e.s || ""}</span>`; $("#goal").classList.remove("on"); void $("#goal").offsetWidth; $("#goal").classList.add("on"); break; case "tut": hint(e.k); break; case "music": audio.music(e.n); break;
-    case "stage": big(e.title, e.sub); sfx("mission", 0.6); save.reach = Math.max(save.reach, e.i); keep(); nextName = ""; view.reset(); break; case "intro": big(DEX[e.f.kind].name, DEX[e.f.kind].role, "red"); break; case "travel": nextName = e.next.title; sfx("clear", 0.5); break;
+    case "stage": big(e.title, e.sub); sfx("mission", 0.6); save.reach = Math.max(save.reach, e.i); keep(); shipHome(); nextName = ""; view.reset(); break; case "intro": big(DEX[e.f.kind].name, DEX[e.f.kind].role, "red"); break; case "travel": nextName = e.next.title; sfx("clear", 0.5); break;
     case "aceIn": cinematic(5, foeShot(e.f, 34, 0)); break; case "log": sfx("relay", 0.8); break; case "answer": lookRing = 1; cinematic(9); sfx("relay", 0.6); break; case "end": end(); break; case "dead": dead(); break;
   }
 }
@@ -129,7 +132,7 @@ function tickFrame(raw) {
   // 提示逐条出，互不打断
   if (hintT > 0) { hintT -= raw; if (hintT <= 0) $("#tut").classList.remove("on"); } else if (hintQ.length && mode === "play" && !cine) { const k = hintQ.shift(); $("#tut").innerHTML = HINT[k](); $("#tut").classList.add("on"); hintT = 6.5; } if (sayT > 0) { sayT -= raw; if (sayT <= 0) $("#say").classList.remove("on"); }
   // 画面
-  let extra = null; if (mode === "hub" || mode === "story" || mode === "load") { orbit += raw * 0.05; extra = (cam) => { const a = Math.sin(orbit) * 0.35 + 2.62, wide = cam.aspect > 1.2; c1.set(Math.sin(a) * 33, 5, Math.cos(a) * 33).add(P.p); cam.position.copy(c1); c2.copy(P.p); c2.y += 0.5; cam.lookAt(c2); if (wide) cam.rotateY(-0.30); }; view.me.anim.st; }
+  let extra = null; if (mode === "hub" || mode === "story" || mode === "load") { orbit += raw * 0.05; extra = (cam) => { const a = Math.sin(orbit) * 0.35 + 2.62, wide = cam.aspect > 1.2; if (ship) c1.set(Math.sin(a * 0.5 + 1.2) * 16 + 4, 26, 74).add(P.p); else c1.set(Math.sin(a) * 33, 5, Math.cos(a) * 33).add(P.p); cam.position.copy(c1); c2.copy(P.p); c2.y += 0.5; cam.lookAt(c2); if (wide) cam.rotateY(-0.30); }; view.me.anim.st; }
   if (cine && cine.fn) extra = (cam) => cine && cine.fn(cam, cine.t / cine.d, raw);
   fade += clamp(fadeTo - fade, -raw * 1.3, raw * 1.3); fin.uFade.value = fade; fin.uBars.value += ((cine ? 1 : 0) - fin.uBars.value) * ex(raw, 7); document.body.classList.toggle("cine", !!cine);
   view.update(dt, raw, time, extra); sky.update(camera, time, prS); rocks.update(camera, time, false); dock.update(time); port.update(time, prS); ship && ship.update(time, camera, 0.6); dust.update(camera, P.v); fin.uTime.value = time; if (frame % (tier.name === "low" ? 2 : 1) === 0) renderer.shadowMap.needsUpdate = true;
