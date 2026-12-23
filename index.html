@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#1d2a44" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="description" content="万象乐园：第一人称 3D 主题乐园。走进潮汐码头、星海天文台、世界之树温室、水族馆、名画美术馆、染坊、霓虹游戏厅与万卷楼。" />
+  <meta name="description" content="万象乐园：第一人称 3D 主题乐园。穿过月洞门，走进潮汐码头、星海天文台、世界之树温室、海角水族馆、名画美术馆、绛唇口红工坊、镜花坊、霓虹游戏厅与机甲机库。" />
   <title>万象乐园 · Wanxiang Park</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
   <link rel="icon" href="icon-192.png" type="image/png" sizes="192x192" />
@@ -16,7 +16,7 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="万象" />
   <meta property="og:title" content="万象乐园 · Wanxiang Park" />
-  <meta property="og:description" content="一座可以走进去的 3D 乐园：互动电影、名画、星海、植物、传统色、水族馆、原创游戏厅与镜花坊。" />
+  <meta property="og:description" content="一座可以走进去的 3D 乐园：互动电影、名画、星海、植物、水族馆、口红工坊、镜花坊、原创游戏厅与机甲机库。" />
   <meta property="og:image" content="https://koshokai.github.io/mybooks/og.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
@@ -34,29 +34,29 @@
     })();
   </script>
   <style>
-    /* 首屏：纯 HTML/CSS，不等任何脚本和字体 */
-    html, body { margin: 0; height: 100%; background: #1d2a44; overflow: hidden; }
-    #loader { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; color: #fff6e2; text-align: center;
-      background: radial-gradient(ellipse 120% 80% at 50% 115%, #f5a77a 0%, #9a6aa8 32%, #3c4a8a 60%, #1d2a44 100%);
-      font-family: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif; transition: opacity .8s ease, visibility .8s; }
+    /* 首屏：先是一张大门的照片，3D 好了以后原地变成真的大门；标题的位置前后一致 */
+    html, body { margin: 0; height: 100%; background: #1b2230; overflow: hidden; }
+    #loader, #intro { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: space-between; box-sizing: border-box; color: #fff; text-align: center;
+      padding: calc(9vh + env(safe-area-inset-top)) 20px calc(6.5vh + env(safe-area-inset-bottom)); font-family: "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif; }
+    #loader { background: #1b2230 url(park/assets/entry.webp) center 60% / cover; transition: opacity 1.1s ease, visibility 1.1s; }
+    @media (min-aspect-ratio: 1/1) { #loader { background-image: url(park/assets/entry-w.webp); } }
+    #loader::before, #intro::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(10,16,30,.5) 0%, rgba(10,16,30,.12) 30%, rgba(10,16,30,0) 55%, rgba(10,14,22,.62) 100%); pointer-events: none; }
+    #loader > *, #intro > * { position: relative; }
     #loader.gone { opacity: 0; visibility: hidden; }
-    #loader .emb { width: 128px; height: 128px; margin: 0 auto 18px; position: relative; }
-    #loader .emb i { position: absolute; inset: 0; border: 3px solid #e3b866; border-radius: 50%; }
-    #loader .emb i:nth-child(1) { animation: lspin 6s linear infinite; transform: rotateX(70deg); }
-    #loader .emb i:nth-child(2) { animation: lspin2 8s linear infinite; inset: 10px; border-color: #f2d08a; }
-    #loader .emb i:nth-child(3) { inset: 46px; background: radial-gradient(circle at 35% 35%, #bfe6ff, #3a8fd8 60%, #1a4f9a); border: 0; box-shadow: 0 0 30px #7ac8ff; }
-    @keyframes lspin { to { transform: rotateX(70deg) rotateZ(360deg); } }
-    @keyframes lspin2 { from { transform: rotateY(0) rotateZ(25deg); } to { transform: rotateY(360deg) rotateZ(25deg); } }
-    #loader h1 { margin: 0; font-size: 44px; font-weight: 900; letter-spacing: .32em; text-indent: .32em; text-shadow: 0 4px 30px rgba(255, 190, 120, .55); }
-    #loader .en { margin-top: 6px; font: 600 12px/1 "Cormorant Garamond", Georgia, serif; letter-spacing: .6em; text-indent: .6em; color: #f2d08a; }
-    #loader .bar { width: 200px; height: 3px; margin: 30px auto 10px; background: rgba(255,255,255,.18); border-radius: 3px; overflow: hidden; }
-    #loader .bar b { display: block; height: 100%; width: 4%; background: linear-gradient(90deg, #e3b866, #fff0c0); transition: width .4s ease; }
-    #loader .msg { font-size: 13px; letter-spacing: .2em; color: rgba(255, 246, 226, .75); min-height: 1.4em; }
-    #loader .alt { position: absolute; left: 0; right: 0; bottom: calc(26px + env(safe-area-inset-bottom)); font-size: 13px; letter-spacing: .12em; }
-    #loader .alt a { color: #f2d08a; text-decoration: none; border-bottom: 1px solid rgba(242, 208, 138, .4); padding-bottom: 2px; }
+    #intro { z-index: 60; opacity: 0; transition: opacity .9s ease; } #intro[hidden] { display: none; } #intro.on { opacity: 1; } #intro.leave { opacity: 0; pointer-events: none; }
+    .ttl h1 { margin: 0; font-size: clamp(42px, 12vmin, 84px); font-weight: 600; letter-spacing: .26em; text-indent: .26em; line-height: 1.15; text-shadow: 0 2px 34px rgba(0,0,0,.45); }
+    .ttl p { margin: 10px 0 0; font-size: clamp(14px, 3.7vmin, 18px); letter-spacing: .22em; text-indent: .22em; color: rgba(255,255,255,.88); text-shadow: 0 1px 14px rgba(0,0,0,.6); }
+    .ft { display: flex; flex-direction: column; align-items: center; gap: 16px; }
+    #loader .bar { width: 180px; height: 2px; background: rgba(255,255,255,.28); overflow: hidden; }
+    #loader .bar b { display: block; height: 100%; width: 4%; background: #fff; transition: width .4s ease; }
+    #loader .msg { font-size: 14px; letter-spacing: .16em; color: rgba(255,255,255,.86); min-height: 1.4em; line-height: 1.8; }
+    .ft a.alt { font-size: 14px; letter-spacing: .1em; color: rgba(255,255,255,.82); text-decoration: none; padding: 8px 12px; border-bottom: 1px solid rgba(255,255,255,.35); }
+    #introGo { min-width: 168px; min-height: 54px; border: 0; border-radius: 27px; background: #f6efe2; color: #2a2119; font: 600 19px/1 "Noto Serif SC", "Songti SC", serif; letter-spacing: .34em; text-indent: .34em; cursor: pointer; box-shadow: 0 10px 34px rgba(0,0,0,.32); transition: transform .2s; }
+    #introGo:active { transform: scale(.97); } #introGo:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
     #loader.err .bar { display: none; }
-    #loader .btn { display: none; margin-top: 18px; padding: 10px 26px; border-radius: 999px; background: #e3b866; color: #1d2a44; font-weight: 700; text-decoration: none; letter-spacing: .2em; }
+    #loader .btn { display: none; padding: 14px 28px; border-radius: 26px; background: #f6efe2; color: #2a2119; font-weight: 600; text-decoration: none; letter-spacing: .16em; }
     #loader.err .btn { display: inline-block; }
+    @media (max-height: 480px) { #loader, #intro { padding-top: calc(5vh + env(safe-area-inset-top)); padding-bottom: calc(5vh + env(safe-area-inset-bottom)); } .ft { flex-direction: row; gap: 20px; } #introGo { min-height: 46px; } }
   </style>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -66,15 +66,20 @@
 </head>
 <body>
   <div id="loader" role="status" aria-live="polite">
-    <div>
-      <div class="emb" aria-hidden="true"><i></i><i></i><i></i></div>
-      <h1>万象乐园</h1>
-      <div class="en">WANXIANG PARK</div>
-      <div class="bar"><b id="loadBar"></b></div>
+    <div class="ttl"><h1>万象乐园</h1><p>推开门，每一处都是另一个世界</p></div>
+    <div class="ft">
       <div class="msg" id="loadMsg">正在开园…</div>
+      <div class="bar"><b id="loadBar"></b></div>
       <a class="btn" href="hub/index.html">进入列表模式</a>
+      <a class="alt" href="hub/index.html">打开慢？先看园区导览</a>
     </div>
-    <div class="alt">设备比较吃力？试试 <a href="hub/index.html">列表模式 · 园区导览</a></div>
+  </div>
+  <div id="intro" hidden>
+    <div class="ttl"><h1>万象乐园</h1><p>推开门，每一处都是另一个世界</p></div>
+    <div class="ft">
+      <button id="introGo" type="button">入园</button>
+      <a class="alt" href="hub/index.html">园区导览</a>
+    </div>
   </div>
 
   <canvas id="park" aria-label="万象乐园三维场景"></canvas>

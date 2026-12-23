@@ -59,6 +59,10 @@ export const prismGeo = (() => {
 /* ---------- 合并器 ---------- */
 const _c = new THREE.Color();
 const _v = new THREE.Vector3();
+/** 外墙和油漆的颜色统一收一收：降饱和、压掉糖果色，让建筑像真的石灰、木头和旧漆 */
+const TONED = new Set(["std", "std2", "paint", "plaster", "plaster2", "roof", "brick", "marble", "stone", "stoneF", "corr", "flat"]);
+const _h = {};
+function tone(c) { c.getHSL(_h); const s = _h.s * (_h.s > 0.45 ? 0.52 : 0.68), l = _h.l > 0.72 ? 0.72 + (_h.l - 0.72) * 0.55 : _h.l; c.setHSL(_h.h, s, l * 0.94); }
 export class Batcher {
   constructor() { this.lists = new Map(); this.count = 0; }
   /** keepUV：几何体自带以「米」为单位的 uv（屋瓦等），否则按世界坐标做盒式投影 */
@@ -69,7 +73,7 @@ export class Batcher {
     if (!g.attributes.normal) g.computeVertexNormals();
     const n = g.attributes.position.count;
     if (color != null || !g.attributes.color) {
-      _c.set(color == null ? 0xffffff : color);
+      _c.set(color == null ? 0xffffff : color); if (TONED.has(key)) tone(_c);
       const arr = new Float32Array(n * 3);
       for (let i = 0; i < n; i++) { arr[i * 3] = _c.r; arr[i * 3 + 1] = _c.g; arr[i * 3 + 2] = _c.b; }
       g.setAttribute("color", new THREE.BufferAttribute(arr, 3));
@@ -165,7 +169,7 @@ export class Kit {
     _m.compose(_p.set(x, y, z), _q, _s.set(o.sx ?? 1, o.sy ?? 1, o.sz ?? 1));
     return _m.premultiply(this.m);
   }
-  put(geo, color, x = 0, y = 0, z = 0, o = {}) { this.ctx.batch.add(o.key || "std", geo, this.matrix(x, y, z, o), color, !!o.keepUV); return this; }
+  put(geo, color, x = 0, y = 0, z = 0, o = {}) { if (geo.userData.hedge && this.ctx.hedges) this.ctx.hedges.push({ ...geo.userData.hedge, m: this.matrix(x, y, z, o).clone() }); this.ctx.batch.add(o.key || "std", geo, this.matrix(x, y, z, o), color, !!o.keepUV); return this; }
   /** 盒子：y 为底面高度。够大的盒子自动做小倒角（边缘有一道高光，不再是「纸盒子」） */
   box(w, h, d, color, x = 0, y = 0, z = 0, o = {}) {
     const mn = Math.min(w, h, d), mx = Math.max(w, h, d);

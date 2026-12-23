@@ -28,7 +28,7 @@
 - `hub/`：园区导览（列表模式），原来的卡片式首页；`hub/img/` 是各世界的实机画面，乐园里的门洞和卡片也用它
 - `worlds/<名字>/`：各个世界，每个都是独立的页面
 - `shared/vendor/three/`：Three.js r160（MIT 许可），已放进仓库，不依赖外部 CDN
-- `park/assets/`：乐园的石材 / 草地 / 砖 / 木 / 瓦等 PBR 贴图和天空 HDRI，全部来自 [Poly Haven](https://polyhaven.com)（CC0 公共领域），作者与出处见 `park/assets/CREDITS.md`；画面出来以后才在后台逐张下载，不影响首屏
+- `park/assets/`：乐园的石材 / 草地 / 砖 / 木 / 瓦等 PBR 贴图、实拍天空和扫描树木，全部来自 [Poly Haven](https://polyhaven.com)（CC0 公共领域），作者与出处见 `park/assets/CREDITS.md`；画面出来以后才在后台逐张下载，不影响首屏
 
 ## 本地预览
 3D 世界用到了 ES 模块，需要用本地服务器打开，不能直接双击文件：

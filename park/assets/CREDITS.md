@@ -1,6 +1,6 @@
 # 乐园素材来源 · Park asset credits
 
-All textures and the HDRI in this folder come from **[Poly Haven](https://polyhaven.com)**.
+All textures, skies and tree scans in this folder come from **[Poly Haven](https://polyhaven.com)**.
 Poly Haven publishes every asset under **CC0 1.0 (public domain)**: no attribution is required,
 but the authors are credited here anyway. The files were downscaled and re-encoded as JPEG for the web
 (colour `diff` and `nor_gl` normal maps at 1024 px; the `arm` map, which packs AO, roughness and metalness, at 512 px).
@@ -21,14 +21,26 @@ but the authors are credited here anyway. The files were downscaled and re-encod
 | `corr_` | [Corrugated Iron 02](https://polyhaven.com/a/corrugated_iron_02) | Jenelle van Heerden, Sergej Majboroda | Mech hangar |
 | `rock_` | [Rock Boulder Dry](https://polyhaven.com/a/rock_boulder_dry) | Dimitrios Savva, Rico Cilliers | Island rocks, the lighthouse reef |
 
-## HDRI (`hdri/`)
+## Skies (`sky/`)
 
-| File | Poly Haven asset | Author | Used for |
+Upper part of each panorama, re-encoded as a compact WebP.
+
+| File | Poly Haven asset | Author(s) | Used for |
 |---|---|---|---|
-| `kloofendal_43d_clear_1k.hdr` | [Kloofendal 43d Clear](https://polyhaven.com/a/kloofendal_43d_clear) | Greg Zaal | Image-based lighting and reflections (tinted to the time of day) |
+| `sky/day.webp` | [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | Greg Zaal, Jarod Guest | Daytime sky and reflections |
+| `sky/gold.webp` | [Kloppenheim 06 (Pure Sky)](https://polyhaven.com/a/kloppenheim_06_puresky) | Greg Zaal, Jarod Guest | Early morning and late afternoon |
+| `sky/dusk.webp` | [Belfast Sunset (Pure Sky)](https://polyhaven.com/a/belfast_sunset_puresky) | Greg Zaal, Dimitrios Savva, Jarod Guest | Sunrise and sunset |
+| `sky/night.webp` | [Qwantani Moonrise (Pure Sky)](https://polyhaven.com/a/qwantani_moonrise_puresky) | Greg Zaal, Jarod Guest | Night |
+
+## Trees (`tree/`)
+
+| Poly Haven asset | Author(s) | Used for |
+|---|---|---|
+| [Jacaranda Tree](https://polyhaven.com/a/jacaranda_tree) | Rob Tuytel, Rico Cilliers | Main tree (simplified mesh), leaf and bark textures, hedges |
+| [Tree Small 02](https://polyhaven.com/a/tree_small_02) | Rico Cilliers | Second tree shape (simplified mesh) |
 
 ## Elsewhere
 
-- `shared/vendor/three/` (including `addons/objects/Sky.js`, `addons/objects/Water.js` and
+- `shared/vendor/three/` (including `addons/objects/Water.js` and
   `textures/waternormals.jpg`): from the three.js r160 distribution and examples, MIT licence.
-- Everything else in the park (buildings, roofs, trees, people, signs, the sky dome and clouds) is generated in code.
+- Everything else in the park (buildings, roofs, the gate, signs, hills) is generated in code.

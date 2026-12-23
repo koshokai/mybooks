@@ -21,7 +21,10 @@ import { createWater } from "./water.js";
 import { buildWorld } from "./world.js";
 import { buildAttractions } from "./buildings.js";
 import { createLife } from "./life.js";
+import { loadTrees, createTrees } from "./trees.js";
+import { createIntro } from "./intro.js";
 import { createPlayer, yawTo } from "./player.js";
+import { EXTRA } from "./extra-cols.js";
 import { createUI } from "./ui.js";
 import { createPortal } from "./portal.js";
 import { createAmbient } from "./audio.js";
@@ -82,6 +85,7 @@ const FinalShader = {
 
 async function boot() {
   L.step("正在搭建园区…", 0.12);
+  const treeJob = Promise.race([loadTrees().catch(() => null), new Promise((r) => setTimeout(() => r(null), 12000))]);
   const canvas = $("#park");
   let renderer;
   try {
@@ -120,7 +124,7 @@ async function boot() {
   /* ---------- 搭建 ---------- */
   const ctx = {
     batch: new Batcher(), cols: { boxes: [], circles: [], walk: [], dyn: [] }, signs: new THREE.Group(), redraws: [],
-    scene, flags: [], cloth: [], bulbs: [], flashers: [], bobbers: [], blobs: [], lamps: [], Kit, Q, mobile,
+    scene, realTrees: true, hedges: [], flags: [], cloth: [], bulbs: [], flashers: [], bobbers: [], blobs: [], lamps: [], Kit, Q, mobile,
   };
   scene.add(ctx.signs);
   await tick();
@@ -134,9 +138,9 @@ async function boot() {
   statics.name = "static";
   scene.add(statics);
   ctx.batch.build(mats, statics);
-  const water = createWater(scene, { reflect: Q.reflectWater, rtSize: Q.waterRT, lagoonR: LAGOON_R, poolPos: new THREE.Vector3(PLAZA.x, 0.5, PLAZA.z) });
-  const sky = createSky(scene, { clouds: Q.cloudSprites });
-  createHills(scene, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0 }));
+  const water = createWater(scene, { reflect: Q.reflectWater, rtSize: Q.waterRT, lagoonR: LAGOON_R, poolPos: new THREE.Vector3(PLAZA.x, 0.5, PLAZA.z), mirrors: ctx.mirrors || [] });
+  const sky = createSky(scene);
+  createHills(scene, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, envMapIntensity: 0.6 }));
   const life = createLife(scene, mats, ctx, { mobile, lamps: world.lamps, spots, Q });
   L.step("正在点亮天空…", 0.72);
   await tick();
@@ -172,11 +176,11 @@ async function boot() {
     plAcc = 0;
     const px = camera.position.x, pz = camera.position.z;
     const near = world.lamps.map((p) => [p, (p.x - px) ** 2 + (p.z - pz) ** 2]).sort((a, b) => a[1] - b[1]).slice(0, pls.length);
-    near.forEach(([p], i) => { pls[i].position.set(p.x, 3.7, p.z); pls[i].intensity = 14 * clamp((night - 0.35) / 0.4, 0, 1); });
+    near.forEach(([p], i) => { pls[i].position.set(p.x, 3.7, p.z); pls[i].intensity = 11 * clamp((night - 0.35) / 0.4, 0, 1); });
   }
 
   // 环境光照（IBL）
-  const env = createEnvironment(renderer, { hdrUrl: "park/assets/hdri/kloofendal_43d_clear_1k.hdr" });
+  const env = createEnvironment(renderer);
   env.attach(scene);
 
   /* ---------- 后期 ---------- */
@@ -232,7 +236,7 @@ async function boot() {
   resize();
 
   /* ---------- 时间与天色 ---------- */
-  let lastHour = -1;
+  let lastHour = -1, trees = null;
   const envMats = Object.values(mats);
   function applyTime(force) {
     const h = hourNow();
@@ -240,13 +244,13 @@ async function boot() {
     lastHour = h;
     const p = palette(h);
     night = p.night;
-    sky.apply(p);
+    p.fog.copy(sky.fog(h)); sky.apply(p); if (trees) trees.setNight(night);
     scene.fog.color.copy(p.fog);
     scene.fog.near = lerp(110, 60, night); scene.fog.far = lerp(620, 420, night);
-    hemi.color.copy(p.hs); hemi.groundColor.copy(p.hg); hemi.intensity = p.hI * lerp(0.28, 0.55, night);
-    sun.color.copy(p.sun); sun.intensity = p.sunI * lerp(1.12, 0.7, night);
+    hemi.color.copy(p.hs); hemi.groundColor.copy(p.hg); hemi.intensity = p.hI * lerp(0.28, 1.25, night);
+    sun.color.copy(p.sun); sun.intensity = p.sunI * lerp(1.12, 1.3, night);
     sunDir.copy(p.sunDir);
-    final.uniforms.uExposure.value = p.exp * lerp(0.84, 1.12, night);
+    final.uniforms.uExposure.value = p.exp * lerp(0.84, 1.42, night);
     water.setTime(p);
     const ng = clamp((night - 0.2) / 0.6, 0, 1);
     for (const m of glows) m.userData.u.uNight.value = ng;
@@ -260,6 +264,7 @@ async function boot() {
     env.update(p, force);
     shadowDirty = true;
   }
+  sky.onChange = () => { env.setSky(sky.ph); shadowDirty = true; };
   const sunDir = new THREE.Vector3(0, 1, 0);
   let shadowDirty = true;
   const shadowAt = new THREE.Vector2(1e9, 1e9);
@@ -278,8 +283,10 @@ async function boot() {
   }
 
   /* ---------- 玩家 / 界面 / 景点入口 ---------- */
+  let intro = null;
   const audio = createAmbient();
-  const player = createPlayer(camera, canvas, ctx.cols, { enabled: () => !ui.blocking && !portal.open, joyEl: $("#joy"), knobEl: $("#knob") });
+  ctx.cols.boxes.push(...EXTRA);
+  const player = createPlayer(camera, canvas, ctx.cols, { enabled: () => !intro && !ui.blocking && !portal.open, joyEl: $("#joy"), knobEl: $("#knob") });
   let pendingStamp = null;
   const portal = createPortal({
     onOpen(spot) {
@@ -367,9 +374,15 @@ async function boot() {
     document.fonts.addEventListener("loadingdone", () => { clearTimeout(t); t = setTimeout(() => ctx.redraws.forEach((f) => f()), 200); });
   }
 
+  // 第一次来：先站在门外看一眼，点「入园」再穿过月洞门走进来
+  if (!hashSpot && !saved) intro = createIntro({ player, onDone() { intro = null; ui.show(); setTimeout(() => ui.hint(), 500); } });
   applyTime(true);
   updateShadow(player.state.x, player.state.z);
+  L.step("正在种树…", 0.82);
+  { const d = await treeJob; if (d) trees = createTrees(renderer, scene, world.trees, ctx.hedges, d, { tier, density: Q.trees, msaa: Q.msaa }); else { const { plantTrees } = await import("./detail.js"); plantTrees(scene, world.trees, mats.leaf, { detail: 0, density: Q.trees }); } }
+  if (trees) trees.setNight(night);
   L.step("马上开园…", 0.9);
+  await Promise.race([sky.ready(), new Promise((r) => setTimeout(r, 6000))]);
   await tick();
   try { renderer.compile(scene, camera); } catch {}
 
@@ -389,6 +402,8 @@ async function boot() {
     // 奔跑时视野稍微拉宽（缓动）
     const runT = clamp((player.state.speed - 5) / 2.5, 0, 1) * 7;
     if (Math.abs(runT - fovRun) > 0.01) { fovRun += (runT - fovRun) * (1 - Math.exp(-dt * 4)); camera.fov = fovBase + fovRun; camera.updateProjectionMatrix(); }
+    if (intro) intro.update(dt, camera);
+    if (trees && trees.update(t, camera.position.x, camera.position.z)) shadowDirty = true;
     life.update(dt, t, camera);
     for (const f of world.anim) f(dt, t);
     water.update(dt, t);
@@ -420,19 +435,17 @@ async function boot() {
   frame(performance.now());
   start();
   L.done();
-  ui.show();
-  setTimeout(() => ui.hint(), 900);
+  if (intro) intro.show(); else { ui.show(); setTimeout(() => ui.hint(), 900); }
 
   // 画面出来以后再下载 HDRI 和贴图（中国大陆 / 手机网络下首屏不受影响）
   const assets = { hdr: false, tex: 0 };
   setTimeout(async () => {
-    await env.loadHDR();
     assets.hdr = env.hasHDR;
     await MS.load((k, done) => { assets.tex = done; if (done % 3 === 0) renderer.shadowMap.needsUpdate = true; });
   }, 400);
 
   window.__park = {
-    scene, camera, renderer, player, ui, portal, spots, q, travel, applyTime, life, ctx, tier, Q, gpu, assets, env, mats,
+    scene, camera, renderer, player, ui, portal, spots, q, travel, applyTime, life, ctx, tier, Q, gpu, assets, env, mats, sky, get trees() { return trees; }, get intro() { return intro; },
     stats: () => ({ ...renderer.info.render, tier }),
   };
 }

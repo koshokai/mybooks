@@ -111,7 +111,7 @@ export function hedgeGeo(w, h, d, seed = 0) {
   g = mergeVertices(g);
   const p = g.attributes.position, hw = w / 2, hh = h / 2, hd = d / 2;
   const r = Math.min(w, h, d) * 0.3, ix = hw - r, iy = hh - r, iz = hd - r;
-  const dark = new THREE.Color("#2b5530"), light = new THREE.Color("#5d9a4c"), c = new THREE.Color();
+  const dark = new THREE.Color("#141f0f"), light = new THREE.Color("#33491f"), c = new THREE.Color();
   const col = new Float32Array(p.count * 3);
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
@@ -128,7 +128,7 @@ export function hedgeGeo(w, h, d, seed = 0) {
   }
   g.setAttribute("color", new THREE.BufferAttribute(col, 3));
   g.computeVertexNormals();
-  hedgeCache.set(key, g);
+  g.userData.hedge = { w, h, d }; hedgeCache.set(key, g);
   return g;
 }
 

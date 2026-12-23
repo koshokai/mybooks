@@ -63,7 +63,7 @@ export function createLife(scene, mats, ctx, opts) {
   });
 
   /* ---------- 人群：比例正常的小人，四肢在着色器里摆动，每人衣服颜色不同 ---------- */
-  const N = opts.Q ? opts.Q.crowd : mobile ? 72 : 130;
+  const N = 0; // 不再放木偶一样的路人：园子留给来的人
   const personGeo = buildPerson();
   const pmat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 });
   const crowdU = { uTime: { value: 0 } };
@@ -121,7 +121,7 @@ export function createLife(scene, mats, ctx, opts) {
   // 气球（有人手里拿着，也有气球小贩）
   const BAL = ["#ff4a5a", "#ffd23a", "#4ac2ff", "#7aff8a", "#ff7ad9", "#b48cff", "#ff9a3a", "#ffffff"];
   const carried = people.filter((p) => p.balloon >= 0);
-  const vendorN = 16;
+  const vendorN = 0;
   const NB = carried.length + vendorN;
   const balGeo = new THREE.SphereGeometry(0.32, 10, 8); balGeo.scale(1, 1.18, 1);
   const balMat = new THREE.MeshStandardMaterial({ roughness: 0.35, metalness: 0.0 });
@@ -139,7 +139,6 @@ export function createLife(scene, mats, ctx, opts) {
     vb.push({ ox: (R() - 0.5) * 1.6, oz: (R() - 0.5) * 1.6, h: 2.8 + R() * 1.2, ph: R() * TAU });
     balloons.setColorAt(carried.length + i, _c.set(BAL[i % BAL.length]));
   }
-  ctx.cols.circles.push({ x: vendor.x, z: vendor.z, r: 0.6 });
   // 小贩本人：用一个固定的「idle」小人
   people.push({ type: "fixed", x: vendor.x, z: vendor.z, yaw: Math.PI, s: 1, speed: 0, ph: 0, balloon: -1, freq: 1.2 });
   setCol(iShirt, N, "#e85a8a"); setCol(iPants, N, "#2f3f5f"); setCol(iSkin, N, SKIN[0]); setCol(iHair, N, HAIR[0]);
@@ -244,7 +243,7 @@ export function createLife(scene, mats, ctx, opts) {
     crowdU.uTime.value = t;
     strGeo.attributes.position.needsUpdate = true;
   });
-  bodies.count = Math.min(people.length, N + 1);
+  bodies.count = 0; bodies.visible = balloons.visible = strings.visible = false; people.length = 0; blobs.count = statics.length;
 
   /* ---------- 锦鲤花车（沿环湖步道巡游） ---------- */
   const float = buildGroup(mats, (k) => {

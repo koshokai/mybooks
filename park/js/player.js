@@ -166,6 +166,7 @@ export function createPlayer(camera, surface, cols, { enabled = () => true, joyE
     state: st,
     update,
     walkable,
+    free(x, z) { if (!walkable(x, z)) return false; const p = { x, z }; pushOut(p); return Math.hypot(p.x - x, p.z - z) < 0.02; },
     teleport(x, z, yaw, pitch = -0.04) {
       st.x = x; st.z = z; st.yaw = yaw; st.pitch = pitch; st.vx = st.vz = 0;
       const p = { x, z }; pushOut(p); if (walkable(p.x, p.z)) { st.x = p.x; st.z = p.z; }

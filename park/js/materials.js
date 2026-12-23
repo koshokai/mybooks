@@ -23,7 +23,7 @@ export const TEX = {
   corr: { file: "corr", m: 2.4 },
   rock: { file: "rock", m: 3.6 },
 };
-const ORDER = ["grass", "pave", "prom", "plaster", "marble", "stone", "brick", "wood", "roof", "corr", "rock"];
+const ORDER = ["prom", "stone", "marble", "wood", "pave", "grass", "plaster", "brick", "roof", "corr", "rock"];
 
 function placeholder(rgb, srgb) {
   const c = document.createElement("canvas");
@@ -126,7 +126,7 @@ export function createMaterials(renderer, settings) {
 
   const mats = {
     std, std2, paint, metal, flat, glass, win,
-    grass: tex("grass", { vertexColors: false, color: "#8cbb63", key: "g" }),
+    grass: tex("grass", { vertexColors: false, color: "#66793f", key: "g" }),
     pave: tex("pave", { offset: true, cast: false }),
     prom: tex("prom", { offset: true, cast: false }),
     plaster: tex("plaster", { ns: 0.9 }),

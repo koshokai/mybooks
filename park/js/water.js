@@ -34,7 +34,7 @@ function pbrWater(normalTex, { color = "#0e5a6a", scale = 1 } = {}) {
   return m;
 }
 
-export function createWater(scene, { reflect, rtSize, lagoonR, poolPos }) {
+export function createWater(scene, { reflect, rtSize, lagoonR, poolPos, mirrors = [] }) {
   const tl = new THREE.TextureLoader();
   const nTex = flatNormal();
   nTex.wrapS = nTex.wrapT = THREE.RepeatWrapping;
@@ -77,13 +77,16 @@ export function createWater(scene, { reflect, rtSize, lagoonR, poolPos }) {
   pool.position.copy(poolPos);
   pool.receiveShadow = true;
   scene.add(pool);
+  // 大门前的镜池：深色、几乎不起波，映着天空
+  const mirMat = pbrWater(nTex, { color: "#0a1416" }); mirMat.normalScale.set(0.05, 0.05); mirMat.roughness = 0.03; mirMat.envMapIntensity = 1.5;
+  for (const m of mirrors) { const g = new THREE.PlaneGeometry(m.w, m.d).rotateX(-Math.PI / 2), uv = g.attributes.uv, p = g.attributes.position; for (let i = 0; i < 4; i++) uv.setXY(i, p.getX(i) / 5, p.getZ(i) / 5); const me = new THREE.Mesh(g, mirMat); me.position.copy(m.p); me.receiveShadow = true; scene.add(me); }
 
   tl.load(NORMALS, (t) => {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     if (reflect) lagoonMat.uniforms.normalSampler.value = t;
     else lagoonMat.normalMap = t;
-    poolMat.normalMap = t;
-    lagoonMat.needsUpdate = poolMat.needsUpdate = true;
+    poolMat.normalMap = mirMat.normalMap = t;
+    lagoonMat.needsUpdate = poolMat.needsUpdate = mirMat.needsUpdate = true;
   });
 
   return {
