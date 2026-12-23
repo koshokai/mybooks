@@ -74,11 +74,11 @@ export const CHAPTERS = [
     goals: ["保护三座泵站", "撑过三轮进攻", "击败来历不明的机体"],
     stages: [
       function* (K) {
-        const G = K.G, P = POI.pumps.map(([x, z], i) => G.addAsset(x, z, { name: "泵站 " + "ABC"[i], r: 9, h: 13, hp: 4600 })); G.needAssets = 2; K.goal("守住泵站", "红色目标正在攻击泵站"); K.tut("charge");
-        yield* K.talk([["xi", "三座泵站都在转。它们从海里来，分三轮。"], ["ran", "一个人守三座？行，跑快点就行。"]]); K.heat(9, 0.35);
+        const G = K.G, P = POI.pumps.map(([x, z], i) => G.addAsset(x, z, { name: "泵站 " + "ABC"[i], r: 9, h: 13, hp: 4600 })); G.needAssets = 2; K.goal("守住泵站", "哪根光柱变红，就去救哪座"); K.tut("charge");
+        yield* K.talk([["xi", "三座泵站都在转。它们从海里来，分三轮。"], ["ran", "一个人守三座？行，跑快点就行。"]]); K.heat(9, 0.35); K.say("xi", "第一轮冲着 A 和 B 来！看光柱，变红的那座先去救！");
         K.spawn("urchin", 6, { at: [390, -80], r: 30, goal: P[0] }); K.spawn("jelly", 4, { at: [400, 10], r: 40, goal: P[1] }); yield 8; K.pack(8, "back"); yield* K.clear(1, 60); K.heal(0.2); K.heat(11, 0.6);
-        K.say("xi", "第二轮，南北两头同时来！"); K.spawn("crab", 1, { at: [385, -110], goal: P[0] }); K.spawn("crab", 1, { at: [385, 140], goal: P[2] }); K.spawn("urchin", 4, { at: [400, 120], r: 30, goal: P[2] }); yield 7; K.spawn("ray", 3, { at: [430, 20], r: 60, y: 45 }); K.say("xi", "剪鳐，速度很快！看水面上那条红线，别站在线上。"); yield* K.clear(1, 80); K.heal(0.35);
-        K.goal("最后一轮", "全都来了"); K.heat(14, 1); K.say(mate(G), "我在后面，数到三，趴下。"); K.support(mate(G), 4); K.spawn("crab", 2, { at: [395, 10], goal: P[1] }); K.spawn("urchin", 7, { at: [410, 40], r: 45, goal: P[1], gap: 0.5 }); K.spawn("ray", 3, { at: [430, -60], r: 60, y: 48 }); yield 14; K.support(mate(G), 4); K.spawn("jelly", 4, { at: [420, 90], r: 40, goal: P[2] }); yield* K.clear(1, 90); K.heal(0.3);
+        K.say("deng", "没人打它的时候，你站旁边，泵站自己会修。"); K.say("xi", "第二轮，南北两头同时来！守 A 和 C！"); K.spawn("crab", 1, { at: [385, -110], goal: P[0] }); K.spawn("crab", 1, { at: [385, 140], goal: P[2] }); K.spawn("urchin", 4, { at: [400, 120], r: 30, goal: P[2] }); yield 7; K.spawn("ray", 3, { at: [430, 20], r: 60, y: 45 }); K.say("xi", "剪鳐，速度很快！看水面上那条红线，别站在线上。"); yield* K.clear(1, 80); K.heal(0.35);
+        K.goal("最后一轮", "主力冲着泵站 B 去了"); K.heat(14, 1); K.say(mate(G), "我在后面，数到三，趴下。"); K.support(mate(G), 4); K.spawn("crab", 2, { at: [395, 10], goal: P[1] }); K.spawn("urchin", 7, { at: [410, 40], r: 45, goal: P[1], gap: 0.5 }); K.spawn("ray", 3, { at: [430, -60], r: 60, y: 48 }); yield 14; K.support(mate(G), 4); K.spawn("jelly", 4, { at: [420, 90], r: 40, goal: P[2] }); yield* K.clear(1, 90); K.heal(0.3);
         K.goal("夺回泵芯", "信使叼走了泵芯，追上去打下来"); K.heat(12, 1); K.say("xi", "泵芯被叼走了！没有它，泵站撑不过今晚——追！"); const ok = yield* K.chase("信使", [[250, -170], [120, -280], [-70, -230], [-170, -80], [-60, 60], [90, 170], [270, 210], [390, 80], [420, -120]], { hpK: 2 }); if (!ok) { G.assets.forEach((q) => { q.hp *= 0.5; }); K.say("deng", "……跑了。先用备用的顶着，撑不了太久。"); } K.cool(); yield 1.4;
         yield* K.talk([["xi", "潮水退下去了。泵站还在转。"], ["deng", "它知道哪里疼就往哪里打。机器不会这么想。"]]);
       },
