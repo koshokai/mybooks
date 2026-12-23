@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#e9e0d3">
+<title>云裳 · 高定礼服工坊</title><meta name="description" content="选料、立裁、刺绣、钉珠，为每一位客人做一件礼服，再送它走一场秀。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%23efe6d8%22/%3E%3Cpath d=%22M24 10Q32 18 40 10L38 28L54 56H10L26 28Z%22 fill=%22%239a2b3f%22/%3E%3C/svg%3E">
+<script type="importmap">{"imports":{"three":"../../../shared/vendor/three/three.module.min.js","three/addons/":"../../../shared/vendor/three/addons/"}}</script>
+<link rel="stylesheet" href="../common/ui.css"><link rel="stylesheet" href="../nail/nail.css"><link rel="stylesheet" href="gown.css">
+</head>
+<body>
+<canvas id="cv" aria-label="人台上的礼服，拖动可以转"></canvas>
+<div class="bar"><a class="pill ic" href="../index.html" aria-label="返回镜花坊" id="back"></a><span class="sp"></span><span class="pill">✦ <b data-dust>0</b></span><button class="pill ic" id="snd"></button></div>
+<section id="home"><div class="hero"><p class="en">ATELIER</p><h1>云裳</h1><p class="sub">从一匹布，到一场秀</p><button class="btn" id="go"></button><div class="row"><button class="btn g" id="free">随心做一件</button><button class="btn g" id="album">衣橱</button></div></div></section>
+<section id="order" hidden></section>
+<nav id="side" hidden><button class="pill ic" id="undo" aria-label="撤销"></button><button class="pill ic" id="zoom" aria-label="看细节"></button><button class="pill ic" id="dice" aria-label="给我一个灵感"></button></nav>
+<div id="cap" hidden></div>
+<section id="panel" hidden><div id="tabs" role="tablist"></div><div id="tray"></div></section>
+<script src="../../../shared/arcade.js"></script><script type="module" src="main.js"></script>
+</body></html>
