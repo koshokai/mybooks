@@ -27,7 +27,7 @@ export const UNITS = [
   },
   {
     id: "ting", model: "ting", code: "TD-03", no: "叁号机", name: "霆", latin: "TING", role: "高机动 · 一击脱离", accent: "#f4d43a",
-    paint: { id: "ting", name: "霆", A: 0x2b2944, A2: 0xeae6da, B: 0x0f1120, C: 0xf4d43a, G: 0x9fe8ff, metal: 0 },
+    paint: { id: "ting", name: "霆", A: 0x4a2c94, A2: 0xeae4ea, B: 0x17122a, C: 0xe6b84a, G: 0x9fe8ff, metal: 0 },
     hp: 720, armor: 1.12, speed: 1.2, dash: 94, dashCd: 0.36, jump: 26, melee: 0.82, rate: 1.32, tideK: 1.2, kb: 1.2,
     gun: { name: "双联速射铳", dmg: 8.5, cd: 0.062, mag: 60, reload: 1.0, sp: 360, spread: 0.014, sfx: "smg", sfx2: "shot", vol: 0.34, w: 0.7, recoil: 0.45, len: 5.5, chain: 6, home: 14 },
     skill: { id: "blink", name: "瞬步", desc: "闪到目标身后斩一刀，可连用两次", cd: 5, charges: 2, key: "E" },

@@ -9,7 +9,7 @@ import * as THREE from "three";
 /** 离镜头多近开始变透明（0 = 关；只在第三人称战斗里开） */
 export const NEAR = { value: 0 };
 export const PAINTS = [
-  { id: "yuebai", name: "月白", sub: "初始涂装", A: 0xd3dcde, A2: 0x93a5ad, B: 0x141d29, C: 0xf0700e, G: 0x4fd8ff, cost: 0 },
+  { id: "yuebai", name: "月白", sub: "初始涂装", A: 0xe2e7ec, A2: 0x3f55c4, B: 0x23283a, C: 0xc98d5c, G: 0x3fc4ff, cost: 0 },
   { id: "xuanchi", name: "玄朱", sub: "玄色 × 朱砂", A: 0x1c1e24, A2: 0x343841, B: 0x08090b, C: 0xe2261a, G: 0xff5a2a, cost: 0 },
   { id: "tianqing", name: "天青", sub: "天青 × 象牙", A: 0x4d8fa8, A2: 0xe6e0cf, B: 0x15222c, C: 0xf4c33a, G: 0x9affea, cost: 0 },
   { id: "ouhe", name: "藕荷", sub: "藕荷 × 绛紫", A: 0xdcc3cf, A2: 0xa98a9f, B: 0x2a1530, C: 0xff5d8a, G: 0xff9be8, cost: 120 },

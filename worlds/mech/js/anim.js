@@ -10,7 +10,7 @@ const PI = Math.PI, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a,
 const EASE = { in: (t) => t * t * t, out: (t) => 1 - Math.pow(1 - t, 4), io: sm, hold: (t) => Math.min(1, t * 6), lin: (t) => t, back: (t) => { const c = 1.9; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); } };
 
 // 腿的尺寸（来自模型骨骼）
-const HIP = [1.25, 9.9, 0], L1 = 4.15, L2 = 4.388, R1 = Math.atan2(-0.06, 4.15), R2 = Math.atan2(0.26, 4.38), ANK = [1.66, 1.37, -0.2];
+const HIP0 = [1.25, 9.9, 0], L10 = 4.15, L20 = 4.388, R10 = Math.atan2(-0.06, 4.15), R20 = Math.atan2(0.26, 4.38), ANK0 = [1.66, 1.37, -0.2];
 
 /* 近战：b = 骨骼姿势；root = [身体高度, 前倾, 转身]；feet = [左脚 x,z, 右脚 x,z]。t 为秒 */
 export const MOVES = {
@@ -80,6 +80,8 @@ function spring(x, v, to, w, z, dt) {
 
 export function createAnimator(rig) {
   const B = rig.bones, names = Object.keys(B);
+  // 腿长从模型骨骼里量，机体身材不同也能踩稳
+  let HIP = HIP0, ANK = ANK0, L1 = L10, L2 = L20, R1 = R10, R2 = R20; if (rig.rest && rig.rest["thigh.L"] && rig.rest["shin.L"] && rig.rest["foot.L"]) { const h = rig.rest["thigh.L"], k = rig.rest["shin.L"], a = rig.rest["foot.L"]; HIP = [h.x, h.y, h.z]; ANK = [a.x, a.y, a.z]; L1 = Math.hypot(h.y - k.y, k.z - h.z); L2 = Math.hypot(k.y - a.y, a.z - k.z); R1 = Math.atan2(h.z - k.z, h.y - k.y); R2 = Math.atan2(k.z - a.z, k.y - a.y); }
   const T = {}, X = {}, Vv = {}; for (const n of names) { T[n] = [0, 0, 0]; X[n] = [0, 0, 0]; Vv[n] = [0, 0, 0]; }
   const F = {}; for (const n of names) F[n] = /thigh|shin|foot|toe/.test(n) ? [9, 1] : /wing|w[123]/.test(n) ? [2.2, 0.55] : /skirt/.test(n) ? [2.6, 0.35] : /head|neck/.test(n) ? [3.2, 0.85] : /upperarm|clav/.test(n) ? [3.8, 0.72] : /forearm|hand/.test(n) ? [4.6, 0.7] : /pauldron|shield|calf/.test(n) ? [3.4, 0.4] : [3.4, 0.75];
   const st = { phase: 0, dy: 0, vdy: 0, pitch: 0, vpitch: 0, roll: 0, vroll: 0, yaw: 0, vyaw: 0, feet: { L: { x: 0, z: 0, y: 0, p: 0 }, R: { x: 0, z: 0, y: 0, p: 0 } }, walk: 0, boost: 0, air: 0, aim: 0, spread: 0, power: 1, move: null, mt: 0, mw: 0, recoil: 0, vrec: 0, hitP: 0, hitR: 0, t: 0, ax: 0, az: 0, lvx: 0, lvz: 0, spin: 0, blade: 0, flap: 0, down: 0 };
@@ -122,7 +124,7 @@ export function createAnimator(rig) {
       const k = (p - stance) / (1 - stance); return [half * (-1 + 2 * sm(k)), 0.9 * (1 - k) * (1 - k) + Math.sin(k * PI) * 2.0, lerp(0.5, -0.24, sm(clamp(k * 1.25, 0, 1)))];
     };
     const fl = foot(ph - 0.02), fr = foot(ph - 0.52), Ft = {};
-    const idleL = [0.30, 0.75, 0], idleR = [0.42, -0.75, 0];
+    const idleL = [0.55, 1.35, 0], idleR = [1.0, -0.85, 0];
     for (const [s, w, id, bz, bx, bp] of [["L", fl, idleL, 2.7, 0.55, 0], ["R", fr, idleR, -3.1, 0.9, 0.42]]) {
       const sx = s === "L" ? 1 : -1; let x = lerp(id[0], 0.05, W) + dirx * w[0] * W * sx, z = lerp(id[1], 0, W) + dirz * w[0] * W, y = w[1] * W, p = w[2] * W * (dirz >= -0.2 ? 1 : -0.6);
       const sk = Math.sin(t * 2.1 + (s === "L" ? 0 : 1.7)) * 0.25; x = lerp(x, bx + sk * 0.3, st.boost); z = lerp(z, bz + sk, st.boost); y = lerp(y, s === "R" ? 0.55 : 0, st.boost); p = lerp(p, bp, st.boost);
@@ -139,8 +141,10 @@ export function createAnimator(rig) {
     for (const n of names) set(n, 0);
     const sway = Math.sin(ph * 2 * PI) * W;
     set("spine", 0.03 - pitch * 0.35 * st.boost + br * 0.012, tw * 0.45 - yaw * 0.9, -roll * 0.4); set("chest", 0.02 + br * 0.018 - pitch * 0.25 * st.boost, tw * 0.55 - yaw * 0.9, -roll * 0.4); set("neck", -pitch * 0.4, 0, 0); set("head", -pt * 0.55 - pitch * 0.3 + (1 - P) * 0.5, yaw * 0.5, -roll * 0.3);
+    const cool = (1 - W) * (1 - st.boost) * (1 - st.air) * (1 - st.aim) * P; if (cool > 0.01) { mix("spine", -0.05, 0.10 + tw * 0.45, 0.03, cool); mix("chest", -0.07, 0.10 + tw * 0.55, 0.03, cool); mix("head", 0.13 - pt * 0.55, -0.16, -0.05, cool); roll -= 0.03 * cool; yaw -= 0.1 * cool; }
     const armS = sway * 0.42 * dirz;
     set("upperarm.L", 0.05 - armS * -1, 0, 0.13 + br * 0.012); set("forearm.L", -0.22 - Math.max(0, armS) * 0.5 - W * 0.12); set("upperarm.R", 0.02 - armS, 0, -0.13 - br * 0.012); set("forearm.R", -0.34 - W * 0.1); set("hand.R", 0.32 + W * 0.1); // 枪口略朝下
+    if (cool > 0.01) { mix("upperarm.L", 0.12, 0, 0.27 + br * 0.012, cool); mix("forearm.L", -0.38, 0, -0.10, cool); mix("upperarm.R", 0.10, 0, -0.24 - br * 0.012, cool); }
     for (const s of [".L", ".R"]) { set("f1" + s, s === ".L" ? -0.25 : 0); set("f2" + s, s === ".L" ? -0.35 : 0); }
     // 滑行 / 腾空的手臂
     mixLR("upperarm", 0.55, 0, 0.42, st.boost); mixLR("forearm", -0.55, 0, 0, st.boost);
