@@ -56,7 +56,7 @@
   </div>
   <div id="load"><h1>碎环</h1><div id="ldBar"><i></i></div><p id="ldT">正在进入环带</p></div>
   <script>
-    requestAnimationFrame(function () { setTimeout(function () { import("./space/js/main.js").catch(function (e) { console.error(e); document.getElementById("ldT").textContent = "载入失败，请检查网络后刷新"; }); }, 30); });
+    requestAnimationFrame(function () { setTimeout(function () { import("./space/js/main.js").catch(function (e) { console.error(e); document.getElementById("ldT").innerHTML = "载入失败，请检查网络后刷新<br><small style=\"opacity:.6;font-size:11px\">" + String((e && e.message) || e).replace(/[<&]/g, "").slice(0, 140) + "</small>"; }); }, 30); });
     if ("serviceWorker" in navigator && location.protocol === "https:") addEventListener("load", function () { navigator.serviceWorker.register("../../sw.js", { scope: "../../" }).catch(function () {}); });
   </script>
 </body>
