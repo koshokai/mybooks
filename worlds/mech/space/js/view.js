@@ -20,8 +20,8 @@ export function createView({ scene, camera, tier, models, sun, fin }) {
   const setRim = (r) => { a1.set(-0.6, 0.35, -0.4).transformDirection(camera.matrixWorldInverse); r.shared.uRimDir.value.copy(a1); };
 
   // ———————————————— 机体 ————————————————
-  const LUAN = { id: "luan", A: 0x1d6a52, A2: 0xd9d3c0, B: 0x242b2d, C: 0xb4914f, G: 0x4ff2e0, metal: 0 };
-  const me = mk(models.luan, LUAN, 3.2); const pj = createRig(models.jlan, { physical: false, glow: 3.6 }); pj.setPaint(LUAN); pj.group.visible = false; root.add(pj.group); let jm = 0, jroll = 0, jbank = 0; me.rig.group.visible = true; me.rig.mesh.castShadow = true; fx.plumeCol.value.copy(me.rig.glowColor); fx.bladeCol.value.copy(me.rig.glowColor);
+  const LUAN = { id: "shuang", A: 0xc6c5be, A2: 0x8b9097, B: 0x2c3037, C: 0xd9661f, G: 0x66dcff, metal: 0 };
+  const me = mk(models.shuang || models.luan, LUAN, 3.2); const pj = createRig(models.jlan, { physical: false, glow: 3.6 }); pj.setPaint(LUAN); pj.group.visible = false; root.add(pj.group); let jm = 0, jroll = 0, jbank = 0; me.rig.group.visible = true; me.rig.mesh.castShadow = true; fx.plumeCol.value.copy(me.rig.glowColor); fx.bladeCol.value.copy(me.rig.glowColor);
   const NZ = []; for (const s of ["L", "R"]) { const x = s === "L" ? 1 : -1, E = me.rig.ext && me.rig.ext.noz; const add = (b, w) => { const e = E && E.find((q) => q[0] === b); if (!e) return; const n = b === "chest" ? b : b + "." + s, rs = me.rig.rest[n], d = new V(e[2][0] * x, e[2][1], e[2][2]).normalize(); NZ.push({ b: me.rig.bones[n], m: new THREE.Matrix4().compose(new V(e[1][0] * x - rs.x, e[1][1] - rs.y, e[1][2] - rs.z), new THREE.Quaternion().setFromUnitVectors(new V(0, 1, 0), d), ONE), r: e[3], l: e[4], w, k: 0, x }); }; add("chest", [1, 0.8]); add("wing", [1.2, 0.3]); add("calf", [0.9, 1.1]); add("skirtS", [0.5, 0.9]); add("pauldron", [0, 0]); }
   const foeRig = {}, dress = {
     bi(o) { const k = new Kit3(), DK = [0.03, 0.03, 0.04], GM = [0.075, 0.075, 0.09], BR = [0.3, 0.07, 0.06], ON = [1, 1, 1]; // 塔盾：中脊凸起、上宽下尖、四道发光槽

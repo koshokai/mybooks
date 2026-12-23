@@ -3,9 +3,9 @@ from lib import *; import time, json, numpy as np
 from mathutils.bvhtree import BVHTree
 T0=time.time()
 NAME,RES,SPP=sys.argv[1],int(sys.argv[2]),int(sys.argv[3])
-UNITS=('lan','sui','ting','luan','eace')   # 三台可操纵机体：同一套骨架，外形各自一个模块
+UNITS=('lan','sui','ting','luan','ebi','eyuan','eace','shuang','suih','tingx')   # 三台可操纵机体：同一套骨架，外形各自一个模块
 if NAME in UNITS:
-    unit=__import__(NAME if NAME in ('luan','eace') else 'general').unit(NAME); reset(); unit.build()
+    unit=__import__(NAME if NAME in ('luan','ebi','eyuan','eace','shuang','suih','tingx') else 'general').unit(NAME); reset(); unit.build()
     OFF={'rifle':V((-12,0,8)),'blade':V((12,0,9))}
     for o in PARTS:
         if o['bone'] in OFF:
