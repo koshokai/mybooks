@@ -1,29 +1,16 @@
 import sys; sys.path.insert(0,'.')
-from lib import *; import lan, post, time, json, numpy as np
+from lib import *; import time, json, numpy as np
 from mathutils.bvhtree import BVHTree
 T0=time.time()
 NAME,RES,SPP=sys.argv[1],int(sys.argv[2]),int(sys.argv[3])
 UNITS=('lan','sui','ting')   # 三台可操纵机体：同一套骨架，外形各自一个模块
 if NAME in UNITS:
-    import importlib; unit=lan if NAME=='lan' else importlib.import_module(NAME)
-    reset()
-    for f in unit.BUILD: f()
-    unit.rifle(); unit.blade(); post.stretch()
-    OFF={'rifle':V((-9,0,8)),'blade':V((9,0,9))}
+    import robo; unit=robo.unit(NAME); reset(); unit.build()
+    OFF={'rifle':V((-12,0,8)),'blade':V((12,0,9))}
     for o in PARTS:
         if o['bone'] in OFF:
             for v in o.data.vertices: v.co+=OFF[o['bone']]
-    J=post.joint; U=1.6
-    n=V((.84,.54,0)).normalized().cross(V((-.20,-.10,1))).normalized(); WR=V(lan.WINGROOT)+V((0,0,U))
-    if hasattr(unit,'WING_AXIS'): n=V(unit.WING_AXIS).normalized()   # 燧 / 霆 的背部挂件各有自己的转轴
-    hs=lambda z: 8.05-(8.05-z)*1.22+U
-    BONES=[('root',None,(0,0,0)),('hips','root',(0,0,8.7+U)),('spine','hips',(0,0,9.3+U)),('chest','spine',(0,0,10.8+U)),('neck','chest',(0,-.05,13.75+U)),('head','neck',(0,-.05,14.25+U)),
-     ('clav.L','chest',(1.5,0,12.95+U)),('pauldron.L','clav.L',(2.1,0,13.15+U)),('upperarm.L','clav.L',(2.78,0,12.75+U)),('forearm.L','upperarm.L',(3.0,.05,10.42+U)),('hand.L','forearm.L',(3.05,0,8.02+U)),
-     ('f1.L','hand.L',(3.05+.07*1.22,-.02,hs(7.08))),('f2.L','f1.L',(3.05+.09*1.22,-.02,hs(6.73))),('shield.L','forearm.L',(3.7,.06,9.5+U)),
-     ('skirtF.L','hips',(.9,-.85,9.05+U)),('skirtS.L','hips',(1.6,0,9.0+U)),('skirtB.L','hips',(.85,.75,9.0+U)),
-     ('thigh.L','hips',tuple(J((1.05,0,8.3)))),('knee.L','thigh.L',tuple(J((1.24,-.05,4.92)))),('shin.L','thigh.L',tuple(J((1.24,-.05,4.92)))),('calf.L','shin.L',tuple(J((1.33,1.08,3.05)))),
-     ('foot.L','shin.L',(1.66,.2,1.37)),('toe.L','foot.L',(1.66,-1.3,.35)),
-     ('wing.L','chest',(1.3,1.75,12.85+U)),('w1.L','wing.L',tuple(WR)),('w2.L','wing.L',tuple(WR)),('w3.L','wing.L',tuple(WR)),('rifle',None,(0,0,0)),('blade',None,(0,0,0))]
+    BONES=unit.BONES; n=unit.axis
 else:
     import foes; reset(); OFF={}; BONES=[(b,p,V(c)) for b,p,c in getattr(foes,NAME)()]; n=V((0,0,1))
 BI={b[0]:i for i,b in enumerate(BONES)}
@@ -109,22 +96,11 @@ def place(name,p,d,up,w,bone,flip=False,nx=8,off=.014):
     DEC.append(dict(bone=bone,nx=nx,ny=ny,g=g,uv=[x/1024,1-(y+H)/1024,(x+W)/1024,1-y/1024]))
 if NAME=='lan':
     F=(0,1,0); Bk=(0,-1,0); LX=(-1,0,0); RX=(1,0,0); UP=(0,0,1)
-    place('lan',(-1.18,0,13.52),(0,1,.12),UP,.62,'chest'); place('ser',(1.18,0,13.52),(0,1,.12),UP,.42,'chest'); place('seal',(1.30,0,14.62),(0,1,-.12),UP,.3,'chest')
-    place('lock',(0,0,13.0),(0,1,.3),UP,.42,'chest')
+    place('lan',(-1.55,0,14.42),(.35,1,0),UP,.5,'chest')
     for s in (1,-1):
         sd='.L' if s>0 else '.R'; ix=(-s,0,0)
-        place('n01',(s*2.95,0,15.12),F,UP,.74,'pauldron'+sd)
-        place('hot',(s*3.55,0,15.36),Bk,UP,.62,'pauldron'+sd)
-        place('lan2' if s>0 else 'seal',(0,.06,11.55),ix,UP,.62,'shield'+sd); place('tick',(0,.06,9.55),ix,UP,.5,'shield'+sd)
-        place('step',(s*1.66,-1.55,3),(0,.0,-1),(0,1,0),.5,'toe'+sd) if False else None
-        place('ser',(0,.35,12.75),ix,UP,.55,'upperarm'+sd)
-        place('n01',(0,-.35,8.55),ix,UP,.62,'thigh'+sd); place('team',(0,.05,7.2),ix,UP,.8,'thigh'+sd)
-        place('hotW',(0,.25,4.35),ix,UP,.62,'shin'+sd); place('lan',(s*1.66,0,4.62),F,UP,.36,'shin'+sd) if False else None
-        place('strip',(s*.95,0,9.05),F,(.0,0,1),.5,'skirtF'+sd); place('step',(s*.8,0,9.62),Bk,UP,.45,'skirtB'+sd)
-        # 翼上的字：肩胛甲、w1 外段（从正后方打上去）
-        mx=lambda q: V((q[0]*s,q[1],q[2])); dn=mx(lan.WN)
-        for nm,a,off,r,sz,bn in (('sealW' if s<0 else 'serW',38,-1.4,-.95,.62,'wing'),('lan',25,-1.02,10.3,1.2,'w1')):
-            dd,ld=lan.wdir(a); q=V(lan.WINGROOT)+V((0,0,U))+lan.WN*off+dd*r; place(nm,mx(q),dn,mx(ld),sz,bn+sd)
+        place('n01',(s*3.95,0,14.72),F,UP,.55,'pauldron'+sd); place('hot',(s*3.6,0,15.7),Bk,UP,.6,'pauldron'+sd)
+        place('ser',(0,-.1,14.0),ix,UP,.5,'upperarm'+sd); place('n01',(0,-.25,7.9),ix,UP,.6,'thigh'+sd); place('hotW',(0,.5,2.6),ix,UP,.6,'shin'+sd); place('team',(0,1.45,3.6),ix,UP,.7,'calf'+sd)
     RO=OFF['rifle']; place('lan',RO+V((0,-.35,.3)),RX,UP,.95,'rifle'); place('lan',RO+V((0,-.35,.3)),LX,UP,.95,'rifle')
     place('strip',RO+V((0,1.5,.05)),RX,UP,.6,'rifle'); place('strip',RO+V((0,1.5,.05)),LX,UP,.6,'rifle')
 print('decals',len(DEC),'miss',miss)
