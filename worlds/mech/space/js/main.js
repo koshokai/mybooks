@@ -15,7 +15,7 @@ import { createInput } from "./input.js";
 
 const $ = (s) => document.querySelector(s), V = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, ex = (dt, k) => 1 - Math.exp(-dt * k), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const qs = new URLSearchParams(location.search), TEST = qs.has("test");
-const FOE_MODELS = ["ebi", "eyuan", "eace", "emote", "ewing", "shuang"]; // 蚀的新外形；哪个没载到就用旧模型顶上
+const FOE_MODELS = ["ebi", "eyuan", "eace", "emote", "ewing", "shuang", "suih", "tingx"]; // 蚀的新外形；哪个没载到就用旧模型顶上
 const SAVE = "wx.mech.space", save = Object.assign({ dex: {}, unl: {}, diff: "normal", auto: 2, gun: "pulse", pod: "swarm", mod: "mirror", sens: 1, reach: 0, best: null, parts: 0, bay: 0, bayGun: 0 }, (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || {}; } catch { return {}; } })());
 const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch {} };
 const LOCK = { rail: ["yuan", "gun"], pierce: ["bi", "pod"], emp: ["jing", "pod"], vector: ["ace", "mod"] }, open = (id) => !LOCK[id] || !!save.unl[id];
@@ -60,7 +60,7 @@ function story(L) { return new Promise((ok) => { const el = $("#story"); el.hidd
 function launch(i, quick) { newSim(); view.reset(); hurts = []; seen = {}; hintQ = []; hint(null); hud.clearNums(); M.start(i); mode = "play"; document.body.dataset.mode = "play"; input.on = true; input.release(); if (!input.touch) input.lockPtr(); fade = 0; fadeTo = 1; slowT = 0; ans = 0; sky.uAns.value = 0; lookRing = 0; if (!quick) audio.unlock(); }
 
 // ———————————————— 文字 ————————————————
-const WHO = { ran: ["岳燃", "#ffb070"], yan: ["雨燕编队", "#9be8c8"], cap: ["长明号", "#f2e6c0"], zhi: ["沈知潮", "#8fe6ff"], xi: ["阿汐", "#ffd08a"], deng: ["老灯", "#d8dfe4"], shi: ["蚀", "#ff6a52"], wan: ["沈晚舟 · 录音", "#c9f0d8"] }; let sayT = 0;
+const WHO = { ran: ["岳燃", "#ffb070"], ji: ["白霁", "#9fd8ff"], yan: ["雨燕编队", "#9be8c8"], cap: ["长明号", "#f2e6c0"], zhi: ["沈知潮", "#8fe6ff"], xi: ["阿汐", "#ffd08a"], deng: ["老灯", "#d8dfe4"], shi: ["蚀", "#ff6a52"], wan: ["沈晚舟 · 录音", "#c9f0d8"] }; let sayT = 0;
 function say(who, text, d) { const el = $("#say"); if (!who) { el.classList.remove("on"); sayT = 0; return; } const [n, c] = WHO[who]; el.querySelector("b").textContent = n; el.style.setProperty("--w", c); el.querySelector("span").textContent = text; el.classList.remove("on"); void el.offsetWidth; el.classList.add("on"); sayT = Math.max(d, 1.2 + text.length * 0.13); audio.play("type", 0.4); }
 const dev = () => (input.touch ? 0 : input.pad ? 2 : 1), KN = { vent: ["散热", "R", "B"], scan: ["扫描", "V", "Y"], melee: ["近战", "F", "X"], form: ["变形", "G", "Back"], mis: ["导弹", "E", "RB"], guard: ["护盾", "Q", "LB"], boost: ["推进", "Shift", "A"], fire: ["射击", "左键", "RT"] };
 /** short = 只要键名；否则带「按住」 */
@@ -93,7 +93,7 @@ function onEv(e) {
     case "kill": sfx(e.f.T.small ? "boom" : "boom2", e.f.T.small ? 0.7 : 1, e.f.p); if (e.f.flee && e.how !== "fled") { save.parts += 2; keep(); toast("截住信使 · 零件 +2", "ok"); } if (!e.f.T.small) toast(`击破 · ${DEX[e.f.kind].name}`, "ok"); break; case "exec": sfx("iai", 1); cinematic(1.25); break; case "execHit": sfx("cleave2", 1); break;
     case "tele": sfx({ rush: "horn", snipe: "chargeup", pulse: "relay", deflect: "slash", lunge: "blink", mis: "lock" }[e.kind] || "beep", e.kind === "rush" ? 0.4 : 0.8, e.f.p, e.kind === "rush" ? 1.7 : undefined); break; case "aimLock": sfx("beep", 0.9); break; case "snipe": sfx("beam", 1, e.b); break; case "rush": case "lunge": sfx("whoosh", 1, e.f.p); break; case "pulse": sfx("tide", 0.8, e.p); break;
     case "ashot": if (e.big) sfx("cannon", 0.5, e.p); else if (Math.random() < 0.3) sfx("smg", 0.5, e.p); break; case "flak": sfx("boom", 0.35, e.p); break; case "link": info.link = e.on; if (!e.on) { sfx("alarm", 0.5); toast("链路中断 · 自动跟枪失效", "bad"); } break; case "carrier": if (ship) { ship.group.position.copy(e.p); ship.group.lookAt(S.site.p.x, e.p.y, S.site.p.z); } sfx("horn", 0.9); big("长明号", "全舰火力支援"); break;
-    case "ally": if (e.k === "in" && e.a.kind === "sui") toast("援军 · 岳燃的「燧」", "ok"); if (e.k === "down") sfx("alarm", 0.4); break;
+    case "ally": if (e.k === "in" && e.a.kind === "sui") toast("援军 · 岳燃的「燧」", "ok"); if (e.k === "in" && e.a.kind === "ting") toast("援军 · 白霁的「霆」", "ok"); if (e.k === "down") sfx("alarm", 0.4); break;
     case "form": sfx("servo", 0.9); sfx(e.jet ? "launch" : "land", 0.5); if (e.jet && !seen.jet2) { seen.jet2 = 1; hintQ.push("jet2"); } break; case "roll": sfx("dash", 0.8); if (e.n) toast(`甩掉 ${e.n} 枚导弹`, "ok"); break; case "bomb": sfx("cannon", 0.9); break; case "blast": sfx("boom2", 1, e.p); view.addShake(0.5); break; case "noBomb": sfx("tick", 0.7); toast("重型弹用完了 · 正在装填"); break; case "bombUp": sfx("tick", 0.5); break;
     case "cat": sfx("launch", 1); view.addShake(0.5); break; case "catOff": sfx("dash", 1); big("夜航一号", "弹射升空"); break;
     case "courier": big("信使", "变形追击", "red"); break;

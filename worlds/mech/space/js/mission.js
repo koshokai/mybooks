@@ -39,7 +39,7 @@ export function createMission(S) {
   const ran = () => { const a = A.add("sui", behind(260, -70, 10)); a.v.copy(P.F).multiplyScalar(150); a.yaw = P.yaw; S.axes(a); return a; };
   const leave = () => { for (const a of S.allies) if (!a.out) { a.out = true; a.t = 0; } for (const f of S.foes) f.at = null; };
   // 友军的无线电：隔几秒才说一句，不抢主线台词
-  const radio = (ev) => { if (ev.k === "down") { chat = 5; if (ev.a.kind === "sui") say("ran", "推进器坏了……我退回长明号。剩下的拜托了！", 3.6); else say("yan", "雨燕中弹，返航。", 2.4); return; } if (chat > 0 || ev.a.kind !== "sui") return; const L = { taunt: ["它盯着我呢！绕后，打喷口！", "我顶住它正面，你快去背后！"], loose: ["它转向你了，小心冲撞！"], low: ["装甲见底了……再给我十秒！"], engage: ev.f && ev.f.kind === "yuan" ? ["那台打冷枪的交给我来追！"] : null }[ev.k]; if (!L) return; chat = 7; say("ran", L[Math.floor(S.R() * L.length)], 3); };
+  const radio = (ev) => { if (ev.k === "down") { chat = 5; if (ev.a.kind === "sui") say("ran", "推进器坏了……我退回长明号。剩下的拜托了！", 3.6); else if (ev.a.kind === "ting") say("ji", "中弹，脱离。别回头。", 2.6); else say("yan", "雨燕中弹，返航。", 2.4); return; } if (chat > 0 || ev.a.kind !== "sui") return; const L = { taunt: ["它盯着我呢！绕后，打喷口！", "我顶住它正面，你快去背后！"], loose: ["它转向你了，小心冲撞！"], low: ["装甲见底了……再给我十秒！"], engage: ev.f && ev.f.kind === "yuan" ? ["那台打冷枪的交给我来追！"] : null }[ev.k]; if (!L) return; chat = 7; say("ran", L[Math.floor(S.R() * L.length)], 3); };
   M.onAlly = radio;
 
   const FLOW = [
@@ -70,7 +70,7 @@ export function createMission(S) {
       leave(); e("music", { n: null }); yield 1.2; const f = S.spawn("ace", at(300, 0, 20)); f.quiet = 5.5; f.inv = 5; e("aceIn", { f }); say("shi", "你……来晚了。", 3); yield 3; say("zhi", "这个起手式……是外婆训练录像里的。", 3.4); yield 2.4; say("ran", "知潮！等我们——", 1.8); yield 1.4; e("music", { n: "boss" }); e("intro", { f, big: 1 }); e("goal", { h: "击败蚀影", s: "别对着正面一直打。等它突进时弹反，或逼它过热" }); e("tut", { k: "ace" });
       watch(() => f.phase === 2, () => { say("shi", "知潮。手，再低一点。", 3.4); later(3.2, () => say("zhi", "录像里，她每一遍都说这句话……你不配用她的声音！", 4)); e("music", { n: "final" });
         later(7, () => { if (f.dead) return; say("shi", "灯……都过来。", 2.6); pack(14, 330, 3.1, 2.4); pack(3, 360, 1.6, 1.2, "wing"); });
-        later(10, () => { if (f.dead) return; A.carrier(tmp.copy(SITES[3].p).add(CARRIER.far)); e("carrier", { p: tmp.clone() }); say("cap", "这里是长明号。全舰火力，覆盖蜂群。", 3.4); later(2.6, () => { jets(4); ran(); say("ran", "小的归我们！那一台，交给你！", 3.2); }); }); });
+        later(10, () => { if (f.dead) return; A.carrier(tmp.copy(SITES[3].p).add(CARRIER.far)); e("carrier", { p: tmp.clone() }); say("cap", "这里是长明号。全舰火力，覆盖蜂群。", 3.4); later(2.6, () => { jets(4); ran(); say("ran", "小的归我们！那一台，交给你！", 3.2); }); later(6.5, () => { const a = A.add("ting", behind(300, 90, 40)); a.v.copy(P.F).multiplyScalar(200); a.yaw = P.yaw; S.axes(a); say("ji", "霆，入列。侧翼我来清。", 2.8); }); }); });
       yield () => f.dead; e("music", { n: null }); yield 2.2;
       say("shi", "灯……看见了……它们……都看见了……", 4); yield 4.2; e("music", { n: "dawn" }); say("xi", "信标灭了。结束了……吗？", 3.2); yield 3.4; say("deng", "小沈。你抬头看看环。", 3); yield 1.6; e("answer", {}); yield 4.6; say("zhi", "……有人回答了。", 3.4); yield 3.8;
     },

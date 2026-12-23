@@ -46,11 +46,11 @@ export function createView({ scene, camera, tier, models, sun, fin }) {
   // —— 援军：雨燕（战斗机，整队一次画完）和岳燃的「燧」 ——
   const GUARD = { id: "g1", A: 0xd9d6c8, A2: 0x1f6b55, B: 0x20262c, C: 0xc39a4e, G: 0x5ff2e0, metal: 0 }, RAN = { id: "g2", A: 0xa8351f, A2: 0xd8d2c2, B: 0x1d2026, C: 0xd9a03a, G: 0xffb347, metal: 0 };
   const jr = createRig(models.jlan, { physical: false, glow: 3.6 }); jr.setPaint(GUARD); const jets = new THREE.InstancedMesh(models.jlan.geo, jr.mesh.material, 8); jets.frustumCulled = false; jets.count = 0; root.add(jets);
-  let ranRig = null; const ranOf = () => { if (!ranRig) { ranRig = mk(models.sui, RAN, 3.6); } return ranRig; };
+  const JI = { id: "g3", A: 0x14161a, A2: 0x2b2f36, B: 0x0b0c0f, C: 0xa98b45, G: 0x38e4ff, metal: 0 }, RANH = { id: "g4", A: 0x3b3d40, A2: 0x5f2a20, B: 0x18191a, C: 0xe07a1f, G: 0xffb347, metal: 0 }; const bigRig = {}; const ranOf = (k) => bigRig[k] || (bigRig[k] = k === "ting" ? mk(models.tingx || models.ting, JI, 3.6) : mk(models.suih || models.sui, models.suih ? RANH : RAN, 3.6));
   function drawAlly(a, dt, t) {
     const sp = a.v.length();
     if (a.kind === "jet") { if (jets.count >= 8) return; a.bank = (a.bank || 0) + (clamp(-a.v.dot(a.X) * 0.012, -1.2, 1.2) - (a.bank || 0)) * ex(dt, 4); basis(a.F, a.X, a.U, q1); q1.multiply(q2.setFromAxisAngle(a1.set(0, 0, 1), a.bank)); jets.setMatrixAt(jets.count++, M.compose(a.p, q1, a2.set(0.8, 0.8, 0.8))); for (const s of [1, -1]) { a1.copy(a.p).addScaledVector(a.F, -6.5).addScaledVector(a.X, s * 1.4); a2.copy(a1).addScaledVector(a.F, -(4 + sp * 0.05) * rr(0.8, 1.2)); fx.line(a1, a2, 1.1, 0.1, 0.5, 1.9, 2.4, 0); } if (a.out && Rn() < dt * 18) fx.emit(a.p.x, a.p.y, a.p.z, a.v.x * 0.4, a.v.y * 0.4, a.v.z * 0.4, 1.4, 1.4, 6, T.SMOKE, 0.16, 0.15, 0.15); return; }
-    const o = ranOf(); o.rig.group.visible = true; const tg = a.tgt && !a.tgt.dead ? a.tgt : null; const ad = (a.aimD = a.aimD || new V()); if (tg) ad.copy(tg.p).sub(a.p).normalize(); else ad.copy(a.F);
+    const o = ranOf(a.kind); o.rig.group.visible = true; const tg = a.tgt && !a.tgt.dead ? a.tgt : null; const ad = (a.aimD = a.aimD || new V()); if (tg) ad.copy(tg.p).sub(a.p).normalize(); else ad.copy(a.F);
     pose(o, a, dt, { aim: tg && !a.out ? 1 : 0, aimDir: ad, spread: a.out ? 1.2 : 0.5, dive: !tg && sp > 120 ? 1 : 0 }); const th = clamp(sp / 110, 0.2, 1.5), c = o.rig.glowColor, col = [c.r * 3, c.g * 3, c.b * 3]; for (const s of [1, -1]) { jet(o, "chest", 1.42 * s, -0.7, -2.45, th, col, 1); jet(o, "calf." + (s > 0 ? "L" : "R"), 0, -2.4, -0.4, th * 0.6, col, 0.7); }
     o.rig.shared.uFlash.value = a.flash > 0.5 ? 0.3 : 0; o.rig.setGlow(a.out ? 0.25 : 0.9); if (a.out && Rn() < dt * 14) { a1.copy(a.p).addScaledVector(a.F, -4); spark(a1, 3, 24, [4, 2, 0.8]); fx.emit(a1.x, a1.y, a1.z, a.v.x * 0.5, a.v.y * 0.5, a.v.z * 0.5, 1.3, 1.5, 6, T.SMOKE, 0.14, 0.13, 0.13); }
   }
@@ -140,7 +140,7 @@ export function createView({ scene, camera, tier, models, sun, fin }) {
   const api = {
     bind(sim) { S = sim; P = sim.P; },
     fx, me, light, boom, spark, get shake() { return shake; }, addShake(k) { shake = Math.min(2.2, shake + k); }, muzzle, jam, foeRig,
-    reset() { if (ranRig) { ranRig.rig.group.visible = false; ranRig.anim.reset(); } for (const k in foeRig) foeRig[k].rig.group.visible = false; jam.G.visible = false; for (const w of S.wrecks) w.vis = null; later.length = 0; beams.length = 0; camInit = 0; P.prevP = null; me.anim.reset(); fx.bladeClear(); for (const d of D) d.on = 0; for (let i = 0; i < DN; i++) deb.setMatrixAt(i, Z); },
+    reset() { for (const k in bigRig) { bigRig[k].rig.group.visible = false; bigRig[k].anim.reset(); } for (const k in foeRig) foeRig[k].rig.group.visible = false; jam.G.visible = false; for (const w of S.wrecks) w.vis = null; later.length = 0; beams.length = 0; camInit = 0; P.prevP = null; me.anim.reset(); fx.bladeClear(); for (const d of D) d.on = 0; for (let i = 0; i < DN; i++) deb.setMatrixAt(i, Z); },
     /** 内核事件 → 特效（声音和界面在 main.js） */
     on(e) {
       const g = me.rig.glowColor; switch (e.t) {
@@ -177,7 +177,7 @@ export function createView({ scene, camera, tier, models, sun, fin }) {
     },
     update(dt, raw, t, extra) {
       fx.lineReset(); for (const k in swarm) swarm[k].m.count = 0; for (let i = later.length - 1; i >= 0; i--) if ((later[i].t -= dt) <= 0) { later[i].fn(); later.splice(i, 1); }
-      cam(dt, raw, extra); drawPlayer(dt, t); for (const f of S.foes) drawFoe(f, dt, t); jets.count = 0; if (ranRig) ranRig.rig.group.visible = false; for (const a of S.allies) drawAlly(a, dt, t); jets.visible = jets.count > 0; jets.instanceMatrix.needsUpdate = true; drawWrecks(dt, t); drawOrd(dt); for (const k in swarm) { swarm[k].m.visible = swarm[k].m.count > 0; swarm[k].m.instanceMatrix.needsUpdate = true; }
+      cam(dt, raw, extra); drawPlayer(dt, t); for (const f of S.foes) drawFoe(f, dt, t); jets.count = 0; for (const k in bigRig) bigRig[k].rig.group.visible = false; for (const a of S.allies) drawAlly(a, dt, t); jets.visible = jets.count > 0; jets.instanceMatrix.needsUpdate = true; drawWrecks(dt, t); drawOrd(dt); for (const k in swarm) { swarm[k].m.visible = swarm[k].m.count > 0; swarm[k].m.instanceMatrix.needsUpdate = true; }
       sun.target.position.copy(P.p); sun.position.copy(P.p).addScaledVector(api.sunDir, 90); fx.update(dt, t);
     }, sunDir: new V(0, 1, 0),
   };

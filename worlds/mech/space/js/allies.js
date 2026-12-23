@@ -6,7 +6,7 @@
  */
 import { Vector3 as V } from "three";
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-export const ALLY = { jet: { name: "雨燕", hp: 150, sp: 215, r: 6 }, sui: { name: "燧 · 岳燃", hp: 1500, sp: 105, r: 9 } };
+export const ALLY = { jet: { name: "雨燕", hp: 150, sp: 215, r: 6 }, sui: { name: "燧 · 岳燃", hp: 1500, sp: 105, r: 9 }, ting: { name: "霆 · 白霁", hp: 1000, sp: 150, r: 8 } };
 
 export function createAllies(S) {
   const { P, W } = S, rr = S.rr, e = S.emit, a1 = new V(), a2 = new V(), a3 = new V(), a4 = new V(); let uid = 0, assignT = 0, ship = null;
