@@ -28,7 +28,7 @@ export const ATTRACTIONS = [
   { id: "gallery", pic: ["hub/img/gallery.webp", 0.4], a: 210, name: "名画美术馆", sub: "THE OPEN GALLERY", glyph: "画", color: "#e3b866",
     href: "worlds/gallery/", desc: "七个主题展厅、119 幅大都会博物馆开放授权的名画，还有你的私人收藏。", foot: [22, 18], front: 0.6 },
   { id: "bloom", pic: ["worlds/bloom/img/gown.webp", 0.3], a: 242, name: "镜花坊", sub: "BEAUTY · TAROT · COUTURE", glyph: "花", color: "#f29ab2", badge: "新开放",
-    href: "worlds/bloom/", desc: "四间小店：做穿戴甲、抽塔罗看星盘、缝高定礼服，再追一部不按剧本走的爆笑短剧。", foot: [18, 14], front: 0.6 },
+    href: "worlds/bloom/", desc: "三间小店：做穿戴甲、抽塔罗看星盘、缝高定礼服。", foot: [18, 14], front: 0.6 },
   { id: "colors", pic: ["hub/img/colors.webp", 0.85], a: 278, name: "染坊 · 传统色", sub: "CHINESE COLORS", glyph: "色", color: "#e0685a",
     href: "worlds/colors/", desc: "月白、天青、胭脂、黛蓝……每一种颜色都带着名字与出处。", foot: [18, 14], front: 0.6 },
   { id: "mech", pic: ["worlds/mech/assets/door.webp", 0.4], a: 315, name: "机甲机库", sub: "MECH HANGAR", glyph: "机", color: "#ffb000", badge: "新开放", ownBack: true,

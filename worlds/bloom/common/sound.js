@@ -5,7 +5,6 @@ const MOODS = {
   tarot: { bpm: 52, wave: "sine", ch: [[45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 58], [40, 47, 52, 56]], mel: [69, 72, 76, 81, 77, 76, 72, 71], beat: 0 },
   gown: { bpm: 88, wave: "triangle", ch: [[53, 57, 60, 64], [50, 57, 60, 65], [55, 58, 62, 65], [48, 55, 58, 64]], mel: [72, 77, 76, 72, 74, 70, 69, 67], beat: 0, waltz: 1 },
   show: { bpm: 118, wave: "sawtooth", ch: [[45, 52, 57, 60], [45, 52, 57, 62], [41, 48, 53, 57], [43, 50, 55, 59]], mel: [69, 69, 72, 76, 74, 72, 71, 67], beat: 2 },
-  drama: { bpm: 96, wave: "triangle", ch: [[48, 55, 60, 64], [45, 52, 57, 60], [50, 57, 60, 65], [43, 50, 55, 59]], mel: [67, 72, 71, 69, 72, 74, 71, 67], beat: 1 },
 };
 const hz = (m) => 440 * 2 ** ((m - 69) / 12);
 export function unlock() { if (C) { C.state === "suspended" && C.resume(); return; } const A = window.AudioContext || window.webkitAudioContext; if (!A) return; C = new A(); out = C.createGain(); out.gain.value = muted ? 0 : 0.8; const cp = C.createDynamicsCompressor(); out.connect(cp).connect(C.destination); mus = C.createGain(); mus.gain.value = 0.5; const dl = C.createDelay(1), fb = C.createGain(), lp = C.createBiquadFilter(); dl.delayTime.value = 0.36; fb.gain.value = 0.34; lp.type = "lowpass"; lp.frequency.value = 2400; mus.connect(out); mus.connect(lp).connect(dl).connect(fb).connect(dl); fb.connect(out); noiseB = C.createBuffer(1, C.sampleRate, C.sampleRate); const d = noiseB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; if (mood) music(mood, true); }
