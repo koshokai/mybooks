@@ -24,13 +24,16 @@
     if (!d.daily || typeof d.daily !== 'object') d.daily = {};
     d.dailyBest = d.dailyBest || 0;
     d.tips = d.tips || {};
+    if (!Array.isArray(d.skip)) d.skip = [];   // 跳过的关
+    if (!Array.isArray(d.best)) d.best = [];   // 每关最高技巧分
+    d.tail = d.tail || 'cyan';
     return d;
   })();
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* 隐私模式 */ } };
   const QS = new URLSearchParams(location.search);
   const DEV = QS.get('dev') === '1';
   const NLV = LV.LEVELS.length;
-  const isUnlocked = i => DEV || i === 0 || (save.stars[i - 1] || 0) > 0;
+  const isUnlocked = i => DEV || i === 0 || (save.stars[i - 1] || 0) > 0 || !!save.skip[i - 1] || (save.stars[i] || 0) > 0;
   const totalStars = () => save.stars.reduce((a, b) => a + (b || 0), 0);
   const todayStr = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const todayCN = () => { const d = new Date(); return (d.getMonth() + 1) + '月' + d.getDate() + '日'; };
@@ -74,6 +77,16 @@
   }
   const COL = { cyan: '127,232,255', white: '255,255,255', gold: '255,211,107', rose: '255,110,150', violet: '190,120,255', green: '140,255,190', orange: '255,150,60' };
 
+  /* ---------------- 彗尾：用星星解锁 ---------------- */
+  const TAILS = [
+    { id: 'cyan', name: '冰蓝', need: 0, a: '127,232,255', hot: '#e4faff', cold: '#5fd2ff' },
+    { id: 'gold', name: '流金', need: 12, a: '255,200,90', hot: '#fff6d8', cold: '#ffb63c' },
+    { id: 'rose', name: '蔷薇', need: 28, a: '255,120,170', hot: '#ffe6f0', cold: '#ff6fa6' },
+    { id: 'jade', name: '青玉', need: 46, a: '110,255,190', hot: '#e6fff4', cold: '#3fe0a0' },
+    { id: 'aurora', name: '极光', need: 68, a: '190,150,255', hot: '#ffffff', cold: 'aurora' },
+  ];
+  const tail = () => TAILS.find(t => t.id === save.tail && totalStars() >= t.need) || TAILS[0];
+
   /* ---------------- 视口 ---------------- */
   let VW = 0, VH = 0, DPR = 1;
   const view = { s: 1, rot: false, cx: 0, cy: 0 };
@@ -92,6 +105,7 @@
     makeBackdrop();
     makeStars();
     spriteCache.clear();
+    gridCv = null;
     titleScene.planet = null;
   }
   function setWorld(ox, oy) {
@@ -114,7 +128,7 @@
     const W = c.width, H = c.height;
     g.fillStyle = '#04050c'; g.fillRect(0, 0, W, H);
     const rnd = LV.mulberry32(7 + Math.round(backHue));
-    const blobs = [[backHue, 0.2], [backHue + 60, 0.14], [backHue - 50, 0.12], [backHue + 150, 0.07], [backHue + 20, 0.1]];
+    const blobs = [[backHue, 0.42], [backHue + 60, 0.3], [backHue - 50, 0.26], [backHue + 150, 0.15], [backHue + 20, 0.24], [backHue + 95, 0.2]];
     for (const [h, a] of blobs) {
       const x = rnd() * W, y = rnd() * H, r = (0.35 + rnd() * 0.5) * Math.max(W, H);
       const gr = g.createRadialGradient(x, y, 0, x, y, r);
@@ -127,12 +141,12 @@
       const t = rnd(), x = t * W, y = H * (0.25 + 0.5 * t) + (rnd() - 0.5) * H * 0.35;
       const r = (8 + rnd() * 40) * DPR;
       const gr = g.createRadialGradient(x, y, 0, x, y, r);
-      gr.addColorStop(0, `hsla(${backHue + rnd() * 60},70%,70%,0.025)`); gr.addColorStop(1, 'hsla(0,0%,0%,0)');
+      gr.addColorStop(0, `hsla(${backHue + rnd() * 60},75%,68%,0.05)`); gr.addColorStop(1, 'hsla(0,0%,0%,0)');
       g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2);
     }
     g.globalCompositeOperation = 'source-over';
     const vg = g.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.75);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,6,0.65)');
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,6,0.5)');
     g.fillStyle = vg; g.fillRect(0, 0, W, H);
     backdrop = c;
   }
@@ -163,6 +177,77 @@
       ctx.fillRect(x - s.r / 2, y - s.r / 2, s.r, s.r);
     }
     ctx.globalAlpha = 1;
+  }
+
+  /* ---------------- 时空网：天体把网格压弯，一眼看出哪里引力强 ---------------- */
+  let gridCv = null, gridFor = null;
+  function warpAt(L, x, y) {
+    let dx = 0, dy = 0, pot = 0;
+    const add = (bx, by, m, r) => {
+      const ex = bx - x, ey = by - y, d2 = ex * ex + ey * ey + r * r * 0.6, d = Math.sqrt(d2);
+      const k = Math.min(Math.abs(m) / d2 * 0.05, d * 0.42) * Math.sign(m);
+      dx += ex / d * k; dy += ey / d * k; pot += Math.abs(m) / d;
+    };
+    for (const q of L.planets) add(q.x, q.y, q.m, q.r);
+    for (const q of L.holes) add(q.x, q.y, q.m * 0.8, q.r * 2);
+    return [x + dx, y + dy, pot];
+  }
+  function makeGrid(L) {
+    const k = view.s * DPR, M = 90; // 外扩一圈，边缘不露头
+    const c = document.createElement('canvas');
+    c.width = Math.ceil((C.W + M * 2) * k); c.height = Math.ceil((C.H + M * 2) * k);
+    const g = c.getContext('2d'); g.setTransform(k, 0, 0, k, M * k, M * k);
+    const step = 40, sub = 10, hue = backHue;
+    const line = (pts) => {
+      for (let i = 1; i < pts.length; i++) {
+        const [x0, y0, p0] = pts[i - 1], [x1, y1] = pts[i];
+        const edge = Math.min(1, Math.min(x0 + M, C.W + M - x0, y0 + M, C.H + M - y0) / 110);
+        const h = clamp((p0 - 16000) / 80000, 0, 1);
+        g.strokeStyle = `hsla(${hue - h * 30},90%,${64 + h * 18}%,${(0.15 + h * 0.5) * Math.max(0, edge)})`;
+        g.lineWidth = 0.8 + h * 0.7;
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke();
+      }
+    };
+    for (let x = -M + 10; x <= C.W + M; x += step) { const q = []; for (let y = -M; y <= C.H + M; y += sub) q.push(warpAt(L, x, y)); line(q); }
+    for (let y = -M + 10; y <= C.H + M; y += step) { const q = []; for (let x = -M; x <= C.W + M; x += sub) q.push(warpAt(L, x, y)); line(q); }
+    gridCv = c; gridFor = L; gridCv.M = M;
+  }
+  function drawGrid(T) {
+    if (!gridCv || gridFor !== G.L) makeGrid(G.L);
+    const M = gridCv.M;
+    ctx.globalAlpha = 0.82 + 0.18 * Math.sin(T * 0.8);
+    ctx.drawImage(gridCv, -M, -M, C.W + M * 2, C.H + M * 2);
+    ctx.globalAlpha = 1;
+  }
+
+  /* ---------------- 场上文字（横屏时也保持正向） ---------------- */
+  let floats = [];
+  function wtext(x, y, str, o) {
+    o = o || {};
+    ctx.save(); ctx.translate(x, y); if (view.rot) ctx.rotate(-Math.PI / 2);
+    // 不让字跑出屏幕
+    const size = (o.size || 20) * Math.max(1, 0.8 / view.s);
+    ctx.font = `${o.w || 700} ${size}px "Noto Serif SC","Songti SC",serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const half = ctx.measureText(str).width / 2 + 8, sx = w2s(x, y)[0] / view.s, vw = VW / view.s;
+    let ox = 0; if (sx - half < 0) ox = half - sx; else if (sx + half > vw) ox = vw - half - sx;
+    const oy = o.dy || 0;
+    ctx.globalAlpha = o.a == null ? 1 : o.a;
+    ctx.lineWidth = size * 0.24; ctx.lineJoin = 'round'; ctx.strokeStyle = 'rgba(3,5,16,0.82)'; ctx.strokeText(str, ox, oy);
+    ctx.fillStyle = o.col || '#fff'; ctx.fillText(str, ox, oy);
+    ctx.restore(); ctx.globalAlpha = 1;
+  }
+  function floatText(x, y, str, col, size, life) {
+    for (const f of floats) if (Math.hypot(f.x - x, f.y - y) < 60 && f.t < 0.5) f.lift += 26;
+    floats.push({ x: clamp(x, 20, C.W - 20), y: clamp(y, 40, C.H - 30), str, col: col || '#fff', size: size || 21, life: life || 1.2, t: 0, lift: 0 });
+  }
+  function drawFloats(dt) {
+    for (const f of floats) {
+      f.t += dt; const u = f.t / f.life;
+      const pop = u < 0.12 ? 0.6 + u / 0.12 * 0.5 : 1.1 - Math.min(0.1, (u - 0.12));
+      wtext(f.x, f.y, f.str, { size: f.size * pop, col: f.col, dy: -24 - f.lift - u * 26, a: u < 0.7 ? 1 : (1 - u) / 0.3 });
+    }
+    floats = floats.filter(f => f.t < f.life);
   }
 
   /* ---------------- 精灵 ---------------- */
@@ -305,6 +390,12 @@
     winAt: null, deathAt: null,
   };
 
+  /* 技巧分：擦边、连珠、弹射、折跃、弯折角度 */
+  function addStyle(n, x, y, label, col) {
+    G.style += n;
+    floatText(x, y, `${label} +${n}`, col, 19, 1.15);
+  }
+
   function loadLevel(def, opts) {
     closeModals(); G.paused = false;
     G.def = def;
@@ -316,6 +407,7 @@
     parts = []; G.shake = 0; G.ts = 1; G.slow = 0; G.acc = 0;
     G.moonT = 0; G.rewindFrom = 0; G.portalOpen = G.L.motes.length === 0 ? 1 : 0; G.hand = 0; G.handOff = false;
     G.t0 = performance.now();
+    G.style = 0; G.turn = 0; G.guide = null; G.ribbon = null; G.minGate = 1e9; floats = []; G.gotAt = G.got.slice();
     G.rocksGeo = G.L.rocks.map((a, i) => {
       const rnd = LV.mulberry32(i * 977 + Math.round(a.x * 13 + a.y));
       const n = 9 + Math.floor(rnd() * 4), v = [];
@@ -332,22 +424,38 @@
   }
 
   function playLevel(i) {
+    if (G.idx !== i || G.daily) { G.fails = 0; G.hinted = false; }
     G.idx = i; G.daily = null; G.maxL = 3;
     const ch = Math.floor(i / 5);
-    setBackHue(LV.CHAPTERS[ch].hue + 20);
-    loadLevel(LV.LEVELS[i], { banner: [`第${'一二三四'[ch]}星域 · ${LV.CHAPTERS[ch].name}`, `${ch + 1}-${i % 5 + 1}　${LV.LEVELS[i].name}`] });
+    setBackHue(LV.CHAPTERS[ch].back || LV.CHAPTERS[ch].hue + 20);
+    loadLevel(LV.LEVELS[i], { banner: [`第${'一二三四五六'[ch]}星域 · ${LV.CHAPTERS[ch].name}`, `${ch + 1}-${i % 5 + 1}　${LV.LEVELS[i].name}`] });
     showScreen(null);
     $('#hud-ch').textContent = `${LV.CHAPTERS[ch].en} · ${ch + 1}-${i % 5 + 1}`;
     $('#hud-name').textContent = LV.LEVELS[i].name;
     const tip = LV.TIPS[i];
     if (tip) showTip(tip, 5200, 1400);
     else hideTip();
+    if (G.hinted) showGuide();
+    updHintBtn();
+  }
+
+  /* ---------------- 航线提示 ---------------- */
+  function showGuide() {
+    const h = G.def.hint; if (!h) return;
+    G.hinted = true;
+    G.guide = { ang: h[0] * D2R, pow: h[1], path: P.simulate(G.L, h[0] * D2R, h[1], { path: true, every: 3, got: G.got }).path };
+    hideTip();
+    updHintBtn();
+  }
+  function updHintBtn() {
+    const on = G.mode === 'play' && !G.daily && G.def && G.def.hint && !G.hinted && (G.fails > 0 || G.used >= 2) && G.phase !== 'won' && G.phase !== 'over';
+    $('#btn-hint').classList.toggle('show', !!on);
   }
 
   function startDaily() {
     const date = todayStr();
     G.daily = { date, k: 0, pool: 6, cleared: 0, gen: null };
-    G.maxL = 99;
+    G.maxL = 99; G.hinted = false; G.fails = 0;
     nextDaily(true);
   }
   function nextDaily(first) {
@@ -372,6 +480,7 @@
     if (G.daily) G.daily.pool--;
     G.lastAim = { angle, power }; G.kbAim = false;
     G.s = P.launch(G.L, angle, power, G.got);
+    G.style = 0; G.turn = 0; G.minGate = 1e9; G.prevDir = angle; G.gotAt = G.got.slice();
     G.phase = 'fly'; G.flightN = 0; G.acc = 0;
     G.trail = []; G.curGhost = [];
     G.drag = null; G.aim = null; G.preview = [];
@@ -394,6 +503,7 @@
         parts.push({ x: e.x, y: e.y, vx: 0, vy: 0, life: 0.35, max: 0.35, r: 60, col: COL.gold, kind: 'flash', drag: 0 });
         Sfx.mote(G.flightN - 1 + (G.got.filter(Boolean).length - G.flightN));
         G.shake = Math.max(G.shake, 2.5);
+        addStyle(20 * G.flightN, e.x, e.y, G.flightN > 1 ? `连珠 ×${G.flightN}` : '星尘', '#ffe08a');
         if (G.got.every(Boolean)) setTimeout(() => openPortal(), 180);
         updHud();
         break;
@@ -402,6 +512,7 @@
         burst(e.x, e.y, 14 + Math.min(20, e.power / 25), { col: COL.orange, sp: 200, life: 0.5, r: 2.4 });
         G.shake = Math.max(G.shake, clamp(e.power / 60, 2, 9));
         Sfx.bounce(e.power);
+        addStyle(40, e.x, e.y, '弹射', '#ffb070');
         break;
       }
       case 'boost': {
@@ -409,6 +520,7 @@
         ringFx(e.x, e.y, C.RING_R, C.RING_R * 2.6, COL.green, 0.55, 4);
         G.shake = Math.max(G.shake, 4);
         Sfx.boost();
+        addStyle(30, e.x, e.y, '加速', '#9affc4');
         break;
       }
       case 'warp': {
@@ -419,11 +531,13 @@
         G.curGhost.push(null);
         G.shake = Math.max(G.shake, 4);
         Sfx.warp();
+        addStyle(40, e.x2, e.y2, '折跃', '#d8b0ff');
         break;
       }
       case 'near': {
         G.slow = 0.55;
         Sfx.near();
+        addStyle(50, e.x, e.y, '擦边', '#aef0ff');
         break;
       }
       case 'crash': {
@@ -435,6 +549,8 @@
         parts.push({ x: e.x, y: e.y, vx: 0, vy: 0, life: 0.5, max: 0.5, r: 110, col: COL.orange, kind: 'flash', drag: 0 });
         G.shake = 16;
         Sfx.crash();
+        floats = [];
+        floatText(e.x, e.y, e.kind === 'moon' ? '撞上卫星' : G.L.planets[e.i].repel ? '撞上斥力星' : '撞上行星', '#ff9db0', 23, 1.6);
         endFlight(1.0);
         break;
       }
@@ -447,13 +563,18 @@
         ringFx(h.x, h.y, 90, 10, COL.orange, 0.7, 3);
         G.shake = 10;
         Sfx.swallow();
+        floats = [];
+        floatText(h.x, h.y, '被黑洞吞掉了', '#ffb070', 23, 1.7);
         endFlight(1.2);
         break;
       }
-      case 'lost': Sfx.lost(); endFlight(0.6); break;
-      case 'timeout': burst(s.x, s.y, 24, { col: COL.cyan, sp: 120, life: 0.7, r: 2 }); Sfx.fizzle(); endFlight(0.7); break;
+      case 'lost': Sfx.lost(); floatText(s.x, s.y, gateMiss() || '飞出星图了', '#c8d6ff', 22, 1.6); endFlight(0.9); break;
+      case 'timeout': burst(s.x, s.y, 24, { col: COL.cyan, sp: 120, life: 0.7, r: 2 }); Sfx.fizzle(); floatText(s.x, s.y, '彗星燃尽了', '#c8d6ff', 22, 1.5); endFlight(0.8); break;
       case 'win': {
-        G.phase = 'won'; G.timer = 0;
+        G.phase = 'won'; G.timer = 0; G.guide = null;
+        G.ribbon = G.curGhost.slice(); G.ribbon.push([s.x, s.y]);
+        G.style += Math.min(400, Math.round(G.turn / D2R / 3));
+        updHintBtn();
         G.winAt = [s.x, s.y];
         const [px, py] = G.L.portal;
         burst(px, py, 80, { col: COL.cyan, sp: 380, life: 1.2, r: 3.2 });
@@ -469,10 +590,16 @@
     }
   }
 
+  /** 星尘已齐却没进门：告诉玩家差多少 */
+  function gateMiss() {
+    if (!G.got.every(Boolean) || G.minGate > 150) return '';
+    return G.minGate < 45 ? '擦着星门过去了！' : '离星门只差一点';
+  }
   function openPortal() {
     if (G.portalOpen) return;
     G.portalOpen = performance.now();
     const [px, py] = G.L.portal;
+    floatText(px, py, '星门开了', '#bff4ff', 23, 1.6);
     ringFx(px, py, 8, 90, COL.cyan, 0.9, 4);
     burst(px, py, 40, { col: COL.cyan, sp: 220, life: 0.9, r: 2.6 });
     Sfx.unlock();
@@ -480,7 +607,7 @@
 
   function endFlight(delay) {
     G.phase = 'dead'; G.timer = delay; G.deathAt = G.s ? [G.s.x, G.s.y] : null;
-    G.ghost = G.curGhost; G.curGhost = [];
+    G.ghost = G.curGhost; G.curGhost = []; G.ghostAge = 0;
     hideRecall();
   }
 
@@ -514,12 +641,17 @@
       while (G.acc >= C.DT && n < 60 && !s.end) {
         P.step(G.L, s); G.acc -= C.DT; n++;
         if (n % 2 === 0) { G.trail.push([s.x, s.y]); if (G.trail.length > 80) G.trail.shift(); }
-        if (n % 3 === 0) G.curGhost.push([s.x, s.y]);
+        if (n % 3 === 0) {
+          G.curGhost.push([s.x, s.y]);
+          const dir = Math.atan2(s.vy, s.vx); let da = Math.abs(dir - G.prevDir); if (da > Math.PI) da = TAU - da;
+          if (da < 1) G.turn += da; G.prevDir = dir;
+          if (G.portalOpen) G.minGate = Math.min(G.minGate, Math.hypot(s.x - G.L.portal[0], s.y - G.L.portal[1]) - C.PORTAL_R);
+        }
         if (s.ev.length) { const evs = s.ev.splice(0); for (const e of evs) onEvent(e); }
       }
       if (G.phase === 'fly') {
         G.moonT = s.t;
-        if (Math.random() < 0.9) spark(s.x, s.y, { sp: 20 + Math.random() * 40, col: Math.random() < 0.3 ? COL.white : COL.cyan, life: 0.5, r: 1.8, drag: 1.5 });
+        if (Math.random() < 0.9) spark(s.x, s.y, { sp: 20 + Math.random() * 40, col: Math.random() < 0.3 ? COL.white : tail().a, life: 0.5, r: 1.8, drag: 1.5 });
         if (s.t > 2.2) showRecall();
       }
     } else if (G.phase === 'dead') {
@@ -535,11 +667,14 @@
       G.timer -= dt;
       G.moonT = G.rewindFrom * ease(clamp(G.timer / 0.65, 0, 1));
       if (G.trail.length) G.trail.shift();
-      if (G.timer <= 0) { G.phase = 'aim'; G.moonT = 0; G.trail = []; }
+      if (G.timer <= 0) {
+        G.phase = 'aim'; G.moonT = 0; G.trail = []; updHintBtn();
+        if (G.guide) showGuide();
+      }
     } else if (G.phase === 'won') {
       G.timer += dt;
       if (G.trail.length) G.trail.shift();
-      if (G.timer > 1.15 && G.timer - dt <= 1.15) onWinCard();
+      if (G.timer > 1.7 && G.timer - dt <= 1.7) onWinCard();
     }
     updParts(sdt);
     G.shake *= Math.exp(-dt * 7);
@@ -574,16 +709,45 @@
       // 引力涟漪（向内收缩）
       for (let k = 0; k < 3; k++) {
         const ph = (T * 0.32 + k / 3) % 1;
-        const rr = p.r + (1 - ph) * p.r * 2.4;
-        ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.12 * clamp(p.m / 5e6, 0.5, 1.6);
+        const rr = p.r + (p.repel ? ph : 1 - ph) * p.r * 2.4;
+        ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.12 * clamp(Math.abs(p.m) / 5e6, 0.5, 1.6) * (p.repel ? 2.4 : 1);
         ctx.strokeStyle = `rgba(${col},1)`; ctx.lineWidth = 1.2;
         ctx.beginPath(); ctx.arc(p.x, p.y, rr, 0, TAU); ctx.stroke();
       }
       dGlow(p.x, p.y, p.r * 3.1, col, 0.35);
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
-      drawPlanetSprite(p, p.x, p.y, sc);
+      if (p.repel) drawRepel(p, T); else drawPlanetSprite(p, p.x, p.y, sc);
     }
+  }
+  /** 斥力星：带刺的粉色星核，外圈箭头朝外 */
+  function drawRepel(p, T) {
+    const n = 14;
+    ctx.save(); ctx.translate(p.x, p.y);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.rotate(T * 0.25);
+    for (let layer = 0; layer < 2; layer++) {
+      ctx.beginPath();
+      for (let k = 0; k < n * 2; k++) {
+        const a = k / (n * 2) * TAU, rr = k % 2 ? p.r * 0.8 : p.r * (1.02 + 0.14 * Math.sin(T * 5 + k * 1.9 + layer * 2));
+        k ? ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+      ctx.closePath();
+      ctx.fillStyle = layer ? 'rgba(255,120,190,0.4)' : 'rgba(160,60,255,0.35)'; ctx.fill();
+      ctx.rotate(0.22);
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    const g = ctx.createRadialGradient(-p.r * 0.25, -p.r * 0.3, p.r * 0.05, 0, 0, p.r * 0.86);
+    g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, '#ffc2e2'); g.addColorStop(0.8, '#e63d96'); g.addColorStop(1, '#7a1a78');
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, p.r * 0.84, 0, TAU); ctx.fill();
+    ctx.rotate(-T * 0.25 - 0.44);
+    ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = '#ffb0dc'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+    for (let k = 0; k < 8; k++) {
+      const a = k / 8 * TAU, ph = (T * 0.7) % 1, rr = p.r * (1.3 + ph * 0.65), w = 0.11;
+      ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.85;
+      ctx.beginPath(); ctx.moveTo(Math.cos(a - w) * (rr - 6), Math.sin(a - w) * (rr - 6)); ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); ctx.lineTo(Math.cos(a + w) * (rr - 6), Math.sin(a + w) * (rr - 6)); ctx.stroke();
+    }
+    ctx.restore(); ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
   }
 
   function moonAt(m) { return P.moonPos(m, G.moonT); }
@@ -755,8 +919,9 @@
     const open = !!G.portalOpen;
     const R = C.PORTAL_R;
     if (!open) {
-      ctx.globalAlpha = 0.55;
-      ctx.strokeStyle = 'rgba(170,190,240,1)'; ctx.lineWidth = 1.6;
+      dGlow(x, y, R * 2.4, '140,170,255', 0.22 + 0.08 * Math.sin(T * 2));
+      ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = 'rgba(190,206,255,1)'; ctx.lineWidth = 2;
       ctx.setLineDash([5, 7]); ctx.lineDashOffset = -T * 8;
       ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.stroke();
       ctx.setLineDash([]); ctx.lineDashOffset = 0;
@@ -796,16 +961,68 @@
   }
 
   function drawGhost() {
-    if (!G.ghost.length) return;
-    ctx.fillStyle = 'rgba(160,210,255,1)';
-    ctx.globalAlpha = 0.16;
-    for (let i = 0; i < G.ghost.length; i += 2) { const q = G.ghost[i]; if (q) ctx.fillRect(q[0] - 1, q[1] - 1, 2, 2); }
-    ctx.globalAlpha = 1;
+    const gh = G.ghost;
+    if (!gh.length) return;
+    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgb(150,200,255)';
+    for (let i = 0; i < gh.length; i += 3) { const q = gh[i]; if (!q) continue; ctx.globalAlpha = 0.42; ctx.beginPath(); ctx.arc(q[0], q[1], 1.5, 0, TAU); ctx.fill(); }
+    const e = gh[gh.length - 1];
+    if (e && G.phase === 'aim') { // 上一发停在哪
+      ctx.globalAlpha = 0.65; ctx.strokeStyle = '#ff9db0'; ctx.lineWidth = 2;
+      const x = clamp(e[0], 8, C.W - 8), y = clamp(e[1], 8, C.H - 8);
+      ctx.beginPath(); ctx.moveTo(x - 6, y - 6); ctx.lineTo(x + 6, y + 6); ctx.moveTo(x + 6, y - 6); ctx.lineTo(x - 6, y + 6); ctx.stroke();
+    }
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  }
+
+  /** 通关：整条航线化成一道金色光带 */
+  function drawRibbon() {
+    const rb = G.ribbon; if (!rb || G.phase !== 'won') return;
+    const n = Math.floor(rb.length * clamp(G.timer / 0.9, 0, 1));
+    ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const [w, col, a] of [[16, '255,170,60', 0.13], [7, '255,200,100', 0.34], [2.4, '255,248,220', 0.95]]) {
+      ctx.strokeStyle = `rgba(${col},1)`; ctx.lineWidth = w; ctx.globalAlpha = a;
+      ctx.beginPath(); let pen = false;
+      for (let i = 0; i < n; i++) { const q = rb[i]; if (!q) { pen = false; continue; } pen ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); pen = true; }
+      ctx.stroke();
+    }
+    const h = rb[Math.max(0, n - 1)]; if (h && n < rb.length) dGlow(h[0], h[1], 34, COL.gold, 0.9);
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+  }
+
+  /** 航线提示：整条参考航迹 + 手指该拉到的位置 */
+  function drawGuide(T) {
+    const g = G.guide; if (!g || G.phase !== 'aim') return;
+    ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = 'rgb(255,214,120)';
+    g.path.forEach((q, i) => {
+      if (i % 3) return;
+      const wave = (i / 26 - T * 2.2) % 6; const lit = wave > -0.7 && wave < 0.7 || wave < -5.3;
+      ctx.globalAlpha = lit ? 1 : 0.45; ctx.beginPath(); ctx.arc(q[0], q[1], lit ? 2.6 : 1.6, 0, TAU); ctx.fill();
+    });
+    const [x, y] = G.L.start, L = 18 + g.pow * 70;
+    const bx = x - Math.cos(g.ang) * L, by = y - Math.sin(g.ang) * L;
+    const ok = G.aim && G.aim.snap;
+    ctx.globalAlpha = 1; ctx.strokeStyle = ok ? '#9affc4' : '#ffd36b'; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.arc(bx, by, 11 + Math.sin(T * 5) * 1.6, 0, TAU); ctx.stroke();
+    dGlow(bx, by, 26, ok ? COL.green : COL.gold, 0.6);
+    ctx.globalCompositeOperation = 'source-over';
+    wtext(bx, by, ok ? '就是这里，松手' : '拉到这里', { size: 17, col: ok ? '#c8ffe0' : '#ffe9b0', dy: 32 });
+  }
+
+  /** 头两关：把目标直接写在场上 */
+  function drawLabels(T) {
+    if (G.daily || G.idx > 1 || G.phase !== 'aim') return;
+    const k = G.got.findIndex(b => !b), bob = Math.sin(T * 3) * 3;
+    if (k >= 0) {
+      const last = G.L.motes[k];
+      wtext(last[0], last[1], '先收齐星尘', { size: 18, col: '#ffe9b0', dy: 32 + bob });
+      wtext(G.L.portal[0], G.L.portal[1], '再穿过星门', { size: 18, col: '#cfeaff', dy: 50 + bob });
+    } else wtext(G.L.portal[0], G.L.portal[1], '飞进星门', { size: 20, col: '#cfeaff', dy: 50 + bob });
+    if (!G.drag && G.idx === 0 && G.used === 0) wtext(G.L.start[0], G.L.start[1], '按住往后拉，松手发射', { size: 19, col: '#fff', dy: -64 });
   }
 
   /** 彗尾：按段填充的锥形光带（段间不重叠，避免叠加混合出现亮点） */
   function drawTrail() {
-    const tr = G.trail, n = tr.length;
+    const tr = G.trail, n = tr.length, TL = tail();
     if (n < 2) return;
     const runs = []; let cur = [];
     for (let i = 0; i < n; i++) {
@@ -830,14 +1047,14 @@
         if (i1 <= i0) continue;
         const t = run[i1][2];
         ctx.globalAlpha = t * t * 0.95;
-        ctx.fillStyle = t > 0.72 ? '#e4faff' : '#5fd2ff';
+        ctx.fillStyle = t > 0.72 ? TL.hot : TL.cold === 'aurora' ? `hsl(${(c * 34 + performance.now() / 9) % 360},95%,68%)` : TL.cold;
         ctx.beginPath();
         ctx.moveTo(Lp[i0][0], Lp[i0][1]);
         for (let i = i0 + 1; i <= i1; i++) ctx.lineTo(Lp[i][0], Lp[i][1]);
         for (let i = i1; i >= i0; i--) ctx.lineTo(Rp[i][0], Rp[i][1]);
         ctx.closePath(); ctx.fill();
       }
-      for (let i = m - 1; i >= 0; i -= 5) { const t = run[i][2]; dGlow(run[i][0], run[i][1], 6 + t * 12, COL.cyan, 0.16 * t); }
+      for (let i = m - 1; i >= 0; i -= 5) { const t = run[i][2]; dGlow(run[i][0], run[i][1], 6 + t * 12, TL.a, 0.16 * t); }
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
@@ -846,7 +1063,7 @@
   function drawComet(x, y, scale, T) {
     ctx.globalCompositeOperation = 'lighter';
     const p = 1 + Math.sin(T * 6) * 0.06;
-    dGlow(x, y, 34 * scale * p, COL.cyan, 0.75);
+    dGlow(x, y, 34 * scale * p, tail().a, 0.75);
     dGlow(x, y, 14 * scale, COL.white, 0.9);
     ctx.globalCompositeOperation = 'source-over';
     ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff';
@@ -951,6 +1168,7 @@
   function renderPlay(T, dt) {
     const sx = (Math.random() - 0.5) * G.shake * 2, sy = (Math.random() - 0.5) * G.shake * 2;
     setWorld(sx, sy);
+    drawGrid(T);
     drawFrame();
     if (G.devPath) { ctx.fillStyle = '#ff4fd8'; for (const q of G.devPath) ctx.fillRect(q[0] - 1.2, q[1] - 1.2, 2.4, 2.4); }
     drawGhost();
@@ -963,8 +1181,11 @@
     drawPortal(T);
     drawMotes(T);
     drawPad(T);
+    drawGuide(T);
     drawTrail();
+    drawRibbon();
     drawParts();
+    drawLabels(T);
     const [x0, y0] = G.L.start;
     if (G.phase === 'aim') { drawLastAim(); drawComet(x0, y0, 1, T); drawAim(T); drawHand(T); }
     else if (G.phase === 'respawn') { drawComet(x0, y0, ease(1 - clamp(G.timer / 0.65, 0, 1)), T); }
@@ -974,6 +1195,7 @@
       const [px, py] = G.L.portal;
       if (k < 1) drawComet(lerp(G.winAt[0], px, ease(k)), lerp(G.winAt[1], py, ease(k)), 1 - k, T);
     }
+    drawFloats(dt);
     ctx.setTransform(1, 0, 0, 1, 0, 0);
   }
 
@@ -1045,11 +1267,18 @@
     setAim(Math.atan2(-wy, -wx), power);
   }
   function setAim(angle, power) {
-    G.aim = { angle, power, hit: false };
-    // 预览：仅前 0.6 秒
+    let snap = false;
+    if (G.guide && G.drag) { // 看过航线：拉到附近就自动吸附
+      let da = Math.abs(angle - G.guide.ang) % TAU; if (da > Math.PI) da = TAU - da;
+      if (da < 3.2 * D2R && Math.abs(power - G.guide.pow) < 0.05) { angle = G.guide.ang; power = G.guide.pow; snap = true; if (!G.wasSnap) Sfx.star(0); }
+      G.wasSnap = snap;
+    }
+    G.aim = { angle, power, hit: false, snap };
+    // 预览长度：第一星域最长，之后慢慢缩短
+    const pvT = G.daily ? 0.65 : G.idx < 5 ? 1.5 - G.idx * 0.12 : G.idx < 10 ? 0.85 : 0.7;
     const s = P.launch(G.L, angle, power, G.got);
     const pv = [];
-    const steps = Math.round(0.6 / C.DT);
+    const steps = Math.round(pvT / C.DT);
     for (let k = 1; k <= steps; k++) {
       P.step(G.L, s);
       if (s.ev.some(e => e.t === 'warp')) break;
@@ -1123,6 +1352,7 @@
   function showScreen(id) {
     $$('.screen').forEach(s => s.classList.toggle('show', s.id === id));
     $('#hud').classList.toggle('show', !id);
+    $('#btn-hint').classList.remove('show');
     if (id) { G.mode = id === 'scr-title' ? 'title' : 'map'; hideRecall(); hideTip(); $('#banner').classList.remove('show'); }
     if (id === 'scr-title') { setBackHue(225); refreshTitle(); }
     if (id === 'scr-map') { setBackHue(235); buildMap(); }
@@ -1187,7 +1417,10 @@
       setTimeout(() => { if (G.daily === D && G.mode === 'play') nextDaily(false); }, 1300);
       return;
     }
-    const stars = clamp(4 - G.used, 1, 3);
+    const stars = Math.min(clamp(4 - G.used, 1, 3), G.hinted ? 2 : 3);
+    const pb = save.best[G.idx] || 0, newBest = G.style > pb;
+    if (newBest) { save.best[G.idx] = G.style; persist(); }
+    G.fails = 0;
     const prev = save.stars[G.idx] || 0;
     if (stars > prev) { save.stars[G.idx] = stars; persist(); }
     // 共享进度：新获得的星 ×10 + 本关星尘
@@ -1202,13 +1435,16 @@
       if (perfect) achieve('chapter-perfect', '星域征服者');
       let all = true; for (let i = 0; i < NLV; i++) if (!(save.stars[i] > 0)) all = false;
       if (all) achieve('all-clear', '星轨尽头');
+      if (G.style >= 300) achieve('style300', '花式弧线');
     }, 1300);
     const [eb, titles] = WIN_TITLES[3 - stars];
     $('#done-eyebrow').textContent = eb;
     $('#done-title').textContent = titles[Math.floor(Math.random() * titles.length)];
     const secs = ((performance.now() - G.t0) / 1000).toFixed(0);
     $('#done-sub').innerHTML = `发射 <b>${G.used}</b> 次 · 星尘 <b>${G.L.motes.length}</b> / ${G.L.motes.length}` +
-      (stars < 3 ? '<br>一发命中星门即可获得三星' : '<br>用时 ' + secs + ' 秒') + (stars > prev && prev ? '<br>新纪录！' : '');
+      `<br>技巧分 <b>${G.style}</b>　弯折 <b>${Math.round(G.turn / D2R)}°</b>` + (newBest && pb ? '　<b>新纪录</b>' : pb > G.style ? `　最佳 ${pb}` : '') +
+      (stars < 3 ? (G.hinted ? '<br>不看航线、一发命中，就是三星' : '<br>一发命中星门，就是三星') : '<br>用时 ' + secs + ' 秒');
+    G.hinted = false;
     $('#done-next').textContent = G.idx < NLV - 1 ? '下一关 →' : '完成 ✦';
     const st = $('#done-stars'); st.classList.remove('glow');
     Array.from(st.children).forEach(i => i.classList.remove('on'));
@@ -1231,21 +1467,52 @@
       return;
     }
     const left = G.got.filter(b => !b).length;
-    $('#fail-sub').textContent = left ? `还差 ${left} 颗星尘。留意灰色的虚线——那是上一发的航迹。` : '星尘已齐，只差穿过星门！';
+    G.fails = (G.fails || 0) + 1;
+    $('#fail-sub').textContent = left ? `还差 ${left} 颗星尘。场上的蓝色虚线是上一发的航迹，照着它微调一点点。` : '星尘已经收齐，只差穿过星门！';
+    $('#fail-hint').style.display = G.def.hint && !G.hinted ? '' : 'none';
+    $('#fail-skip').style.display = G.fails >= 3 && G.idx < NLV - 1 && !(save.stars[G.idx] > 0) ? '' : 'none';
+    updHintBtn();
     Sfx.fail();
     openModal('#m-fail');
   }
 
+  function nextLevel() {
+    for (let i = 0; i < NLV; i++) if (isUnlocked(i) && !(save.stars[i] > 0) && !save.skip[i]) return i;
+    for (let i = 0; i < NLV; i++) if (isUnlocked(i) && !(save.stars[i] > 0)) return i;
+    return -1;
+  }
+  /** 连续几天玩过每日星图 */
+  function dailyStreak() {
+    let n = 0; const d = new Date();
+    const key = () => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    if (!(save.daily[key()] > 0)) d.setDate(d.getDate() - 1);
+    while (save.daily[key()] > 0) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  }
+  function buildTails() {
+    const t = totalStars(), cur = tail().id;
+    $('#tails').innerHTML = '<span>彗尾</span>' + TAILS.map(k => `<button type="button" data-tail="${k.id}" class="${k.id === cur ? 'on' : ''}${t < k.need ? ' lock' : ''}" style="--c:rgb(${k.a})" aria-label="${k.name}"><i></i><small>${t < k.need ? `★${k.need}` : k.name}</small></button>`).join('');
+  }
+  $('#tails').addEventListener('click', e => {
+    const b = e.target.closest('[data-tail]'); if (!b) return;
+    const k = TAILS.find(x => x.id === b.dataset.tail);
+    if (totalStars() < k.need) { Sfx.fizzle(); return; }
+    save.tail = k.id; persist(); Sfx.star(1); buildTails();
+  });
   function refreshTitle() {
+    const nx = nextLevel(), any = totalStars() > 0;
+    $('#btn-start').innerHTML = nx < 0 ? '再飞一次' : any ? `继续 <small>${Math.floor(nx / 5) + 1}-${nx % 5 + 1} ${LV.LEVELS[nx].name}</small>` : '开始旅程';
+    $('#btn-map').style.display = any ? '' : 'none';
+    const sk = dailyStreak();
     const t = totalStars();
     $('#title-meta').innerHTML = t ? `已收集 <b>★ ${t}</b> / ${NLV * 3}` : '';
-    $('#daily-date').textContent = todayCN();
+    $('#daily-date').textContent = todayCN() + (sk > 1 ? ` · 连续 ${sk} 天` : '');
     refreshDust();
   }
 
   const LOCK_SVG = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>';
   function buildMap() {
-    refreshDust();
+    refreshDust(); buildTails();
     $('#map-total').textContent = totalStars();
     $('.map-stars small').textContent = ' / ' + NLV * 3;
     const inner = $('#map-inner');
@@ -1258,7 +1525,7 @@
       sec.className = 'chapter'; sec.style.setProperty('--h', ch.hue);
       sec.style.animationDelay = (c * 0.07) + 's';
       let got = 0; for (let i = c * 5; i < c * 5 + 5; i++) got += save.stars[i] || 0;
-      const pts = layouts[c];
+      const pts = layouts[c % layouts.length];
       let d = `M ${pts[0][0]} ${pts[0][1]}`;
       for (let k = 1; k < pts.length; k++) { const a = pts[k - 1], b = pts[k]; d += ` C ${(a[0] + b[0]) / 2} ${a[1]}, ${(a[0] + b[0]) / 2} ${b[1]}, ${b[0]} ${b[1]}`; }
       sec.innerHTML = `<div class="ch-head"><span class="ch-no">0${c + 1}</span><span class="ch-name">${ch.name}</span><span class="ch-en">${ch.en}</span><span class="ch-count"><b>${got}</b> / 15 ★</span></div>
@@ -1299,7 +1566,9 @@
   }
 
   // 按钮
-  $('#btn-start').addEventListener('click', () => { Sfx.ui(); showScreen('scr-map'); });
+  $('#btn-start').addEventListener('click', () => { Sfx.ui(); const i = nextLevel(); if (i < 0) showScreen('scr-map'); else playLevel(i); });
+  $('#btn-map').addEventListener('click', () => { Sfx.ui(); showScreen('scr-map'); });
+  $('#btn-hint').addEventListener('click', () => { Sfx.ui(); if (G.phase === 'aim' && !G.hinted) showGuide(); });
   $('#btn-daily').addEventListener('click', () => { Sfx.ui(); startDaily(); });
   $('#map-daily').addEventListener('click', () => { Sfx.ui(); startDaily(); });
   $('#map-back').addEventListener('click', () => { Sfx.ui(); showScreen('scr-title'); });
@@ -1316,6 +1585,8 @@
     else if (a === 'map') { G.daily = null; showScreen('scr-map'); }
     else if (a === 'title') { G.daily = null; showScreen('scr-title'); }
     else if (a === 'daily') startDaily();
+    else if (a === 'hint') { G.hinted = true; playLevel(G.idx); }
+    else if (a === 'skip') { save.skip[G.idx] = 1; persist(); playLevel(G.idx + 1); }
     else if (a === 'next') {
       if (G.idx < NLV - 1) playLevel(G.idx + 1);
       else { showScreen('scr-map'); }
@@ -1333,6 +1604,7 @@
   window.__orbit = {
     G, play: playLevel, daily: startDaily,
     shoot(deg, pow) { doLaunch(deg * D2R, pow); },
+    guide: showGuide, state: () => ({ phase: G.phase, stars: save.stars, style: G.style, fails: G.fails, idx: G.idx }),
     hint() { const h = G.def.hint; if (h) doLaunch(h[0] * D2R, h[1]); },
     aim(deg, pow) { // 模拟拖拽瞄准（截图用）
       const a = deg * D2R; const len = pow * maxPull();

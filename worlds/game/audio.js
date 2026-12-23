@@ -41,6 +41,17 @@
     });
     lp.connect(g); g.connect(master);
     pad = g;
+    setTimeout(bgm, 1500);
+  }
+
+  // 背景旋律：随机的五声琴音，慢慢落进回声里
+  function bgm() {
+    if (ac && !muted && ac.state === 'running') {
+      const i = Math.floor(Math.random() * 6), f = note(329.63, i);
+      tone({ f, dur: 2.4, type: 'sine', v: 0.045, a: 0.03, echo: 0.8 });
+      if (Math.random() < 0.45) tone({ f: note(164.8, (i + 2) % 5), dur: 3, type: 'triangle', v: 0.03, a: 0.08, at: 0.35, echo: 0.5 });
+    }
+    setTimeout(bgm, 1100 + Math.random() * 1700);
   }
 
   function env(g, t, a, peak, dur) {

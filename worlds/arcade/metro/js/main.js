@@ -5,15 +5,16 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { LANE_X, ROOF_H, POW_INFO, BIOME_SECONDS, JET_T } from './config.js';
-import { Sim, laneOf } from './sim.js';
+import { LANE_X, POW_INFO, stationName, stationDist } from './config.js';
+import { Sim } from './sim.js';
 import { BIOMES, MIX, snapshot, blendFrom, blendBiomes } from './gfx/biomes.js';
 import { BEND, makeAtlas } from './gfx/util.js';
 import { Sky } from './gfx/sky.js';
 import { Track } from './gfx/track.js';
-import { Props } from './gfx/props.js';
-import { Robot } from './gfx/robot.js';
-import { FX } from './gfx/fx.js';
+import { Props, CONT_COLORS } from './gfx/props.js';
+import { Robot, SKINS } from './gfx/robot.js';
+import { FX, Debris } from './gfx/fx.js';
+import { Stations } from './gfx/station.js';
 import { Decor } from './gfx/decor.js';
 import { Sound } from './audio.js';
 import { Save } from './missions.js';
@@ -96,10 +97,13 @@ const track = new Track(scene);
 const props = new Props(scene, atlas);
 const robot = new Robot(scene);
 const fx = new FX(scene, renderer);
+const debris = new Debris(scene, MOBILE ? 80 : 120);
+const stations = new Stations(scene, atlas);
 const decor = new Decor(scene);
 const sound = new Sound();
 sound.biome = TITLE_BIOME;
 const save = new Save();
+robot.setSkin(save.d.skin);
 const sim = new Sim();
 
 // ———————————————————— 后期 ————————————————————
@@ -170,6 +174,7 @@ function titlePose(t, pos, look) {
   } else {
     pos.set(-1.5 + sw, 1.7, 5.0);
     look.set(-0.55 + sw * 0.4, 1.5, -1.2);
+    if (document.body.classList.contains('skinning')) { pos.set(-0.3 + sw * 0.6, 1.5, 4.2); look.set(1.5, 0.95, -1.2); }
   }
 }
 function chasePose(dt, pos, look) {
@@ -205,7 +210,7 @@ function updateCamera(dt) {
   const speedF = clamp((sim.speed - 14) / 16, 0, 1);
   const jetW = robot.jetW || 0;
   G.fovKick = damp(G.fovKick, 0, 3, dt);
-  const fov = cp.fov + b * (speedF * 7 + jetW * 8) + G.fovKick;
+  const fov = cp.fov + b * (speedF * 7 + jetW * 8 + (sim.overK || 0) * 9) + G.fovKick;
   if (Math.abs(fov - camera.fov) > 0.01 || camera.aspect !== innerWidth / innerHeight) {
     camera.fov = fov; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
     fx.setViewport(innerHeight * PR, fov);
@@ -216,7 +221,7 @@ function updateCamera(dt) {
 const BANNER = $('#banner');
 function showBanner(i, first) {
   const B = BIOMES[i % BIOMES.length];
-  BANNER.querySelector('small').textContent = first ? `第一站 · ${B.en}` : B.en;
+  BANNER.querySelector('small').textContent = B.en;
   BANNER.querySelector('b').textContent = B.name;
   BANNER.querySelector('i').textContent = B.sub;
   BANNER.style.setProperty('--bc', B.deckLine);
@@ -229,7 +234,7 @@ function envUpdate(dt) {
   if (G.forceBiome != null) target = G.forceBiome;
   if (target !== G.env.b) {
     G.env.from = snapshot(); G.env.b = target; G.env.w = 0;
-    if (G.mode !== 'title' && G.forceBiome == null) { showBanner(target, sim.t < 5); sound.biomeWhoosh(); }
+    if (G.mode !== 'title' && G.forceBiome == null) { if (sim.t >= 5) showBanner(target); sound.biomeWhoosh(); }
     sound.biome = target;
   }
   G.env.w = G.forceBiome != null ? 1 : Math.min(1, G.env.w + dt / 6.5);
@@ -247,6 +252,7 @@ function envUpdate(dt) {
 const UI = {
   title: $('#title'), score: $('#h-score'), dist: $('#h-dist'), dust: $('#h-dust'), dustBox: $('.h-dust'), mult: $('#h-mult'),
   pw: $('#h-pw'), warn: $('#h-warn'), stumble: $('#h-stumble'), toasts: $('#toasts'), popups: $('#popups'), count: $('#count'),
+  flow: $('#h-flow'), flowBar: $('#h-flow i'), flowTx: $('#h-flow span'), job: $('#h-job'), jobName: $('#j-name'), jobDist: $('#j-dist'), jobBar: $('#j-bar'),
   mPause: $('#m-pause'), mRevive: $('#m-revive'), mOver: $('#m-over'),
 };
 function toast(title, sub, icon = '✦') {
@@ -256,6 +262,10 @@ function toast(title, sub, icon = '✦') {
   UI.toasts.appendChild(d);
   while (UI.toasts.children.length > 3) UI.toasts.firstChild.remove();
   setTimeout(() => d.remove(), 3300);
+}
+function big(t, sub) {
+  const el = $('#bigword');
+  el.innerHTML = `<b>${t}</b><i>${sub}</i>`; el.className = ''; void el.offsetWidth; el.className = 'show';
 }
 const _pv = new THREE.Vector3();
 function popup(text, sub, x, y, z, color = '#ffb547') {
@@ -279,7 +289,7 @@ function pwPill(type) {
   UI.pw.appendChild(d);
   return d;
 }
-let lastHud = { score: -1, dist: -1, dust: -1, mult: '' };
+let lastHud = { score: -1, dist: -1, dust: -1, mult: '', job: '', jd: -1 };
 function updateHud(dt) {
   G.dispScore = sim.score < G.dispScore ? sim.score : damp(G.dispScore, sim.score, 12, dt);
   const sc = Math.round(G.dispScore);
@@ -303,6 +313,21 @@ function updateHud(dt) {
       el.classList.toggle('ending', v < 2.2);
     }
   }
+  // 当前这一单：送到哪、还有多远
+  const job = `第 ${sim.station + 1} 单 · ${stationName(sim.station + 1)}`;
+  if (job !== lastHud.job) { UI.jobName.textContent = job; lastHud.job = job; }
+  const left = Math.max(0, Math.ceil(sim.nextSt - sim.dist));
+  if (left !== lastHud.jd) {
+    UI.jobDist.textContent = `${left} 米`; lastHud.jd = left;
+    UI.jobBar.style.transform = `scaleX(${clamp(1 - (sim.nextSt - sim.dist) / (sim.nextSt - sim.prevSt), 0, 1)})`;
+  }
+  UI.job.classList.toggle('bad', !sim.intact);
+  UI.job.classList.toggle('near', left < 90);
+  // 超载能量
+  const ov = sim.over > 0;
+  UI.flowBar.style.transform = `scaleX(${sim.flow.toFixed(3)})`;
+  if (G.hudOver !== ov) { G.hudOver = ov; UI.flow.classList.toggle('on', ov); UI.flowTx.textContent = ov ? '超载！撞碎一切' : '超载能量'; }
+  UI.flow.classList.toggle('hot', !ov && sim.flow > 0.8);
   // 迎面来车警示
   let danger = 0;
   for (const ch of sim.chunks) for (const f of ch.feats) {
@@ -318,7 +343,7 @@ function updateHud(dt) {
 // ———————————————————— 任务与成就 ————————————————————
 function runStats() {
   const s = sim.stats;
-  return { motes: sim.motes, slides: s.slides, jumps: s.jumps, dist: sim.dist, roof: s.roof, powerups: s.powerups, jets: s.jets, nearMiss: s.nearMiss, score: sim.score, switches: s.switches, maxClean: s.maxClean, biome: s.biome };
+  return { motes: sim.motes, slides: s.slides, jumps: s.jumps, dist: sim.dist, roof: s.roof, powerups: s.powerups, stations: s.stations, overs: s.overs, smashed: s.smashed, perfect: s.perfect, jets: s.jets, nearMiss: s.nearMiss, score: sim.score, switches: s.switches, maxClean: s.maxClean, biome: s.biome };
 }
 function ach(id, name) { if (AR.unlock(`${GAME_ID}:${id}`, name)) toast(name, '成就解锁', '★'); }
 function missionsHtml(list, run) {
@@ -347,10 +372,81 @@ function refreshTitle() {
   $('#t-missions').innerHTML = missionsHtml(save.list(), null);
 }
 
+// ———————————————————— 涂装 ————————————————————
+function drawSkins() {
+  const have = AR.getStardust();
+  $('#sk-have').textContent = `✦ ${fmt(have)}`;
+  $('#sk-grid').innerHTML = SKINS.map((k) => {
+    const own = save.d.skins.includes(k.id), on = save.d.skin === k.id;
+    return `<button type="button" class="sk${on ? ' on' : ''}${own ? '' : ' lock'}${G.skTry === k.id ? ' try' : ''}" data-skin="${k.id}" style="--a:${k.shell};--b:${k.glow};--c:${k.scarf}"><i></i><b>${k.name}</b><small>${on ? '使用中' : own ? '已拥有' : `✦ ${k.cost}`}</small></button>`;
+  }).join('');
+  const k = SKINS.find((x) => x.id === G.skTry);
+  const buy = $('#sk-buy'), locked = k && !save.d.skins.includes(k.id);
+  buy.style.display = locked ? '' : 'none';
+  if (locked) { buy.disabled = have < k.cost; buy.textContent = have < k.cost ? `还差 ✦ ${k.cost - have}` : `用 ✦ ${k.cost} 换上${k.name}`; }
+}
+function openSkins() { G.skTry = save.d.skin; drawSkins(); $('#m-skin').classList.add('show'); document.body.classList.add('skinning'); }
+function closeSkins() { $('#m-skin').classList.remove('show'); document.body.classList.remove('skinning'); robot.setSkin(save.d.skin); refreshTitle(); }
+function wearSkin(id) { save.d.skin = id; save.save(); robot.setSkin(id); robot.setExpr(1, 1.4); fx.emit('revive', 0, 1, sim.dist, { spd: 0.5, n: 40 }); }
+$('#sk-grid').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-skin]'); if (!b) return;
+  sound.unlock(); sound.click();
+  G.skTry = b.dataset.skin;
+  robot.setSkin(G.skTry); robot.squash(0.9, 1.12);
+  if (save.d.skins.includes(G.skTry)) wearSkin(G.skTry);
+  drawSkins();
+});
+$('#sk-buy').addEventListener('click', () => {
+  const k = SKINS.find((x) => x.id === G.skTry);
+  if (!k || save.d.skins.includes(k.id) || !AR.spendStardust(k.cost)) return;
+  save.d.skins.push(k.id); wearSkin(k.id); sound.fanfare(); ach('skin', '焕然一新'); drawSkins();
+});
+$('#btn-skin').addEventListener('click', () => { sound.unlock(); sound.click(); openSkins(); });
+$('#sk-close').addEventListener('click', () => { sound.click(); closeSkins(); });
+$('#m-skin').addEventListener('click', (e) => { if (e.target.id === 'm-skin') closeSkins(); });
+
+// ———————————————————— 新手教学：到了该动的时候时间停住，等玩家做对动作 ————————————————————
+const TUT = {
+  jump: { t: '向上滑，跳过去', k: '按 ↑ 或空格，跳过去', d: 'up' },
+  left: { t: '向左滑，换条轨道', k: '按 ← 换条轨道', d: 'left' },
+  slide: { t: '向下滑，从下面钻过去', k: '按 ↓ 从下面滑过去', d: 'down' },
+};
+function tutorTick() {
+  if (!sim.tutor || G.mode !== 'run') return;
+  const p = sim.p, m = sim.gen.tutorMarks?.[G.tutI];
+  if (!m) return;
+  if (p.s > m.s0 + 1) { // 过了这一关
+    G.tutI++;
+    popup(['漂亮！', '就是这样！', '学会了！'][G.tutI - 1] || '漂亮！', '', p.x, p.y + 2.4, 0, '#7fe8ff'); sound.perfect();
+    if (G.tutI >= sim.gen.tutorMarks.length) {
+      sim.tutor = false; save.d.tut = 1; save.save();
+      say('一路捡星尘，把包裹送到<b>下一站</b>', 4200);
+    }
+    return;
+  }
+  const gap = m.s0 - p.s, v = sim.speed;
+  const ready = m.want === 'jump' ? !p.grounded && gap < v * 0.4 : m.want === 'left' ? p.lane === 0 : p.slideT > 0 && gap < v * 0.5;
+  const hold = !ready && (m.want === 'jump' ? p.grounded && gap < v * 0.27 : m.want === 'left' ? gap < v * 0.42 : gap < v * 0.27);
+  if (hold !== G.tutHold) {
+    G.tutHold = hold;
+    const el = $('#tut');
+    if (hold) { const T = TUT[m.want]; el.className = `on ${T.d}`; el.querySelector('b').textContent = isTouch() ? T.t : T.k; sound.prompt(); }
+    else el.className = '';
+  }
+  G.slowmo = hold ? 0 : 1;
+}
+const isTouch = () => matchMedia('(hover: none)').matches || MOBILE;
+function say(html, ms) {
+  coach.innerHTML = html; coach.classList.add('on');
+  clearTimeout(G.coachT); G.coachT = setTimeout(() => coach.classList.remove('on'), ms);
+}
+
 // ———————————————————— 流程 ————————————————————
 function newWorld() {
   const seed = params.get('seed') ? +params.get('seed') : (Math.random() * 2 ** 31) | 0;
-  sim.reset(seed, save.level);
+  const fresh = !save.d.tut && !(save.d.runs | 0) && !G.botOn && !params.get('notut');
+  sim.reset(seed, save.level, fresh || !!params.get('tut'));
+  G.tutI = 0; G.tutHold = false; G.slowmo = 1; $('#tut').className = '';
   sim.mode = 'idle';
   G.committed = 0; G.dispScore = 0; G.combo = 0; G.camX = 0; G.camBase = 0;
   for (const k in G.pwEls) { G.pwEls[k].remove(); delete G.pwEls[k]; }
@@ -369,14 +465,21 @@ function goTitle() {
   sound.intensity = 0; sound.startMusic(0);
 }
 
+function newWorldRun() { newWorld(); sim.mode = 'run'; }
+
 function startRun(fromTitle) {
   sound.unlock(); sound.click();
   hideModals();
   if (!fromTitle) newWorld();
   UI.title.classList.remove('show');
+  document.body.classList.remove('skinning'); $('#m-skin').classList.remove('show');
   document.body.classList.add('playing');
   sim.mode = 'run';
+  if (G.botOn && sim.tutor) newWorldRun();
   sim.bot = !!G.botOn;
+  // 头三局送一次护盾，第一次失误不会直接结束
+  if (!sim.tutor && (save.d.runs | 0) < 3) { sim.pw.shield = 30; }
+  $('#h-job').classList.remove('done');
   G.mode = 'run';
   G.runStart = G.time;
   G.forceBiome = null;
@@ -385,13 +488,9 @@ function startRun(fromTitle) {
   sound.launch();
   G.fovKick += 7; G.trauma = Math.min(1, G.trauma + 0.15);
   // 前几局给一个操作提示
-  if ((save.d.runs | 0) < 3) {
-    const touch = matchMedia('(hover: none)').matches || MOBILE;
-    coach.innerHTML = touch ? '滑动屏幕 <b>←→</b> 变道 · <b>↑</b> 跳 · <b>↓</b> 滑铲' : '<b>← →</b> 变道 · <b>↑ / 空格</b> 跳 · <b>↓</b> 滑铲 · <b>P</b> 暂停';
-    coach.classList.add('on');
-    clearTimeout(G.coachT); G.coachT = setTimeout(() => coach.classList.remove('on'), 5200);
-  }
-  G.bannerShown = false;
+  const runs = save.d.runs | 0;
+  if (!sim.tutor && runs < 3) say(isTouch() ? '滑动屏幕 <b>←→</b> 变道 · <b>↑</b> 跳 · <b>↓</b> 滑铲' : '<b>← →</b> 变道 · <b>↑ / 空格</b> 跳 · <b>↓</b> 滑铲 · <b>P</b> 暂停', 5200);
+  else if (!sim.tutor && runs < 7) say(['星尘攒满能量条，自动进入<b>超载冲刺</b>', '一路不磕碰，送达奖励<b>翻倍</b>', '压着点再躲，算<b>极限闪避</b>，能量涨得更快', '冲上车顶，星尘更密'][runs - 3], 4600);
 }
 
 const coach = $('#coach');
@@ -455,18 +554,33 @@ function gameOver() {
   if (sim.stats.roof >= 200) ach('roof', '车顶漫步');
   if (sim.motes >= 500) ach('dust500', '星尘满仓');
   if (score >= 20000) ach('score20k', '星环传说');
+  if (sim.stats.stations >= 5) ach('five', '五单连送');
+  if (sim.stats.smashed >= 15) ach('smash15', '拆迁快递');
+  // 倒在哪、下次怎么办
+  const kind = sim.deathKind;
+  const why = kind === 'stumble' ? ['连续磕碰两次', '蹭到侧面会踉跄，三秒内别再碰第二次'] : {
+    shuttle: ['撞上迎面穿梭车', '轨道亮起红箭头，就是它要来了，马上换道'],
+    gantry: ['撞上信号门架', '看到红色向下箭头，往下滑从底部钻过去'],
+    barrier: ['绊倒在警示栏', '看到青色向上箭头，快到跟前时跳起来'],
+    train: ['撞上货运车厢', '有坡道的可以冲上车顶，没坡道的要提前换道'],
+    block: ['撞上货柜', '货柜跳不过去，提前换到空着的轨道'],
+    fall: ['掉进断轨', '地面有黄黑条纹的断口，跳过去或换道'],
+  }[kind];
+  $('#o-why').innerHTML = why ? `<b>${why[0]}</b>${why[1]}` : '';
+  $('#o-why').style.display = why ? '' : 'none';
+  $('#o-st').textContent = `${sim.stats.stations} 单`;
+  $('#o-stnext').textContent = `距${stationName(sim.station + 1)}差 ${fmt(Math.max(0, sim.nextSt - sim.dist))} 米`;
+  $('#o-fx').textContent = `擦肩 ${sim.stats.nearMiss} · 闪避 ${sim.stats.perfect} · 撞碎 ${sim.stats.smashed}`;
   // 结算卡
   const mult = 1 + sim.level;
   $('#o-eyebrow').textContent = isBest ? 'NEW RECORD' : '运单结算';
-  $('#o-title').textContent = sim.dist > 3000 ? '跑出了一条传说' : sim.dist > 1200 ? '漂亮的一程' : '再快一点就送到了';
+  $('#o-title').textContent = sim.station >= 7 ? '跑出了一条传说' : sim.station >= 3 ? '漂亮的一程' : sim.station >= 1 ? `送达 ${sim.station} 单，收工` : '第一单还没送到';
   $('#o-dist').textContent = `${fmt(sim.dist)} 米`;
   $('#o-distpts').textContent = fmt(sim.distPts);
   $('#o-motes').textContent = `✦ ${sim.motes}`;
   $('#o-motepts').textContent = fmt(sim.motePts);
-  $('#o-near').textContent = `${sim.stats.nearMiss} 次`;
   $('#o-bonus').textContent = fmt(sim.bonusPts);
   $('#o-mult').textContent = `×${mult}`;
-  $('#o-pw').textContent = `${sim.stats.powerups} 个`;
   $('#o-dust').innerHTML = `收集 ✦ ${sim.motes}，折算 <b>+${toDust(sim.motes)}</b> 存入星尘账户 · 现有 ✦ <b>${fmt(AR.getStardust())}</b>`;
   $('#o-missions').innerHTML = missionsHtml(save.list(), null);
   $('#o-record').classList.toggle('on', isBest && score > 0);
@@ -530,6 +644,7 @@ function handleEvents() {
       case 'stumble':
         sound.stumble(); G.trauma = Math.min(1, G.trauma + 0.5); robot.setExpr(2, 0.8);
         G.flash = 0.18; FinishShader.uniforms.uFlashCol.value.set('#ff4a3a'); G.ca = 0.008;
+        popup('包裹磕到了', '', p.x, p.y + 2.3, 0, '#ff8a7a');
         break;
       case 'crash':
         sound.crash(); sound.stopLoops();
@@ -546,6 +661,46 @@ function handleEvents() {
         sound.nearMiss(); popup(`+${e.bonus}`, '擦肩', p.x, p.y + 2.2, 0, '#ff8a6a');
         ach('near', '擦肩而过');
         break;
+      case 'station': {
+        sound.station();
+        G.flash = 0.5; FinishShader.uniforms.uFlashCol.value.copy(MIX.deckGlow);
+        G.fovKick += 8; robot.setExpr(1, 1.6);
+        for (const sx of [-1, 1]) fx.emit('gold', sx * 3.4, 2, sim.dist + 3, { n: 40, jy: 3, js: 6 });
+        const el = $('#deliver');
+        el.innerHTML = `<small>第 ${e.k} 单 · ${stationName(e.k)}</small><b>${e.intact ? '完好送达' : '送 达'}</b><i>+${fmt(e.bonus)}　✦ +12${e.intact ? '　奖励翻倍' : ''}</i>`;
+        el.className = ''; void el.offsetWidth; el.className = `show${e.intact ? ' gold' : ''}`;
+        if (e.k === 1) ach('deliver', '第一单');
+        break;
+      }
+      case 'overstart':
+        sound.overStart(); sound.intensity = 3;
+        G.flash = 0.75; FinishShader.uniforms.uFlashCol.value.set('#ffd070');
+        G.fovKick += 12; G.ca = 0.014; G.trauma = Math.min(1, G.trauma + 0.4); G.slowmo = 0.4; G.slowT = 0.22;
+        fx.emit('gold', p.x, p.y + 1, sim.dist, { n: 70 }); robot.setExpr(3, 7);
+        $('#deliver').className = '';
+        big('超 载 冲 刺', '前面有什么，就撞碎什么');
+        ach('over', '超载冲刺');
+        break;
+      case 'overend': sound.powEnd(); sound.intensity = 1; robot.setExpr(0, 0); break;
+      case 'smash': {
+        const f = e.f, tr = f.t === 5, onc = f.t === 6;
+        const x = tr || f.wide ? p.x : LANE_X[f.lane], sd = sim.speed;
+        const col = f.t === 3 ? CONT_COLORS[f.var % CONT_COLORS.length] : onc ? '#eef2f6' : tr ? '#e8873a' : f.t === 1 ? '#ffb547' : '#5a6684';
+        debris.burst(x, f.t === 1 ? 0.6 : 1.4, sim.dist + 0.8, col, { n: onc ? 40 : f.t === 3 ? 26 : 16, h: f.t === 1 ? 0.6 : 2.3, speed: sd * 1.05, big: onc ? 1.4 : f.t === 3 ? 1.15 : 0.7, len: 2 });
+        fx.emit('smash', x, 1.2, sim.dist + 1, { n: onc ? 70 : 34, jx: 1.6, jy: 1.6, vs: sd, colors: ['#ffffff', '#ffd37a', '#ff8a3a'] });
+        sound.smash(onc || f.t === 3);
+        G.trauma = Math.min(1, G.trauma + (onc ? 0.7 : 0.42)); G.fovKick += 3; G.ca = Math.max(G.ca, 0.008);
+        if (!tr) { G.slowmo = 0.25; G.slowT = onc ? 0.12 : 0.06; }
+        G.flash = Math.max(G.flash, 0.16); FinishShader.uniforms.uFlashCol.value.set('#ffd9a0');
+        popup(`+${e.bonus}`, onc ? '撞飞穿梭车' : tr ? '上车顶' : '粉碎', p.x, p.y + 2.3, 0, '#ffb547');
+        if (navigator.vibrate) try { navigator.vibrate(30); } catch (er) {}
+        break;
+      }
+      case 'perfect':
+        sound.perfect(); popup(`+${e.bonus}`, '极限闪避', p.x, p.y + 2.3, 0, '#7fe8ff');
+        fx.emit('power', p.x, p.y + 0.8, sim.dist + 0.4, { n: 18, spd: 0.6, colors: ['#7fe8ff', '#ffffff'] });
+        G.fovKick += 1.5;
+        break;
       case 'biome': if (e.index >= 4) ach('aurora', '极光之下'); break;
       case 'revive': break;
     }
@@ -556,6 +711,11 @@ function handleEvents() {
 // ———————————————————— 输入 ————————————————————
 function act(a) {
   if (G.mode !== 'run') return;
+  if (sim.tutor) { // 教学时只认当前这一步的动作，别的先不理
+    const m = sim.gen.tutorMarks?.[G.tutI];
+    if (m && a !== m.want) return;
+    if (m && m.want === 'left' && m.s0 - sim.p.s > sim.speed * 1.2) return;
+  }
   sim.input(a);
 }
 addEventListener('keydown', (e) => {
@@ -563,6 +723,7 @@ addEventListener('keydown', (e) => {
   const k = e.key;
   const code = e.code;
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(k)) e.preventDefault();
+  if (G.mode === 'title' && $('#m-skin').classList.contains('show')) { if (k === 'Escape') closeSkins(); return; }
   if (G.mode === 'title' && (k === 'Enter' || k === ' ')) { beginFromTitle(); return; }
   // 刚结束的一瞬间常常还在连按跳跃，先让结算卡停一下
   if (G.mode === 'over' && (e.repeat || performance.now() - G.overAt < 800)) return;
@@ -599,7 +760,8 @@ const onMove = (e) => {
   act(dir);
 };
 canvas.addEventListener('pointermove', (e) => {
-  if (e.getCoalescedEvents) { for (const ce of e.getCoalescedEvents()) { onMove(ce); } } else onMove(e);
+  const ces = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+  if (ces.length) for (const ce of ces) onMove(ce); else onMove(e);
 });
 const endPtr = (e) => ptrs.delete(e.pointerId);
 canvas.addEventListener('pointerup', endPtr);
@@ -684,8 +846,10 @@ function frame(now) {
   G.fps = lerp(G.fps, 1 / Math.max(dt, 1e-3), 0.05);
   qualityTick(dt);
   G.time += dt;
+  tutorTick();
   // 慢动作
   if (G.slowT > 0) { G.slowT -= dt; if (G.slowT <= 0) G.slowmo = 1; }
+  if (G.tutHold && G.mode === 'run') G.slowmo = 0;
   const sdt = dt * (G.mode === 'dying' ? Math.min(G.slowmo, 0.55) : G.slowmo);
 
   // 标题 → 奔跑的镜头过渡
@@ -736,6 +900,9 @@ function frame(now) {
   const { gaps, warn } = props.sync(sim, dist, G.time);
   const speedF = clamp((sim.speed - 14) / 16, 0, 1);
   track.update(dist, G.time, gaps, warn, speedF);
+  stations.update(dist, G.time, sim.station + 1);
+  debris.update(sdt, dist);
+  decor.clearNear = [sim.nextSt, sim.prevSt];
   decor.update(dt, dist, G.time, sim.speed);
 
   // 小轨
@@ -748,8 +915,8 @@ function frame(now) {
   const simDt = G.mode === 'run' || G.mode === 'dying' ? sdt : (G.mode === 'title' ? dt : 0);
   robot.update(Math.max(simDt, G.mode === 'title' ? dt : 0), {
     x: p.x, y: p.y, floor, dist, speed: running ? sim.speed : 0, grounded: p.grounded || !running, sliding: p.slideT > 0, jet: sim.pw.jet > 0,
-    airT: 0.58, flipStart, mode: running ? sim.mode : 'idle', shield: sim.pw.shield, magnet: sim.pw.magnet, double: sim.pw.double > 0,
-    inv: p.inv, stumble: p.stumbleT > 2.4 ? p.stumbleT - 2.4 : 0, idle: !running,
+    airT: 0.58, flipStart, mode: running ? sim.mode : 'idle', shield: sim.pw.shield, magnet: sim.pw.magnet, double: sim.pw.double > 0, over: running ? sim.over : 0,
+    inv: sim.over > 0 ? 0 : p.inv, stumble: p.stumbleT > 2.4 ? p.stumbleT - 2.4 : 0, idle: !running,
   });
   // 脚步声
   if (G.mode === 'run' && p.grounded && p.slideT <= 0) {
@@ -759,6 +926,7 @@ function frame(now) {
   // 持续粒子
   if (G.mode === 'run') {
     if (p.slideT > 0 && p.grounded && Math.random() < 0.9) fx.emit('spark', p.x + (Math.random() - 0.5) * 0.4, p.y + 0.05, dist + 0.2, { n: 2 });
+    if (sim.over > 0) fx.emit('flame', p.x + (Math.random() - 0.5) * 0.7, p.y + 0.3 + Math.random() * 1.2, dist - 0.2, { n: 2, colors: ['#fff0b0', '#ffb547', '#ff6fd8'] });
     if (sim.pw.jet > 0) for (const n of robot.nozzles) { n.getWorldPosition(_pv); fx.emit('flame', _pv.x, _pv.y - 0.25, dist - _pv.z, { n: 2 }); }
   }
   fx.update(sdt || dt * 0.5, dist, running ? sim.speed : 0);
@@ -766,7 +934,7 @@ function frame(now) {
   // 相机与天空
   updateCamera(dt);
   sky.update(dt, camera, running ? sim.speed : 2);
-  fx.updateLines(dt, camera, running ? sim.speed : 0, running && G.mode !== 'over' ? clamp((sim.speed - 15) / 12, 0, 1) * 0.8 + (sim.pw.jet > 0 ? 0.6 : 0) : 0);
+  fx.updateLines(dt, camera, running ? sim.speed : 0, running && G.mode !== 'over' ? clamp((sim.speed - 15) / 12, 0, 1) * 0.8 + (sim.pw.jet > 0 || sim.over > 0 ? 0.6 : 0) : 0);
 
   // 后期
   const U = FinishShader.uniforms;
@@ -776,7 +944,8 @@ function frame(now) {
   U.uCA.value = G.ca + (sim.pw.jet > 0 && running ? 0.0025 : 0);
   U.uTime.value = G.time % 100;
   const dangerT = (G.danger || 0) * 0.5 + (p.stumbleT > 0 && G.mode === 'run' ? 0.25 : 0);
-  if (sim.pw.shield > 0 && running && dangerT < 0.05) { U.uTint.value.set('#2affc0'); U.uTintAmt.value = damp(U.uTintAmt.value, 0.1, 4, dt); }
+  if (sim.over > 0 && running) { U.uTint.value.set('#ff9a2a'); U.uTintAmt.value = damp(U.uTintAmt.value, 0.22 + 0.08 * Math.sin(G.time * 10), 6, dt); }
+  else if (sim.pw.shield > 0 && running && dangerT < 0.05) { U.uTint.value.set('#2affc0'); U.uTintAmt.value = damp(U.uTintAmt.value, 0.1, 4, dt); }
   else if (sim.pw.double > 0 && running && dangerT < 0.05) { U.uTint.value.set('#ff4fd8'); U.uTintAmt.value = damp(U.uTintAmt.value, 0.09, 4, dt); }
   else { U.uTint.value.set('#ff2a1a'); U.uTintAmt.value = damp(U.uTintAmt.value, dangerT * (0.75 + 0.25 * Math.sin(G.time * 14)), 8, dt); }
   U.uVig.value = 0.34 + (G.mode === 'dying' ? 0.3 : 0);
@@ -807,7 +976,9 @@ window.__metro = {
   },
   start: () => { if (G.mode === 'title') beginFromTitle(); else startRun(false); },
   bot: (on = true) => { G.botOn = on; sim.bot = on; },
-  give: (t) => sim.activate(t),
+  give: (t) => (t === 'over' ? sim.startOver() : sim.activate(t)),
+  tut: () => ({ i: G.tutI, hold: G.tutHold, on: sim.tutor }),
+  skins: openSkins, stationDist,
   input: (a) => act(a),
   biome: (i) => { G.forceBiome = i; },
   crash: () => { sim.p.inv = 0; sim.pw.shield = 0; sim.crash('debug', null); },
@@ -828,7 +999,7 @@ window.__metro = {
     // 镜头直接跟到位（真实游玩时镜头是逐帧平滑跟随的）
     G.camX = sim.p.x * camParams().follow;
     G.camBase = sim.pw.jet > 0 || sim.p.grounded ? Math.max(0, sim.p.y) : G.camBase;
-    robot.trailPts.length = 0;
+    robot.trailPts.length = 0; G.camBlend = 1; G.slowT = 0; G.slowmo = 1;
     robot.root.rotation.y = 0; robot.flipOn = false; robot.flip = 0;
     return window.__metro.state;
   },

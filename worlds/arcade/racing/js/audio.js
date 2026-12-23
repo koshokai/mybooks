@@ -204,6 +204,11 @@ export class AudioEngine {
     this.tone(660, 0.35, { type: 'triangle', to: 1320, vol: 0.06, echo: 0.3 });
   }
   perfect() { [0, 4, 7, 12].forEach((s, i) => this.tone(mtof(76 + s), 0.3, { type: 'triangle', vol: 0.09, at: i * 0.06, echo: 0.35 })); this.boost(); }
+  crystal(n) { const k = [0, 2, 4, 7, 9, 12, 14, 16][Math.min(7, n - 1)]; this.tone(mtof(81 + k), 0.16, { type: 'triangle', vol: 0.085, echo: 0.18 }); this.tone(mtof(93 + k), 0.1, { type: 'sine', vol: 0.05 }); }
+  fullString() { [0, 4, 7, 12].forEach((s, i) => this.tone(mtof(88 + s), 0.22, { type: 'triangle', vol: 0.09, at: 0.05 + i * 0.045, echo: 0.35 })); }
+  ram() { this.tone(130, 0.35, { type: 'square', to: 45, vol: 0.22, lp: 900 }); this.burst(0.3, { type: 'lowpass', f: 2400, to: 300, q: 1, vol: 0.4 }); this.tone(mtof(88), 0.25, { type: 'triangle', vol: 0.08, at: 0.08, echo: 0.3 }); }
+  overtake() { this.tone(mtof(76), 0.12, { type: 'triangle', vol: 0.08 }); this.tone(mtof(83), 0.2, { type: 'triangle', vol: 0.09, at: 0.07, echo: 0.25 }); }
+  lost() { this.tone(mtof(64), 0.16, { type: 'triangle', to: mtof(59), vol: 0.09 }); }
   driftStart() { this.burst(0.18, { type: 'highpass', f: 3000, q: 0.7, vol: 0.08 }); }
   charge(level) { this.tone(mtof(79 + [0, 4, 7][Math.min(2, level - 1)]), 0.35, { type: 'sine', vol: 0.13, echo: 0.4 }); this.tone(mtof(91 + [0, 4, 7][Math.min(2, level - 1)]), 0.25, { type: 'triangle', vol: 0.05, at: 0.02 }); }
   driftRelease() { this.burst(0.35, { type: 'bandpass', f: 700, to: 2600, q: 1.2, vol: 0.16 }); }

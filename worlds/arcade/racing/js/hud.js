@@ -25,6 +25,9 @@ export class HUD {
     this.mapCtx = this.map.getContext('2d');
     this.cache = {};
     this.msgTimer = 0;
+    this.gaps = $('#h-gaps'); this.gA = $('.gp-a'); this.gB = $('.gp-b');
+    this.turn = $('#h-turn'); this.pops = $('#h-pops');
+    this.gapT = 0;
   }
 
   set(key, el, val) { if (this.cache[key] !== val) { this.cache[key] = val; el.textContent = val; } }
@@ -131,6 +134,56 @@ export class HUD {
         this.cls('deltaS', this.delta, 'show', true);
       } else this.cls('deltaS', this.delta, 'show', false);
     } else this.cls('deltaS', this.delta, 'show', false);
+  }
+
+  /** 前后车时间差：知道离上一名还有多远、身后有没有人追上来 */
+  updateGaps(race, p, dt) {
+    const on = race.mode === 'race' && race.started && !p.finished && !!race.order;
+    this.cls('gaps', this.gaps, 'on', on);
+    if (!on || (this.gapT -= dt) > 0) return;
+    this.gapT = 0.2;
+    const i = race.order.indexOf(p), v = Math.max(45, p.speed);
+    const row = (el, key, o) => {
+      this.cls(key, el, 'on', !!o);
+      if (!o) return;
+      const t = Math.abs(race.progress(o) - race.progress(p)) / v;
+      el.style.setProperty('--c', o.color);
+      this.set(key + 'n', el.children[1], o.name);
+      this.set(key + 't', el.children[2], o.finished ? '已完赛' : t.toFixed(1) + 's');
+      this.cls(key + 'x', el, 'close', t < 0.7);
+    };
+    row(this.gA, 'ga', race.order[i - 1]);
+    row(this.gB, 'gb', race.order[i + 1]);
+  }
+
+  /** 弯道预告：入弯前约 1.5 秒在屏幕对应一侧亮起箭头 */
+  updateTurn(p, on) {
+    const tr = this.track, v = Math.max(30, p.speed);
+    let show = 0, sharp = false;
+    if (on) {
+      const here = tr.kappaAt(p.s + v * 0.12);
+      const k = tr.maxKappaAhead(p.s + v * 0.3, v * 1.25);
+      const need = Math.abs(k) * v;
+      if (need > 0.42 && (Math.abs(here) < Math.abs(k) * 0.55 || Math.sign(here) !== Math.sign(k))) { show = Math.sign(k); sharp = need > 0.8; }
+    }
+    const key = show * 2 + (sharp ? 1 : 0);
+    if (this.cache.turn === key) return;
+    this.cache.turn = key;
+    this.turn.className = 'turn' + (show ? ' on ' + (show > 0 ? 'l' : 'r') : '') + (sharp ? ' sharp' : '');
+    if (show) {
+      this.turn.firstChild.textContent = show > 0 ? '‹‹‹' : '›››';
+      this.turn.lastChild.textContent = (sharp ? '急' : '') + (show > 0 ? '左弯' : '右弯');
+    }
+  }
+
+  /** 飞船上方的小字奖励 */
+  pop(text, kind = '') {
+    if (kind.includes('rank')) this.pops.querySelectorAll('.rank').forEach((e) => e.remove()); // 名次变化只留最新一条
+    const el = document.createElement('div');
+    el.className = 'xpop ' + kind; el.innerHTML = text;
+    this.pops.appendChild(el);
+    while (this.pops.children.length > 2) this.pops.firstChild.remove();
+    setTimeout(() => el.remove(), 1300);
   }
 
   message(text, sub = '', kind = '', dur = 1.6) {

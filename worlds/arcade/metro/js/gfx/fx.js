@@ -1,6 +1,6 @@
 // 星环列车 · 粒子与速度线
 import * as THREE from 'three';
-import { BEND_GLSL, BEND } from './util.js';
+import { BEND_GLSL, BEND, bend } from './util.js';
 
 const KINDS = {
   //          n   life  size  spd   up   drag grav anchor  colors
@@ -12,6 +12,7 @@ const KINDS = {
   shard:   [40, 0.8, 0.22, 9.0, 3, 2.2, -10, 0.85, ['#c8fff0', '#5ff2c4', '#ffffff']],
   boom:    [60, 0.95, 0.5, 9.5, 4, 2.6, -9, 0.0, ['#ffffff', '#ffd37a', '#ff7a3a', '#ff4a2a']],
   power:   [36, 0.7, 0.28, 7.0, 0, 3.2, 0, 0.95, ['#ffffff']],
+  gold:    [46, 0.9, 0.34, 9, 5, 1.8, -8, 0.8, ['#ffffff', '#ffe39a', '#ffb547', '#ff8ad8']],
   smash:   [50, 0.9, 0.35, 11, 5, 2.0, -12, 0.2, ['#ffffff', '#ffd37a', '#9fdcff']],
   revive:  [70, 1.1, 0.32, 8, 2, 2.2, 0, 0.95, ['#ffffff', '#ffb547', '#7fe8ff']],
 };
@@ -139,5 +140,52 @@ export class FX {
       this.lines.setMatrixAt(i, m);
     }
     this.lines.instanceMatrix.needsUpdate = true;
+  }
+}
+
+// —— 实体碎片：货柜、栏杆被撞碎时飞出的铁皮 ——
+export class Debris {
+  constructor(scene, n = 110) {
+    this.N = n; this.next = 0; this.live = 0;
+    const g = new THREE.BoxGeometry(1, 1, 1);
+    this.mesh = new THREE.InstancedMesh(g, bend(new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.3 })), n);
+    this.mesh.frustumCulled = false; this.mesh.visible = false;
+    this.d = [];
+    const c = new THREE.Color(1, 1, 1), z = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (let i = 0; i < n; i++) { this.d.push({ t: 0 }); this.mesh.setColorAt(i, c); this.mesh.setMatrixAt(i, z); }
+    scene.add(this.mesh);
+    this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._e = new THREE.Euler(); this._p = new THREE.Vector3(); this._s = new THREE.Vector3();
+  }
+  burst(x, y, s, color, { n = 20, w = 2, h = 2.4, len = 1, speed = 20, big = 1 } = {}) {
+    const c = new THREE.Color();
+    for (let k = 0; k < n; k++) {
+      const i = this.next; this.next = (this.next + 1) % this.N;
+      const o = this.d[i], R = Math.random;
+      o.x = x + (R() - 0.5) * w; o.y = y + (R() - 0.5) * h; o.s = s + R() * len;
+      const dx = o.x - x || 0.1;
+      o.vx = Math.sign(dx) * (3 + R() * 9); o.vy = 2 + R() * 9; o.vs = speed * (0.7 + R() * 1.1);
+      o.sx = (0.15 + R() * 0.7) * big; o.sy = (0.12 + R() * 0.55) * big; o.sz = 0.05 + R() * 0.12;
+      o.rx = R() * 6; o.ry = R() * 6; o.wx = (R() - 0.5) * 16; o.wy = (R() - 0.5) * 16;
+      o.t = o.max = 0.9 + R() * 0.7;
+      this.mesh.setColorAt(i, c.set(color).multiplyScalar(0.7 + R() * 0.6));
+    }
+    this.mesh.instanceColor.needsUpdate = true;
+  }
+  update(dt, dist) {
+    let live = 0;
+    for (let i = 0; i < this.N; i++) {
+      const o = this.d[i];
+      if (o.t <= 0) continue;
+      o.t -= dt; live++;
+      o.vy -= 20 * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.s += o.vs * dt;
+      if (o.y < 0.06 && Math.abs(o.x) < 4.2 && o.vy < 0) { o.y = 0.06; o.vy *= -0.4; o.vs *= 0.7; o.vx *= 0.7; }
+      o.rx += o.wx * dt; o.ry += o.wy * dt;
+      const k = o.t <= 0 ? 0 : Math.min(1, o.t * 4);
+      this._e.set(o.rx, o.ry, 0); this._q.setFromEuler(this._e);
+      this._p.set(o.x, o.y, dist - o.s); this._s.set(o.sx * k, o.sy * k, o.sz * k);
+      this._m.compose(this._p, this._q, this._s); this.mesh.setMatrixAt(i, this._m);
+    }
+    this.mesh.visible = live > 0;
+    if (live) this.mesh.instanceMatrix.needsUpdate = true;
   }
 }

@@ -7,8 +7,12 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>驰 · 星环列车</title>
-  <meta name="description" content="星环列车——在环绕星球的货运轨道上奔跑、跳跃、滑铲的原创 3D 跑酷小游戏。" />
+  <meta name="description" content="小小快递员在环绕星球的列车轨道上奔跑、跳跃、滑铲，把包裹送到下一站。" />
+  <meta name="apple-mobile-web-app-title" content="星环列车" />
+  <link rel="manifest" href="manifest.webmanifest" />
   <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <script>if (/[?&]app=1/.test(location.search) || matchMedia('(display-mode: standalone)').matches || navigator.standalone) document.documentElement.classList.add('standalone');</script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <!-- 字体异步加载：加载不到时直接用系统衬线体，不阻塞页面 -->
@@ -38,9 +42,10 @@
       <div class="t-glyph" aria-hidden="true">驰</div>
       <h1 class="t-name">星环列车</h1>
       <p class="t-en">RING&nbsp;·&nbsp;RAIL</p>
-      <p class="t-sub">快递机器人<b>小轨</b>接下一单星尘包裹，<br />沿着环绕星球的货运轨道一路狂奔。</p>
+      <p class="t-sub">快递机器人<b>小轨</b>接下一单又一单星尘包裹，<br />沿着环绕星球的轨道，一站一站送到。</p>
       <button id="btn-start" class="btn btn-primary" type="button"><span>发车</span><small>开始奔跑</small></button>
       <p class="t-hint">在屏幕上滑动：← → 变道 · ↑ 跳跃 · ↓ 滑铲</p>
+      <button id="btn-skin" class="btn btn-line" type="button"><i class="sk-ic"></i>小轨涂装</button>
       <div class="t-stats">
         <div><small>星尘</small><b id="t-dust">0</b></div>
         <div><small>最高分</small><b id="t-best">—</b></div>
@@ -62,7 +67,7 @@
           <span><kbd>P</kbd>暂停</span>
         </div>
         <div class="swipes"><i class="sw sw-l"></i><i class="sw sw-r"></i><i class="sw sw-u"></i><i class="sw sw-d"></i><span>手机：在屏幕上 左 / 右 / 上 / 下 滑动</span></div>
-        <p class="tips">跳过 <em>警示栏</em>，滑过 <em>信号门架</em>，躲开 <em>货柜</em> 与亮红灯的 <em>迎面穿梭车</em>；顺着坡道冲上车顶，能捡到更多星尘。</p>
+        <p class="tips">跳过 <em>警示栏</em>，滑过 <em>信号门架</em>，躲开 <em>货柜</em> 与亮红灯的 <em>迎面穿梭车</em>；顺着坡道冲上车顶，能捡到更多星尘。能量攒满会<em>超载</em>，几秒内撞碎一切。</p>
       </div>
     </aside>
     <p class="t-foot">原创小游戏 · 画面与音效均由程序实时生成</p>
@@ -78,6 +83,8 @@
       <div class="h-dust"><i>✦</i><b id="h-dust">0</b></div>
       <div class="h-mult" id="h-mult">×1</div>
     </div>
+    <div class="h-job" id="h-job"><div><span id="j-name"></span><em id="j-dist"></em></div><p><i id="j-bar"></i></p></div>
+    <div class="h-flow" id="h-flow"><span>超载能量</span><p><i></i></p></div>
     <div class="h-pw" id="h-pw"></div>
     <div class="h-warn" id="h-warn"><b>!</b><span>迎面来车</span></div>
     <div class="h-stumble" id="h-stumble">再撞一次就要翻车了！</div>
@@ -87,6 +94,18 @@
   <div id="popups"></div>
   <div id="count"></div>
   <div id="coach"></div>
+  <div id="deliver" aria-live="polite"></div>
+  <div id="bigword"></div>
+  <div id="tut" aria-live="assertive"><div class="tut-arrow"><i></i><i></i><i></i></div><b></b></div>
+
+  <!-- ========== 涂装 ========== -->
+  <div class="modal" id="m-skin">
+    <div class="card sheet">
+      <div class="sk-head"><h3>小轨涂装</h3><span id="sk-have"></span><button id="sk-close" class="icon-btn" type="button" aria-label="关闭">×</button></div>
+      <div class="sk-grid" id="sk-grid"></div>
+      <button id="sk-buy" class="btn btn-primary" type="button"></button>
+    </div>
+  </div>
 
   <!-- ========== 暂停 ========== -->
   <div class="modal" id="m-pause">
@@ -132,10 +151,11 @@
       <table class="o-table">
         <tr><td>里程</td><td id="o-dist">0 米</td><td id="o-distpts">0</td></tr>
         <tr><td>星尘</td><td id="o-motes">0</td><td id="o-motepts">0</td></tr>
-        <tr><td>擦肩奖励</td><td id="o-near">0 次</td><td id="o-bonus">0</td></tr>
-        <tr><td>道具</td><td id="o-pw">0 个</td><td></td></tr>
+        <tr><td>送达</td><td id="o-st">0 单</td><td class="o-small" id="o-stnext"></td></tr>
+        <tr><td>身手</td><td class="o-small" id="o-fx"></td><td id="o-bonus">0</td></tr>
         <tr class="o-mult"><td>永久倍率</td><td></td><td id="o-mult">×1</td></tr>
       </table>
+      <p class="o-why" id="o-why"></p>
       <p class="o-dust" id="o-dust"></p>
       <ol class="m-list compact" id="o-missions"></ol>
       <div class="row-btns">

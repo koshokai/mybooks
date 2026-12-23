@@ -7,8 +7,12 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>速 · 星际竞速</title>
-  <meta name="description" content="星际竞速 —— 原创反重力飞船竞速：在漂浮于深空的霓虹赛道上漂移蓄能、冲刺加速，和五名对手争夺第一。" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2303050d'/%3E%3Ctext x='32' y='45' font-size='38' text-anchor='middle' fill='%234de8ff' font-family='serif' font-weight='900'%3E%E9%80%9F%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="驾驶反重力飞船，在悬浮于深空的霓虹赛道上漂移、冲刺，争夺冠军。" />
+  <meta name="apple-mobile-web-app-title" content="星际竞速" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <script>if (/[?&]app=1/.test(location.search) || matchMedia('(display-mode: standalone)').matches || navigator.standalone) document.documentElement.classList.add('standalone');</script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Noto+Serif+SC:wght@400;600;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
@@ -49,6 +53,7 @@
       <div class="bar-title"><b id="sel-title">选择赛道</b><span id="sel-mode">GRAND PRIX</span></div>
       <div class="mode-switch" role="tablist">
         <button type="button" data-mode="race" class="on">大奖赛</button>
+        <button type="button" data-mode="cup">三站杯赛</button>
         <button type="button" data-mode="trial">计时赛</button>
       </div>
     </header>
@@ -82,6 +87,9 @@
       <button class="icon-btn" id="btn-pause" type="button" aria-label="暂停">❚❚</button>
       <div class="pos"><b id="h-pos">6</b><span id="h-posof">/6</span><small>名次</small></div>
     </div>
+    <div class="gaps" id="h-gaps"><div class="gp gp-a"><i>▲</i><span></span><b></b></div><div class="gp gp-b"><i>▼</i><span></span><b></b></div></div>
+    <div class="turn" id="h-turn"><b></b><small></small></div>
+    <div class="pops" id="h-pops"></div>
     <div class="hud-tc">
       <div class="lapline"><span class="lap"><small>圈</small><b id="h-lap">1</b><i id="h-lapof">/3</i></span><span class="time" id="h-time">0:00.00</span></div>
       <div class="laps"><span>本圈 <b id="h-lt">0:00.0</b></span><span>最快 <b id="h-best">--:--</b></span></div>
@@ -143,11 +151,16 @@
         <div><small>最快单圈</small><b id="r-lap">0:00.00</b></div>
       </div>
       <ol class="r-table" id="r-table"></ol>
+      <p class="r-tip" id="r-tip"></p>
       <div class="r-dust" id="r-dust"></div>
-      <div class="row-btns">
+      <div class="row-btns" id="r-btns">
         <button class="btn btn-line" type="button" data-act="garage">机库</button>
         <button class="btn btn-line" type="button" data-act="menu">赛道</button>
         <button class="btn btn-primary grow" type="button" data-act="again">再来一次</button>
+      </div>
+      <div class="row-btns" id="r-cup" style="display:none">
+        <button class="btn btn-line" type="button" data-act="menu">退出杯赛</button>
+        <button class="btn btn-primary grow" type="button" data-act="cupnext" id="r-cupnext">下一站</button>
       </div>
       <button class="btn btn-text r-next" type="button" data-act="next" id="r-next">下一条赛道 →</button>
     </div>
@@ -163,6 +176,8 @@
         <li><b>漂移</b><span class="kb-only">转弯时按住 <kbd>Shift</kbd> 或 <kbd>空格</kbd></span><span class="touch-only">转向时点一下「漂移」，松开方向结束</span></li>
         <li><b>能量</b><span>漂移越久、角度越大，蓄能越快（最多三格）；长漂移松开会小幅弹射</span></li>
         <li><b>冲刺</b><span class="kb-only"><kbd>E</kbd> 或 <kbd>Enter</kbd> 消耗一格能量</span><span class="touch-only">点「加速」消耗一格能量</span></li>
+        <li><b>能量晶</b><span>跟着粉色晶体跑就是好线路，整串吃满直接送一大截能量</span></li>
+        <li><b>撞开</b><span>冲刺或踩加速带时撞上对手，能把他顶飞</span></li>
         <li><b>加速带</b><span>驶过路面上的箭头光带即可免费提速</span></li>
         <li><b>尾流</b><span>紧跟在对手正后方会获得额外速度</span></li>
         <li><b>完美起步</b><span>倒计时最后一瞬按下冲刺键</span></li>

@@ -7,7 +7,12 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>轨 · 引力星轨</title>
-  <meta name="description" content="引力 · 星轨 —— 一款原创的引力弹弓解谜小游戏。拉动彗星，借行星之力，拾尽星尘，穿过星门。" />
+  <meta name="description" content="拉动彗星，借行星的引力转弯，收齐星尘，穿过星门。三十关加每日星图。" />
+  <meta name="apple-mobile-web-app-title" content="引力星轨" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <script>if (/[?&]app=1/.test(location.search) || matchMedia('(display-mode: standalone)').matches || navigator.standalone) document.documentElement.classList.add('standalone');</script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Noto+Serif+SC:wght@400;600;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
@@ -28,6 +33,7 @@
       <p class="game-sub">拉动彗星，借行星之力<br />拾尽星尘，穿过星门</p>
       <div class="actions">
         <button class="btn btn-primary" id="btn-start" type="button">开始旅程</button>
+        <button class="btn btn-line" id="btn-map" type="button">星图选关</button>
         <button class="btn btn-line" id="btn-daily" type="button">每日星图 <small id="daily-date"></small></button>
       </div>
       <p class="title-meta" id="title-meta"></p>
@@ -47,6 +53,7 @@
       </div>
     </header>
     <div class="map-scroll" id="map-scroll">
+      <div class="tails" id="tails"></div>
       <div class="map-inner" id="map-inner"></div>
       <button class="daily-card" id="map-daily" type="button">
         <span class="dc-ic">✦</span>
@@ -65,6 +72,7 @@
       <div class="hud-launch" id="hud-launch" title="剩余发射"></div>
     </div>
   </div>
+  <button id="btn-hint" class="recall hint" type="button">看航线</button>
   <button id="btn-recall" class="recall" type="button">⟲ 召回</button>
   <div id="banner" class="banner"><small></small><b></b></div>
   <div id="tip" class="tip"></div>
@@ -109,6 +117,8 @@
         <button class="btn btn-line sq" data-act="map" type="button" aria-label="选关"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="17" r="2.2"/><circle cx="12" cy="6.5" r="2.2"/><circle cx="19" cy="15" r="2.2"/><path d="M6.3 15.1 10.7 8.4M13.5 8.3l4.1 4.9"/></svg></button>
         <button class="btn btn-primary grow" data-act="retry" type="button"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3 4v5h5"/></svg> 重来</button>
       </div>
+      <button class="btn btn-line wide" id="fail-hint" data-act="hint" type="button">看航线提示 <small>最多两颗星</small></button>
+      <button class="btn btn-text wide" id="fail-skip" data-act="skip" type="button">先跳过这一关</button>
     </div>
   </div>
 

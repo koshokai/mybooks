@@ -33,7 +33,7 @@
   function prepare(src) {
     const L = {
       start: src.start || [300, 890],
-      planets: (src.planets || []).map(p => ({ x: p.x, y: p.y, r: p.r, m: p.m, hue: p.hue == null ? 200 : p.hue, ring: !!p.ring })),
+      planets: (src.planets || []).map(p => ({ x: p.x, y: p.y, r: p.r, m: p.m, hue: p.hue == null ? 200 : p.hue, ring: !!p.ring, repel: p.m < 0 })),
       holes: (src.holes || []).map(h => ({ x: h.x, y: h.y, r: h.r || 16, m: h.m })),
       rocks: (src.rocks || []).map(a => ({ x: a.x, y: a.y, r: a.r })),
       moons: (src.moons || []).map(m => ({ cx: m.cx, cy: m.cy, orbit: m.orbit, r: m.r, m: m.m, w: m.w, ph: m.ph || 0 })),

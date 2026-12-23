@@ -1,0 +1,43 @@
+{
+  "name": "驰 · 星环列车",
+  "short_name": "星环列车",
+  "description": "小小快递员在环绕星球的列车轨道上奔跑、跳跃、滑铲，把包裹送到下一站。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "id": "./index.html?app=1",
+  "start_url": "./index.html?app=1",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#06050c",
+  "theme_color": "#06050c",
+  "categories": [
+    "games",
+    "action"
+  ],
+  "icons": [
+    {
+      "src": "icon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
+    },
+    {
+      "src": "icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
+    }
+  ]
+}

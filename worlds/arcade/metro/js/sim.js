@@ -2,7 +2,8 @@
 import {
   LANE_X, LANE_W, DECK_HW, BAR_H, GANTRY_Y, GANTRY_TOP, CONT_H, ROOF_H, SHUTTLE_H, RAMP_LEN,
   OBST_HW, TRAIN_HW, P_HW, P_HD, P_STAND, P_SLIDE, FOOT_HW, GRAV, JUMP_V, SLIDE_T, LANE_RATE, STEP_UP,
-  JET_T, JET_Y, MAGNET_T, DOUBLE_T, SHIELD_T, MAGNET_R, GEN_AHEAD, BIOME_SECONDS, speedAt, diffAt,
+  JET_T, JET_Y, MAGNET_T, DOUBLE_T, SHIELD_T, MAGNET_R, GEN_AHEAD, speedAt, diffAt,
+  stationDist, OVER_T, OVER_BOOST, FLOW,
 } from './config.js';
 import { Generator, BARRIER, GANTRY, BLOCK, GAP, TRAIN, ONCOMING, mulberry32, buildGrid, Validator } from './gen.js';
 
@@ -17,7 +18,8 @@ export class Sim {
     this.mode = 'idle';
   }
 
-  reset(seed = (Math.random() * 2 ** 31) | 0, level = 0) {
+  reset(seed = (Math.random() * 2 ** 31) | 0, level = 0, tutor = false) {
+    this.tutor = tutor;
     this.seed = seed;
     this.level = level;
     this.gen = new Generator(seed);
@@ -29,11 +31,13 @@ export class Sim {
     this.p = {
       lane: 1, fromLane: 1, x: 0, y: 0, vy: 0, s: 0, grounded: true, coyote: 0,
       slideT: 0, jumpBuf: 0, slideBuf: false, fastFall: false, glide: false, jetting: false,
-      inv: 0, stumbleT: 0, lastLand: 0, flip: false,
+      inv: 0, stumbleT: 0, jumpS: -99, slideS: -99, laneS: -99, lastLand: 0, flip: false,
     };
     this.pw = { magnet: 0, shield: 0, jet: 0, double: 0 };
+    this.flow = 0; this.over = 0; this.overK = 0;
+    this.station = 0; this.nextSt = stationDist(1); this.prevSt = 0; this.intact = true;
     this.distPts = 0; this.motePts = 0; this.bonusPts = 0; this.motes = 0;
-    this.stats = { jumps: 0, slides: 0, switches: 0, powerups: 0, jets: 0, nearMiss: 0, roof: 0, cleanDist: 0, maxClean: 0, stumbles: 0, biome: 0, shieldSaves: 0 };
+    this.stats = { jumps: 0, slides: 0, switches: 0, powerups: 0, jets: 0, nearMiss: 0, roof: 0, cleanDist: 0, maxClean: 0, stumbles: 0, biome: 0, shieldSaves: 0, perfect: 0, smashed: 0, stations: 0, overs: 0 };
     this.nextPowT = 13; this.powCount = 0; this.lastPow = ''; this.hadJet = false;
     this.revived = false; this.dieT = 0; this.deathKind = '';
     this.botCool = 0;
@@ -45,7 +49,7 @@ export class Sim {
   get score() { return Math.floor(this.distPts + this.motePts + this.bonusPts); }
   get mult() { return (1 + this.level) * (this.pw.double > 0 ? 2 : 1); }
   pH() { return this.p.slideT > 0 ? P_SLIDE : P_STAND; }
-  biomeIndex() { return Math.floor(this.t / BIOME_SECONDS); }
+  biomeIndex() { return Math.floor(this.station / 2); }
 
   // ——————————————————— 轨道生成 ———————————————————
   ensureChunks() {
@@ -56,7 +60,7 @@ export class Sim {
       const d = diffAt(tArr);
       let pow = null;
       if (tArr >= this.nextPowT && this.chunks.length > 0) pow = this.choosePow();
-      const ch = this.gen.next(this.genS, v, d, { pow });
+      const ch = this.gen.next(this.genS, v, d, this.tutor && this.fid === 0 ? { pow, kind: 'tutor' } : { pow });
       if (pow && ch.pows.length) {
         this.nextPowT = tArr + 15 + this.R() * 10;
         this.lastPow = pow; this.powCount++;
@@ -96,7 +100,7 @@ export class Sim {
     if (a === 'left' || a === 'right') {
       const nl = clamp(p.lane + (a === 'left' ? -1 : 1), 0, 2);
       if (nl !== p.lane) {
-        p.fromLane = p.lane; p.lane = nl; this.stats.switches++;
+        p.fromLane = p.lane; p.lane = nl; this.stats.switches++; p.laneS = p.s;
         this.emit('lane', { dir: a === 'left' ? -1 : 1 });
       } else this.emit('edge', { dir: a === 'left' ? -1 : 1 });
     } else if (a === 'jump') {
@@ -114,12 +118,13 @@ export class Sim {
     const p = this.p;
     p.vy = JUMP_V; p.grounded = false; p.coyote = 0; p.slideT = 0; p.jumpBuf = 0; p.fastFall = false; p.slideBuf = false;
     p.flip = this.R() < 0.28;
-    this.stats.jumps++;
+    this.stats.jumps++; p.jumpS = p.s;
     this.emit('jump', { flip: p.flip });
   }
 
   startSlide() {
     const p = this.p;
+    p.slideS = p.s;
     if (p.slideT <= 0) { this.stats.slides++; this.emit('slide'); }
     p.slideT = SLIDE_T; p.slideBuf = false;
   }
@@ -228,12 +233,57 @@ export class Sim {
           p.y = b[3]; if (p.vy < 0) { this.landed(-p.vy); }
           continue;
         }
+        if (this.over > 0) { this.smash(f); if (f.t === TRAIN) return; break; }
         if (os && !ox) { this.sideHit(f, b, prev); return; }
         if (p.inv > 0) continue;
         this.crash(f.t === ONCOMING ? 'shuttle' : f.t === GANTRY ? 'gantry' : f.t === BARRIER ? 'barrier' : f.t === TRAIN ? 'train' : 'block', f);
         return;
       }
     }
+  }
+
+  // 超载冲刺：障碍一撞就碎，列车则直接冲上车顶
+  smash(f) {
+    const p = this.p;
+    if (f.t === TRAIN) {
+      p.y = ROOF_H; p.vy = 5; p.grounded = false; p.slideT = 0;
+      this.emit('roofpop');
+    } else {
+      f.dead = true;
+      this.stats.smashed++;
+    }
+    const b = (f.t === ONCOMING ? 150 : 40) * this.mult;
+    this.bonusPts += b;
+    this.emit('smash', { f, bonus: b });
+  }
+
+  addFlow(v) {
+    if (this.over > 0 || this.tutor) return;
+    this.flow = Math.min(1, this.flow + v);
+    if (this.flow >= 1) this.startOver();
+  }
+  startOver() {
+    this.flow = 1; this.over = OVER_T; this.stats.overs++;
+    this.p.stumbleT = 0;
+    this.emit('overstart');
+  }
+
+  // 压着点躲开障碍：越晚越险，奖励越高
+  checkPerfect(f) {
+    const p = this.p, v = this.speed;
+    if (f.passed || f.dead || p.s < f.s1 + 0.4) return;
+    f.passed = true;
+    if (this.pw.jet > 0 || this.over > 0 || p.inv > 0 || p.y > 2) return;
+    let ok = false;
+    const pl = laneOf(p.x);
+    if (f.t === BARRIER && (f.mask & (1 << pl))) ok = f.s0 - p.jumpS < v * 0.24 && f.s0 - p.jumpS > 0;
+    else if (f.t === GANTRY && (f.wide || f.lane === pl)) ok = f.s0 - p.slideS < v * 0.24 && f.s0 - p.slideS > 0;
+    else if (f.t === BLOCK && f.lane === p.fromLane && pl === p.lane) ok = f.s0 - p.laneS < v * 0.27 && f.s0 - p.laneS > 0;
+    if (!ok) return;
+    this.stats.perfect++;
+    const b = 25 * this.mult; this.bonusPts += b;
+    this.addFlow(FLOW.perfect);
+    this.emit('perfect', { bonus: b, t: f.t });
   }
 
   sideHit(f, b, prev) {
@@ -250,7 +300,7 @@ export class Sim {
       return;
     }
     p.stumbleT = 3.2;
-    this.stats.stumbles++;
+    this.stats.stumbles++; this.intact = false; this.flow *= 0.6;
     this.stats.cleanDist = 0;
     this.emit('stumble', { dir: left ? -1 : 1 });
   }
@@ -268,7 +318,7 @@ export class Sim {
       this.emit('shieldbreak', { kind, f });
       return;
     }
-    this.mode = 'dying'; this.dieT = 0; this.deathKind = kind;
+    this.mode = 'dying'; this.dieT = 0; this.deathKind = kind; this.deathF = f || null;
     this.emit('crash', { kind, f });
   }
 
@@ -306,7 +356,13 @@ export class Sim {
     this.t += dt;
     this.launch = Math.min(1, this.launch + dt / 0.9);
     const lf = 0.3 + 0.7 * (1 - Math.pow(1 - this.launch, 3));
-    this.speed = speedAt(this.t) * lf;
+    if (this.over > 0) {
+      if (this.pw.jet <= 0) this.over = Math.max(0, this.over - dt);
+      this.flow = Math.max(0, (this.over - 1) / (OVER_T - 1));
+      if (this.over === 0) { p.inv = Math.max(p.inv, 0.9); this.emit('overend'); }
+    }
+    this.overK += ((this.over > 1 ? 1 : 0) - this.overK) * (1 - Math.exp(-3 * dt));
+    this.speed = speedAt(this.t) * lf * (1 + OVER_BOOST * this.overK);
     const ds = this.speed * dt;
     const prev = this._prev || (this._prev = { x: 0, y: 0, s: 0, h: 0 });
     prev.x = p.x; prev.y = p.y; prev.s = p.s; prev.h = this.pH();
@@ -356,8 +412,8 @@ export class Sim {
       }
       if (p.y < -1.0 && !p.grounded) {
         // 掉进断轨
-        if (this.pw.shield > 0 || p.inv > 0) {
-          if (this.pw.shield > 0) this.crash('fall', null);
+        if (this.pw.shield > 0 || p.inv > 0 || this.over > 0) {
+          if (this.pw.shield > 0 && this.over <= 0) this.crash('fall', null);
           else { p.vy = JUMP_V * 1.4; p.y = Math.max(p.y, -0.6); }
         } else if (p.y < -2.4) { this.crash('fall', null); return; }
       }
@@ -374,6 +430,7 @@ export class Sim {
     const nf = this.near();
     for (let i = 0; i < nf.length; i++) {
       const f = nf[i];
+      if (f.t < 4) { this.checkPerfect(f); continue; }
       if (f.t !== ONCOMING || f.dead) continue;
       const fr = this.oncFront(f);
       if (!f.honked && fr - p.s < 150) { f.honked = true; this.emit('horn', { lane: f.lane, same: f.lane === p.lane }); }
@@ -383,7 +440,7 @@ export class Sim {
         const adj = Math.abs(pl - f.lane) === 1;
         this.emit('passby', { lane: f.lane, adj });
         if (adj && p.y < ROOF_H - 0.5 && this.pw.jet <= 0) {
-          this.stats.nearMiss++;
+          this.stats.nearMiss++; this.addFlow(FLOW.near);
           const b = 50 * this.mult; this.bonusPts += b;
           this.emit('nearmiss', { bonus: b });
         }
@@ -395,6 +452,14 @@ export class Sim {
     if (p.grounded && p.y > ROOF_H - 0.2) this.stats.roof += ds;
     this.stats.cleanDist += ds;
     if (this.stats.cleanDist > this.stats.maxClean) this.stats.maxClean = this.stats.cleanDist;
+    if (this.dist >= this.nextSt) {
+      this.station++; this.stats.stations++;
+      const b = (100 + 50 * Math.min(8, this.station)) * this.mult * (this.intact ? 2 : 1);
+      this.bonusPts += b; this.motes += 12;
+      this.emit('station', { k: this.station, bonus: b, intact: this.intact });
+      this.prevSt = this.nextSt; this.nextSt = stationDist(this.station + 1); this.intact = true;
+      this.addFlow(FLOW.station);
+    }
     const bi = this.biomeIndex();
     if (bi > this.stats.biome) { this.stats.biome = bi; this.emit('biome', { index: bi }); }
 
@@ -451,6 +516,7 @@ export class Sim {
     const dbl = this.pw.double > 0 ? 2 : 1;
     this.motes += dbl;
     this.motePts += 10 * dbl;
+    if (!m.sky) this.addFlow(FLOW.mote);
     this.emit('mote', { x: m.x, y: m.y, s: m.s, dbl });
   }
 

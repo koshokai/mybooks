@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070a24"/><stop offset=".48" stop-color="#3b1a7a"/><stop offset=".56" stop-color="#ff5fa8"/><stop offset=".57" stop-color="#0a0d2c"/><stop offset="1" stop-color="#050716"/></linearGradient>
+    <linearGradient id="r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4590"/><stop offset="1" stop-color="#10163c"/></linearGradient>
+    <linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#b9d2f4"/><stop offset="1" stop-color="#5a75b8"/></linearGradient>
+    <linearGradient id="w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8fc4"/><stop offset="1" stop-color="#c21f74"/></linearGradient>
+    <radialGradient id="e"><stop offset="0" stop-color="#fff"/><stop offset=".4" stop-color="#7df3ff"/><stop offset="1" stop-color="#19b6ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="p" cx=".35" cy=".3"><stop offset="0" stop-color="#ffe3b0"/><stop offset=".55" stop-color="#ff9a6b"/><stop offset="1" stop-color="#8a2b7a"/></radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#s)"/>
+  <g fill="#fff"><circle cx="84" cy="86" r="4"/><circle cx="166" cy="50" r="3"/><circle cx="60" cy="190" r="3"/><circle cx="238" cy="112" r="3"/><circle cx="446" cy="214" r="3"/><circle cx="286" cy="52" r="4"/></g>
+  <circle cx="378" cy="138" r="62" fill="url(#p)"/>
+  <ellipse cx="378" cy="138" rx="104" ry="20" transform="rotate(-18 378 138)" fill="none" stroke="#ffd9a0" stroke-width="7" opacity=".8"/>
+  <path d="M226 284h60l226 228H0z" fill="url(#r)"/>
+  <path d="M226 284 0 512M286 284l226 228" stroke="#4de8ff" stroke-width="13" stroke-linecap="round"/>
+  <path d="M256 296v18M256 334v26M256 440v60" stroke="#fff" stroke-width="8" opacity=".5"/>
+  <ellipse cx="256" cy="432" rx="150" ry="20" fill="#02030c" opacity=".55"/>
+  <path d="M256 268 118 384l-28 6 22 24 92-10h104l92 10 22-24-28-6z" fill="url(#w)"/>
+  <path d="M256 236c22 26 48 98 52 152l-20 28h-64l-20-28c4-54 30-126 52-152z" fill="url(#b)"/>
+  <path d="M256 274c12 18 22 46 24 72h-48c2-26 12-54 24-72z" fill="#0c1a4a"/>
+  <path d="M96 346l16 0 8 60-30 2zM416 346h-16l-8 60 30 2z" fill="#eaf3ff"/>
+  <circle cx="178" cy="402" r="42" fill="url(#e)"/><circle cx="334" cy="402" r="42" fill="url(#e)"/><circle cx="256" cy="412" r="34" fill="url(#e)"/>
+</svg>

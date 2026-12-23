@@ -203,7 +203,7 @@ export class Decor {
     }
     for (const b of this.boards) {
       const z = dist - b.s;
-      b.grp.visible = z < 30 && z > -260;
+      b.grp.visible = z < 30 && z > -260 && !(this.clearNear || []).some((v) => Math.abs(v - b.s) < 26);
       if (!b.grp.visible) continue;
       b.grp.position.set(b.side * (DECK_HW + 5.2), 0, z);
       b.grp.rotation.y = -b.side * 0.32;

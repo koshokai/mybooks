@@ -61,3 +61,16 @@ export const POW_INFO = {
 };
 
 export const BIOME_SECONDS = 45;
+
+// —— 车站：每一单包裹送到下一座车站，每两站换一段风景 ——
+export const STATIONS = ['昼侧', '海湾驿', '晨昏线', '落日驿', '夜侧', '灯海驿', '碎星带', '陨石驿', '极光环', '磁极驿'];
+export function stationDist(k) {
+  const T = (BIOME_SECONDS / 2) * k;
+  return Math.round(14 * T + 16 * (T - 150 * (1 - Math.exp(-T / 150))));
+}
+export const stationName = (k) => STATIONS[k % STATIONS.length];
+
+// —— 超载冲刺：能量攒满自动触发，撞碎一切 ——
+export const OVER_T = 8;          // 含最后 1 秒缓冲
+export const OVER_BOOST = 0.24;   // 速度加成
+export const FLOW = { mote: 0.0115, near: 0.14, perfect: 0.09, station: 0.16 };

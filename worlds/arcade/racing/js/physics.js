@@ -17,6 +17,7 @@ export class Racer {
     this.maxYaw = 1.55;
     this.assist = opts.assist != null ? opts.assist : 1.0;
     this.ffAssist = opts.ffAssist || 0; // 弯道前馈辅助：自动跟随一部分赛道弯曲
+    this.steerGain = opts.steerGain || 1; // 普通转向的力度（玩家用开关量输入，太猛会左右来回撞墙）
     this.speedMult = 1;
     this.reset(0, 0);
   }
@@ -35,7 +36,8 @@ export class Racer {
     this.lap = 0; this.lapStart = 0; this.lapTimes = [];
     this.finished = false; this.finishTime = 0; this.place = 0;
     this.events = [];
-    this.stats = { wallHits: 0, lapWallHits: 0, boosts: 0, maxDrift: 0, driftTime: 0, pads: 0, bumps: 0 };
+    this.stats = { wallHits: 0, lapWallHits: 0, boosts: 0, maxDrift: 0, driftTime: 0, pads: 0, bumps: 0, rams: 0, crystals: 0, strings: 0, wallLoss: 0 };
+    this.stunT = 0; this.spinDir = 1;
     this.padCooldown = new Map();
     this.rollV = 0; this.pitchV = 0;
   }
@@ -96,12 +98,19 @@ export class Racer {
       if (Math.floor(this.energy) > before) this.emit('charge', { level: Math.floor(this.energy) });
       this.stats.driftTime += dt;
     } else {
-      target = this.steer * yawCap;
+      target = this.steer * yawCap * (this.assist ? this.steerGain : 1);
       // 漂移结束后抓地力逐渐恢复，避免甩尾
       this.gripT = (this.gripT || 0) + dt;
       grip = 3.4 + 6.1 * Math.min(1, this.gripT / 0.4); scrub = 0.085;
     }
-    target -= this.psi * this.assist;
+    // 松开方向后机头更快回正，不会越摆越大
+    target -= this.psi * this.assist * (!this.drifting && Math.abs(want) < 0.1 ? 1.9 : 1);
+    // 护栏斥力：贴近护栏还在往外冲时，机头被轻轻推回来
+    if (this.assist) {
+      const sx = Math.sign(this.x), edge = clamp((Math.abs(this.x) - (tr.half - SHIP_HALF_W - 5)) / 5, 0, 1);
+      const out = (this.psi + Math.atan2(this.vp, Math.max(1, this.vf))) * sx;
+      if (edge > 0 && out > 0) target -= sx * edge * Math.min(1.6, out * 4.5);
+    }
     if (this.ffAssist && !this.drifting) target += this.ffAssist * k * Math.max(0, this.vf);
     this.yawRate += (target - this.yawRate) * (1 - Math.exp(-9 * dt));
     const dpsi = this.yawRate * dt;
@@ -137,6 +146,7 @@ export class Racer {
     else if (this.padT > 0) mult *= 1.3;
     else if (this.kickT > 0) mult *= 1.1;
     if (this.drifting) mult *= 0.97;
+    if (this.stunT > 0) { this.stunT = Math.max(0, this.stunT - dt); mult *= 0.72; }
     if (brake) mult *= 0.55;
     const vmax = this.topSpeed * mult * (inp.throttle != null ? 0.2 + 0.8 * inp.throttle : 1);
     speed = Math.hypot(vf, vp);
@@ -172,7 +182,9 @@ export class Racer {
       if (into > 0) {
         const impact = into;
         vn = -side * impact * 0.3;
-        vt *= 1 - Math.min(0.32, impact / 110);
+        const cut = Math.min(0.32, impact / 110);
+        this.stats.wallLoss += cut * 0.95; // 粗略估算：掉的速度要多久才追得回来（秒）
+        vt *= 1 - cut;
         this.psi = this.psi * 0.35 - side * 0.03;
         this.yawRate *= 0.25;
         // 回到机头坐标

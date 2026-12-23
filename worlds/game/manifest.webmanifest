@@ -1,0 +1,43 @@
+{
+  "name": "轨 · 引力星轨",
+  "short_name": "引力星轨",
+  "description": "拉动彗星，借行星的引力转弯，收齐星尘，穿过星门。三十关加每日星图。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "id": "./index.html?app=1",
+  "start_url": "./index.html?app=1",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#04050c",
+  "theme_color": "#04050c",
+  "categories": [
+    "games",
+    "puzzle"
+  ],
+  "icons": [
+    {
+      "src": "icon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
+    },
+    {
+      "src": "icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -15,6 +15,10 @@ const POOL = [
   { id: 'score', fmt: (n) => `单局得分 ${n.toLocaleString('zh-CN')}`, mode: 'best', key: 'score', tiers: [4000, 9000, 18000, 35000] },
   { id: 'lanes', fmt: (n) => `变道 ${n} 次`, mode: 'sum', key: 'switches', tiers: [50, 100, 170, 260] },
   { id: 'clean', fmt: (n) => `不磕碰连续跑 ${n} 米`, mode: 'best', key: 'maxClean', tiers: [500, 900, 1500, 2400] },
+  { id: 'station', fmt: (n) => `送达 ${n} 单包裹`, mode: 'sum', key: 'stations', tiers: [3, 6, 10, 16] },
+  { id: 'over', fmt: (n) => `触发超载冲刺 ${n} 次`, mode: 'sum', key: 'overs', tiers: [2, 4, 6, 9] },
+  { id: 'smash', fmt: (n) => `撞碎 ${n} 个障碍`, mode: 'sum', key: 'smashed', tiers: [6, 12, 20, 35] },
+  { id: 'perfect', fmt: (n) => `极限闪避 ${n} 次`, mode: 'sum', key: 'perfect', tiers: [3, 6, 10, 18] },
   { id: 'biome', fmt: (n) => `单局抵达「${BIOME_NAMES[n]}」`, mode: 'best', key: 'biome', tiers: [1, 2, 3, 4] },
 ];
 
@@ -32,9 +36,9 @@ export class Save {
   load() {
     try {
       const v = JSON.parse(localStorage.getItem(KEY) || 'null');
-      if (v && typeof v === 'object') return { level: 0, day: '', missions: [], muted: false, runs: 0, totalDist: 0, ...v };
+      if (v && typeof v === 'object') return { level: 0, day: '', missions: [], muted: false, runs: 0, totalDist: 0, skin: 'cream', skins: ['cream'], ...v };
     } catch (e) {}
-    return { level: 0, day: '', missions: [], muted: false, runs: 0, totalDist: 0 };
+    return { level: 0, day: '', missions: [], muted: false, runs: 0, totalDist: 0, skin: 'cream', skins: ['cream'] };
   }
   save() { try { localStorage.setItem(KEY, JSON.stringify(this.d)); } catch (e) {} }
   get level() { return Math.min(MAX_LEVEL, this.d.level | 0); }

@@ -8,6 +8,7 @@ import { ShipModel, Trail } from './ship.js';
 import { Race } from './race.js';
 import { CameraDirector } from './camera.js';
 import { Sparks, SpeedLines } from './fx.js';
+import { Crystals, buildTurnBoards } from './pickups.js';
 import { AudioEngine } from './audio.js';
 import { Input } from './input.js';
 import { HUD, fmt } from './hud.js';
@@ -57,7 +58,9 @@ const S = Store.data;
 let state = 'boot';
 let trackIdx = clamp(S.lastTrack | 0, 0, TRACKS.length - 1);
 let mode = 'race';
-let track = null, pal = null, scenery = null, startGate = null;
+let track = null, pal = null, scenery = null, startGate = null, crystals = null, boards = null;
+let cup = null; // 三站杯赛：{ round, pts: Map(车手 id → 积分) }
+const CUP_PTS = [10, 7, 5, 3, 2, 1], CUP_DUST = [150, 100, 70, 40, 25, 15];
 let race = null, attract = null;
 const ships = new Map();
 let ghostShip = null, showcase = null;
@@ -140,6 +143,8 @@ async function buildTrackWorld(idx) {
   world.content.add(track.buildMeshes(pal, Q, world.envCube));
   startGate = track.buildStartGate(pal, world.envMap);
   world.content.add(startGate.group);
+  crystals = new Crystals(track, pal); world.content.add(crystals.mesh);
+  boards = buildTurnBoards(track, pal); world.content.add(boards.mesh);
   scenery = buildScenery(def.scenery, track, pal, Q);
   world.content.add(scenery);
   sparks.clear();
@@ -221,9 +226,11 @@ function toSelect(m) {
 
 function syncModeSwitch() {
   $$('.mode-switch button').forEach((b) => b.classList.toggle('on', b.dataset.mode === mode));
-  $('#sel-mode').textContent = mode === 'race' ? 'GRAND PRIX · SIX SHIPS · THREE LAPS' : 'TIME TRIAL · RACE YOUR GHOST';
-  $('#sel-title').textContent = mode === 'race' ? '大奖赛' : '计时赛';
-  $('#sel-hint').textContent = mode === 'race' ? '前三名登上领奖台 · 名次越高星尘越多' : '独自跑三圈，刷新纪录后会留下你的幽灵';
+  $('#sel-mode').textContent = { race: 'GRAND PRIX · SIX SHIPS · THREE LAPS', trial: 'TIME TRIAL · RACE YOUR GHOST', cup: 'TRIPLE CUP · THREE TRACKS IN A ROW' }[mode];
+  $('#sel-title').textContent = { race: '大奖赛', trial: '计时赛', cup: '三站杯赛' }[mode];
+  $('#sel-hint').textContent = mode === 'race' ? '前三名登上领奖台 · 名次越高星尘越多' : mode === 'cup' ? `三条赛道连跑，总积分最高的人拿奖杯${S.cup ? ' · 你的最好成绩：第 ' + S.cup + ' 名' : ''}` : '独自跑三圈，刷新纪录后会留下你的幽灵';
+  $('#btn-go').innerHTML = `<span class="bi">▶</span> ${mode === 'cup' ? '开始杯赛' : '出发'}`;
+  $('#cards').classList.toggle('all', mode === 'cup');
 }
 
 function renderCards() {
@@ -367,6 +374,10 @@ $('#g-action').addEventListener('click', () => {
 });
 
 /* ============ 比赛 ============ */
+function startCup() {
+  cup = { round: 0, pts: new Map() };
+  startRace('race', 0);
+}
 async function startRace(m, idx) {
   if (loading) return;
   if (idx !== trackIdx || !track) await loadTrack(idx);
@@ -376,7 +387,9 @@ async function startRace(m, idx) {
   $$('.modal').forEach((md) => md.classList.remove('show'));
   showScreen(null);
   const ghost = m === 'trial' ? Store.ghost(track.def.id) : null;
-  race = new Race(track, m, { paint: curPaint(), touch: coarse || input.touchMode, ghost, seed: (Math.random() * 1e6) | 0 });
+  const miss = S.miss || (S.miss = {});
+  const mercy = m === 'race' ? Math.min(4, miss[track.def.id] | 0) + ((S.races | 0) < 2 ? 2 : 0) : 0;
+  race = new Race(track, m, { mercy, paint: curPaint(), touch: coarse || input.touchMode, ghost, seed: (Math.random() * 1e6) | 0 });
   spawnShips(race);
   if (ghost && ghost.data) {
     ghostShip = new ShipModel(curPaint(), PLAYER_SHIP.body, { holo: '#7fe8ff' });
@@ -391,6 +404,7 @@ async function startRace(m, idx) {
   lastPlace = 0;
   fireworks = 0;
   hintState = null;
+  crystals.reset(); placeT = 0; $('#h-pops').innerHTML = '';
   $('#h-hint').classList.remove('show');
   hud.show(true);
   hud.cache = {};
@@ -402,7 +416,8 @@ async function startRace(m, idx) {
   audio.setLevel(1);
   audio.setDuck(1);
   if (m === 'trial') hud.message('计时赛', ghost ? `幽灵 · 最佳单圈 ${fmt(ghost.lap)}` : '跑出好成绩，留下你的幽灵', 'top', 2.6);
-  else hud.message(track.def.name, track.def.en + ' · 3 LAPS', 'top', 2.6);
+  else if (cup) hud.message(track.def.name, `三站杯赛 · 第 ${cup.round + 1} / 3 站`, 'top', 2.6);
+  else hud.message(track.def.name, '跑完三圈，冲进前三名', 'top', 2.6);
 }
 
 function setLights(stage) {
@@ -420,7 +435,7 @@ function pause() {
   if (!race || (state !== 'race' && state !== 'finishing') || paused) return;
   paused = true;
   input.enabled = false;
-  $('#pause-sub').textContent = `${track.def.name} · ${mode === 'race' ? '大奖赛' : '计时赛'} · 第 ${Math.min(race.laps, race.player.lap + 1)} / ${race.laps} 圈`;
+  $('#pause-sub').textContent = `${track.def.name} · ${cup ? '三站杯赛' : mode === 'race' ? '大奖赛' : '计时赛'} · 第 ${Math.min(race.laps, race.player.lap + 1)} / ${race.laps} 圈`;
   $('#m-pause').classList.add('show');
   audio.setEngine(false, 0, 0, 0, 0);
   audio.setDuck(0.35);
@@ -513,6 +528,15 @@ function handleRaceEvent(e) {
       racerVelocity(p, V2).multiplyScalar(0.6);
       sparks.emit(V1, V2, C_WHITE, 16, { spread: 8, life: 0.4, size: 0.35 });
     }
+  } else if (e.type === 'ram') {
+    const p = race.player, f = track.frameAt(e.foe.dist);
+    V1.copy(f.P).addScaledVector(f.L, (p.x + e.foe.x) / 2).addScaledVector(f.U, 0.8);
+    racerVelocity(p, V2).multiplyScalar(0.8);
+    sparks.emit(V1, V2, C_GOLD, 40, { spread: 22, life: 0.6, size: 0.5, up: 4 });
+    sparks.emit(V1, V2, C_WHITE, 20, { spread: 12, life: 0.35, size: 0.4 });
+    director.shake(0.45); flash = Math.max(flash, 0.25); audio.ram();
+    hud.pop(`撞开 <b>${e.foe.name}</b><i>能量 +</i>`, 'gold'); hudPulse();
+    unlock('ram', '借过借过');
   } else if (e.type === 'lap') {
     const best = Math.min(...e.r.lapTimes);
     const isBest = e.time <= best + 1e-6 && e.r.lapTimes.length > 1;
@@ -555,6 +579,38 @@ function updateFireworks(dt) {
   sparks.emit(V1, V2, c, Q.low ? 50 : 90, { spread: 32, life: 1.25, size: 0.34, bright: 3.4, jitter: 0.2, sphere: true });
 }
 
+/** 杯赛积分：本站得分累加，返回总积分榜 */
+function cupScore(L, p) {
+  const add = new Map();
+  L.forEach((r, i) => { add.set(r.id, CUP_PTS[i]); cup.pts.set(r.id, (cup.pts.get(r.id) | 0) + CUP_PTS[i]); });
+  const table = L.map((r) => ({ id: r.id, me: r === p, name: r === p ? '你 · 流光' : r.name, color: r.color, add: add.get(r.id), pts: cup.pts.get(r.id) }));
+  table.sort((a, b) => b.pts - a.pts || (b.me ? 1 : 0) - (a.me ? 1 : 0));
+  cup.round++;
+  const rank = table.findIndex((r) => r.me) + 1, final = cup.round >= 3;
+  if (final) {
+    S.cup = S.cup ? Math.min(S.cup, rank) : rank;
+    if (rank === 1) unlock('cup', '星环杯得主');
+  }
+  return { table, rank, final, round: cup.round };
+}
+
+/** 赛后一句点评：指出这一场最值得改的地方 */
+function coachTip(p, place, L) {
+  const st = p.stats, lost = st.wallLoss;
+  if (mode === 'race' && place > 1) {
+    const ahead = L[place - 2], gap = p.finishTime - ahead.finishTime;
+    const tail = gap < 6 ? `，离${ahead.name}只差 ${gap.toFixed(1)} 秒` : '';
+    if (st.wallHits >= 8) return `撞了 ${st.wallHits} 次护栏，大约慢了 ${Math.max(1, Math.round(lost))} 秒${tail}。看见箭头就提早转，方向点按就好。`;
+    if (st.boosts <= 1) return `能量几乎没用${tail}。存满一格就在直道上冲刺，别留到最后。`;
+    if (st.crystals < 40) return `粉色能量晶才吃了 ${st.crystals} 颗${tail}。跟着它跑，线路和能量都有了。`;
+    if (st.driftTime < 6) return `漂移用得少${tail}。大弯里漂 2 秒就能存一格能量。`;
+    return `跑得不错${tail}。冲刺时撞上对手可以把他顶开，试试看。`;
+  }
+  if (st.wallHits === 0) return '零碰撞，干净利落。';
+  if (st.wallHits > 5) return `要是少撞几次护栏，还能再快 ${Math.max(1, Math.round(lost))} 秒左右。`;
+  return `吃到能量晶 ${st.crystals} 颗，冲刺 ${st.boosts} 次。`;
+}
+
 function showResults() {
   state = 'result';
   hud.show(false);
@@ -578,6 +634,11 @@ function showResults() {
   if (!hadRecord) lines.push(['首次完赛此赛道', 10]);
   if (p.stats.wallHits === 0) lines.push(['零碰撞护栏', 10]);
   if (p.stats.maxDrift >= 3) lines.push(['长距离漂移', 5]);
+  if (p.stats.strings >= 6) lines.push([`能量晶整串 ×${p.stats.strings}`, 6]);
+  if (p.stats.rams >= 2) lines.push([`撞开对手 ×${p.stats.rams}`, 6]);
+  const cupInfo = cup ? cupScore(L, p) : null;
+  if (cupInfo && cupInfo.final) lines.push([`三站杯赛第 ${cupInfo.rank} 名`, CUP_DUST[cupInfo.rank - 1]]);
+  if (mode === 'race') S.miss[def.id] = place <= 3 ? 0 : Math.min(4, (S.miss[def.id] | 0) + 1);
   const sum = lines.reduce((a, l) => a + l[1], 0);
   Arcade.addStardust(sum, 'racing');
   Arcade.recordBest('racing:' + def.id, Math.round(total * 1000), 'low');
@@ -626,8 +687,21 @@ function showResults() {
     tb.innerHTML = p.lapTimes.map((t, i) => `<li class="${t === bestLap ? 'me' : ''}"><span class="rk">${i + 1}</span><span class="dot" style="color:${pal.accent};background:${pal.accent}"></span><span class="nm">第 ${i + 1} 圈${t === bestLap ? '<small>最快</small>' : ''}</span><span class="tm">${fmt(t)}</span></li>`).join('') + (ghostMsg ? `<li class="me"><span class="rk">✦</span><span class="dot" style="color:#7fe8ff;background:#7fe8ff"></span><span class="nm">${ghostMsg}</span><span class="tm"></span></li>` : '');
     tb.style.display = '';
   }
+  $('#r-tip').textContent = coachTip(p, place, L);
+  if (cupInfo) {
+    $('#r-eyebrow').textContent = `三站杯赛 · 第 ${cupInfo.round} / 3 站 · ${def.name}`;
+    if (cupInfo.final) {
+      $('#r-title').textContent = ['捧起星环杯', '杯赛亚军', '杯赛季军', '杯赛第四', '杯赛第五', '杯赛第六'][cupInfo.rank - 1];
+      pl.className = 'r-place' + (cupInfo.rank === 1 ? ' p1' : '');
+      pl.innerHTML = `<b>${cupInfo.rank}</b><span>总分 ${cupInfo.table.find((r) => r.me).pts}</span>`;
+    }
+    tb.innerHTML = cupInfo.table.map((r, i) => `<li class="${r.me ? 'me' : ''}"><span class="rk">${i + 1}</span><span class="dot" style="color:${r.color};background:${r.color}"></span><span class="nm">${r.name}<small>本站 +${r.add}</small></span><span class="tm">${r.pts} 分</span></li>`).join('');
+    $('#r-cupnext').textContent = cupInfo.final ? '再战一届' : `下一站 · ${TRACKS[cup.round].name}`;
+  }
+  $('#r-cup').style.display = cupInfo ? '' : 'none';
+  $('#r-btns').style.display = cupInfo ? 'none' : '';
   $('#r-dust').innerHTML = lines.map(([k, v]) => `<div class="ln"><span>${k}</span><b>+${v}</b></div>`).join('') + `<div class="ln tot"><span>✦ 获得星尘</span><b>+${sum}</b></div><div class="ln"><span>当前星尘</span><b>${Arcade.getStardust().toLocaleString()}</b></div>`;
-  $('#r-next').style.display = trackIdx < TRACKS.length - 1 ? '' : 'none';
+  $('#r-next').style.display = !cupInfo && trackIdx < TRACKS.length - 1 ? '' : 'none';
   $('#m-result').classList.add('show');
   refreshDust();
 }
@@ -658,7 +732,9 @@ function updateShips(dt, rc) {
   const p = rc.player;
   for (const [r, v] of ships) {
     const hover = 1.0 + Math.sin(time * 2.4 + v.seed) * 0.07;
-    const f = placeModel(v.model, r, r.dist, r.x, r.psi, r.rollV, r.pitchV, hover);
+    // 被撞开的对手转一圈
+    const spin = r.stunT > 0 ? (1 - Math.pow(r.stunT / 1.1, 2)) * Math.PI * 2 * r.spinDir : 0;
+    const f = placeModel(v.model, r, r.dist, r.x, r.psi + spin, r.rollV, r.pitchV, hover);
     const boost = r.boosting ? 1 : 0;
     v.boostV = (v.boostV || 0) + (boost - (v.boostV || 0)) * Math.min(1, dt * 6);
     v.model.updateFlames(time, rc.started || rc.mode === 'attract' ? clamp(r.speed / r.topSpeed, 0.25, 1) : 0.3, v.boostV);
@@ -762,13 +838,24 @@ function update(dt) {
     // 引擎声
     grindT = Math.max(0, grindT - dt);
     audio.setEngine(state !== 'result', clamp(p.speed / (p.topSpeed * 1.35), 0, 1), bv, p.drifting ? Math.min(1, p.energy / 3) + 0.2 : 0, grindT > 0 ? 1 : 0);
-    if (state === 'race' || state === 'finishing') { hud.update(race, p, time); hud.drawMap(race.racers, p, time); }
+    if (state === 'race' || state === 'finishing') { hud.update(race, p, time); hud.updateGaps(race, p, dt); hud.updateTurn(p, state === 'race' && race.started); hud.drawMap(race.racers, p, time); }
     updateNameTags();
     updateHints();
     // 名次变化
     if (state === 'race' && race.started) {
-      if (lastPlace && p.place < lastPlace) { const el = $('#h-pos'); el.classList.remove('up'); void el.offsetWidth; el.classList.add('up'); }
-      lastPlace = p.place;
+      // 名次稳定 0.35 秒后才播报，避免并排时来回跳
+      if (p.place !== lastPlace) {
+        if ((placeT += dt) > 0.35 || !lastPlace) {
+          const up = lastPlace && p.place < lastPlace, was = lastPlace;
+          lastPlace = p.place; placeT = 0;
+          if (was && race.clock > 2.5) {
+            const el = $('#h-pos'); el.classList.remove('up', 'down'); void el.offsetWidth; el.classList.add(up ? 'up' : 'down');
+            const o = race.order[up ? race.order.indexOf(p) + 1 : race.order.indexOf(p) - 1];
+            if (up) { audio.overtake(); if (o) hud.pop(p.place === 1 ? '领跑全场' : `超越 <b>${o.name}</b>`, p.place === 1 ? 'gold rank' : 'green rank'); }
+            else if (race.clock > 9) { audio.lost(); if (o) hud.pop(`被 <b>${o.name}</b> 超过`, 'dim rank'); }
+          }
+        }
+      } else placeT = 0;
     }
   } else if (attract) {
     attract.update(dt);
@@ -794,6 +881,23 @@ function update(dt) {
   updateShips(dt, rc);
   sparks.update(dt);
   // 着色器时间
+  if (crystals) {
+    const p = race && (state === 'race') && race.started ? race.player : null;
+    for (const c of crystals.update(dt, time, p)) {
+      p.stats.crystals++;
+      p.energy = Math.min(3, p.energy + 0.035);
+      audio.crystal(c.n);
+      racerVelocity(p, V2).multiplyScalar(0.85);
+      sparks.emit(c.p, V2, C_PINK, 7, { spread: 7, life: 0.4, size: 0.34 });
+      if (c.full) {
+        p.stats.strings++;
+        p.energy = Math.min(3, p.energy + 0.2); p.kickT = Math.max(p.kickT, 0.9); p.vf += 4;
+        audio.fullString(); hudPulse();
+        hud.pop('整串吃满 <i>能量 +</i>', 'pink');
+      }
+    }
+    boards.mat.uniforms.uTime.value = time;
+  }
   if (track) {
     track.roadMat.uniforms.uTime.value = time;
     track.fenceMat.uniforms.uTime.value = time;
@@ -807,7 +911,7 @@ function update(dt) {
   flash *= Math.exp(-dt * 6);
   world.final.uniforms.uFlash.value = flash * 0.32;
 }
-let lastPlace = 0;
+let lastPlace = 0, placeT = 0;
 
 /* ---------- 新手提示（前几场比赛） ---------- */
 let hintState = null;
@@ -819,8 +923,12 @@ function hint(html, dur = 3.2) {
 function updateHints() {
   if (!race || state !== 'race' || !race.started || (S.hinted | 0) >= 3) return;
   const p = race.player, touch = document.body.classList.contains('touch');
-  const h = hintState || (hintState = { drift: false, boost: false });
-  if (!h.drift && race.clock > 2.5 && Math.abs(track.maxKappaAhead(p.s, 60)) > 0.005) {
+  const h = hintState || (hintState = { steer: false, drift: false, boost: false });
+  if (!h.steer && race.clock > 1.5) {
+    h.steer = true;
+    hint(touch ? '飞船自己会往前跑。按住屏幕左边或右边转向，追粉色能量晶' : '飞船自己会往前跑。<kbd>←</kbd><kbd>→</kbd> 转向，追粉色能量晶', 4.2);
+  }
+  if (!h.drift && race.clock > 6 && Math.abs(track.maxKappaAhead(p.s, 60)) > 0.005) {
     h.drift = true;
     hint(touch ? '弯道来了：按住方向，再点一下「漂移」，过弯蓄能' : '弯道来了：按住 <kbd>←</kbd>/<kbd>→</kbd> 的同时按住 <kbd>Shift</kbd> 漂移蓄能', 4);
   } else if (h.drift && !h.boost && p.energy >= 1 && !p.drifting) {
@@ -890,16 +998,17 @@ document.addEventListener('click', (e) => {
     const a = act.dataset.act;
     if (a === 'resume') resume();
     else if (a === 'restart') { paused = false; $('#m-pause').classList.remove('show'); startRace(mode, trackIdx); }
-    else if (a === 'quit') { paused = false; $('#m-pause').classList.remove('show'); race = null; clearShips(); toTitle(); }
+    else if (a === 'cupnext') { if (!cup || cup.round >= 3) startCup(); else startRace('race', cup.round); }
+    else if (a === 'quit') { cup = null; paused = false; $('#m-pause').classList.remove('show'); race = null; clearShips(); toTitle(); }
     else if (a === 'close') $('#m-help').classList.remove('show');
     else if (a === 'again') startRace(mode, trackIdx);
     else if (a === 'next') startRace(mode, Math.min(TRACKS.length - 1, trackIdx + 1));
-    else if (a === 'menu') { $('#m-result').classList.remove('show'); race = null; clearShips(); startAttract(); toSelect(mode); }
-    else if (a === 'garage') { $('#m-result').classList.remove('show'); race = null; clearShips(); startAttract(); toGarage(); }
+    else if (a === 'menu') { cup = null; $('#m-result').classList.remove('show'); race = null; clearShips(); startAttract(); toSelect(mode); }
+    else if (a === 'garage') { cup = null; $('#m-result').classList.remove('show'); race = null; clearShips(); startAttract(); toGarage(); }
   }
 });
 $$('.mode-switch button').forEach((b) => b.addEventListener('click', () => { mode = b.dataset.mode; audio.click(); syncModeSwitch(); }));
-$('#btn-go').addEventListener('click', () => { audio.click(); startRace(mode, trackIdx); });
+$('#btn-go').addEventListener('click', () => { audio.click(); if (mode === 'cup') startCup(); else { cup = null; startRace(mode, trackIdx); } });
 $('#btn-pause').addEventListener('click', () => pause());
 $$('.snd-toggle').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); toggleMute(); }));
 $('#music-toggle').addEventListener('click', () => { S.settings.music = S.settings.music === false; Store.save(); audio.setMusic(S.settings.music); syncToggles(); });
@@ -942,6 +1051,12 @@ window.__SR = {
       length: track ? track.length : 0 };
   },
   autopilot(on) { if (race) race.setAutopilot(on); },
+  get race() { return race; },
+  get crystals() { return crystals; },
+  cup() { startCup(); },
+  draw() { return world.renderer.info.render; },
+  // 不渲染，直接推进（无头测试用）
+  ff(sec) { for (let i = 0; i < sec * 60; i++) { if (paused || loading || state === 'result') break; time += 1 / 60; update(1 / 60); } return this.info(); },
   giveEnergy() { if (race && race.player) race.player.energy = Math.max(race.player.energy, 1.2); },
   timeScale(n) { timeScale = n; },
   start(m, i) { return startRace(m || 'race', i | 0); },

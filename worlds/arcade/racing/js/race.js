@@ -29,6 +29,7 @@ export class Race {
     this.rand = mulberry(opts.seed || (Date.now() & 0xffff));
     const L = track.length;
     const skill = track.def.aiSkill;
+    this.mercy = opts.mercy || 0; // 连续没上领奖台时，对手会稍微让一点
 
     const gridPos = (slot) => {
       const row = Math.floor(slot / 2), col = slot % 2;
@@ -36,7 +37,7 @@ export class Race {
     };
 
     if (mode !== 'attract') {
-      const p = new Racer(track, { id: 'player', name: '你', team: PLAYER_SHIP.team, isPlayer: true, color: opts.paint.glow, assist: opts.touch ? 1.7 : 1.05, ffAssist: opts.touch ? 0.65 : 0.45 });
+      const p = new Racer(track, { id: 'player', name: '你', team: PLAYER_SHIP.team, isPlayer: true, color: opts.paint.glow, assist: opts.touch ? 2.2 : 1.5, ffAssist: opts.touch ? 0.65 : 0.5, steerGain: opts.touch ? 0.8 : 0.86 });
       this.player = p;
     }
     if (mode === 'race' || mode === 'attract') {
@@ -51,6 +52,7 @@ export class Race {
         const ai = new AIDriver(r, per, this.rand);
         const t = (per.skill - 0.975) / 0.04; // 0..1 映射到赛道强度区间
         ai.base = skill[0] + (skill[1] - skill[0]) * clamp(t, 0, 1);
+        ai.base *= 1 - 0.017 * this.mercy;
         if (mode === 'attract') ai.base = 0.95 + 0.04 * this.rand();
         r.speedMult = ai.base;
         this.racers.push(r);
@@ -150,6 +152,17 @@ export class Race {
         const ox = SHIP_HALF_W * 2 - Math.abs(dx);
         const os = SHIP_LEN - Math.abs(ds);
         const sx = Math.sign(dx) || (this.rand() < 0.5 ? 1 : -1);
+        // 冲刺中的玩家撞上去：把对手顶开
+        const pl = a.isPlayer ? a : b.isPlayer ? b : null, foe = pl === a ? b : a;
+        if (pl && pl.boosting && !this.autopilot && !pl.finished && (!foe._ramT || this.clock - foe._ramT > 2.2)) {
+          foe._ramT = this.clock;
+          const dir = pl === a ? -sx : sx;
+          foe.vf *= 0.6; foe.vp += dir * 13; foe.stunT = 1.1; foe.spinDir = dir;
+          foe.x += dir * ox * 0.9;
+          pl.energy = Math.min(3, pl.energy + 0.4); pl.stats.rams++;
+          this.emit('ram', { foe });
+          continue;
+        }
         if (ox < os * 0.9) {
           // 侧面碰撞：横向推开
           a.x += sx * ox * 0.5; b.x -= sx * ox * 0.5;

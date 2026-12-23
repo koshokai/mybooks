@@ -343,6 +343,7 @@ export class Generator {
   build(C, kind) {
     switch (kind) {
       case 'intro': return this.pIntro(C);
+      case 'tutor': return this.pTutor(C);
       case 'breather': return this.pBreather(C);
       case 'rows': return this.pRows(C);
       case 'full': return this.pFull(C);
@@ -360,6 +361,23 @@ export class Generator {
   spacing(C, lo = 1, hi = 1) {
     const base = 1.32 - 0.5 * C.d; // 秒
     return C.v * base * C.R.f(0.92 * lo, 1.22 * hi);
+  }
+
+  // 第一次玩：三个动作各练一次
+  pTutor(C) {
+    const v = C.v;
+    C.line(1, C.s0 + 12, C.s0 + 26, 1.0, 2.6);
+    let s = C.s0 + 40;
+    this.tutorMarks = [];
+    C.bar(0, s); C.bar(1, s); C.bar(2, s); C.arc(1, s);
+    this.tutorMarks.push({ want: 'jump', s0: s });
+    s += v * 1.9;
+    C.block(1, s, 5); C.block(2, s, 5); C.line(0, s - 2, s + 12);
+    this.tutorMarks.push({ want: 'left', s0: s });
+    s += v * 2.1;
+    C.ganWide(s);
+    this.tutorMarks.push({ want: 'slide', s0: s });
+    C.cur = s + v * 1.4; C.need(C.cur);
   }
 
   pIntro(C) {

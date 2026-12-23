@@ -7,6 +7,39 @@ const TAU = Math.PI * 2;
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 
+// 涂装：外壳、灯光、围巾三种颜色，用星尘解锁
+export const SKINS = [
+  { id: 'cream', name: '奶油白', cost: 0, shell: '#f3eee6', glow: '#ffb547', scarf: '#ff5a4a' },
+  { id: 'mint', name: '薄荷', cost: 60, shell: '#a9ecd2', glow: '#5ff2c4', scarf: '#ff8f6a' },
+  { id: 'sakura', name: '樱花', cost: 90, shell: '#ffb9d2', glow: '#ff7ac8', scarf: '#ffffff' },
+  { id: 'ocean', name: '深海', cost: 120, shell: '#3f78e0', glow: '#6fd8ff', scarf: '#ffd05a' },
+  { id: 'lava', name: '熔岩', cost: 180, shell: '#c93a2c', glow: '#ff9a3a', scarf: '#2a2a34' },
+  { id: 'night', name: '夜行', cost: 260, shell: '#2b2f45', glow: '#b48cff', scarf: '#7a5cff' },
+  { id: 'gold', name: '鎏金', cost: 400, shell: '#f0b93a', glow: '#fff0b0', scarf: '#b8243a', metal: 0.75 },
+];
+
+// 包裹：牛皮纸、胶带、急件贴纸
+function parcelTexture() {
+  return canvasTex(512, 512, (g) => {
+    g.fillStyle = '#c78f55'; g.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(${i % 2 ? '255,230,190' : '90,50,20'},.05)`; g.fillRect(0, (i * 97) % 512, 512, 2 + (i % 5)); }
+    g.fillStyle = 'rgba(255,214,150,.85)'; g.fillRect(212, 0, 88, 512);
+    g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(212, 0, 10, 512);
+    g.strokeStyle = 'rgba(70,38,14,.55)'; g.lineWidth = 12; g.strokeRect(6, 6, 500, 500);
+    // 面单
+    g.save(); g.translate(150, 340); g.rotate(-0.06);
+    g.fillStyle = '#fbf6ea'; g.fillRect(-110, -84, 220, 168);
+    g.fillStyle = '#d8362a'; g.fillRect(-110, -84, 220, 62);
+    g.fillStyle = '#fff'; g.font = '900 50px "Noto Serif SC", "Songti SC", serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('急 件', 0, -51);
+    g.fillStyle = '#22262e'; for (let i = 0; i < 22; i++) g.fillRect(-92 + i * 8.4, 2, 2 + (i * 7) % 5, 46);
+    g.fillRect(-92, 60, 120, 7); g.restore();
+    // 易碎、朝上
+    g.strokeStyle = g.fillStyle = 'rgba(52,28,10,.85)'; g.lineWidth = 11;
+    for (const x of [370, 440]) { g.beginPath(); g.moveTo(x, 220); g.lineTo(x, 130); g.stroke(); g.beginPath(); g.moveTo(x, 90); g.lineTo(x + 28, 140); g.lineTo(x - 28, 140); g.fill(); }
+    g.fillRect(336, 236, 138, 11);
+  });
+}
+
 function eyesTexture() {
   // 4 帧表情：普通、开心(^ ^)、受伤(x x)、专注(> <)
   return canvasTex(512, 128, (g) => {
@@ -42,7 +75,8 @@ export class Robot {
     const shell = new THREE.MeshStandardMaterial({ color: 0xf3eee6, roughness: 0.32, metalness: 0.08, emissive: 0x000000 });
     const joint = new THREE.MeshStandardMaterial({ color: 0x2a2f3a, roughness: 0.5, metalness: 0.5 });
     const visor = new THREE.MeshStandardMaterial({ color: 0x0b0f18, roughness: 0.12, metalness: 0.7 });
-    const box = new THREE.MeshStandardMaterial({ color: 0xc8935a, roughness: 0.7, metalness: 0.0 });
+    const box = new THREE.MeshStandardMaterial({ map: parcelTexture(), roughness: 0.75, metalness: 0.0 });
+    const strap = new THREE.MeshStandardMaterial({ color: 0x3a4052, roughness: 0.6, metalness: 0.2 });
     this.accent = new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffb547').multiplyScalar(2.2), toneMapped: false });
     this.shellMat = shell;
     const M = (geo, mat, x = 0, y = 0, z = 0, parent = this.body) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
@@ -55,6 +89,11 @@ export class Robot {
     // 头
     this.head = new THREE.Group(); this.head.position.set(0, 1.22, 0); this.body.add(this.head);
     M(new RoundedBoxGeometry(0.8, 0.6, 0.66, 5, 0.2), shell, 0, 0, 0, this.head);
+    // 后脑：散热面板、编号灯、接缝
+    M(new RoundedBoxGeometry(0.5, 0.3, 0.05, 3, 0.025), visor, 0, 0.03, 0.32, this.head);
+    for (const y of [-0.05, 0.03, 0.11]) M(new RoundedBoxGeometry(0.34, 0.028, 0.02, 2, 0.01), this.accent, 0, y, 0.35, this.head);
+    M(new THREE.BoxGeometry(0.812, 0.018, 0.5), joint, 0, -0.17, 0, this.head);
+    for (const sx of [-0.3, 0.3]) M(new THREE.CylinderGeometry(0.022, 0.022, 0.02, 10), joint, sx, 0.2, 0.325, this.head).rotation.x = Math.PI / 2;
     M(new RoundedBoxGeometry(0.66, 0.42, 0.06, 3, 0.03), visor, 0, -0.01, -0.315, this.head);
     this.eyesTex = eyesTexture();
     this.eyesTex.repeat.set(0.25, 1);
@@ -73,13 +112,21 @@ export class Robot {
     this.antV = new THREE.Vector2(); this.antA = new THREE.Vector2();
     // 背包（包裹 + 推进器）
     this.pack = new THREE.Group(); this.pack.position.set(0, 0.78, 0.29); this.body.add(this.pack);
-    M(new RoundedBoxGeometry(0.5, 0.46, 0.26, 3, 0.05), box, 0, 0, 0, this.pack);
-    M(new THREE.BoxGeometry(0.06, 0.47, 0.27), this.accent, 0, 0, 0, this.pack);
-    M(new THREE.BoxGeometry(0.51, 0.05, 0.27), this.accent, 0, 0.06, 0, this.pack);
-    this.packLogo = M(new THREE.TorusGeometry(0.075, 0.016, 6, 24), this.accent, 0.15, -0.12, 0.135, this.pack);
+    this.parcel = M(new THREE.BoxGeometry(0.58, 0.5, 0.32), box, 0, 0.02, 0.02, this.pack);
+    for (const sx of [-0.2, 0.2]) M(new THREE.BoxGeometry(0.05, 0.53, 0.345), strap, sx, 0.02, 0.015, this.pack);
+    for (const sx of [-0.2, 0.2]) M(new THREE.BoxGeometry(0.075, 0.05, 0.02), this.accent, sx, 0.1, 0.195, this.pack);
+    M(new RoundedBoxGeometry(0.5, 0.1, 0.24, 2, 0.04), joint, 0, -0.27, 0, this.pack);
+    // 围巾：脖子一圈 + 两条迎风的飘带
+    this.scarfMat = new THREE.MeshStandardMaterial({ color: 0xff5a4a, roughness: 0.8, side: THREE.DoubleSide, emissive: 0x220806 });
+    const ring = M(new THREE.TorusGeometry(0.2, 0.075, 8, 20), this.scarfMat, 0, 0.965, 0); ring.rotation.x = Math.PI / 2; ring.scale.set(1.1, 1, 0.9);
+    this.scarf = [];
+    for (const sx of [-1, 1]) {
+      const g = new THREE.PlaneGeometry(0.17, 1, 1, 9);
+      const m = M(g, this.scarfMat, 0, 0, 0); m.userData.sx = sx; this.scarf.push(m);
+    }
     this.nozzles = [];
     for (const sx of [-0.15, 0.15]) {
-      M(new THREE.CylinderGeometry(0.06, 0.08, 0.12, 12), joint, sx, -0.28, 0, this.pack);
+      M(new THREE.CylinderGeometry(0.06, 0.08, 0.12, 12), joint, sx, -0.33, 0, this.pack);
       const fl = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.55, 12, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffb070').multiplyScalar(3), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
       fl.rotation.x = Math.PI; fl.position.set(sx, -0.6, 0); fl.visible = false;
       this.pack.add(fl); this.nozzles.push(fl);
@@ -175,12 +222,38 @@ export class Robot {
     this.lastX = 0; this.vx = 0; this.lastY = 0;
   }
 
+  setSkin(id) {
+    const k = SKINS.find((x) => x.id === id) || SKINS[0];
+    this.shellMat.color.set(k.shell); this.shellMat.metalness = k.metal ?? 0.08; this.shellMat.roughness = k.metal ? 0.28 : 0.32;
+    this.accent.color.set(k.glow).multiplyScalar(2.2);
+    this.scarfMat.color.set(k.scarf); this.scarfMat.emissive.set(k.scarf).multiplyScalar(0.12);
+    this.glowCol = k.glow;
+  }
+
+  updateScarf(speed) {
+    const w = clamp(speed / 20, 0.06, 1.25), t = this.t;
+    for (const m of this.scarf) {
+      const p = m.geometry.attributes.position, sx = m.userData.sx, n = 9;
+      const L = sx > 0 ? 1.15 : 0.9;
+      for (let i = 0; i <= n; i++) {
+        const u = i / n, amp = u * (0.05 + 0.1 * w);
+        const wave = Math.sin(t * (6 + w * 9) - u * 7 + sx) * amp;
+        const f = Math.min(1, w), z = 0.18 + u * L * (0.3 + 0.7 * f), y = 1.02 + u * (0.1 * w - 0.8 * (1 - f)) + wave;
+        const x = sx * (0.2 + u * 0.3) - this.lean * u * 0.9 + Math.cos(t * 5 - u * 5) * amp * 0.5;
+        const h = 0.06 * (1 + u * 0.3);
+        p.setXYZ(i * 2, x - h, y + sx * h * 0.35, z); p.setXYZ(i * 2 + 1, x + h, y - sx * h * 0.35, z);
+      }
+      p.needsUpdate = true; m.geometry.computeVertexNormals();
+    }
+  }
+
   setExpr(i, dur = 0.8) { this.expr = i; this.exprT = dur; }
   squash(sx, sy) { this.sq.set(sx, sy, sx); }
 
   // st: { x, y, floor, dist, speed, grounded, sliding, jet, airT, flip, mode, shield, magnet, double, inv, stumble, idle }
   update(dt, st) {
     this.t += dt;
+    const over = st.over > 0;
     const R = this.root;
     R.position.set(st.x, st.y, 0);
     const vx = (st.x - this.lastX) / Math.max(dt, 1e-4); this.lastX = st.x;
@@ -259,13 +332,16 @@ export class Robot {
     this.antV.addScaledVector(this.antA, dt * 1).multiplyScalar(Math.exp(-6 * dt));
     this.ant.rotation.z = clamp(this.ant.rotation.z + this.antV.x * dt * 8, -0.7, 0.7);
     this.ant.rotation.x = clamp(this.ant.rotation.x + this.antV.y * dt * 8, -0.7, 0.7);
-    this.tipMat.color.set(st.double ? '#ff6fd8' : st.magnet ? '#6fc8ff' : '#ffb547').multiplyScalar(2.6 + Math.sin(this.t * 6) * 0.6);
+    this.tipMat.color.set(st.double ? '#ff6fd8' : st.magnet ? '#6fc8ff' : this.glowCol || '#ffb547').multiplyScalar(2.6 + Math.sin(this.t * 6) * 0.6);
+
+    this.updateScarf(st.idle ? 1.5 : crashing ? 0 : st.speed);
 
     // 喷射火焰
     for (const n of this.nozzles) {
-      n.visible = this.jetW > 0.05;
-      n.scale.set(1, (0.7 + Math.random() * 0.6) * this.jetW, 1);
-      n.material.opacity = 0.85 * this.jetW;
+      const fw = Math.max(this.jetW, over ? 0.75 : 0);
+      n.visible = fw > 0.05;
+      n.scale.set(1, (0.7 + Math.random() * 0.6) * fw, 1);
+      n.material.opacity = 0.85 * fw;
     }
 
     // 无敌闪烁 / 踉跄发红
@@ -274,8 +350,12 @@ export class Robot {
     this.shellMat.emissive.setRGB(st.stumble > 0 ? 0.35 * Math.max(0, Math.sin(this.t * 20)) : 0, 0, 0);
 
     // 护盾 / 磁吸
-    this.shield.visible = st.shield > 0;
-    if (st.shield > 0) {
+    this.shield.visible = st.shield > 0 || over;
+    this.shieldU.uCol.value.set(over ? '#ffb040' : '#5ff2c4');
+    if (over) {
+      this.shieldU.uTime.value = this.t * 2.2; this.shieldU.uA.value = st.over < 1.8 ? (Math.sin(this.t * 22) > 0 ? 1.1 : 0.3) : 1.1;
+      this.shield.rotation.y = this.t * 3; this.shield.scale.setScalar(1.08 + Math.sin(this.t * 12) * 0.03);
+    } else if (st.shield > 0) {
       this.shieldU.uTime.value = this.t;
       const warnS = st.shield < 3 ? (Math.sin(this.t * 18) > 0 ? 1 : 0.3) : 1;
       this.shieldU.uA.value = 0.85 * warnS;
@@ -306,7 +386,7 @@ export class Robot {
       while (pts.length > 1 && st.dist - pts[pts.length - 1].s > 5.5) pts.pop(); // 拖尾止于镜头前方
     } else pts.length = 0;
     const pos = this.trail.geometry.attributes.position;
-    const w0 = 0.2 + 0.12 * this.jetW;
+    const w0 = 0.2 + 0.12 * this.jetW + (over ? 0.35 : 0);
     // 把记录的点沿整条光带重新采样：光带总是从头到尾平滑淡出
     const last = Math.max(0, pts.length - 1);
     for (let i = 0; i < this.TN; i++) {
@@ -322,7 +402,7 @@ export class Robot {
       pos.setXYZ(i * 2 + 1, x + w, y, z);
     }
     pos.needsUpdate = true;
-    this.trailU.uCol.value.set(st.double ? '#ff6fd8' : st.jet ? '#ff9a4a' : st.magnet ? '#6fc8ff' : '#ffb547');
+    this.trailU.uCol.value.set(over ? '#ffcf5a' : st.double ? '#ff6fd8' : st.jet ? '#ff9a4a' : st.magnet ? '#6fc8ff' : this.glowCol || '#ffb547');
     this.trailU.uA.value = st.idle || crashing ? 0 : clamp(st.speed / 18, 0.3, 1) * (0.55 + 0.45 * this.jetW);
   }
 }

@@ -132,6 +132,25 @@ export class Sound {
   }
   passby(adj) { if (!this.ok()) return; this.noise(0.75, { vol: adj ? 0.35 : 0.12, f: 400, to: 1800, q: 0.9, a: 0.25 }); this.tone(90, 0.6, { vol: adj ? 0.18 : 0.06, to: 60, a: 0.2 }); }
   nearMiss() { if (!this.ok()) return; [0, 7, 12].forEach((iv, i) => this.tone(N(81 + iv), 0.18, { type: 'triangle', vol: 0.09, at: 0.12 + i * 0.05 })); }
+  smash(big) {
+    if (!this.ok()) return;
+    this.noise(big ? 0.7 : 0.4, { vol: big ? 0.5 : 0.34, type: 'lowpass', f: 4200, to: 200, q: 0.8 });
+    this.tone(big ? 95 : 130, 0.3, { vol: 0.4, to: 38 });
+    for (const f of [1300, 1870, 2600]) this.tone(f * (0.9 + Math.random() * 0.2), 0.22, { type: 'triangle', vol: 0.05, at: Math.random() * 0.05 });
+  }
+  overStart() {
+    if (!this.ok()) return;
+    this.noise(1.1, { vol: 0.32, f: 300, to: 6000, q: 0.7, a: 0.02 });
+    this.tone(70, 0.9, { type: 'sawtooth', vol: 0.16, lp: 900, to: 280 });
+    [0, 4, 7, 12, 16, 19, 24].forEach((iv, i) => this.tone(N(66 + iv), 0.3, { type: 'square', vol: 0.045, lp: 3600, at: i * 0.045 }));
+  }
+  station() {
+    if (!this.ok()) return;
+    [[0, 0], [4, 0.09], [7, 0.18], [12, 0.27], [7, 0.4], [12, 0.49], [16, 0.58]].forEach(([iv, at]) => { this.tone(N(74 + iv), 0.34, { type: 'triangle', vol: 0.11, at }); this.tone(N(62 + iv), 0.3, { type: 'sine', vol: 0.07, at }); });
+    this.noise(1.2, { vol: 0.1, type: 'highpass', f: 5200, a: 0.1 });
+  }
+  perfect() { if (!this.ok()) return; this.tone(N(86), 0.12, { type: 'triangle', vol: 0.09 }); this.tone(N(93), 0.22, { type: 'triangle', vol: 0.09, at: 0.06 }); }
+  prompt() { if (!this.ok()) return; this.tone(N(81), 0.14, { type: 'triangle', vol: 0.1 }); this.tone(N(88), 0.2, { type: 'triangle', vol: 0.1, at: 0.1 }); }
   jetStart() { if (!this.ok()) return; this.noise(0.9, { vol: 0.35, f: 300, to: 2400, q: 0.7 }); this.tone(90, 0.8, { type: 'sawtooth', vol: 0.12, lp: 500, to: 160 }); this.loop('jet', true); }
   countdown(last) { if (!this.ok()) return; this.tone(last ? 1320 : 880, last ? 0.35 : 0.14, { type: 'triangle', vol: 0.16 }); }
   launch() { if (!this.ok()) return; this.noise(0.9, { vol: 0.28, f: 250, to: 4200, q: 0.8, a: 0.05 }); this.tone(110, 0.7, { type: 'sawtooth', vol: 0.08, lp: 900, to: 330 }); [0, 7, 12].forEach((iv, i) => this.tone(N(62 + iv + 12), 0.25, { type: 'triangle', vol: 0.07, at: 0.12 + i * 0.07 })); }

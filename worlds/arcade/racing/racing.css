@@ -267,6 +267,37 @@ body.touch .hint { bottom: calc(262px + var(--sb)); white-space: normal; }
 .ntag i { width: 7px; height: 7px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
 .ntag b { font-family: var(--sans); font-style: italic; font-size: 11px; color: var(--c); font-weight: 800; letter-spacing: 0; }
 
+/* 前后车差距 */
+.gaps { position: absolute; top: calc(82px + var(--st)); left: calc(70px + var(--sl)); display: flex; flex-direction: column; gap: 4px; opacity: 0; transition: opacity .3s; }
+.gaps.on { opacity: 1; }
+.gp { display: none; align-items: center; gap: 7px; width: max-content; padding: 3px 10px 3px 8px; border-radius: 8px; font-size: 13px; background: rgba(4, 9, 22, .58); border-left: 3px solid var(--c, #fff); }
+.gp.on { display: flex; }
+.gp i { font-style: normal; font-size: 9px; color: var(--dim); }
+.gp span { font-family: var(--serif); letter-spacing: .08em; }
+.gp b { font-variant-numeric: tabular-nums; font-weight: 700; color: #bfefff; min-width: 34px; text-align: right; }
+.gp-a.close b { color: #7dffb0; }
+.gp-b.close b { color: #ff8a8a; }
+/* 弯道预告 */
+.turn { position: absolute; top: 40%; text-align: center; opacity: 0; transition: opacity .18s; --t: 77, 232, 255; }
+.turn.l { left: calc(5% + var(--sl)); }
+.turn.r { right: calc(5% + var(--sr)); }
+.turn.on { opacity: 1; }
+.turn.sharp { --t: 255, 80, 110; }
+.turn b { display: block; font-size: clamp(54px, 11vmin, 92px); line-height: .8; font-weight: 800; letter-spacing: -.02em; color: rgb(var(--t)); text-shadow: 0 0 18px rgba(var(--t), .9), 0 0 3px rgba(2, 6, 18, .9); animation: turnBlink .5s ease-in-out infinite alternate; }
+.turn small { display: inline-block; margin-top: 12px; padding: 3px 12px; border-radius: 999px; font-family: var(--serif); font-size: 15px; letter-spacing: .2em; text-indent: .2em; color: #fff; background: rgba(var(--t), .28); border: 1px solid rgba(var(--t), .7); }
+@keyframes turnBlink { from { opacity: .55; } to { opacity: 1; } }
+/* 小字奖励 */
+.pops { position: absolute; left: 50%; top: 82%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.xpop { white-space: nowrap; padding: 4px 14px; border-radius: 999px; font-family: var(--serif); font-size: 17px; letter-spacing: .1em; color: #fff; background: linear-gradient(90deg, transparent, rgba(4, 9, 22, .72) 18% 82%, transparent); text-shadow: 0 0 10px rgba(77, 232, 255, .9); animation: popIn 1.3s cubic-bezier(.2,.8,.2,1) both; }
+.xpop b { font-weight: 900; }
+.xpop i { font-style: normal; font-size: 13px; margin-left: 6px; color: #ffb0ea; }
+.xpop.gold { color: #ffe9a8; text-shadow: 0 0 12px rgba(255, 190, 70, 1); font-size: 20px; }
+.xpop.pink { color: #ffd3f3; text-shadow: 0 0 12px rgba(255, 90, 209, 1); }
+.xpop.green { color: #c9ffdf; text-shadow: 0 0 12px rgba(90, 255, 170, .9); }
+.xpop.dim { color: #ffb9b9; text-shadow: none; font-size: 14px; }
+@keyframes popIn { 0% { opacity: 0; transform: translateY(16px) scale(.8); } 15% { opacity: 1; transform: translateY(0) scale(1.08); } 25% { transform: none; } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(-18px); } }
+.r-tip { margin-top: 12px; padding: 9px 12px; border-radius: 12px; font-size: 13px; line-height: 1.65; text-align: left; color: #d5e6f7; background: rgba(77, 232, 255, .07); border-left: 3px solid var(--acc); }
+
 /* ---------- 触屏 ---------- */
 #touch { position: fixed; inset: 0; z-index: 7; display: none; touch-action: none; }
 body.touch.racing #touch { display: block; }
@@ -393,6 +424,13 @@ kbd { display: inline-block; min-width: 24px; padding: 1px 6px; margin: 0 2px; b
   .energy i { width: 52px; height: 11px; }
   .energy-label { font-size: 11px; }
   .tags { top: calc(150px + var(--st)); }
+  .gaps { top: calc(130px + var(--st)); left: calc(14px + var(--sl)); }
+  .gp { font-size: 12px; padding: 2px 8px 2px 6px; }
+  .turn { top: 37%; }
+  .turn.l { left: 14px; } .turn.r { right: 14px; }
+  .turn b { font-size: 50px; }
+  .turn small { font-size: 13px; margin-top: 8px; }
+  .pops { top: 65%; }
   .msg { top: 31%; }
   /* 提示放在天空里，不挡飞船 */
   body.touch .hint { top: calc(188px + var(--st)); bottom: auto; width: max-content; border-radius: 18px; line-height: 1.6; }
@@ -441,6 +479,14 @@ kbd { display: inline-block; min-width: 24px; padding: 1px 6px; margin: 0 2px; b
   .hud-tc { top: calc(8px + var(--st)); }
   .laps { margin-top: 0; font-size: 12px; }
   .hud::before { height: 90px; }
+  .gaps { top: calc(60px + var(--st)); left: calc(66px + var(--sl)); }
+  .gp { font-size: 12px; padding: 2px 8px 2px 6px; }
+  .turn { top: 34%; }
+  .turn.l { left: calc(13% + var(--sl)); } .turn.r { right: calc(20% + var(--sr)); }
+  .turn b { font-size: 50px; }
+  .turn small { font-size: 13px; margin-top: 8px; }
+  .pops { top: 76%; }
+  .xpop { font-size: 15px; }
   .minimap { width: 104px; height: 104px; }
   .tags { top: calc(66px + var(--st)); }
   .msg { top: 24%; }
@@ -480,12 +526,17 @@ kbd { display: inline-block; min-width: 24px; padding: 1px 6px; margin: 0 2px; b
   .result { width: min(720px, 100%); display: grid; grid-template-columns: 1fr 1.1fr; column-gap: 22px; align-content: start; }
   .result > * { grid-column: 1; }
   .result .r-table { grid-column: 2; grid-row: 1 / span 4; margin-top: 0; }
+  .result .r-tip { grid-column: 2; grid-row: 6; margin-top: 8px; }
+  .toast { top: auto; bottom: calc(14px + var(--sb)); }
   .result .r-dust { grid-column: 1; }
   .result .r-dust { grid-row: 5 / span 2; }
-  .result .row-btns { grid-column: 2; grid-row: 5; }
-  .result .r-next { grid-column: 2; grid-row: 6; }
+  .result .row-btns { grid-column: 2; grid-row: 5; align-self: center; }
+  .result .r-next { grid-column: 2; grid-row: 7; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+.cards.all .card-track { border-color: var(--c); }
+.pos b.down { animation: posDown .6s ease-out; }
+@keyframes posDown { 0% { transform: translateY(8px); color: #ff8a8a; } 100% { transform: none; } }
 .pos b.up { animation: posUp .6s cubic-bezier(.2,.8,.2,1); }
 @keyframes posUp { 0% { transform: scale(1.5); color: #7dffb0; } 100% { transform: none; } }
 .pos b { display: inline-block; transform-origin: 50% 70%; }
@@ -508,3 +559,9 @@ kbd { display: inline-block; min-width: 24px; padding: 1px 6px; margin: 0 2px; b
   .row-btns .btn { min-height: 44px; padding: 0 14px; font-size: 15px; letter-spacing: .1em; }
   .r-next { margin-top: 2px; min-height: 34px; }
 }
+/* 比赛中成就提示让开计时区 */
+@media (min-height: 521px) { body.racing .toast { top: calc(84px + var(--st)); } }
+@media (min-height: 521px) and (orientation: portrait) { body.racing .toast { top: calc(196px + var(--st)); } }
+
+/* 单独安装成应用时，不显示回游戏厅的入口 */
+.standalone .back { display: none !important; }

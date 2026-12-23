@@ -68,8 +68,8 @@ class Pool {
   }
 }
 
-const CONT_COLORS = ['#e07a2f', '#1f8a8a', '#b8403a', '#2f5fa8', '#d6d2c8', '#d8a82a'].map((c) => new THREE.Color(c));
-const CAR_COLORS = ['#e8873a', '#2f8f9a', '#b8443c', '#5a6478'].map((c) => new THREE.Color(c));
+export const CONT_COLORS = ['#e07a2f', '#1f8a8a', '#b8403a', '#2f5fa8', '#d6d2c8', '#d8a82a'].map((c) => new THREE.Color(c));
+export const CAR_COLORS = ['#e8873a', '#2f8f9a', '#b8443c', '#5a6478'].map((c) => new THREE.Color(c));
 
 export class Props {
   constructor(scene, atlas) {
@@ -94,6 +94,9 @@ export class Props {
       f.box(1.96, 0.34, 0.12, { y: 0.7, color: 0xffffff, uv: ATLAS.hazard });
       f.box(1.96, 0.07, 0.08, { y: 0.3, color: 0x3a3f4a });
       g.box(1.96, 0.035, 0.13, { y: 0.885, color: AMBER });
+      // 全息「跳」箭头：青色朝上，和门架的红色朝下一眼分得开
+      const CY = new THREE.Color(0.25, 0.95, 1);
+      for (const cx of [-0.42, 0, 0.42]) g.add(new THREE.ConeGeometry(0.13, 0.22, 3), { x: cx, y: cx ? 1.2 : 1.32, color: CY });
       this.barrier = new Pool(scene, 40, [[f.build(), frame, false], [g.build(), glow, false], [b.build(), this.blinkMat, false]]);
     }
     // —— 信号门架（单车道） ——
@@ -127,7 +130,18 @@ export class Props {
       f.box(2.16, 0.08, 1, { y: 2.58, z: -0.5, color: 0x3a3f4a });
       f.box(2.16, 0.08, 1, { y: 0.04, z: -0.5, color: 0x3a3f4a });
       for (const sx of [-1.04, 1.04]) f.box(0.1, 2.6, 0.08, { x: sx, y: 1.3, z: -0.04, color: 0x3a3f4a });
-      this.cont = new Pool(scene, 40, [[p.build(), paint, true], [f.build(), frame, false]]);
+      // 正面：门缝、把手、锁杆与示廓灯
+      const g = new GB();
+      for (const sx of [-0.52, 0.52]) f.box(0.05, 2.2, 0.05, { x: sx, y: 1.3, z: 0.02, color: 0x555c6a });
+      f.box(0.04, 2.36, 0.03, { y: 1.3, z: 0.01, color: 0x23262e });
+      for (const sx of [-0.52, 0.52]) f.box(0.26, 0.09, 0.07, { x: sx, y: 1.05, z: 0.04, color: 0xb8bec8 });
+      f.box(2.0, 0.24, 0.05, { y: 0.24, z: 0.01, color: 0xffffff, uv: ATLAS.hazard });
+      for (const sx of [-1, 1]) {
+        g.box(0.05, 2.36, 0.05, { x: sx * 1.05, y: 1.3, z: 0.03, color: new THREE.Color(0.55, 0.22, 0.09) });
+        g.box(0.22, 0.12, 0.05, { x: sx * 0.86, y: 2.4, z: 0.03, color: RED });
+      }
+      g.box(2.1, 0.05, 0.05, { y: 2.55, z: 0.03, color: new THREE.Color(0.55, 0.22, 0.09) });
+      this.cont = new Pool(scene, 40, [[p.build(), paint, true], [f.build(), frame, false], [g.build(), glow, false]]);
     }
     // —— 货运车厢（长 10，车头朝 +z） ——
     {

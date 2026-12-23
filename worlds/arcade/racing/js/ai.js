@@ -123,7 +123,8 @@ export class AIDriver {
     // 橡皮筋（温和）
     if (pl && pl !== r && !pl.finished) {
       const behind = race.progress(pl) - race.progress(r); // 正 = 玩家领先
-      const rb = clamp(behind / 500, -0.05, 0.07);
+      const lim = race.track.def.rubber || [-0.05, 0.07];
+      const rb = clamp(behind / 420, lim[0], lim[1]);
       r.speedMult = this.base * (1 + rb);
     } else r.speedMult = this.base;
   }
