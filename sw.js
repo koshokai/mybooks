@@ -4,7 +4,7 @@
  * - 大文件与图片（three.js、实拍照片、图标等）：先用缓存秒开，同时在后台更新。
  * - 只处理本站的 GET 请求；画廊的博物馆接口、Google 字体等外站请求一律不拦截。
  */
-const VERSION = "wx-v18";
+const VERSION = "wx-v19";
 const PAGES = `${VERSION}-pages`;
 const STATIC = `${VERSION}-static`;
 // 首页就是 3D 乐园；园区导览（列表模式）在 hub/
@@ -41,7 +41,7 @@ async function staleWhileRevalidate(req, event) {
   const cache = await caches.open(STATIC);
   const hit = await cache.match(req);
   const refresh = fetch(req).then(async (res) => {
-    if (res && res.ok && res.type === "basic") { await cache.put(req, res.clone()); trim(STATIC, STATIC_MAX); }
+    if (res && res.ok && res.type === "basic") { const copy = res.clone(); event.waitUntil(cache.put(req, copy).then(() => trim(STATIC, STATIC_MAX)).catch(() => {})); } // 存不进缓存（手机额度满）也照样把文件交给页面
     return res;
   }).catch(() => null);
   if (hit) { event.waitUntil(refresh); return hit; }
@@ -56,7 +56,7 @@ b{display:block;font-size:64px;color:#e3b866;margin-bottom:12px}p{color:#a9a39a;
 async function networkFirst(req, event) {
   const cache = await caches.open(PAGES);
   const net = fetch(req).then(async (res) => {
-    if (res && res.ok && res.type === "basic") await cache.put(req, res.clone());
+    if (res && res.ok && res.type === "basic") { const copy = res.clone(); event.waitUntil(cache.put(req, copy).catch(() => {})); }
     return res;
   });
   event.waitUntil(net.catch(() => {}));
@@ -82,5 +82,5 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // 外站请求不拦截
   if (req.headers.has("range")) return;            // 媒体分段请求交给浏览器
-  event.respondWith(isStatic(url) ? staleWhileRevalidate(req, event) : networkFirst(req, event));
+  event.respondWith((isStatic(url) ? staleWhileRevalidate(req, event) : networkFirst(req, event)).then((r) => (r && r.status !== 504 ? r : fetch(req)), () => fetch(req))); // 缓存层出任何岔子，都退回直接联网
 });
