@@ -571,7 +571,7 @@ function step(dt) {
   W.U.uTime.value = t;
 
   // 生长
-  const g = THREE.MathUtils.clamp((introT - 0.4) / 6.5, 0, 1);
+  const g = THREE.MathUtils.clamp((introT + 2.6) / 6.5, 0, 1);
   W.U.uGrow.value = 1 - Math.pow(1 - g, 2.2);
   const grow = W.U.uGrow.value;
 
