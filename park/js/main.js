@@ -109,7 +109,7 @@ async function boot() {
   renderer.shadowMap.type = Q.softShadow ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
   renderer.info.autoReset = false;
-  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); L.fail("3D 画面意外中断了，刷新一下试试"); });
+  canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); });
 
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0xcfe3f0, 90, 520);
