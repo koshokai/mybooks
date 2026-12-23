@@ -88,28 +88,28 @@ function hullMaterial(U) {
       emi_ = vec3(0.0); float paint = 0.0;
       if (hull > 0.5) {
         float side = step(0.35, an.x), y = vOp.y + (n2.r - 0.5) * 0.7, z = vOp.z;
-        float red = smoothstep(-29.0, -29.7, y); base = mix(base, vec3(0.092, 0.021, 0.014) * (0.55 + 0.75 * n1.r) * (0.6 + 0.6 * pan), red * 0.92);          // 旧船底漆
-        float sea = smoothstep(-30.6, -29.2, y) * smoothstep(-26.2, -28.6, y); base = mix(base, vec3(0.115, 0.120, 0.095) * (0.5 + n2.g), sea * 0.6 * smoothstep(0.35, 0.6, n2.b + 0.1)); // 四十年的水线
+        float red = (1.0 - smoothstep(-29.7, -29.0, y)); base = mix(base, vec3(0.092, 0.021, 0.014) * (0.55 + 0.75 * n1.r) * (0.6 + 0.6 * pan), red * 0.92);          // 旧船底漆
+        float sea = smoothstep(-30.6, -29.2, y) * (1.0 - smoothstep(-28.6, -26.2, y)); base = mix(base, vec3(0.115, 0.120, 0.095) * (0.5 + n2.g), sea * 0.6 * smoothstep(0.35, 0.6, n2.b + 0.1)); // 四十年的水线
         float y0 = z > 104.0 ? -26.0 : z > 90.0 ? mix(-13.2, -26.0, (z - 90.0) / 14.0) : z > -52.0 ? -13.2 : z > -66.0 ? mix(-24.5, -13.2, (z + 66.0) / 14.0) : -24.5;
-        float w = (z > 88.0 && z < 106.0) || (z < -50.0 && z > -68.0) ? 2.3 : 0.62; paint = side * smoothstep(w + 0.12, w - 0.12, abs(vOp.y - y0)) * smoothstep(0.30, 0.44, n2.b * 0.55 + pan * 0.35 + 0.04); base = mix(base, vec3(0.42, 0.135, 0.024) * (0.65 + 0.6 * n1.r), paint * 0.9);
+        float w = (z > 88.0 && z < 106.0) || (z < -50.0 && z > -68.0) ? 2.3 : 0.62; paint = side * (1.0 - smoothstep(w - 0.12, w + 0.12, abs(vOp.y - y0))) * smoothstep(0.30, 0.44, n2.b * 0.55 + pan * 0.35 + 0.04); base = mix(base, vec3(0.42, 0.135, 0.024) * (0.65 + 0.6 * n1.r), paint * 0.9);
         vec2 nq = (vec2(z, vOp.y) - uName.xy) / uName.zw; nq.x *= sign(-vOn.x); if (side > 0.5 && abs(nq.x) < 0.5 && abs(nq.y) < 0.5) { vec2 nu = vec2(${(NAME.z + 40).toFixed(1)} - ${Z0.toFixed(1)} + nq.x * ${NAME.w.toFixed(1)}, ${NAME.x.toFixed(1)} - (${X0.toFixed(1)}) - nq.y * ${NAME.h.toFixed(1)}) / vec2(${LZ.toFixed(1)}, ${LX.toFixed(1)}); base = mix(base, vec3(0.52, 0.53, 0.50), texture2D(tDeck, nu).r * smoothstep(0.26, 0.48, n2.b * 0.5 + pan * 0.4) * 0.85); }
       }
       if (deck > 0.5 && up > 0.5) {
         vec3 d = texture2D(tDeck, vec2((vOp.z - ${Z0.toFixed(1)}) / ${LZ.toFixed(1)}, (vOp.x - ${X0.toFixed(1)}) / ${LX.toFixed(1)})).rgb; { float mp = max(length(gx), length(gy)) * 6.0; d.rg = mix(smoothstep(vec2(0.28), vec2(0.72), d.rg), d.rg, smoothstep(0.4, 1.2, mp)); } float chip = smoothstep(0.22, 0.52, n2.b * 0.6 + pan * 0.3 + n2.r * 0.1) * 0.86;
         base *= (1.0 - 0.62 * d.b) * (0.84 + 0.36 * n2.g); base = mix(base, vec3(0.115, 0.080, 0.055), smoothstep(0.56, 0.78, n1.g * 0.6 + n2.a * 0.4) * 0.5);
         float w = d.r * (1.0 - d.g), ye = d.g * (1.0 - d.r), re = d.r * d.g; base = mix(base, vec3(0.60, 0.60, 0.56), w * chip); base = mix(base, vec3(0.52, 0.31, 0.035), ye * chip); base = mix(base, vec3(0.36, 0.035, 0.022), re * chip); paint = max(w, max(ye, re));
-        if (vOp.z > uCatZ.x - 14.0) { vec4 e = abs(vec4(vOp.x) - uCat); float dx = min(min(e.x, e.y), min(e.z, e.w)); float zf = smoothstep(uCatZ.x - 5.0, uCatZ.x + 4.0, vOp.z) * smoothstep(uCatZ.y + 5.0, uCatZ.y - 3.0, vOp.z); emi_ += base * vec3(0.30, 1.5, 3.0) * zf * exp(-dx * 0.70) * 1.1; }   // 弹射轨把两侧甲板照蓝
+        if (vOp.z > uCatZ.x - 14.0) { vec4 e = abs(vec4(vOp.x) - uCat); float dx = min(min(e.x, e.y), min(e.z, e.w)); float zf = smoothstep(uCatZ.x - 5.0, uCatZ.x + 4.0, vOp.z) * (1.0 - smoothstep(uCatZ.y - 3.0, uCatZ.y + 5.0, vOp.z)); emi_ += base * vec3(0.30, 1.5, 3.0) * zf * exp(-dx * 0.70) * 1.1; }   // 弹射轨把两侧甲板照蓝
       }
       base = mix(base, vec3(0.105, 0.037, 0.015) * (0.45 + n2.r), clamp(rust_ * (1.0 - 0.5 * paint), 0.0, 1.0));
       base = mix(base, base * 1.35 + 0.055, clamp(wear_ * smoothstep(0.35, 0.62, n2.a) * 0.9, 0.0, 1.0));
       if (metal > 0.5 && vOp.z < -140.0) for (int i = 0; i < 4; i++) { vec2 r = vOp.xy - uBell[i].xy; float l = length(r); if (l < uBell[i].z + 0.6) { float dep = clamp((uBell[i].w - vOp.z) / (uBell[i].z * 1.1), 0.0, 1.0); base = mix(base, mix(vec3(0.10, 0.12, 0.22), vec3(0.26, 0.15, 0.08), dep), 0.55); if (dot(r, vOn.xy) < 0.0) emi_ += vec3(0.35, 1.0, 1.9) * uK * (1.0 - dep) * (1.0 - dep) * 0.75 + vec3(0.02, 0.012, 0.006); } }
       base *= mix(vec3(0.60, 0.63, 0.68), vec3(1.0), smoothstep(0.0, 0.8, ao_)); emi_ += base * vec3(1.0, 0.66, 0.36) * li_ * 5.0;
       diffuseColor.rgb = base;`)
-      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(vS.y + (n2.g - 0.5) * 0.22 + rust_ * 0.35 - wear_ * 0.1, 0.05, 1.0);")
-      .replace("#include <metalnessmap_fragment>", "float metalnessFactor = vS.x * (1.0 - clamp(rust_, 0.0, 1.0) * 0.85) * (1.0 - paint * 0.7);")
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(vS.y + (n2.g - 0.5) * 0.22 + rust_ * 0.35 - wear_ * 0.1, cls_ > 5.5 ? 0.62 : 0.05, 1.0);")
+      .replace("#include <metalnessmap_fragment>", "float metalnessFactor = vS.x * (1.0 - clamp(rust_, 0.0, 1.0) * 0.85) * (1.0 - paint * 0.7) * (cls_ > 5.5 ? 0.4 : 1.0);")
       .replace("#include <normal_fragment_maps>", `
       #ifndef USE_INSTANCING
-      if (glass < 0.5) normal = normalize(normal + (normalMatrix * (T_ * tn_.x + B_ * tn_.y)) * mix(0.9, 0.55, deck));
+      if (glass < 0.5) { vec3 nn_ = normal + (normalMatrix * (T_ * tn_.x + B_ * tn_.y)) * mix(0.9, 0.55, deck); if (dot(nn_, nn_) > 1e-4) normal = normalize(nn_); }
       #endif`)
       // 没有整舰阴影：井里、檐下的直射光按烘焙的遮蔽压暗
       .replace("#include <aomap_fragment>", "#include <aomap_fragment>\n { float k = smoothstep(0.02, 0.42, ao_); reflectedLight.directDiffuse *= k; reflectedLight.directSpecular *= k; reflectedLight.indirectDiffuse *= 0.15 + 0.85 * ao_; reflectedLight.indirectSpecular *= smoothstep(0.05, 0.9, ao_); }")
