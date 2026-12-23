@@ -576,7 +576,7 @@ function colors(k, att, ctx) {
   // 牌匾（挂在上层屋身正面）
   k.box(6.0, 1.5, 0.3, "#2a1a14", 0, 7.45, cy + (D - 4) / 2 + 0.1, { key: "paint" });
   k.box(6.3, 1.8, 0.2, GOLD, 0, 7.3, cy + (D - 4) / 2 + 0.02, { key: "metal", bevel: false });
-  k.sign(5.6, 1.25, (c, Wc, Hc) => drawSign(c, Wc, Hc, { bg: "#2a1a14", fg: "#ffd98a", accent: "#e3b866", title: "染坊 · 传统色", titleSize: 0.56, glow: 10, radius: 0.08 }), 0, 8.2, cy + (D - 4) / 2 + 0.27, { px: 1024, glow: 1.3 });
+  k.sign(5.6, 1.25, (c, Wc, Hc) => drawSign(c, Wc, Hc, { bg: "#2a1a14", fg: "#ffd98a", accent: "#e3b866", title: "绛唇 · 口红工坊", titleSize: 0.52, glow: 10, radius: 0.08 }), 0, 8.2, cy + (D - 4) / 2 + 0.27, { px: 1024, glow: 1.3 });
   // 晾布架 + 布条（布条在 life.js 里动）
   for (const sx of [-1, 1]) {
     const cx = sx * 8.8, cz = 3.2;
