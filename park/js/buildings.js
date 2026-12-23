@@ -469,49 +469,68 @@ function gallery(k, att, ctx) {
   k.colBox(W - 2, 14, 0, cz - 7);
 }
 
-/* ======================= 书房 · 万卷楼 ======================= */
-function books(k, att, ctx) {
-  const W = 17, D = 12, H = 11, RH = 5.5;
-  const brick = "#a5543c", trim = "#ece2cc";
-  k.box(W, H, D, brick, 0, 0, -D / 2, { key: "brick" });
-  k.box(W + 0.4, 0.9, D + 0.4, "#8a8072", 0, 0, -D / 2, { key: "stone" });
-  k.box(W + 0.5, 0.35, D + 0.5, trim, 0, 5.4, -D / 2, { key: "marble", bevel: 0.04 });
-  cornice(k, W, D, H, trim, -D / 2, "marble", 0.6);
-  for (const sx of [-1, 1]) for (const x of [sx * (W / 2 - 0.35)]) k.box(0.7, H - 0.9, 0.2, "#8f4632", x, 0.9, 0.06, { key: "brick", bevel: 0.03 }); // 转角壁柱
-  // 石板瓦双坡顶 + 山墙
-  k.put(gableRoof(W + 1.4, D + 1.6, RH), "#4d535e", 0, H + 0.6, -D / 2, { key: "roof", keepUV: true });
-  for (const z of [0.0, -D]) k.prism(W, RH * (W / (W + 1.4)), 0.4, brick, 0, H + 0.6, z - 0.2, { key: "brick" });
-  k.prism(W - 2.4, 4.1, 0.2, "#efe2c6", 0, H + 0.6, 0.1, { key: "plaster" });
-  for (const x of [-4, -1.4, 1.4, 4]) k.box(0.25, 4.1 - Math.abs(x) * 0.85, 0.14, "#4a2e1e", x, H + 0.6, 0.24, { key: "wood", bevel: false });
+/* ======================= 镜花坊（新艺术风格的精品店） ======================= */
+function bloom(k, att, ctx) {
+  const W = 17, D = 12, H = 8.6, CREAM = "#fbeae6", PINK = "#eba6b8", GOLD = "#d8a95c", ROSE = "#c9587c";
+  k.box(W + 1.2, 0.6, D + 1.2, "#e7d8d2", 0, 0, -D / 2 - 0.2, { key: "marble" });
+  k.box(W, H, D, CREAM, 0, 0.4, -D / 2, { key: "plaster" });
+  k.box(W + 0.3, 0.3, D + 0.3, GOLD, 0, 5.5, -D / 2, { key: "metal", bevel: 0.03 });
+  cornice(k, W, D, H + 0.4, "#fff6f0", -D / 2, "marble", 0.6);
+  for (const x of [-8.1, -2.9, 2.9, 8.1]) { k.box(0.7, H - 0.2, 0.35, PINK, x, 0.6, 0.1, { key: "marble", bevel: 0.04 }); k.cyl(0.5, 0.36, 0.5, GOLD, x, H - 0.1, 0.15, { seg: 14, key: "metal" }); }
+  // 橱窗：拱形，粉白条纹雨棚
   for (const sx of [-1, 1]) {
-    const L = Math.hypot((W - 2.4) / 2, 4.1), a = Math.atan2(4.1, (W - 2.4) / 2);
-    k.box(L, 0.24, 0.16, "#4a2e1e", sx * (W - 2.4) / 4, H + 0.6 + 2.05 - 0.12, 0.25, { rz: -sx * a, key: "wood", bevel: false });
+    const x = sx * 5.5;
+    k.box(3.9, 3.3, 0.14, "#ffe3c4", x, 1.2, 0.04, { key: "win" });
+    k.cyl(1.95, 1.95, 0.14, "#ffe3c4", x, 4.5, -0.03, { seg: 28, rx: Math.PI / 2, sym: 1, key: "win" });
+    for (const m of [-1.95, 0, 1.95]) k.box(0.12, 3.4, 0.2, GOLD, x + m, 1.15, 0.12, { key: "metal", bevel: false });
+    k.box(4.3, 0.3, 0.7, "#fff6f0", x, 0.9, 0.3, { key: "marble", bevel: 0.04 });
+    for (let i = 0; i < 9; i++) k.box(0.5, 0.09, 1.75, i % 2 ? "#fff6f2" : ROSE, x - 2 + i * 0.5, 4.25, 0.95, { rx: 0.42, key: "paint", bevel: false });
+    for (let i = 0; i < 9; i++) k.cyl(0.25, 0.25, 0.07, i % 2 ? "#fff6f2" : ROSE, x - 2 + i * 0.5, 3.9, 1.74, { seg: 14, rx: Math.PI / 2, key: "paint" });
+    // 橱窗里：人台礼服、香水瓶
+    k.cone(0.75, 1.7, sx < 0 ? "#b8304e" : "#5a4a9a", x - 0.95, 1.25, 0.42, { seg: 20, key: "paint", szm: 0.4 });
+    k.cyl(0.3, 0.2, 0.75, sx < 0 ? "#b8304e" : "#5a4a9a", x - 0.95, 2.7, 0.42, { seg: 16, key: "paint", szm: 0.5 });
+    k.cyl(0.07, 0.07, 0.35, "#f0dccb", x - 0.95, 3.45, 0.42, { seg: 10, key: "marble" });
+    k.box(0.75, 0.95, 0.3, "#f6b9c8", x + 0.95, 1.25, 0.42, { key: "paint", bevel: 0.08 });
+    k.cyl(0.14, 0.14, 0.2, GOLD, x + 0.95, 2.2, 0.42, { seg: 12, key: "metal" });
+    k.sphere(0.26, "#fff2dc", x + 0.95, 2.62, 0.42, { key: "lamp" });
+    // 二层小圆窗
+    k.cyl(0.95, 0.95, 0.12, "#ffd9b0", x, 7.3, 0.02, { seg: 28, rx: Math.PI / 2, key: "win" });
+    k.put(new THREE.TorusGeometry(0.98, 0.11, 10, 36), GOLD, x, 7.3, 0.12, { key: "metal" });
+    k.box(0.08, 1.9, 0.1, GOLD, x, 6.35, 0.12, { key: "metal", bevel: false }); k.box(1.9, 0.08, 0.1, GOLD, x, 7.26, 0.12, { key: "metal", bevel: false });
+    // 尖顶小塔
+    k.cyl(1.5, 1.7, 2.4, CREAM, sx * 6.6, H + 0.9, -2.2, { seg: 20, key: "plaster" });
+    k.cyl(1.72, 1.72, 0.22, GOLD, sx * 6.6, H + 3.2, -2.2, { seg: 24, key: "metal" });
+    k.cone(1.95, 3.4, ROSE, sx * 6.6, H + 3.4, -2.2, { seg: 24, key: "roof" });
+    k.sphere(0.24, GOLD, sx * 6.6, H + 6.95, -2.2, { key: "metal" });
+    for (const a of [-0.6, 0, 0.6]) k.box(0.5, 1.3, 0.1, "#ffdcae", sx * 6.6 + Math.sin(a) * 1.62, H + 1.4, -2.2 + Math.cos(a) * 1.62, { ry: a, key: "win" });
   }
-  windowUnit(k, 2.4, 1.1, 0, H + 1.5, 0.28, { frame: "#4a2e1e", glow: "#ffd28a", cols: 3, rows: 1, sill: null, key: "wood" });
-  // 拱窗（两层）
-  for (const row of [0, 1]) for (const x of [-6, -3, 3, 6]) {
-    const y = row ? 6.4 : 1.6;
-    windowUnit(k, 1.6, 2.8, x, y, 0.08, { frame: "#f2ead8", glow: "#ffcf7a", cols: 2, rows: 3, key: "paint", arch: true, sill: "#d8ccb0" });
-    k.box(0.5, 0.5, 0.2, trim, x, y + 3.55, 0.04, { key: "marble", bevel: false }); // 拱顶石
-  }
-  doorway(k, att, 3, 4.4, 0.05, "#4a2e1e", { arch: true });
-  k.cyl(2.0, 2.0, 0.5, "#e8dcc4", 0, 4.9, -0.25, { seg: 20, theta0: -Math.PI / 2, theta: Math.PI, rx: -Math.PI / 2, key: "marble" });
-  mainSign(k, att, 7.8, 1.5, 0, 9.0, 0.3, { bg: "#2a1a10", accent: "#d9b26a", fg: "#ffe9c0", title: "万卷楼", sub: "书房 · THE LIBRARY" });
-  // 巨书堆雕塑
-  const bk = k.at(-W / 2 - 2.6, 0, 1.5, 0.3);
-  const covers = ["#7a2a20", "#1d2b45", "#23412f", "#c9a46a"];
-  let y = 0;
-  for (let i = 0; i < 4; i++) {
-    const w = 3.2 - i * 0.3, d = 2.3 - i * 0.15, h = 0.7;
-    const ry = (R() - 0.5) * 0.5;
-    bk.box(w, h, d, covers[i], 0, y, 0, { ry, key: "paint" });
-    bk.box(w - 0.15, h - 0.16, d + 0.04, "#f3ead6", 0.05, y + 0.08, 0, { ry, bevel: false });
-    y += h;
-  }
-  k.colCircle(1.9, -W / 2 - 2.6, 1.5);
-  // 门边的书报亭式长椅
-  for (const sx of [-1, 1]) { k.box(0.8, 0.9, 0.8, "#5a3a2a", sx * 3.2, 0, 1.0, { key: "wood" }); k.box(0.9, 0.12, 0.9, "#d9b26a", sx * 3.2, 0.9, 1.0, { key: "metal", bevel: 0.03 }); k.colBox(0.8, 0.8, sx * 3.2, 1.0); }
-  k.colBox(W + 0.4, D + 0.4, 0, -D / 2);
+  // 玫瑰玻璃穹顶 + 金肋
+  const cz = -D / 2 - 0.6, R0 = 4.6;
+  k.cyl(R0 + 0.25, R0 + 0.45, 1.5, "#fff1ec", 0, H + 0.8, cz, { seg: 40, key: "marble" });
+  k.cyl(R0 + 0.4, R0 + 0.4, 0.22, GOLD, 0, H + 2.25, cz, { seg: 40, key: "metal" });
+  k.sphere(R0, "#f6a8bf", 0, H + 2.4, cz, { geo: new THREE.SphereGeometry(0.5, 36, 14, 0, TAU, 0, Math.PI / 2), key: "paint" });
+  for (let i = 0; i < 6; i++) k.put(new THREE.TorusGeometry(R0 + 0.04, 0.09, 8, 40, Math.PI), GOLD, 0, H + 2.4, cz, { ry: (i / 6) * Math.PI, key: "metal" });
+  k.cyl(0.55, 0.8, 0.8, GOLD, 0, H + 6.85, cz, { seg: 18, key: "metal" });
+  k.sphere(0.6, "#fff0e0", 0, H + 8.05, cz, { key: "lamp" });
+  k.cone(0.16, 1.5, GOLD, 0, H + 8.5, cz, { seg: 10, key: "metal" });
+  doorway(k, att, 3, 4.3, 0.12, GOLD, { arch: true, key: "metal" });
+  mainSign(k, att, 7.4, 1.75, 0, 7.5, 0.5, { bg: "#4a1730", accent: "#f0c78a", fg: "#ffeef2", title: "镜花坊", sub: "BEAUTY · TAROT · COUTURE" });
+  // 门边：金色大手镜、香水瓶
+  const mr = k.at(-W / 2 - 2.6, 0, 1.6, 0.4);
+  mr.cyl(1.2, 1.35, 0.5, "#fff1ec", 0, 0, 0, { seg: 28, key: "marble" });
+  mr.cyl(0.2, 0.3, 2.2, GOLD, 0, 0.5, 0, { seg: 16, key: "metal" });
+  mr.put(new THREE.TorusGeometry(1.5, 0.2, 14, 48), GOLD, 0, 4.1, 0, { key: "metal" });
+  mr.cyl(1.45, 1.45, 0.1, "#ffd3df", 0, 4.1, -0.05, { seg: 36, rx: Math.PI / 2, key: "win" });
+  for (let i = 0; i < 5; i++) { const a = (i - 2) * 0.42; mr.sphere(0.24, i === 2 ? "#fff0e0" : ROSE, Math.sin(a) * 1.72, 4.1 + Math.cos(a) * 1.72, 0.08, { key: i === 2 ? "lamp" : "paint", w: 12, h: 8 }); }
+  k.colCircle(1.5, -W / 2 - 2.6, 1.6);
+  const pf = k.at(W / 2 + 2.6, 0, 1.6, -0.4);
+  pf.cyl(1.2, 1.35, 0.5, "#fff1ec", 0, 0, 0, { seg: 28, key: "marble" });
+  pf.box(2.1, 2.3, 1.1, "#f29ab2", 0, 0.5, 0, { key: "paint", bevel: 0.28 });
+  pf.cyl(0.42, 0.42, 0.5, GOLD, 0, 2.8, 0, { seg: 20, key: "metal" });
+  pf.sphere(0.72, "#fff0e6", 0, 3.85, 0, { key: "lamp", w: 20, h: 14 });
+  pf.sign(1.4, 0.8, (c, w, h) => { c.fillStyle = "#4a1730"; c.font = `600 ${h * 0.6}px ${FONT_SERIF}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("镜花", w / 2, h * 0.54); }, 0, 1.65, 0.57, { px: 256, glow: 1 });
+  k.colCircle(1.5, W / 2 + 2.6, 1.6);
+  k.colBox(W + 0.6, D + 0.6, 0, -D / 2);
 }
 
 /* ======================= 染坊 · 传统色 ======================= */
@@ -687,4 +706,4 @@ function kiosk(k, g, ctx) {
   k.colBox(2.4, 1.9, 0, -0.9);
 }
 
-const BUILDERS = { tide, cosmos, flora, aquarium, gallery, books, colors, arcade, mech };
+const BUILDERS = { tide, cosmos, flora, aquarium, gallery, bloom, colors, arcade, mech };

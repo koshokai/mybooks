@@ -4,13 +4,13 @@
  * - 大文件与图片（three.js、实拍照片、图标等）：先用缓存秒开，同时在后台更新。
  * - 只处理本站的 GET 请求；画廊的博物馆接口、Google 字体等外站请求一律不拦截。
  */
-const VERSION = "wx-v14";
+const VERSION = "wx-v15";
 const PAGES = `${VERSION}-pages`;
 const STATIC = `${VERSION}-static`;
 // 首页就是 3D 乐园；园区导览（列表模式）在 hub/
 const SHELL = ["./", "index.html", "park/css/park.css", "park/js/audio.js", "park/js/buildings.js", "park/js/data.js", "park/js/detail.js", "park/js/env.js", "park/js/life.js", "park/js/main.js", "park/js/materials.js", "park/js/quality.js", "park/js/water.js", "park/js/player.js", "park/js/portal.js", "park/js/sky.js", "park/js/ui.js", "park/js/util.js", "park/js/world.js", "hub/index.html", "hub/hub.css", "hub/hub.js", "shared/status.js", "shared/arcade.js", "shared/perf.js", "icon.svg", "icon-192.png", "manifest.webmanifest"];
 // 门里和卡片上的实机画面：放进图片缓存，装不上也不影响其他缓存
-const COVERS = ["hub/img/tide.webp", "hub/img/gallery.webp", "hub/img/cosmos.webp", "hub/img/flora.webp", "hub/img/colors.webp", "hub/img/aquarium.webp", "hub/img/books.webp"];
+const COVERS = ["hub/img/tide.webp", "hub/img/gallery.webp", "hub/img/cosmos.webp", "hub/img/flora.webp", "hub/img/colors.webp", "hub/img/aquarium.webp", "worlds/bloom/img/gown.webp"];
 const STATIC_MAX = 700;
 const NET_TIMEOUT = 8000;
 

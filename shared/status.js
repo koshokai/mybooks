@@ -10,7 +10,7 @@ window.WX_READY = {
   flora: true,
   colors: true,
   game: true,   // 游戏厅大厅
-  books: true,
+  bloom: true,
   aquarium: true,
   mech: true,
   // 游戏厅里的游戏

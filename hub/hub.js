@@ -23,9 +23,9 @@
     { id: "aquarium", glyph: "鱼", name: "水族箱", en: "Aquarium", tag: "云养鱼 · 造景", color: "#5fd6c4", deep: "#06201f",
       desc: "一缸会呼吸的 3D 水草缸，昼夜跟着真实时间走。喂鱼、擦缸、换水、造景，关掉页面时间照样流逝——记得回来看看它们。",
       stats: [["治愈", 99], ["陪伴", 96], ["创造", 90]], href: "../worlds/aquarium/" },
-    { id: "books", glyph: "书", name: "书房", en: "The Library", tag: "拟真书架 · 名家书单", color: "#d9b26a", deep: "#1c120a",
-      desc: "一面像真的一样的书墙，六十多本好书，樊登读书与董宇辉推荐的书单。抽出一本，转一转，读一句。",
-      stats: [["知识", 95], ["宁静", 90], ["温度", 86]], href: "../worlds/books/" },
+    { id: "bloom", glyph: "花", name: "镜花坊", en: "Beauty & Tarot", tag: "美甲 · 占卜 · 高定 · 短剧", color: "#f29ab2", deep: "#2b0f20",
+      desc: "四间小店，四款原创游戏：《指尖》做穿戴甲，《月下占》抽塔罗看星盘，《云裳》缝高定礼服，《重生之我不演了》追一部不按剧本走的短剧。",
+      stats: [["漂亮", 99], ["好玩", 95], ["解压", 97]], href: "../worlds/bloom/" },
     { id: "mech", glyph: "机", name: "机甲机库", en: "Mech Hangar", tag: "潮心防线 · 七章战役", color: "#ff9a4a", deep: "#0d141c",
       desc: "机甲战役《潮心防线》：三台原创机甲、七章主线，守住沉没之城最后的能量核心，把熄灭四十年的灯塔重新点亮。中文 / 日本語。",
       stats: [["热血", 99], ["爽快", 97], ["帅气", 98]], href: "../worlds/mech/" },
@@ -39,7 +39,7 @@
   try { if (!localStorage.getItem("wx.tide.seen")) { sel = 0; localStorage.setItem("wx.tide.seen", "1"); } } catch {}
 
   /* ---------- 卡面：各世界的实机画面（构图重心不同，单独给纵向位置） ---------- */
-  const COVER = { tide: ["img/tide.webp", 0], gallery: ["img/gallery.webp", 40], cosmos: ["img/cosmos.webp", 55], flora: ["img/flora.webp", 40], colors: ["img/colors.webp", 60], game: ["../worlds/arcade/shots/racing.webp", 60], aquarium: ["img/aquarium.webp", 45], books: ["img/books.webp", 40], mech: ["../worlds/mech/assets/door.webp", 30] };
+  const COVER = { tide: ["img/tide.webp", 0], gallery: ["img/gallery.webp", 40], cosmos: ["img/cosmos.webp", 55], flora: ["img/flora.webp", 40], colors: ["img/colors.webp", 60], game: ["../worlds/arcade/shots/racing.webp", 60], aquarium: ["img/aquarium.webp", 45], bloom: ["../worlds/bloom/img/gown.webp", 20], mech: ["../worlds/mech/assets/door.webp", 30] };
   const scene = (w) => `<div class="sc"><i style="--img:url(${COVER[w.id][0]});--py:${COVER[w.id][1]}%"></i></div>`;
 
   roster.innerHTML = WORLDS.map((w, i) => `
