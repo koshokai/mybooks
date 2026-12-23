@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#f7dfe3">
+<title>指尖 · 穿戴甲工坊</title><meta name="description" content="做一副只属于你的穿戴甲：猫眼、镭射、贴钻、手绘，接待每一位客人。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%23f7c6d2%22/%3E%3Cpath d=%22M20 54V28Q20 8 32 8T44 28V54Q32 60 20 54Z%22 fill=%22%23d9466f%22/%3E%3C/svg%3E">
+<script type="importmap">{"imports":{"three":"../../../shared/vendor/three/three.module.min.js","three/addons/":"../../../shared/vendor/three/addons/"}}</script>
+<link rel="stylesheet" href="../common/ui.css"><link rel="stylesheet" href="nail.css">
+</head>
+<body>
+<canvas id="cv" aria-label="五枚甲片，点一枚放大，拖动转动"></canvas>
+<div class="bar"><a class="pill ic" href="../index.html" aria-label="返回镜花坊" id="back"></a><button class="pill" id="scope" hidden></button><span class="sp"></span><span class="pill">✦ <b data-dust>0</b></span><button class="pill ic" id="snd"></button></div>
+<section id="home"><div class="hero"><p class="en">FINGERTIPS</p><h1>指尖</h1><p class="sub">十分钟，做一副穿戴甲</p><button class="btn" id="go"></button><div class="row"><button class="btn g" id="free">随便做做</button><button class="btn g" id="album">作品集</button></div></div></section>
+<section id="order" hidden></section>
+<nav id="side" hidden><button class="pill ic" id="prev" aria-label="上一指"></button><button class="pill ic" id="undo" aria-label="撤销"></button><button class="pill ic" id="next" aria-label="下一指"></button></nav>
+<section id="panel" hidden><div id="tabs" role="tablist"></div><div id="tray"></div></section>
+<script src="../../../shared/arcade.js"></script><script type="module" src="main.js"></script>
+</body></html>

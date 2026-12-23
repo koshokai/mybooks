@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#10142f">
+<title>月下占 · 塔罗与星盘</title><meta name="description" content="七十八张原创烫金塔罗，每日一牌、感情与选择牌阵，还有按出生时间真实计算的星盘。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%231a1f4a%22/%3E%3Cpath d=%22M40 10A23 23 0 1 0 54 44A19 19 0 1 1 40 10Z%22 fill=%22%23f0d08a%22/%3E%3C/svg%3E">
+<script type="importmap">{"imports":{"three":"../../../shared/vendor/three/three.module.min.js","three/addons/":"../../../shared/vendor/three/addons/"}}</script>
+<link rel="stylesheet" href="../common/ui.css"><link rel="stylesheet" href="tarot.css">
+</head>
+<body>
+<canvas id="cv" aria-label="月光下的牌桌"></canvas>
+<div class="bar"><a class="pill ic" href="../index.html" aria-label="返回镜花坊" id="back"></a><span class="sp"></span><span class="pill">✦ <b data-dust>0</b></span><button class="pill ic" id="snd"></button></div>
+<section id="home"><p class="en">UNDER THE MOON</p><h1>月下占</h1><p class="sub" id="moonline"></p><button class="btn gold" id="daily"></button><div class="menu"><button data-go="three"><b>三张牌</b><i>来路、眼前、去向</i></button><button data-go="love"><b>你和TA</b><i>两个人之间</i></button><button data-go="fork"><b>二选一</b><i>两条路各看一段</i></button><button data-go="chart"><b>星盘</b><i>出生时的天空</i></button><button data-go="duo"><b>合盘</b><i>两张星盘放一起</i></button><button data-go="answer"><b>答案之书</b><i>心里默念一个问题</i></button></div><button class="lnk" data-go="codex"></button><p class="tiny">塔罗与星座只供娱乐，重要的决定请听自己的。</p></section>
+<p id="tip" hidden></p><div id="names" aria-hidden="true"></div>
+<section id="read" hidden></section>
+<script src="../../../shared/arcade.js"></script><script type="module" src="main.js"></script>
+</body></html>
