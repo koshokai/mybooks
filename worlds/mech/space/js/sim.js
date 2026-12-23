@@ -1,0 +1,349 @@
+/*
+ * 星际样板关 · 战斗内核（不碰画面、不碰界面，可以在命令行里让机器人成百上千局地打）
+ *
+ * 设计要点
+ * - 自动瞄准一直都在：准星大致对着谁，枪口和镜头就跟着谁。玩家不用一个个点，要判断的是：先打谁、打哪里、什么时候闪、挡、散热、绕背。
+ * - 硬目标（壁 / 远星 / 静噪 / 蚀影）正面有装甲：没露出破绽时，正面命中只有很少的伤害。破绽来自绕背、打坏部位、弹反、躲开大招、逼它过热。
+ * - 热量管一切：开火、导弹、推进、挥刀都积热。烧满就停火三秒；在热区里主动散热会立刻冷却，还有几秒加成。敌人守同样的规矩。
+ */
+import { Vector3 as V } from "three";
+import { createWorld, SITES, rng } from "./world.js";
+
+export const DIFF = {
+  easy: { name: "学员", dmg: 0.55, react: 1.45, tok: 1, fire: 0.75 },
+  normal: { name: "标准", dmg: 1, react: 1, tok: 2, fire: 1 },
+  hard: { name: "王牌", dmg: 1.4, react: 0.72, tok: 3, fire: 1.3 },
+};
+export const GUNS = {
+  pulse: { name: "脉冲步枪", desc: "射速稳定，什么距离都能用", cd: 0.15, dmg: 13, sp: 820, heat: 2.1, spread: 0.004, n: 1, pen: 0 },
+  rail: { name: "轨道炮", desc: "按住充能再放开。能打穿正面装甲，但很烫", cd: 0.55, dmg: 120, sp: 2600, heat: 25, spread: 0, n: 1, pen: 0.75, charge: 0.85 },
+  scatter: { name: "散华", desc: "一次八发，贴近了打坏部位最快", cd: 0.52, dmg: 11, sp: 620, heat: 8.5, spread: 0.055, n: 8, pen: 0.15, range: 260 },
+};
+export const PODS = {
+  swarm: { name: "蜂群导弹", desc: "最多同时锁八个目标，清杂兵用", max: 8, step: 0.11, dmg: 30, heat: 2.2, cd: 5, turn: 3.0, sp: 250, r: 13 },
+  pierce: { name: "穿甲弹", desc: "两发重弹，专打一个部位。锁定慢，怕诱饵", max: 2, step: 0.55, dmg: 150, heat: 9, cd: 6.5, turn: 1.9, sp: 300, r: 9, single: 1, pen: 0.6 },
+  emp: { name: "电磁网", desc: "几乎没有伤害，但会让目标猛烈积热，还能打断干扰", max: 3, step: 0.4, dmg: 14, heat: 6, cd: 8, turn: 2.6, sp: 260, r: 22, emp: 46 },
+};
+export const MODS = {
+  mirror: { name: "镜面护盾", desc: "弹反的时机放宽一半，弹回去的伤害更高", parry: 1.5, refl: 1.6 },
+  fin: { name: "散热鳍", desc: "冷却快三成；装甲薄一成半", cool: 1.3, hp: 0.85 },
+  vector: { name: "矢量喷口", desc: "闪避能连用两次，更省热；护盾挡下的伤害变少", dash: 2, dashHeat: 0.6, block: 0.75 },
+};
+/** 图鉴：扫描后解锁的说明；research 是研究它能换来的装备 */
+export const DEX = {
+  mote: { name: "蜂", role: "蜂群机", tip: "单个很弱，成群时会咬住你的背后。导弹多目标锁定，一轮就能清空。" },
+  wing: { name: "蚀翼", role: "截击机", tip: "沿直线俯冲扫射。它掉头的那两秒最慢。" },
+  bi: { name: "壁", role: "盾卫", tip: "转身很慢。推进绕到背后打喷口；躲开它的冲撞，它会停下来散热。近战能劈开盾牌。", gives: ["pod", "pierce"] },
+  yuan: { name: "远星", role: "狙击机", tip: "红线停住不动的一刻就要开火：立刻躲到石头后面，或者向侧面闪避。开火之后炮管要散热，这时最脆。", gives: ["gun", "rail"] },
+  jing: { name: "静噪", role: "电子战机", tip: "它在附近时锁不上任何目标，还会替同伴放诱饵。打掉头上的天线环，干扰就没了。", gives: ["pod", "emp"] },
+  ace: { name: "蚀影", role: "王牌机", tip: "正面连续射击会被它挡回来。等它突进时弹反，或者逼它不停闪避，直到过热。打掉背后喷口，它就再也闪不动。", gives: ["mod", "vector"] },
+};
+
+const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), lerp = (a, b, t) => a + (b - a) * t, wrap = (a) => { a = (a + Math.PI) % (Math.PI * 2); return a < 0 ? a + Math.PI : a - Math.PI; };
+const UP = new V(0, 1, 0), RAD = Math.PI / 180;
+const a1 = new V(), a2 = new V(), a3 = new V(), a4 = new V(), a5 = new V(), b1 = new V(), b2 = new V(), b3 = new V();
+
+/** 朝向 → 三根轴。x 是机体左侧（和模型一致），z 朝前 */
+export function axes(o) { const cp = Math.cos(o.pitch), sp = Math.sin(o.pitch), sy = Math.sin(o.yaw), cy = Math.cos(o.yaw); o.F.set(sy * cp, sp, cy * cp); o.X.set(cy, 0, -sy); o.U.crossVectors(o.F, o.X); return o; }
+const local = (o, x, y, z, out) => out.copy(o.p).addScaledVector(o.X, x).addScaledVector(o.U, y).addScaledVector(o.F, z);
+const segPt = (a, b, c, r) => { // 线段打球：返回 0..1，没打到 2
+  b1.copy(b).sub(a); b2.copy(a).sub(c); const A = b1.lengthSq(), B = b2.dot(b1), C = b2.lengthSq() - r * r; if (C <= 0) return 0; if (A < 1e-9 || B > 0) return 2; const D = B * B - A * C; if (D < 0) return 2; const t = (-B - Math.sqrt(D)) / A; return t > 1 ? 2 : t; };
+
+/** 部位都在机体坐标里（原点 = 腰部，机体高约 20） */
+const MECH = [{ y: 1.8, r: 4.4 }, { y: -5, r: 3.8 }, { y: 7, r: 2.2 }];
+const FOES = {
+  mote: { hp: 22, r: 5, sp: 120, acc: 150, small: 1, turn: 3 },
+  wing: { hp: 60, r: 7, sp: 175, acc: 170, small: 1, turn: 2.2 },
+  bi: { hp: 640, r: 8, sp: 62, acc: 70, turn: 0.62, cool: 13, body: MECH, front: 0.3, parts: [{ id: "thr", name: "喷口", at: [0, 4, -4.4], r: 3.9, hp: 110 }, { id: "gun", name: "盾牌", at: [0, 0, 9], r: 0, hp: 300 }, { id: "core", name: "核心", at: [0, 3, 3], r: 2.9, hp: 1e9 }] },
+  yuan: { hp: 430, r: 8, sp: 78, acc: 90, turn: 1.5, cool: 16, body: MECH, front: 0.26, parts: [{ id: "thr", name: "喷口", at: [0, 4, -4.4], r: 3.6, hp: 80 }, { id: "gun", name: "长炮", at: [-3.4, 1, 10], r: 3.6, hp: 140 }, { id: "core", name: "核心", at: [0, 3, 3], r: 2.7, hp: 1e9 }] },
+  jing: { hp: 320, r: 8, sp: 88, acc: 100, turn: 2, cool: 16, body: [{ y: 0, r: 5 }], front: 0.5, parts: [{ id: "thr", name: "喷口", at: [0, -5, -1], r: 3.2, hp: 60 }, { id: "gun", name: "天线环", at: [0, 7, 0], r: 4.6, hp: 80 }, { id: "core", name: "核心", at: [0, 0, 3.5], r: 2.6, hp: 1e9 }] },
+  ace: { hp: 1900, r: 8, sp: 120, acc: 190, turn: 3.2, cool: 11, body: MECH, front: 0.32, parts: [{ id: "thr", name: "喷口", at: [0, 4, -4.4], r: 3.6, hp: 340 }, { id: "gun", name: "持枪臂", at: [-3.6, 1, 5], r: 3, hp: 300 }, { id: "core", name: "核心", at: [0, 3, 3], r: 2.7, hp: 1e9 }] },
+};
+
+export function createSim(opt = {}) {
+  const o = { seed: 7, diff: "normal", gun: "pulse", pod: "swarm", mod: "mirror", auto: 2, scanned: {}, ...opt };
+  const W = createWorld(o.seed), R = rng(o.seed * 7919 + 13), rr = (a, b) => a + (b - a) * R(), D = DIFF[o.diff], G = GUNS[o.gun], K = PODS[o.pod], M = MODS[o.mod];
+  const ax = () => ({ F: new V(0, 0, 1), X: new V(1, 0, 0), U: new V(0, 1, 0) });
+  const max = Math.round(1000 * (M.hp || 1));
+  const P = { ...ax(), p: new V(), v: new V(), yaw: 0, pitch: 0, hp: max, max, heat: 0, over: 0, overTry: 0, vent: 0, ventCd: 0, buff: 0, idle: 9, dashT: 0, dashCd: 0, dashN: M.dash || 1, inv: 0, guardT: 9, guard: false, parryCd: 0, fireCd: 0, charge: 0, misHold: 0, marks: [], misCd: 0, mel: null, melCd: 0, combo: 0, tgt: null, part: "auto", lock: 0, lost: 0, scan: 0, scanT: null, drift: false, zoom: false, stun: 0, boost: false, exec: null, jam: 0, warn: 0, dead: false, cam: new V(), aimP: new V(), lead: new V(), hasLead: false, shotN: 0 };
+  const S = { o, W, P, D, t: 0, ev: [], foes: [], shots: [], missiles: [], flares: [], beams: [], wrecks: [], site: SITES[0], stage: -1, tok: new Set(), slow: 0, god: false,
+    stat: { shots: 0, hits: 0, parts: 0, parry: 0, vent: 0, over: 0, dodge: 0, exec: 0, dmg: 0, kills: 0, scans: 0, time: 0 }, scanned: { ...o.scanned }, fresh: {} };
+  const ev = (t, d = {}) => { d.t = t; if (S.ev.length < 400) S.ev.push(d); return d; };
+  const alive = () => S.foes;
+  const elite = (f) => !f.T.small;
+
+  // ———————————————— 热量（敌我同一套） ————————————————
+  function addHeat(h) { if (P.buff > 2.2) return; P.heat += h * (P.buff > 0 ? 0.6 : 1); P.idle = 0; if (P.heat >= 100 && P.over <= 0) { P.heat = 100; P.over = 3.2; P.overTry = 1; P.guard = false; P.marks.length = 0; P.charge = 0; S.stat.over++; ev("over"); } }
+  const HOT = [68, 94]; S.HOT = HOT;
+  /** 散热：热区里按 = 完美散热；过热后还有一次抢救机会（指针扫过亮区时按） */
+  function vent() {
+    if (P.over > 0) { if (!P.overTry) return; P.overTry = 0; const u = 1 - P.over / 3.2; if (u > 0.34 && u < 0.52) { P.over = 0; P.heat = 25; ev("save"); S.stat.vent++; } else { P.over += 0.7; ev("ventBad"); } return; }
+    if (P.ventCd > 0) return; if (P.heat >= HOT[0] && P.heat <= HOT[1]) { P.heat = 6; P.buff = 4; P.ventCd = 1.2; S.stat.vent++; ev("vent", { good: 1 }); return; }
+    if (P.heat < 18) return; P.vent = 0.75; P.ventCd = 3.5; ev("vent", { good: 0 });
+  }
+
+  // ———————————————— 受伤 ————————————————
+  /** kind: bolt 子弹 / mis 导弹 / beam 狙击 / melee 近战 / burn 热浪 */
+  function hurt(d, from, kind, src) {
+    if (P.dead || P.exec) return "miss"; if (P.dashT > 0 || P.inv > 0) { if (P.dashT > 0) { S.stat.dodge++; ev("dodge", { kind }); } return "dodge"; }
+    a5.copy(from).sub(P.p).normalize(); const face = a5.dot(P.F);
+    if (P.guard && kind !== "burn" && face > -0.25) {
+      const pw = 0.24 * (M.parry || 1) * (kind === "melee" ? 1.25 : 1); if (P.guardT < pw && !P.guardUsed) { S.stat.parry++; P.heat = Math.max(0, P.heat - 18); P.inv = 0.3; ev("parry", { p: P.p.clone().addScaledVector(a5, 8), kind }); S.slow = Math.max(S.slow, kind === "bolt" ? 0.12 : 0.35); return "parry"; }
+      if (kind !== "beam") { d *= 0.28 / (M.block || 1); addHeat(d * 0.22 + 4); ev("block", { p: P.p.clone().addScaledVector(a5, 7) }); } else d *= 0.7;
+    }
+    d *= D.dmg * (S.aid || 1); if (P.over > 0) d *= 1.15; if (S.god) d = 0; P.hp -= d; S.stat.dmg += d; if (P.scan > 0) P.scan = 0; ev("hurt", { d, from: from.clone(), kind }); if (d > 90) { P.stun = 0.28; P.mel = null; }
+    if (P.hp <= 0) { P.hp = 0; P.dead = true; ev("dead", { by: src ? src.kind : kind }); } return "hit";
+  }
+
+  // ———————————————— 敌人：生成、命中、伤害 ————————————————
+  let uid = 0;
+  function spawn(kind, p, x = {}) {
+    const T = FOES[kind], f = { ...ax(), id: ++uid, kind, T, p: p.clone(), v: new V(), yaw: 0, pitch: 0, hp: T.hp, max: T.hp, r: T.r, heat: 0, idle: 9, open: 0, stag: 0, st: "in", t: 0, cd: rr(1, 2), born: S.t, goal: p.clone(), gT: 0, jam: 0, warn: 0, flareCd: 0, flash: 0, los: false, losT: rr(0, 0.15), seed: rr(0, 100), aim: new V(0, 0, 1), look: P.p.clone(), dash: 0, react: 0, front: 0, ...x };
+    f.parts = (T.parts || []).map((q) => ({ ...q, max: q.hp, off: false })); for (const q of f.parts) f[q.id] = q;
+    a1.copy(P.p).sub(p); f.yaw = Math.atan2(a1.x, a1.z); axes(f); S.foes.push(f); ev("spawn", { f }); return f;
+  }
+  /** 装甲是不是敞着：散热、失衡、开火后 */
+  const isOpen = (f) => f.open > 0 || f.stag > 0;
+  const shieldUp = (f) => f.kind === "bi" && !f.gun.off && !isOpen(f);
+  /** 线段打敌人：返回 { t, part }，part = null 表示打在机身上，"shield" 是盾面，"blade" 是格挡 */
+  const HIT = { t: 2, part: null };
+  function hitFoe(f, a, b, pad) {
+    HIT.t = 2; HIT.part = null; const cr = f.T.small ? f.r : 17; if (segPt(a, b, f.p, cr + pad) > 1) return HIT;
+    if (f.T.small) { HIT.t = segPt(a, b, f.p, f.r + pad); return HIT; }
+    if (shieldUp(f)) { a4.copy(a).sub(f.p); a5.copy(b).sub(f.p); const za = a4.dot(f.F) - 9, zb = a5.dot(f.F) - 9; if (za > 0 && zb <= 0) { const u = za / (za - zb); a4.lerp(a5, u); const x = a4.dot(f.X), y = a4.dot(f.U); if (Math.abs(x) < 8.5 + pad && Math.abs(y) < 12.5 + pad) { HIT.t = u; HIT.part = "shield"; return HIT; } } }
+    if (f.st === "deflect") { a4.copy(b).sub(a).normalize(); if (a4.dot(f.F) < -0.35) { const t = segPt(a, b, f.p, 11 + pad); if (t <= 1) { HIT.t = t; HIT.part = "blade"; return HIT; } } }
+    for (const q of f.parts) { if (q.off || !q.r) continue; const t = segPt(a, b, local(f, ...q.at, a4), q.r + pad); if (t < HIT.t) { HIT.t = t; HIT.part = q; } }
+    for (const q of f.T.body) { const t = segPt(a, b, local(f, 0, q.y, 0, a4), q.r + pad); if (t < HIT.t - 1e-4) { HIT.t = t; HIT.part = null; } }
+    return HIT;
+  }
+  /** dir：伤害来的方向（飞行方向）。pen：穿甲比例 */
+  function damage(f, d, part, dir, { pen = 0, melee = 0, kind = "gun", p } = {}) {
+    if (f.hp <= 0) return 0; if (P.buff > 0 && kind !== "ally") d *= 1.25; const op = isOpen(f), back = dir ? dir.dot(f.F) > 0.25 : false; f.flash = 1; let crit = 0, k = 1;
+    if (f.T.small) k = 1;
+    else {
+      const arm = op || back ? 1 : lerp(f.T.front, 1, Math.max(pen, S.scanned[f.kind] ? 0.12 : 0)); // 正面装甲：扫描过的目标能找到接缝
+      if (part && part.id) { k = part.id === "core" ? (op ? 2.0 : 0.8 * arm) : 0.65 * (op ? 1.2 : 1) * (part.id === "thr" ? 1 : lerp(arm, 1, 0.6)); crit = part.id === "core" && op ? 1 : 0; if (part.hp < 1e8) { part.hp -= d * (op ? 1.2 : 1) * (part.id === "thr" ? 1 : lerp(arm, 1, 0.5)); if (part.hp <= 0 && !part.off) breakPart(f, part); } if (part.id === "thr" && back) k *= 1.25; }
+      else k = 0.75 * arm * (op ? 1.35 : 1) * (back ? 1.3 : 1);
+      if (melee) k *= back ? 1.5 : 1;
+    }
+    const n = d * k; f.hp -= n; ev("dmg", { f, n, p: (p || f.p).clone(), crit: crit || back && !f.T.small ? 1 : 0, weak: k < 0.45 ? 1 : 0, part: part && part.id, kind }); if (f.hp <= 0) kill(f); else if (f.kind === "ace" && f.phase !== 2 && f.hp < f.max * 0.5) phase2(f); return n;
+  }
+  function breakPart(f, q) {
+    q.off = true; q.hp = 0; f.stag = Math.max(f.stag, f.kind === "ace" ? 2.4 : 2.0); f.st = "hit"; f.t = 0; f.front = 0; S.tok.delete(f); S.stat.parts++; if (P.tgt === f && P.part === q.id) P.part = "auto"; ev("break", { f, q, p: local(f, ...q.at, new V()) }); S.slow = Math.max(S.slow, 0.22); S.fresh["break:" + f.kind + ":" + q.id] = 1;
+  }
+  function kill(f, how) { f.hp = 0; f.dead = true; const i = S.foes.indexOf(f); if (i >= 0) S.foes.splice(i, 1); S.tok.delete(f); S.stat.kills++; if (P.tgt === f) { P.tgt = null; P.lock = 0; } P.marks = P.marks.filter((m) => m !== f); ev("kill", { f, how }); if (elite(f)) { S.wrecks.push({ p: f.p.clone(), v: f.v.clone().multiplyScalar(0.15), kind: f.kind, t: 0, k: 0 }); P.heat = Math.max(0, P.heat - 25); S.slow = Math.max(S.slow, 0.5); } }
+  function stagger(f, t) { if (f.T.small) { damage(f, 60, null, null); return; } f.stag = Math.max(f.stag, t); f.st = "hit"; f.t = 0; f.front = 0; f.charge = 0; S.tok.delete(f); ev("stagger", { f }); }
+  function foeHeat(f, h) { f.heat += h; f.idle = 0; if (f.heat >= 100 && f.open <= 0) { f.heat = 100; f.open = f.kind === "ace" ? 3.1 : 3.0; f.st = "vent"; f.t = 0; S.tok.delete(f); ev("foeOver", { f }); } }
+  function phase2(f) { f.phase = 2; f.st = "hit"; f.t = 0; f.stag = 0; f.open = 0; f.heat = 0; f.quiet = 2.6; f.inv = 2.6; S.tok.delete(f); ev("phase2", { f }); }
+
+  // ———————————————— 弹药 ————————————————
+  const shoot = (own, p, dir, sp, dmg, x = {}) => { const s = { own, p: p.clone(), q: p.clone(), v: dir.clone().multiplyScalar(sp), dmg, t: 0, life: 1.8, r: 0.9, ...x }; S.shots.push(s); return s; };
+  function launch(own, p, dir, sp, tgt, x = {}) { const m = { own, p: p.clone(), q: p.clone(), v: dir.clone().multiplyScalar(sp * 0.45), sp, tgt, t: 0, life: 6, turn: 2.4, dmg: 30, r: 10, hp: 1, seed: rr(0, 9), ...x }; S.missiles.push(m); return m; }
+  function flare(f) { for (let i = 0; i < 6; i++) S.flares.push({ p: f.p.clone(), v: new V(rr(-1, 1), rr(-0.4, 1), rr(-1, 1)).normalize().multiplyScalar(rr(30, 62)).addScaledVector(f.v, 0.4), t: 0 }); f.flareCd = f.kind === "jing" ? 6 : 10; ev("flare", { p: f.p.clone() }); for (const m of S.missiles) if (m.own === "P" && m.tgt && m.tgt.p && (m.tgt === f || m.tgt.p.distanceTo(f.p) < 130) && m.p.distanceTo(m.tgt.p) > 55 && R() < 0.85) m.tgt = S.flares[S.flares.length - 1 - ((R() * 6) | 0)]; }
+  function steerMissile(m, dt) {
+    m.t += dt; if (m.t > 0.28 && m.tgt && !m.tgt.dead) { const T = m.tgt; a1.copy(T.p); if (m.part && T.parts) { const q = T[m.part]; if (q && !q.off && q.r) local(T, ...q.at, a1); } const d = a1.distanceTo(m.p), tt = Math.min(1.2, d / m.sp); if (T.v) a1.addScaledVector(T.v, tt * 0.8); a1.sub(m.p).normalize();
+      if (m.own === "P" && jammedAt(m.p)) m.tgt = null; else { a2.copy(m.v).normalize(); const an = Math.acos(clamp(a2.dot(a1), -1, 1)), k = m.turn * dt * clamp(m.t * 1.6, 0.3, 1); if (an > 1e-3) { a2.lerp(a1, Math.min(1, k / an)).normalize(); } m.v.copy(a2).multiplyScalar(lerp(m.v.length(), m.sp, Math.min(1, dt * 2.6))); } }
+    else m.v.setLength(lerp(m.v.length(), m.sp, Math.min(1, dt * 2)));
+    m.q.copy(m.p); m.p.addScaledVector(m.v, dt);
+  }
+  const jammedAt = (p) => { for (const f of S.foes) if (f.kind === "jing" && f.jam && f.p.distanceTo(p) < f.jam) return f; return null; };
+
+  // ———————————————— 玩家：锁定与瞄准 ————————————————
+  const CAM = (out, z) => out.copy(P.p).addScaledVector(P.U, z ? 9.5 : 12.5).addScaledVector(P.X, z ? -7 : -5).addScaledVector(P.F, z ? -22 : -42); S.camPos = CAM;
+  function intercept(from, tp, tv, sp, out) { a1.copy(tp).sub(from); const A = tv.lengthSq() - sp * sp, B = 2 * a1.dot(tv), C = a1.lengthSq(); let t; const Q = B * B - 4 * A * C; if (Q < 0 || Math.abs(A) < 1e-3) t = Math.sqrt(C) / sp; else { const s = Math.sqrt(Q), t1 = (-B - s) / (2 * A), t2 = (-B + s) / (2 * A); t = Math.min(t1 > 0 ? t1 : 9, t2 > 0 ? t2 : 9); if (t > 8) t = Math.sqrt(C) / sp; } return out.copy(tp).addScaledVector(tv, t); }
+  /** 自动选部位：核心敞开打核心；看得见背后打喷口；否则打武器 */
+  function pickPart(f) {
+    if (!f.parts.length) return null; if (P.part !== "auto") { const q = f[P.part]; if (q && !q.off) return q; }
+    a1.copy(P.p).sub(f.p).normalize(); const front = a1.dot(f.F); if (isOpen(f)) return front > -0.1 ? f.core : f.thr.off ? f.core : f.thr; if (front < 0.15 && !f.thr.off) return f.thr; if (!f.gun.off && f.gun.r) return f.gun; return f.core;
+  }
+  const partPos = (f, q, out) => (q && f.parts.length ? local(f, ...q.at, out) : out.copy(f.p)); S.partPos = partPos; S.pickPart = pickPart;
+  function targeting(dt, I) {
+    axes(P); CAM(P.cam, P.zoom); const jf = jammedAt(P.p); P.jam = jf ? 1 : 0;
+    const score = (f, cone) => { a1.copy(f.p).sub(P.cam); const d = a1.length(); if (d > 1100) return 1e9; const an = Math.acos(clamp(a1.divideScalar(d).dot(P.F), -1, 1)); if (an > cone) return 1e9; let s = an * 60 + d * 0.035; if (!f.los) s += 26; if (f === P.tgt) s -= 7; if (elite(f)) s -= isOpen(f) ? 14 : 3; return s; };
+    if (I.next) { const L = S.foes.filter((f) => f !== P.tgt && score(f, 1.3) < 1e8).sort((x, y) => (x === P.prev) - (y === P.prev) || score(x, 1.3) - score(y, 1.3)); if (L[0]) { P.prev = P.tgt; P.tgt = L[0]; P.manual = 6; P.part = "auto"; ev("target", { f: L[0] }); } }
+    P.manual = Math.max(0, (P.manual || 0) - dt);
+    // 自动：准星附近的最佳目标。手动点过的目标会咬住一阵
+    const keep = P.tgt && !P.tgt.dead && score(P.tgt, P.manual ? 1.9 : o.auto ? 0.85 : 0.6) < 1e8; if (!keep) P.tgt = null;
+    if (!P.manual || !P.tgt) { let b = P.tgt, bs = P.tgt ? score(P.tgt, 2) - (elite(P.tgt) ? 10 : 0) : 1e8; for (const f of S.foes) { const s = score(f, o.auto === 2 ? 0.7 : 0.35); if (s < bs) { bs = s; b = f; } } if (b !== P.tgt) { P.tgt = b; P.lock = 0; P.part = "auto"; } }
+    P.hasLead = false; const T = P.tgt; if (T) {
+      if (!T.los) P.lost += dt; else P.lost = 0; P.lock = clamp(P.lock + (jf || P.lost > 0.6 ? -dt * 4 : dt * 3.2), 0, 1); P.q = pickPart(T); partPos(T, P.q, a3); P.tp = (P.tp || new V()).copy(a3); intercept(muzzle(b3), a3, T.v, G.sp, P.lead); P.hasLead = P.lock >= 1; P.dist = T.p.distanceTo(P.p);
+    } else { P.lock = 0; P.q = null; }
+  }
+  const muzzle = (out) => local(P, -3.2, 1.6, 8, out);
+  function fireDir(out) {
+    muzzle(b3); const T = P.tgt; let d = 700; if (T) d = a2.copy(T.p).sub(P.cam).dot(P.F); d = Math.max(60, d); a1.copy(P.cam).addScaledVector(P.F, d); if (!T) { const h = W.seg(P.cam, a2.copy(P.cam).addScaledVector(P.F, 700)); if (h <= 1) a1.lerpVectors(P.cam, a2, h); }
+    out.copy(a1).sub(b3).normalize(); if (P.hasLead) { a2.copy(P.lead).sub(b3).normalize(); const an = Math.acos(clamp(a2.dot(out), -1, 1)); const cone = [0.012, 0.09, 0.42][o.auto]; if (an < cone) out.copy(a2); } return out;
+  }
+  function shootGun(k = 1) {
+    fireDir(b2); const g = G, d = a4.copy(b2); muzzle(b3); for (let i = 0; i < g.n; i++) { a5.copy(d); if (g.spread) { a5.x += rr(-1, 1) * g.spread; a5.y += rr(-1, 1) * g.spread; a5.z += rr(-1, 1) * g.spread; a5.normalize(); } shoot("P", b3, a5, g.sp * (g.n > 1 ? rr(0.9, 1.08) : 1), g.dmg * k, { pen: g.pen, life: g.range ? g.range / g.sp : 1.7, rail: g.charge ? k : 0, r: g.charge ? 1.6 : 0.9 }); }
+    P.shotN++; S.stat.shots += g.n; P.fireCd = g.cd; addHeat(g.heat); P.noise = (P.noise || 0) + (g.charge ? 3 : 1); ev("shot", { p: b3.clone(), d: d.clone(), gun: o.gun, k });
+  }
+
+  // ———————————————— 玩家每帧 ————————————————
+  function player(dt, I) {
+    for (const k of ["vent", "ventCd", "dashCd", "dashT", "inv", "parryCd", "fireCd", "misCd", "melCd", "stun", "warn", "buff"]) if (P[k] > 0) P[k] = Math.max(0, P[k] - dt); P.idle += dt; P.guardT += dt; P.noise = Math.max(0, (P.noise || 0) - dt * 2.5);
+    if (P.over > 0) { P.over -= dt; if (P.over <= 0) { P.over = 0; P.heat = 30; ev("cooled"); } } else if (P.vent > 0) P.heat = Math.max(0, P.heat - 56 * dt); else if (P.idle > 0.45) P.heat = Math.max(0, P.heat - 15 * (M.cool || 1) * dt * (P.idle > 1.6 ? 1.6 : 1));
+    if (P.exec) return execStep(dt);
+    // 视角：手动输入 + 自动跟随目标
+    const zm = P.zoom ? 0.55 : 1; P.yaw = wrap(P.yaw - I.yaw * zm); P.pitch = clamp(P.pitch - I.pitch * zm, -1.35, 1.35); P.zoom = !!I.aim; P.drift = !!I.drift;
+    if (o.auto && P.tgt && (P.lock > 0.3 || P.jam) && !(P.lost > 1.2)) { a1.copy(P.tp || P.tgt.p).sub(P.cam); const yw = Math.atan2(a1.x, a1.z), pt = Math.atan2(a1.y, Math.hypot(a1.x, a1.z)), k = P.jam ? 0 : (o.auto === 2 ? (I.fire || P.misHold ? 4.2 : 2.4) : 0.9) * (Math.abs(I.yaw) + Math.abs(I.pitch) > 0.012 ? 0.15 : 1); const cap = 2.6 * dt; P.yaw = wrap(P.yaw + clamp(wrap(yw - P.yaw) * Math.min(1, k * dt), -cap, cap)); P.pitch += clamp((pt - P.pitch) * Math.min(1, k * dt), -cap, cap); }
+    axes(P);
+    // —— 飞行：有惯性。漂移键 = 只转身、不改航向 ——
+    const free = P.stun <= 0, wx = I.mx, wz = I.my, wy = I.mz || 0; a1.set(0, 0, 0); if (free) a1.addScaledVector(P.X, -wx).addScaledVector(P.F, wz).addScaledVector(UP, wy); const m = a1.length(); if (m > 1) a1.divideScalar(m);
+    P.boost = !!I.boost && P.over <= 0 && m > 0.1 && free; if (P.boost) addHeat(4.2 * dt * (P.dashT > 0 ? 0 : 1));
+    if (I.dash && P.over <= 0 && free && P.dashN > 0 && P.dashCd <= 0) { P.dashN--; P.dashCd = 0.32; P.dashT = 0.26; P.reN = 0.85; if (m < 0.1) a1.copy(P.F).negate(); P.dd = a1.clone().normalize(); P.v.copy(P.dd).multiplyScalar(300); addHeat(11 * (M.dashHeat || 1)); P.mel = null; ev("dash", { d: P.dd }); }
+    if (P.dashN < (M.dash || 1)) { P.reN -= dt; if (P.reN <= 0) { P.dashN = M.dash || 1; } }
+    if (P.dashT <= 0 && !P.mel) { const top = P.boost ? 185 : P.guard ? 55 : P.over > 0 ? 60 : 92, acc = P.boost ? 330 : 200; if (P.drift) P.v.addScaledVector(a1, acc * 0.5 * dt); else { a2.copy(a1).multiplyScalar(top).sub(P.v); const l = a2.length(), k = (m > 0.1 ? acc : 95) * dt; P.v.add(a2.multiplyScalar(Math.min(1, k / (l || 1)))); } const s = P.v.length(); if (s > 210) P.v.multiplyScalar(Math.exp(-dt * 3)); }
+    // —— 护盾 ——
+    if (I.guardP && P.over <= 0 && free && !P.mel) { P.guard = true; P.guardUsed = P.parryCd > 0; P.guardT = 0; P.parryCd = 0.75; ev("guard"); } if (!I.guard || P.over > 0) P.guard = false;
+    if (I.vent) vent();
+    // —— 枪 ——
+    const can = P.over <= 0 && P.vent <= 0 && free && !P.mel && !P.guard;
+    if (G.charge) { if (can && I.fire && P.fireCd <= 0) { if (!P.charge) ev("charge"); P.charge = Math.min(1, P.charge + dt / G.charge); P.idle = 0; } else if (P.charge > 0) { if (can && P.charge > 0.35) shootGun(P.charge * P.charge); P.charge = 0; } } else if (can && I.fire && P.fireCd <= 0) shootGun();
+    // —— 导弹：按住，准星圈里的目标会一个个锁上；放开发射 ——
+    const J = P.jam; if (can && I.mis && P.misCd <= 0) { if (!P.misHold) { P.misHold = 0.001; P.markT = 0.12; P.marks.length = 0; } P.misHold += dt; P.markT -= dt; const cone = P.zoom ? 0.2 : o.auto === 2 ? 0.46 : 0.3; const inR = (f) => { a1.copy(f.p).sub(P.cam); const d = a1.length(); return f.los && d < 900 && a1.dot(P.F) / d > Math.cos(cone) && !jammedAt(f.p); };
+      P.marks = P.marks.filter((f) => !f.dead && f.p.distanceTo(P.p) < 1000); if (P.markT <= 0 && P.marks.length < K.max && !J) { let b = null, bs = 1e9; for (const f of S.foes) { if (!inR(f)) continue; const n = P.marks.filter((q) => q === f).length; if (f.T.small && n) continue; a1.copy(f.p).sub(P.cam).normalize(); const s = Math.acos(clamp(a1.dot(P.F), -1, 1)) * 40 + n * 14 - (f === P.tgt ? 12 : 0); if (K.single && f !== P.tgt) continue; if (s < bs) { bs = s; b = f; } } if (b) { P.marks.push(b); P.markT = K.step; b.warn = Math.max(b.warn, 0.01); ev("mark", { f: b, n: P.marks.length }); } else P.markT = 0.05; } }
+    else if (P.misHold) { if (can && P.marks.length) { const n = P.marks.length; P.marks.forEach((f, i) => { a1.copy(P.X).multiplyScalar(i % 2 ? 1 : -1).addScaledVector(P.U, 0.9 + (i % 3) * 0.35).addScaledVector(P.F, 0.4).normalize(); launch("P", local(P, i % 2 ? 4 : -4, 6, -3, b1), a1, K.sp, f, { dmg: K.dmg, turn: K.turn, r: K.r, emp: K.emp, pen: K.pen || 0, part: f === P.tgt && P.q ? P.q.id : null, delay: i * 0.03 }); }); addHeat(K.heat * n); P.misCd = K.cd; ev("missiles", { n }); } else if (can) ev("noMark", { jam: J }); P.misHold = 0; P.marks = []; }
+    if (!I.mis && P.misHold && !can) { P.misHold = 0; P.marks = []; }
+    melee(dt, I, can);
+    scan(dt, I);
+    // 移动与碰撞
+    const sp0 = P.v.length(); P.p.addScaledVector(P.v, dt); const deep = W.push(P.p, 8.5); if (deep > 0) { const vn = P.v.dot(W.outN); if (vn < 0) { P.v.addScaledVector(W.outN, -vn * 1.25); if (-vn > 45) ev("bump", { k: Math.min(1, -vn / 200), p: P.p.clone().addScaledVector(W.outN, -8) }); } }
+    for (const f of S.foes) { if (f.T.small) continue; a1.copy(P.p).sub(f.p); const l = a1.length(); if (l < 15 && l > 0.01 && !(P.mel && P.mel.t < 0.3)) { a1.divideScalar(l); P.p.addScaledVector(a1, 15 - l); const vn = P.v.dot(a1); if (vn < 0) P.v.addScaledVector(a1, -vn); } }
+    P.speed = P.v.length(); a1.copy(P.p).sub(S.site.p); const far = a1.length() - S.site.r; P.out = far > 0 ? far : 0; if (far > 0 && !S.travel) { P.v.addScaledVector(a1.normalize(), -Math.min(far * 1.6, 260) * dt); }
+  }
+  // ———— 近战：朝目标突进一刀；对破绽中的残血硬目标 = 处决 ————
+  const canExec = (f) => f && elite(f) && (f.stag > 0 || f.open > 0) && f.hp < f.max * 0.34 && f.p.distanceTo(P.p) < 130 && f.los; S.canExec = canExec;
+  function melee(dt, I, can) {
+    if (I.melee && can && P.melCd <= 0) { const T = P.tgt; if (canExec(T)) { P.exec = { f: T, t: 0, from: P.p.clone(), hit: 0 }; T.stag = 9; T.st = "hit"; P.v.set(0, 0, 0); P.inv = 3; S.stat.exec++; ev("exec", { f: T }); return; }
+      const d = T ? T.p.distanceTo(P.p) : 999; P.combo = P.comboT > S.t ? (P.combo + 1) % 3 : 0; P.comboT = S.t + 1.5; P.mel = { t: 0, f: d < 190 && T.los ? T : null, hit: false, dir: P.F.clone(), n: P.combo, dur: P.combo === 2 ? 0.62 : 0.46 }; P.melCd = P.combo === 2 ? 0.95 : 0.5; addHeat(9 + P.combo * 3); ev("slash", { n: P.combo }); }
+    const E = P.mel; if (!E) return; E.t += dt; const f = E.f; if (f && !f.dead && E.t < 0.34) { a1.copy(f.p).sub(P.p); const d = a1.length(); E.dir.copy(a1.divideScalar(d || 1)); P.yaw = wrap(P.yaw + wrap(Math.atan2(E.dir.x, E.dir.z) - P.yaw) * Math.min(1, dt * 14)); P.pitch += (Math.asin(clamp(E.dir.y, -1, 1)) - P.pitch) * Math.min(1, dt * 14); axes(P); P.v.copy(E.dir).multiplyScalar(clamp((d - 11) / 0.13, 20, 430)); } else P.v.multiplyScalar(Math.exp(-dt * 5));
+    if (!E.hit && E.t > 0.16) for (const q of S.foes) { a1.copy(q.p).sub(P.p); const d = a1.length(); if (d > 15 + q.r || a1.dot(E.dir) < 0) continue; E.hit = true; a1.divideScalar(d || 1);
+      if (q.st === "deflect" && a1.dot(q.F) < -0.3) { P.stun = 0.5; P.mel = null; P.v.copy(a1).multiplyScalar(-150); addHeat(12); ev("clash", { p: a2.copy(P.p).add(q.p).multiplyScalar(0.5).clone() }); q.t = 0; return; }
+      const base = [70, 78, 130][E.n]; if (shieldUp(q) && a1.dot(q.F) < 0) { q.gun.hp -= base * 1.5; q.flash = 1; ev("dmg", { f: q, n: 0, p: local(q, 0, 0, 9, new V()), shield: 1, weak: 1 }); foeHeat(q, 16); if (q.gun.hp <= 0) breakPart(q, q.gun); } else damage(q, base, isOpen(q) ? q.core || null : a1.dot(q.F) > 0.25 && q.thr && !q.thr.off ? q.thr : null, a1, { melee: 1, kind: "melee" }); S.slow = Math.max(S.slow, 0.07); ev("cut", { p: q.p.clone(), n: E.n, d: a1.clone() }); if (elite(q)) break; }
+    if (P.mel && E.t > E.dur) P.mel = null;
+  }
+  function execStep(dt) { const E = P.exec, f = E.f; E.t += dt; P.inv = 0.4; f.v.multiplyScalar(0.9); a1.copy(f.p).sub(E.from).normalize(); if (E.t < 0.42) { P.p.lerpVectors(E.from, a2.copy(f.p).addScaledVector(a1, -12), 1 - Math.pow(1 - E.t / 0.42, 3)); } else P.p.copy(f.p).addScaledVector(a1, -12 + 34 * Math.min(1, Math.pow(Math.max(0, E.t - 0.62) / 0.2, 0.6))); P.yaw = Math.atan2(a1.x, a1.z); P.pitch = Math.asin(clamp(a1.y, -1, 1)); axes(P); W.push(P.p, 8.5); if (!E.hit && E.t > 0.72) { E.hit = 1; ev("execHit", { f, p: f.p.clone() }); } if (E.t > 1.25) { P.exec = null; P.v.copy(a1).multiplyScalar(60); P.hp = Math.min(P.max, P.hp + 120); P.heat = 0; P.inv = 0.6; kill(f, "exec"); } }
+  // ———— 扫描：按住看清一个目标；也用来读取残骸 ————
+  function scan(dt, I) {
+    if (!I.scan) { P.scan = 0; P.scanT = null; return; } let T = P.scanT && !P.scanT.dead ? P.scanT : null; if (!T) { let b = 1e9; for (const w of [...S.wrecks.filter((q) => !q.k), ...(S.poi && !S.poi.k ? [S.poi] : []), ...S.foes.filter((f) => !S.scanned[f.kind])]) { a1.copy(w.p).sub(P.cam); const d = a1.length(), an = Math.acos(clamp(a1.dot(P.F) / d, -1, 1)); if (an > 0.45 || d > (w.parts ? 700 : 150)) continue; const s = an * 100 + d * 0.1 - (w === P.tgt ? 30 : 0) - (w.poi ? 60 : 0); if (s < b) { b = s; T = w; } } P.scanT = T; P.scan = 0; if (T) ev("scan", { T }); }
+    if (!T) return; P.scan += dt / (T.parts ? 1.4 : 1.1); if (P.scan >= 1) { P.scan = 0; P.scanT = null; if (T.parts) { S.scanned[T.kind] = 1; S.fresh["scan:" + T.kind] = 1; S.stat.scans++; ev("scanned", { kind: T.kind }); } else if (T.poi) { T.k = 1; ev("poi", { T }); } else { T.k = 1; P.hp = Math.min(P.max, P.hp + 220); S.fresh["scan:" + T.kind] = 1; S.scanned[T.kind] = 1; ev("salvage", { T }); } }
+  }
+
+  // ———————————————— 弹药结算 ————————————————
+  function ordnance(dt) {
+    for (let i = S.shots.length - 1; i >= 0; i--) { const s = S.shots[i]; s.t += dt; s.q.copy(s.p); s.p.addScaledVector(s.v, dt); let end = s.t > s.life; const w = W.seg(s.q, s.p); let best = w, bf = null, bp = null;
+      if (s.own === "A") { for (const f of S.foes) { if (f.inv > 0) continue; const h = hitFoe(f, s.q, s.p, s.r + 1.5); if (h.t < best) { best = h.t; bf = f; bp = h.part; } } if (bf) { a1.lerpVectors(s.q, s.p, best); a2.copy(s.v).normalize(); if (bp === "shield" || bp === "blade") ev("dmg", { f: bf, n: 0, p: a1.clone(), shield: 1, weak: 1, kind: "ally" }); else damage(bf, s.dmg, null, a2, { kind: "ally", p: a1 }); end = true; } }
+      else if (s.own === "P") { for (const f of S.foes) { if (f.inv > 0) continue; const h = hitFoe(f, s.q, s.p, s.r); if (h.t < best) { best = h.t; bf = f; bp = h.part; } }
+        if (bf) { a1.lerpVectors(s.q, s.p, best); a2.copy(s.v).normalize(); S.stat.hits++;
+          if (bp === "shield") { const pen = s.pen || 0; bf.gun.hp -= s.dmg * (0.12 + pen); bf.flash = 1; ev("dmg", { f: bf, n: 0, p: a1.clone(), shield: 1, weak: 1 }); if (bf.gun.hp <= 0) breakPart(bf, bf.gun); end = true; }
+          else if (bp === "blade") { ev("deflect", { p: a1.clone() }); if (s.rail) { foeHeat(bf, 30); end = true; } else { foeHeat(bf, 0.6); s.own = "F"; s.src = bf; s.dmg = 26; s.t = 0; a3.copy(P.p).addScaledVector(P.v, 0.15).sub(a1); a3.x += rr(-9, 9); a3.y += rr(-9, 9); a3.z += rr(-9, 9); s.p.copy(a1); s.v.copy(a3.normalize()).multiplyScalar(420); s.refl = 1; S.reflN = (S.reflN || 0) + 1; continue; } }
+          else { damage(bf, s.dmg, bp, a2, { pen: s.pen, p: a1 }); end = true; } } }
+      else { const t = segPt(s.q, s.p, P.p, 7.5); if (t < best) { a1.lerpVectors(s.q, s.p, t); const r = hurt(s.dmg, a2.copy(s.q), "bolt", s.src); if (r === "parry") { s.own = "P"; s.t = 0; s.dmg = Math.max(60, s.dmg * 2) * (M.refl || 1); s.pen = 0.6; a3.copy(s.src && !s.src.dead ? s.src.p : a2.copy(P.p).addScaledVector(P.F, 200)).sub(P.p).normalize(); s.p.copy(P.p).addScaledVector(a3, 9); s.v.copy(a3).multiplyScalar(800); s.r = 3; continue; } if (r !== "dodge" && r !== "miss") end = true; } }
+      if (!bf && w <= 1) { a1.lerpVectors(s.q, s.p, w); ev("spark", { p: a1.clone(), n: W.hitN.clone(), own: s.own }); end = true; } if (end) S.shots.splice(i, 1); }
+    for (let i = S.missiles.length - 1; i >= 0; i--) { const m = S.missiles[i]; if (m.delay > 0) { m.delay -= dt; continue; } steerMissile(m, dt); let end = m.t > m.life || m.hp <= 0, boom = end; if (W.seg(m.q, m.p) <= 1) { end = boom = true; m.p.lerpVectors(m.q, m.p, 0.5); }
+      if (m.own === "P") { for (const f of S.foes) { if (f.inv > 0) continue; const h = hitFoe(f, m.q, m.p, f.T.small ? 5 : 2); if (h.t > 1) continue; a2.copy(m.v).normalize(); if (h.part === "shield") { f.gun.hp -= m.dmg * (0.35 + (m.pen || 0)); ev("dmg", { f, n: 0, p: m.p.clone(), shield: 1, weak: 1 }); if (f.gun.hp <= 0) breakPart(f, f.gun); } else if (h.part === "blade") { ev("deflect", { p: m.p.clone() }); foeHeat(f, 6); } else damage(f, m.dmg, h.part, a2, { pen: Math.max(0.2, m.pen || 0), kind: "mis", p: m.p }); if (m.emp && !f.dead) { if (f.T.small) damage(f, 40, null, null); else { foeHeat(f, m.emp); if (f.kind === "jing") f.jamOff = 7; ev("emp", { p: f.p.clone() }); } } end = boom = true; break; }
+        if (!end && m.tgt && !m.tgt.parts && m.tgt.t > 2.2) m.tgt = null; }
+      else if (segPt(m.q, m.p, P.p, 9) <= 1) { const r = hurt(m.dmg, a2.copy(m.q), "mis", m.src); if (r === "parry") { m.own = "P"; m.tgt = m.src; m.t = 0; m.life = 5; m.dmg = 90 * (M.refl || 1); m.pen = 0.6; m.turn = 4; m.v.copy(P.F).multiplyScalar(260); continue; } if (r === "dodge") { m.tgt = null; continue; } end = boom = true; }
+      if (m.own === "F") for (const s of S.shots) if (s.own === "P" && s.p.distanceTo(m.p) < 9) { end = boom = true; s.t = 9; break; }
+      if (end) { if (boom) ev("pop", { p: m.p.clone(), emp: m.emp }); S.missiles.splice(i, 1); } }
+    for (let i = S.flares.length - 1; i >= 0; i--) { const f = S.flares[i]; f.t += dt; f.v.multiplyScalar(Math.exp(-dt * 0.9)); f.p.addScaledVector(f.v, dt); if (f.t > 2.6) { f.dead = true; S.flares.splice(i, 1); } }
+  }
+
+  // ———————————————— 敌人 ————————————————
+  const token = (f) => { if (S.tok.has(f)) return true; if (S.tok.size >= D.tok) return false; S.tok.add(f); return true; };
+  function turnTo(f, p, rate, dt) { a1.copy(p).sub(f.p); const yw = Math.atan2(a1.x, a1.z), pt = Math.atan2(a1.y, Math.hypot(a1.x, a1.z)), m = rate * dt, dy = wrap(yw - f.yaw); f.yaw = wrap(f.yaw + clamp(dy, -m, m)); f.pitch += clamp(clamp(pt, -0.9, 0.9) - f.pitch, -m, m); axes(f); return Math.abs(dy) + Math.abs(pt - f.pitch); }
+  const facing = (f) => a1.copy(P.p).sub(f.p).normalize().dot(f.F);
+  /** 飞向目标点：带惯性、会绕开石头 */
+  function fly(f, dt, top = f.T.sp, stop = 20) {
+    if (f.dash > 0) { f.dash -= dt; } else { a1.copy(f.goal).sub(f.p); const d = a1.length(); a1.multiplyScalar(d > stop ? 1 / d : d / (stop * stop)); a2.copy(a1); const L = W.query(f.p.x - 50, f.p.y - 50, f.p.z - 50, f.p.x + 50, f.p.y + 50, f.p.z + 50); for (const q of L) { a3.copy(f.p).sub(q.c); const g = a3.length() - q.r; if (g < 46) a2.addScaledVector(a3.normalize(), (1 - Math.max(0, g) / 46) * 1.4); } if (a2.lengthSq() > 1) a2.normalize(); a2.multiplyScalar(top * (f.thr && f.thr.off ? 0.55 : 1)).sub(f.v); const l = a2.length(); f.v.addScaledVector(a2, Math.min(1, (f.T.acc * dt) / (l || 1))); }
+  }
+  function moveFoe(f, dt) { f.p.addScaledVector(f.v, dt); if (W.push(f.p, f.r) > 0) { const vn = f.v.dot(W.outN); if (vn < 0) f.v.addScaledVector(W.outN, -vn * 1.2); f.gT = 0; f.bumped = 1; } a1.copy(f.p).sub(S.site.p); const l = a1.length(); if (l > S.site.r + 60) f.v.addScaledVector(a1.divideScalar(l), -140 * dt); }
+  /** 这台敌机现在盯着谁：被友军引走的盯友军，否则盯玩家 */
+  const tg = (f) => (f.at && !f.at.gone ? f.at : P);
+  const bolt = (f, o3, sp, dmg, err, x, T = P) => { local(f, ...o3, b3); if (T !== P && R() < 0.4) S.allyHurt && S.allyHurt(T, dmg, f); intercept(b3, T.p, a4.copy(T.v).multiplyScalar(clamp(1.05 - 0.35 * D.react, 0, 1)), sp, b2); b2.sub(b3).normalize(); b2.x += rr(-err, err); b2.y += rr(-err, err); b2.z += rr(-err, err); shoot("F", b3, b2.normalize(), sp, dmg, { src: f, life: 2.4, r: 1.2, ...x }); ev("eshot", { f, p: b3.clone(), d: b2.clone() }); };
+  const sideGoal = (f, d, k = 1) => { a1.copy(f.p).sub(P.p); const l = a1.length() || 1; a1.divideScalar(l); a2.crossVectors(a1, UP).normalize().multiplyScalar(f.side || (f.side = R() < 0.5 ? 1 : -1)); f.goal.copy(P.p).addScaledVector(a1, d).addScaledVector(a2, 90 * k); f.goal.y = P.p.y + Math.sin(f.seed + S.t * 0.5) * 60; };
+
+  const AI = {
+    /** 蜂：一群。绕着玩家转，轮流俯冲打几发 */
+    mote(f, dt) { const n = f.T.sp, T = tg(f), los = T === P ? f.los : true; f.t += dt; if (f.st === "in") { f.st = "orbit"; f.orb = rr(0, 6.28); f.oh = rr(-0.6, 0.6); f.od = rr(110, 190); }
+      f.orb += dt * (0.55 + 0.25 * Math.sin(f.seed)); if (f.st === "orbit") { f.goal.set(T.p.x + Math.cos(f.orb) * f.od, T.p.y + f.oh * f.od, T.p.z + Math.sin(f.orb) * f.od); f.cd -= dt * D.fire; if (f.cd <= 0 && los && f.p.distanceTo(T.p) < 330) { let bz = 0; for (const q of S.foes) if (q.kind === "mote" && q.st === "dive" && tg(q) === T) bz++; if (bz < 1 + D.tok) { f.st = "dive"; f.t = 0; f.nb = 0; } else f.cd = rr(0.4, 1); } }
+      else { f.goal.copy(T.p); if (f.t > 0.7 + f.nb * 0.2 && f.nb < 3) { f.nb++; bolt(f, [0, 0, 4], 300, 13, 0.03, undefined, T); } if (f.t > 1.6 || f.p.distanceTo(T.p) < 45) { f.st = "orbit"; f.cd = rr(2.6, 5); f.orb = Math.atan2(f.p.z - T.p.z, f.p.x - T.p.x) + rr(0.6, 1.4); } }
+      fly(f, dt, f.st === "dive" ? n * 1.15 : n, 25); turnTo(f, f.st === "dive" ? T.p : a5.copy(f.p).addScaledVector(f.v, 1), f.T.turn, dt); },
+    /** 蚀翼：直线俯冲扫射 → 拉开 → 掉头 */
+    wing(f, dt) { f.t += dt; const T = tg(f), los = T === P ? f.los : true, d = f.p.distanceTo(T.p); if (f.st === "in" || f.st === "far") { if (f.st === "in" || f.gT <= 0) { a1.set(rr(-1, 1), rr(-0.4, 0.4), rr(-1, 1)).normalize(); f.goal.copy(T.p).addScaledVector(a1, 330); f.gT = 3.2; f.st = "far"; f.t = 0; } f.gT -= dt; if ((f.p.distanceTo(f.goal) < 70 || f.t > 2.6) && los && d > 150) { f.st = "run"; f.t = 0; f.nb = 0; } } else { f.goal.copy(T.p).addScaledVector(T.v, 0.4); if (a1.copy(T.p).sub(f.p).normalize().dot(f.F) > 0.94 && d < 340 && d > 60 && f.t > 0.5 + f.nb * 0.13 && f.nb < 6) { f.nb++; bolt(f, [f.nb % 2 ? 3 : -3, 0, 6], 380, 20, 0.018, undefined, T); } if (d < 60 || f.t > 4) { f.st = "far"; f.gT = 0; } }
+      const wantT = Math.atan2(f.goal.x - f.p.x, f.goal.z - f.p.z), off = Math.abs(wrap(wantT - f.yaw)); turnTo(f, f.goal, f.T.turn, dt); a2.copy(f.F).multiplyScalar(f.T.sp * (off > 1 ? 0.5 : 1)).sub(f.v); f.v.addScaledVector(a2, Math.min(1, dt * 2.6)); const L = W.query(f.p.x - 40, f.p.y - 40, f.p.z - 40, f.p.x + 40, f.p.y + 40, f.p.z + 40); for (const q of L) { a3.copy(f.p).sub(q.c); const g = a3.length() - q.r; if (g < 45) f.v.addScaledVector(a3.normalize(), (45 - Math.max(0, g)) * 9 * dt); } },
+    /** 壁：替同伴挡枪；转身慢；冲撞落空会过热 */
+    bi(f, dt) {
+      f.t += dt; f.cd -= dt; const T = tg(f), d = f.p.distanceTo(T.p), fcT = () => a1.copy(T.p).sub(f.p).normalize().dot(f.F), sn = S.foes.find((q) => q.kind === "yuan"), jn = S.foes.find((q) => q.kind === "jing"), ward = sn && sn.st === "charge" ? sn : jn || sn;
+      if (f.st === "in") { f.st = "walk"; f.t = 0; }
+      if (f.st === "walk") { if (ward && T === P) { a1.copy(P.p).sub(ward.p); const l = a1.length(); f.goal.copy(ward.p).addScaledVector(a1.divideScalar(l || 1), Math.min(l * 0.42, 130)); } else if (T !== P) { a1.copy(f.p).sub(T.p).normalize(); f.goal.copy(T.p).addScaledVector(a1, 105); } else sideGoal(f, 95, 0.4); fly(f, dt); turnTo(f, T.p, f.T.turn / Math.sqrt(D.react), dt);
+        if (f.cd <= 0 && (f.los || T !== P) && f.quiet <= 0) { const fc = fcT(); if (d < 200 && fc > 0.86 && !f.thr.off && token(f)) { f.st = "rushT"; f.t = 0; ev("tele", { f, kind: "rush" }); } else if (d < 420 && fc > 0.8 && token(f)) { f.st = "burst"; f.t = 0; f.nb = 0; } } }
+      else if (f.st === "burst") { fly(f, dt, f.T.sp * 0.4); turnTo(f, T.p, f.T.turn, dt); if (f.t > 0.35 + f.nb * 0.26 && f.nb < 4) { f.nb++; bolt(f, [4.5, 4, 10], 270, 52, 0.02, { big: 1 }, T); foeHeat(f, 7); } if (f.st === "burst" && f.t > 1.6) { f.st = "walk"; f.cd = rr(1.8, 2.8) / D.fire; S.tok.delete(f); } }
+      else if (f.st === "rushT") { f.v.multiplyScalar(Math.exp(-dt * 4)); turnTo(f, T.p, f.T.turn * 1.5, dt); f.front = Math.min(1, f.t / (0.85 * Math.sqrt(D.react))); if (f.front >= 1) { f.st = "rush"; f.t = 0; f.hitP = 0; f.rd = a1.copy(T.p).addScaledVector(T.v, 0.18).sub(f.p).normalize().clone(); f.yaw = Math.atan2(f.rd.x, f.rd.z); f.pitch = Math.asin(clamp(f.rd.y, -1, 1)); axes(f); ev("rush", { f }); } }
+      else if (f.st === "rush") { f.front = 0; f.v.copy(f.rd).multiplyScalar(270); const dP = f.p.distanceTo(P.p); if (T !== P && !f.hitP && d < 19) { f.hitP = 1; S.allyHurt && S.allyHurt(T, 130, f); T.v.addScaledVector(f.rd, 150); f.rebound = 1; } if (!f.hitP && dP < 19) { f.hitP = 1; const r = hurt(230, f.p, "melee", f); if (r === "parry") { stagger(f, 3.2); f.v.copy(f.rd).multiplyScalar(-60); return; } if (r === "hit" || r === "block") { P.v.addScaledVector(f.rd, r === "hit" ? 235 : 150); f.rebound = 1; } if (r === "dodge") f.hitP = 0; } if (f.t > 0.95 || f.bumped || f.rebound) { const c = f.bumped; if (f.rebound) { f.v.multiplyScalar(-0.45); f.rebound = 0; } f.bumped = 0; S.tok.delete(f); f.v.multiplyScalar(0.3); f.st = "walk"; f.cd = 2.6; foeHeat(f, c ? 100 : 62); if (c) ev("crash", { p: f.p.clone() }); } } },
+    /** 远星：找能看见你的位置 → 瞄准 → 停线 → 开火 → 炮管散热 → 换地方 */
+    yuan(f, dt) {
+      f.t += dt; f.cd -= dt; const d = f.p.distanceTo(P.p); if (f.st === "in") { f.st = "move"; f.gT = 0; }
+      if (f.st === "move") { f.gT -= dt; if (f.gT <= 0) { let b = -1e9; for (let i = 0; i < 12; i++) { a1.set(rr(-1, 1), rr(-0.35, 0.35), rr(-1, 1)).normalize(); a2.copy(P.p).addScaledVector(a1, rr(260, 470)); if (a2.distanceTo(S.site.p) > S.site.r || W.push(a3.copy(a2), 14) > 0) continue; const s = (W.los(a2, P.p) ? 60 : 0) - a2.distanceTo(f.p) * 0.12 - Math.abs(a2.distanceTo(P.p) - 370) * 0.1; if (s > b) { b = s; f.goal.copy(a2); } } f.gT = 6; } fly(f, dt); turnTo(f, f.v.lengthSq() > 900 && d > 200 ? a5.copy(f.p).add(f.v) : P.p, f.T.turn, dt);
+        if (f.gun.off) { if (f.cd <= 0 && f.los && d < 380 && facing(f) > 0.8 && token(f)) { for (let i = 0; i < 2; i++) bolt(f, [3.4, 1, 6], 320, 34, 0.03); foeHeat(f, 14); f.cd = 1.3 / D.fire; S.tok.delete(f); } else if (f.los) turnTo(f, P.p, f.T.turn, dt); if (d < 180) f.gT = Math.min(f.gT, 0.5); }
+        else if (f.cd <= 0 && f.los && d > 110 && f.quiet <= 0 && (f.p.distanceTo(f.goal) < 60 || f.t > 3) && token(f)) { f.st = "charge"; f.t = 0; f.aim.copy(P.p).sub(f.p).normalize(); f.blind = 0; ev("tele", { f, kind: "snipe" }); } else if (d < 120 && f.dash <= 0 && !f.thr.off && f.cd2 !== 1) { f.cd2 = 1; a1.copy(f.p).sub(P.p).normalize(); f.v.copy(a1).multiplyScalar(230); f.dash = 0.5; f.gT = 0; ev("fdash", { f }); } if (d > 200) f.cd2 = 0; }
+      else if (f.st === "charge") { const T = 2.0 * D.react, L = 0.5; f.v.multiplyScalar(Math.exp(-dt * 3)); f.front = Math.min(1, f.t / (T + L)); if (f.t < T) { a1.copy(P.p).addScaledVector(P.v, 0.12).sub(f.p).normalize(); f.aim.lerp(a1, Math.min(1, dt * 5)).normalize(); f.locked = 0; if (!f.los) { f.blind += dt; if (f.blind > 1.1) { f.st = "move"; f.cd = 0.6; f.gT = 0; f.front = 0; S.tok.delete(f); return; } } else f.blind = 0; } else if (!f.locked) { f.locked = 1; f.aim.copy(P.p).addScaledVector(P.v, 0.42).sub(f.p).normalize(); ev("aimLock", { f }); }
+        turnTo(f, a5.copy(f.p).addScaledVector(f.aim, 100), 4, dt); if (P.warn < 0.2) P.warn = 0.2; P.warnF = f;
+        if (f.t > T + L) { local(f, -3.4, 1, 16, b3); a2.copy(b3).addScaledVector(f.aim, 1300); const w = W.seg(b3, a2); const e = Math.min(1, w); a3.lerpVectors(b3, a2, e); const h = segPt(b3, a3, P.p, 9.5); ev("snipe", { a: b3.clone(), b: a3.clone(), rock: w <= 1 }); if (h <= 1) { const r = hurt(330, f.p, "beam", f); if (r === "parry") { stagger(f, 3); damage(f, 80, f.gun.off ? null : f.gun, null, { pen: 1 }); } } S.tok.delete(f); f.front = 0; if (f.stag <= 0) { f.st = "vent"; f.open = 2.6; f.heat = 100; f.t = 0; f.cd = 2.2 / D.fire; f.gT = 0; } } } },
+    /** 静噪：躲在同伴后面，让你锁不上；还会放热浪 */
+    jing(f, dt) {
+      f.t += dt; f.cd -= dt; f.jamOff = Math.max(0, (f.jamOff || 0) - dt); if (f.st === "in") { f.st = "move"; f.cd = 6; } const d = f.p.distanceTo(P.p); f.jam = f.gun.off || f.jamOff > 0 || isOpen(f) ? 0 : 230;
+      if (f.st === "move") { const al = S.foes.filter((q) => q !== f && elite(q)); if (al.length) { a1.set(0, 0, 0); for (const q of al) a1.add(q.p); a1.divideScalar(al.length); a2.copy(a1).sub(P.p).normalize(); f.goal.copy(a1).addScaledVector(a2, 70); f.goal.y += Math.sin(S.t * 0.7 + f.seed) * 40; } else sideGoal(f, 260, 1.2); fly(f, dt); turnTo(f, P.p, f.T.turn, dt);
+        if (f.cd <= 0 && d < 260 && f.los && !f.gun.off && f.quiet <= 0) { f.st = "pulse"; f.t = 0; ev("tele", { f, kind: "pulse" }); } else if (f.cd <= 0) f.cd = 0.5; }
+      else if (f.st === "pulse") { f.v.multiplyScalar(Math.exp(-dt * 2)); f.front = f.t / (1.3 * D.react); if (f.front >= 1) { f.front = 0; f.st = "move"; f.cd = rr(8, 11) / D.fire; ev("pulse", { p: f.p.clone(), r: 250 }); foeHeat(f, 45); if (d < 250 && W.los(f.p, P.p) && P.dashT <= 0) { hurt(40, f.p, "burn", f); addHeat(38); } } }
+      if (f.flareCd <= 0 && !f.gun.off) for (const m of S.missiles) if (m.own === "P" && m.tgt && m.tgt.parts && m.p.distanceTo(m.tgt.p) < 190 && m.tgt.p.distanceTo(f.p) < 300) { flare(m.tgt); f.flareCd = 6 * D.react; break; } },
+    /** 蚀影：会闪、会挡、会突进，也会过热 */
+    ace(f, dt) {
+      f.t += dt; f.cd -= dt; f.dodgeCd = (f.dodgeCd || 0) - dt; f.defCd = (f.defCd || 0) - dt; const d = f.p.distanceTo(P.p), p2 = f.phase === 2, re = D.react * (p2 ? 0.85 : 1); if (f.st === "in") { f.st = "fly"; f.cd = 1.5; }
+      const busy = f.st !== "fly" && f.st !== "burst";
+      if (!busy && f.quiet <= 0) { // 连续的正面子弹 → 架刀挡回去；喷口还在就先闪
+        let inc = 0; for (const s of S.shots) if (s.own === "P") { a1.copy(f.p).sub(s.p); const l = a1.length(); if (l > 230) continue; a2.copy(s.v).normalize(); const al = a1.dot(a2); if (al > 0 && Math.sqrt(Math.max(0, l * l - al * al)) < 11) { inc++; if (s.rail) inc += 6; } } let mi = 0; for (const m of S.missiles) if (m.own === "P" && m.tgt === f && m.p.distanceTo(f.p) < 120) mi++;
+        f.press = Math.max(0, (f.press || 0) + inc * dt * 3.4 - dt * 0.9); const fr = facing(f) > 0.2;
+        if (mi && f.flareCd <= 0) flare(f); else if (((inc && f.press > 0.35) || mi) && f.dodgeCd <= 0 && !f.thr.off && f.heat < 84) { a1.copy(P.p).sub(f.p).normalize(); a2.crossVectors(a1, UP).normalize().multiplyScalar(R() < 0.5 ? 1 : -1).addScaledVector(UP, rr(-0.6, 0.6)).normalize(); if (!W.los(f.p, a3.copy(f.p).addScaledVector(a2, 90))) a2.negate(); f.v.copy(a2).multiplyScalar(255); f.dash = 0.32; f.dodgeCd = rr(0.75, 1.25) * re; foeHeat(f, p2 ? 11 : 13); ev("fdash", { f }); if (f.st === "vent") return; }
+        else if (f.press > 1.1 && f.defCd <= 0 && fr && P.dist < 420) { f.st = "deflect"; f.t = 0; f.press = 0; S.tok.delete(f); ev("tele", { f, kind: "deflect" }); return; } }
+      if (f.st === "fly") {
+        const far = p2 && f.heat > 72; if (far && f.thr.off === false) { sideGoal(f, 330, 1.5); } else sideGoal(f, f.gun.off ? 70 : 170, 1); f.sideT = (f.sideT || 0) - dt; if (f.sideT <= 0) { f.sideT = rr(1.4, 3); f.side *= -1; } fly(f, dt, f.T.sp * (p2 ? 1.12 : 1)); turnTo(f, P.p, f.T.turn, dt);
+        if (f.cd <= 0 && f.los && f.quiet <= 0) { const k = R(); if ((d < 240 && k < 0.5) || (f.gun.off && d < 330)) { f.st = "lungeT"; f.t = 0; f.nl = p2 && R() < 0.55 ? 2 : 1; f.wait = (p2 ? rr(0.42, 0.95) : 0.62) * re; ev("tele", { f, kind: "lunge" }); } else if (!f.gun.off && k < 0.82) { f.st = "burst"; f.t = 0; f.nb = 0; } else if (!f.gun.off || p2) { f.st = "mis"; f.t = 0; f.nb = 0; ev("tele", { f, kind: "mis" }); } } }
+      else if (f.st === "burst") { fly(f, dt, f.T.sp * 0.8); turnTo(f, P.p, f.T.turn, dt); if (f.t > 0.3 * re + f.nb * 0.12 && f.nb < (p2 ? 6 : 4)) { f.nb++; bolt(f, [-3.6, 1, 8], 430, 50, 0.012); foeHeat(f, 3.4); } if (f.st === "burst" && f.t > 1.15) { f.st = "fly"; f.cd = rr(0.7, 1.4) / D.fire; } }
+      else if (f.st === "mis") { f.v.multiplyScalar(Math.exp(-dt * 2)); turnTo(f, P.p, f.T.turn, dt); if (f.t > 0.5 * re && f.nb < 4) { f.nb++; a1.copy(f.X).multiplyScalar(f.nb % 2 ? 1 : -1).addScaledVector(f.U, 0.8).normalize(); launch("F", local(f, f.nb % 2 ? 4 : -4, 6, -2, b1), a1, 165, P, { dmg: 62, turn: 1.55, src: f, delay: f.nb * 0.09 }); if (f.nb === 1) ev("emis", { f }); } if (f.t > 1) { foeHeat(f, 18); if (f.st === "mis") { f.st = "fly"; f.cd = rr(1.2, 2) / D.fire; } } }
+      else if (f.st === "deflect") { f.v.multiplyScalar(Math.exp(-dt * 3)); turnTo(f, P.p, f.T.turn * 0.8, dt); if (f.t > 1.7) { foeHeat(f, 16); f.defCd = rr(4, 6); if (f.st === "deflect") { f.st = "fly"; f.cd = 0.3; } } }
+      else if (f.st === "lungeT") { f.v.multiplyScalar(Math.exp(-dt * 5)); turnTo(f, P.p, 6, dt); f.front = Math.min(1, f.t / f.wait); if (f.t >= f.wait) { f.st = "lunge"; f.t = 0; f.hitP = 0; f.front = 0; f.rd = a1.copy(P.p).addScaledVector(P.v, 0.12).sub(f.p).normalize().clone(); ev("lunge", { f }); } }
+      else if (f.st === "lunge") { a1.copy(P.p).sub(f.p).normalize(); f.rd.lerp(a1, Math.min(1, dt * 2.4)).normalize(); f.v.copy(f.rd).multiplyScalar(330); f.yaw = Math.atan2(f.rd.x, f.rd.z); f.pitch = Math.asin(clamp(f.rd.y, -1, 1)); axes(f);
+        if (!f.hitP && d < 21) { const r = hurt(210, f.p, "melee", f); f.hitP = 1; if (r === "parry") { f.v.copy(f.rd).multiplyScalar(-90); foeHeat(f, 30); stagger(f, 2.8); return; } if (r === "hit") P.v.addScaledVector(f.rd, 170); if (r === "dodge") f.missed = 1; }
+        if (f.t > 0.75 || (f.hitP && f.t > 0.12) || f.bumped) { f.bumped = 0; f.nl--; f.v.multiplyScalar(0.35); foeHeat(f, 24); if (f.st !== "lunge") return; if (f.nl > 0) { f.st = "lungeT"; f.t = 0; f.wait = rr(0.34, 0.6) * re; ev("tele", { f, kind: "lunge" }); } else { f.st = "fly"; f.cd = rr(1.1, 1.9) / D.fire; } } } },
+  };
+  function foes(dt) {
+    for (const f of [...S.foes]) { if (f.dead) continue; f.losT -= dt; if (f.losT <= 0) { f.losT = 0.12; f.los = W.los(f.p, P.p); } for (const k of ["flareCd", "flash", "quiet", "inv", "warn"]) f[k] = Math.max(0, (f[k] || 0) - dt * (k === "flash" ? 9 : 1)); f.idle += dt; if (f.quiet > 0) f.hush = 1;
+      if (P.exec && P.exec.f === f) { moveFoe(f, dt); continue; }
+      if (f.stag > 0) { f.stag -= dt; f.front = 0; f.v.multiplyScalar(Math.exp(-dt * 1.6)); f.pitch += dt * 0.15; axes(f); if (f.stag <= 0) { f.st = f.kind === "bi" ? "walk" : f.kind === "ace" ? "fly" : "move"; f.t = 0; f.cd = Math.max(f.cd, 0.7); f.gT = 0; f.heat = Math.min(f.heat, 40); } moveFoe(f, dt); continue; }
+      if (f.open > 0) { f.open -= dt; f.front = 0; f.v.multiplyScalar(Math.exp(-dt * 1.4)); if (f.open <= 0) { f.heat = 12; f.st = f.kind === "bi" ? "walk" : f.kind === "ace" ? "fly" : "move"; f.t = 0; f.cd = Math.max(f.cd, 0.6); } else f.heat = Math.max(12, f.heat - 28 * dt); moveFoe(f, dt); continue; }
+      if (f.T.cool && f.idle > 0.6) f.heat = Math.max(0, f.heat - f.T.cool * dt);
+      AI[f.kind](f, dt); if (!f.dead) moveFoe(f, dt); }
+    // 敌人之间保持距离
+    for (let i = 0; i < S.foes.length; i++) for (let j = i + 1; j < S.foes.length; j++) { const a = S.foes[i], b = S.foes[j]; a1.copy(a.p).sub(b.p); const l = a1.length(), m = (a.r + b.r) * 1.5; if (l < m && l > 0.01) { a1.multiplyScalar((m - l) / l / 2); a.p.add(a1); b.p.sub(a1); } }
+  }
+
+  // ———————————————— 主循环 ————————————————
+  const NO = { mx: 0, my: 0, mz: 0, yaw: 0, pitch: 0 };
+  /** 机体之间不许穿过去：人形机之间留 15，小机之间留 9；处决和挥刀时贴得近一点 */
+  const s1 = new V(); function apart() { if (P.exec) return; for (const f of S.foes) { const R = f.T.small ? 9 : P.mel ? 12 : 15; s1.copy(P.p).sub(f.p); const d = s1.length(); if (d < R && d > 0.01) { s1.divideScalar(d); P.p.addScaledVector(s1, (R - d) * (f.T.small ? 0.1 : 0.45)); f.p.addScaledVector(s1, -(R - d) * (f.T.small ? 0.9 : 0.55)); const k = P.v.dot(s1); if (k < 0) P.v.addScaledVector(s1, -k); } } const L = S.foes; for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) { const a = L[i], b = L[j], R = (a.T.small ? 5 : 8) + (b.T.small ? 5 : 8); s1.copy(a.p).sub(b.p); const d = s1.length(); if (d < R && d > 0.01) { s1.multiplyScalar((R - d) * 0.5 / d); a.p.add(s1); b.p.sub(s1); } } }
+  Object.assign(S, {
+    spawn, damage, stagger, kill, hurt, addHeat, alive, isOpen, shieldUp, muzzle, jammedAt, elite, emit: ev, rr, R, launch, local, foeHeat, breakPart, token, G, K, M, script: null, allies: [], shoot, turnTo, axes, ax, tg, intercept, extra: null,
+    clearOrd() { S.shots.length = S.missiles.length = S.flares.length = 0; S.tok.clear(); },
+    /** 出生在一段战场的边上，面向中心 */
+    place(i) { const s = SITES[i]; S.site = s; P.p.copy(s.p).add(a1.set(0, 0, -s.r * 0.62)); P.v.set(0, 0, 60); P.yaw = 0; P.pitch = 0; axes(P); CAM(P.cam); },
+    revive(hp) { Object.assign(P, { dead: false, hp: Math.min(P.max, hp), heat: 0, over: 0, vent: 0, buff: 0, stun: 0, mel: null, exec: null, misHold: 0, marks: [], misCd: 0, charge: 0, tgt: null, lock: 0, inv: 1.5, guard: false, dashN: M.dash || 1, part: "auto" }); },
+    step(dt, I = NO) {
+      if (S.slow > 0) S.slow = Math.max(0, S.slow - dt); S.t += dt; if (P.dead) { ordnance(dt); return; } S.stat.time += dt;
+      if (I.part && P.tgt && P.tgt.parts.length) { if (typeof I.part === "string") P.part = P.part === I.part ? "auto" : I.part; else { const L = ["auto", ...P.tgt.parts.filter((q) => !q.off && (q.r || q.id === "core")).map((q) => q.id)]; P.part = L[(L.indexOf(P.part) + I.part + L.length) % L.length]; } ev("part", { part: P.part }); }
+      targeting(dt, I); player(dt, I); foes(dt); S.extra && S.extra(dt); apart(); ordnance(dt); for (const w of S.wrecks) { w.t += dt; w.p.addScaledVector(w.v, dt); w.v.multiplyScalar(Math.exp(-dt * 0.4)); } S.script && S.script(dt, I);
+    },
+  });
+  return S;
+}

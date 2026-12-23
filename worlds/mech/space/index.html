@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <base href="../" /><!-- 复用上一级的机体、声音和贴图 -->
+  <script src="../../shared/gl-safe.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#04070c" /><meta name="robots" content="noindex" />
+  <meta name="apple-mobile-web-app-capable" content="yes" /><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <script>/* 手机：套上横屏外壳 */(function () { try { if (parent !== window && parent.__mechShell) return; } catch (e) {} if (/[?&]test/.test(location.search)) return; if (matchMedia("(pointer: coarse)").matches || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) location.replace("space/land.html" + location.search); })();</script>
+  <title>潮心防线 · 碎环（测试关）</title>
+  <meta name="description" content="去陨石来的地方。一片小行星带，三种会配合的敌人，一台王牌机。" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%23070c14%22/%3E%3Ccircle cx=%2232%22 cy=%2232%22 r=%2213%22 fill=%22%239fd4dc%22/%3E%3Cellipse cx=%2232%22 cy=%2232%22 rx=%2227%22 ry=%228%22 fill=%22none%22 stroke=%22%23ffb84a%22 stroke-width=%224%22 transform=%22rotate(-22 32 32)%22/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" /><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Noto+Sans+SC:wght@400;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <link rel="stylesheet" href="space/space.css" />
+  <script type="importmap">{"imports":{"three":"../../shared/vendor/three/three.module.min.js","three/addons/":"../../shared/vendor/three/addons/"}}</script>
+</head>
+<body data-mode="load">
+  <canvas id="c" aria-label="太空战场"></canvas>
+  <div id="ui">
+    <div id="touch"></div><canvas id="hc" aria-hidden="true"></canvas>
+    <section id="hub">
+      <header><a class="back" href="../../index.html"><svg viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7"/></svg>返回乐园</a><a class="back" href="index.html">潮心防线 · 七章</a><button id="bMute" class="back" aria-label="声音开关"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button></header>
+      <div class="ttl"><h1>碎环</h1><p>四十年前坠进港口的陨石，是从这里来的。</p></div>
+      <div class="side">
+        <div id="tabs"><button class="on" data-t="t1">武装</button><button data-t="t2">难度与操作</button><button data-t="t3">图鉴</button></div>
+        <div class="tab" id="t1"><h3>主武器</h3><div class="pk" id="sGun"></div><h3>导弹舱</h3><div class="pk" id="sPod"></div><h3>机体模块</h3><div class="pk" id="sMod"></div></div>
+        <div class="tab" id="t2" hidden><h3>难度</h3><div class="pk" id="sDiff"></div><h3>瞄准</h3><div class="pk" id="sAuto"></div></div>
+        <div class="tab" id="t3" hidden><div id="dex"></div></div>
+        <div class="go"><button id="bGo"><b>出击</b><span>从头开始</span></button><button id="bCont" hidden><b>继续</b><span></span></button></div>
+      </div>
+    </section>
+    <section id="hud">
+      <div id="goal"></div><div id="tut"></div><button id="bPause" aria-label="暂停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+      <div class="pads">
+        <div id="stick"><div id="knob"></div></div>
+        <button class="b s rise" data-b="rise"><svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></svg><span>升</span></button><button class="b s sink" data-b="sink"><svg viewBox="0 0 24 24"><path d="M6 10l6 6 6-6"/></svg><span>降</span></button>
+        <button class="b fire" id="bFire" data-b="fire"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg><span>射击</span></button>
+        <button class="b mis" id="bMis" data-b="mis"><svg viewBox="0 0 24 24"><path d="M19 5c-5 0-9 3-12 9l3 3c6-3 9-7 9-12zM7 14l-3 1 1-4 3-2M10 17l-1 3 4-1 2-3"/></svg><span>导弹</span></button>
+        <button class="b boost" data-b="boost"><svg viewBox="0 0 24 24"><path d="M5 6l6 6-6 6M12 6l6 6-6 6"/></svg><span>推进</span></button>
+        <button class="b guard" data-b="guard"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/></svg><span>护盾</span></button>
+        <button class="b melee" id="bMelee" data-b="melee"><svg viewBox="0 0 24 24"><path d="M20 3 9 14M6 13l5 5M8.5 15.5 4 20"/></svg><span>近战</span></button>
+        <button class="b vent" id="bVent" data-b="vent"><svg viewBox="0 0 24 24"><path d="M12 3v18M4 7l16 10M20 7L4 17"/></svg><span>散热</span></button>
+        <button class="b s scan" id="bScan" data-b="scan"><svg viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M4 12h16"/></svg><span>扫描</span></button>
+        <button class="b s aim" data-b="aim"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/></svg><span>瞄准</span></button>
+        <button class="b s part" id="bPart"><span>部位</span><b>自动</b></button>
+      </div>
+      <div class="keys"><span><kbd>W A S D</kbd>飞行</span><span><kbd>空格</kbd><kbd>C</kbd>升降</span><span><kbd>Shift</kbd>闪避 · 按住加速</span><span><kbd>左键</kbd>射击</span><span><kbd>右键</kbd>瞄准</span><span><kbd>E</kbd>按住锁导弹</span><span><kbd>Q</kbd>护盾 · 弹反</span><span><kbd>F</kbd>近战</span><span><kbd>R</kbd>散热</span><span><kbd>滚轮</kbd>换部位</span><span><kbd>Tab</kbd>换目标</span><span><kbd>V</kbd>扫描</span><span><kbd>X</kbd>漂移</span></div>
+    </section>
+    <div id="big"></div><div id="say"><b></b><span></span></div><div id="toast" role="status" aria-live="polite"></div>
+    <section id="story" hidden><p></p><small>点击继续</small></section>
+    <section id="pause" class="sheet"><div><h2>暂停</h2><button id="pGo" class="pri">继续</button><h3>瞄准</h3><div class="pk" id="pAuto"></div><label>视角灵敏度<input id="pSens" type="range" min="0.4" max="2.2" step="0.1" /></label><div class="rw"><button id="pMute">声音：开</button><button id="pRe">本段重来</button><button class="toHub">返回整备</button></div></div></section>
+    <section id="dead" class="sheet"><div><h2>机体失去响应</h2><p id="dTip"></p><button id="bRetry" class="pri">从这一段再来</button><p class="dim" id="dAid"></p><button class="toHub">返回整备</button></div></section>
+    <section id="end" class="sheet"><div><small>第一章 · 归灯号</small><h2>有人回答了。</h2><dl id="rows"></dl><button id="bAgain" class="pri">返回整备</button></div></section>
+  </div>
+  <div id="load"><h1>碎环</h1><div id="ldBar"><i></i></div><p id="ldT">正在进入环带</p></div>
+  <script>
+    requestAnimationFrame(function () { setTimeout(function () { import("./space/js/main.js").catch(function (e) { console.error(e); document.getElementById("ldT").textContent = "载入失败，请检查网络后刷新"; }); }, 30); });
+    if ("serviceWorker" in navigator && location.protocol === "https:") addEventListener("load", function () { navigator.serviceWorker.register("../../sw.js", { scope: "../../" }).catch(function () {}); });
+  </script>
+</body>
+</html>
