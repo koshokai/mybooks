@@ -3,16 +3,16 @@ from lib import *; import time, json, numpy as np
 from mathutils.bvhtree import BVHTree
 T0=time.time()
 NAME,RES,SPP=sys.argv[1],int(sys.argv[2]),int(sys.argv[3])
-UNITS=('lan','sui','ting','luan','ebi','eyuan','eace')   # 三台可操纵机体：同一套骨架，外形各自一个模块
+UNITS=('lan','sui','ting','luan','eace')   # 三台可操纵机体：同一套骨架，外形各自一个模块
 if NAME in UNITS:
-    unit=__import__(NAME if NAME in ('luan','ebi','eyuan','eace') else 'general').unit(NAME); reset(); unit.build()
+    unit=__import__(NAME if NAME in ('luan','eace') else 'general').unit(NAME); reset(); unit.build()
     OFF={'rifle':V((-12,0,8)),'blade':V((12,0,9))}
     for o in PARTS:
         if o['bone'] in OFF:
             for v in o.data.vertices: v.co+=OFF[o['bone']]
     BONES=unit.BONES; n=unit.axis
 else:
-    import foes; reset(); OFF={}; BONES=[(b,p,V(c)) for b,p,c in getattr(foes,NAME)()]; n=V((0,0,1))
+    foes=__import__('ejets' if NAME in ('emote','ewing') else 'foes'); reset(); OFF={}; BONES=[(b,p,V(c)) for b,p,c in getattr(foes,NAME)()]; n=V((0,0,1))
 BI={b[0]:i for i,b in enumerate(BONES)}
 CENTER={b[0] for b in BONES if not b[0].endswith('.L')}
 SLOTS=['A','A2','B','C','F','S','G','K','V']
@@ -65,7 +65,13 @@ if RES>0:
     old=[s.material for s in M.material_slots]
     for s in M.material_slots: s.material=m
     bpy.ops.object.select_all(action='DESELECT'); M.select_set(True); bpy.context.view_layer.objects.active=M
+    GROW=[]
+    if NAME in ('eace','emote','ewing'):   # 蚀：只长在一边的零件（side='C' 却绑在 .L 骨骼上）烘焙时先挪开，免得把遮蔽烤到会镜像到另一边的甲片上
+        lbs={i for i,q in enumerate(BONES) if q[0].endswith('.L')}; pbn=M.data.attributes['bone'].data; psd=M.data.attributes['side'].data
+        GROW=sorted({v for p in M.data.polygons if psd[p.index].value==0 and pbn[p.index].value in lbs for v in p.vertices})
+        for v in GROW: M.data.vertices[v].co.x+=400
     bpy.ops.object.bake(type='EMIT',margin=6); print('bake',time.time()-T0)
+    for v in GROW: M.data.vertices[v].co.x-=400
     a=np.empty(RES*RES*4,np.float32); img.pixels.foreach_get(a); a=a.reshape(RES,RES,4)[::-1]; hole=a[...,3]<.5; a=a[...,:3].copy()
     from scipy.ndimage import distance_transform_edt
     ix=distance_transform_edt(hole,return_distances=False,return_indices=True); a=a[ix[0],ix[1]]   # 没烤到的像素取最近的烘焙值：细倒角岛不再采到黑底
