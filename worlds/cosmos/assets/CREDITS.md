@@ -1,6 +1,6 @@
 # 星海 · 贴图与数据来源
 
-所有文件都由 `../src/prepare.py` 缩放、转成 WebP（或二进制），并按下面的说明做了改动。
+行星、卫星、银河和星表由 `../src/prepare.py` 缩放、转成 WebP（或二进制），并按下面的说明做了改动。
 
 | 文件 | 来源 | 许可 |
 |---|---|---|
@@ -16,6 +16,12 @@
 | `stars.bin` | [HYG database v4.2](https://www.astronexus.com/projects/hyg)，astronexus：6.5 等以上的 8920 颗恒星，换算成黄道坐标并压缩 | CC BY-SA 4.0（同上） |
 | `constellations.json` | IAU 星座连线（Sky & Telescope 绘制，[Stellarium](https://github.com/Stellarium/stellarium) 整理），换算坐标、加上中文名 | CC BY-SA 4.0（同上） |
 
+| `ground` | [Rogland Clear Night](https://polyhaven.com/a/rogland_clear_night)，Greg Zaal，Poly Haven。只留地面和山，天空改成透明 | CC0 |
+| `rocks.bin` `rocks` `rocks_n` | [Moon Rock 03](https://polyhaven.com/a/moon_rock_03)、[06](https://polyhaven.com/a/moon_rock_06)、[07](https://polyhaven.com/a/moon_rock_07)，Greg Zaal、Rico Cilliers、Jenelle van Heerden，Poly Haven。减面、合并贴图、降低饱和度 | CC0 |
+| `metal_r` | [Metal Plate 02](https://polyhaven.com/a/metal_plate_02) 的粗糙度图，Rob Tuytel，Poly Haven | CC0 |
+| `foil_n` | 隔热膜的褶皱法线，本项目用程序生成 | 原创 |
+| `xinghai-serif.woff` | [思源宋体 / Noto Serif SC](https://github.com/notofonts/noto-cjk)，只保留用到的字 | [SIL OFL 1.1](xinghai-serif.LICENSE.txt) |
+
 整理自 npm 包 `astraeus`、`astraeus-data`、`astraeus-data-constellations`、`three-globe`（代码均为 MIT，本项目只用了其中的数据文件）。
 
-太阳、土星环、小行星带、深空天体和更暗的背景星由程序生成，仅作示意。行星大小与距离经过压缩，相对顺序正确。
+太阳、土星环、矮行星和小天体的地貌、深空天体、飞船与探测器模型、更暗的背景星由程序生成，依据公开资料，仅作示意。金星远看时的云顶也是程序画的。行星大小与距离经过压缩，相对顺序正确。

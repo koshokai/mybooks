@@ -1,0 +1,20 @@
+{
+  "name": "星海 · 驾船探索宇宙",
+  "short_name": "星海",
+  "description": "驾驶探测船流萤，从地球出发，一直走到宇宙最初的光。真实的行星位置与星空，139 条宇宙图鉴。",
+  "lang": "zh-CN",
+  "id": "./index.html?app=1",
+  "start_url": "./index.html?app=1",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#04060f",
+  "theme_color": "#04060f",
+  "categories": ["education", "games"],
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

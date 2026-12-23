@@ -1,403 +1,146 @@
-// 程序化纹理：全部在本地用 Canvas 生成，不依赖任何网络图片
+// 贴图：真实影像的加载，以及用显卡一次性画出来的世界（矮行星、卫星、星系、尘埃）
 import * as THREE from 'three';
+import { SNOISE } from './shaders.js';
 
-// ---------- 3D 梯度噪声（Perlin 改进版） ----------
-function makeNoise(seed = 1) {
-  const p = new Uint8Array(512);
-  const perm = new Uint8Array(256);
-  for (let i = 0; i < 256; i++) perm[i] = i;
-  let s = seed * 9301 + 49297;
-  const rnd = () => ((s = (s * 9301 + 49297) % 233280) / 233280);
-  for (let i = 255; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1));
-    const t = perm[i]; perm[i] = perm[j]; perm[j] = t;
-  }
-  for (let i = 0; i < 512; i++) p[i] = perm[i & 255];
-  const fade = (t) => t * t * t * (t * (t * 6 - 15) + 10);
-  const lerp = (a, b, t) => a + t * (b - a);
-  const grad = (h, x, y, z) => {
-    const hh = h & 15;
-    const u = hh < 8 ? x : y;
-    const v = hh < 4 ? y : hh === 12 || hh === 14 ? x : z;
-    return ((hh & 1) ? -u : u) + ((hh & 2) ? -v : v);
-  };
-  return function noise(x, y, z) {
-    const X = Math.floor(x) & 255, Y = Math.floor(y) & 255, Z = Math.floor(z) & 255;
-    x -= Math.floor(x); y -= Math.floor(y); z -= Math.floor(z);
-    const u = fade(x), v = fade(y), w = fade(z);
-    const A = p[X] + Y, AA = p[A] + Z, AB = p[A + 1] + Z;
-    const B = p[X + 1] + Y, BA = p[B] + Z, BB = p[B + 1] + Z;
-    return lerp(
-      lerp(lerp(grad(p[AA], x, y, z), grad(p[BA], x - 1, y, z), u),
-        lerp(grad(p[AB], x, y - 1, z), grad(p[BB], x - 1, y - 1, z), u), v),
-      lerp(lerp(grad(p[AA + 1], x, y, z - 1), grad(p[BA + 1], x - 1, y, z - 1), u),
-        lerp(grad(p[AB + 1], x, y - 1, z - 1), grad(p[BB + 1], x - 1, y - 1, z - 1), u), v),
-      w);
-  };
-}
-
-function fbmFactory(noise) {
-  return (x, y, z, oct = 5, lac = 2.0, gain = 0.5) => {
-    let a = 0.5, f = 1, sum = 0, norm = 0;
-    for (let i = 0; i < oct; i++) {
-      sum += a * noise(x * f, y * f, z * f);
-      norm += a; a *= gain; f *= lac;
-    }
-    return sum / norm; // 约 -0.7..0.7
-  };
-}
-
-const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
-const mix = (a, b, t) => a + (b - a) * t;
-const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-function hex(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
-function mixc(c1, c2, t) { return [mix(c1[0], c2[0], t), mix(c1[1], c2[1], t), mix(c1[2], c2[2], t)]; }
-function ramp(stops, t) {
-  t = clamp(t);
-  for (let i = 1; i < stops.length; i++) {
-    if (t <= stops[i][0]) {
-      const [t0, c0] = stops[i - 1], [t1, c1] = stops[i];
-      return mixc(c0, c1, (t - t0) / (t1 - t0 || 1));
-    }
-  }
-  return stops[stops.length - 1][1];
-}
-
-// 遍历等距柱状投影的每个像素，回调给出球面方向
-function paint(w, h, fn) {
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  const ctx = c.getContext('2d');
-  const img = ctx.createImageData(w, h);
-  const d = img.data;
-  for (let y = 0; y < h; y++) {
-    const lat = (0.5 - (y + 0.5) / h) * Math.PI;
-    const cl = Math.cos(lat), sl = Math.sin(lat);
-    for (let x = 0; x < w; x++) {
-      const lon = ((x + 0.5) / w) * Math.PI * 2;
-      const nx = cl * Math.cos(lon), ny = sl, nz = cl * Math.sin(lon);
-      const col = fn(nx, ny, nz, lat, lon);
-      const i = (y * w + x) * 4;
-      d[i] = col[0]; d[i + 1] = col[1]; d[i + 2] = col[2]; d[i + 3] = col[3] === undefined ? 255 : col[3];
-    }
-  }
-  ctx.putImageData(img, 0, 0);
-  return c;
-}
-
-// 陨石坑：返回一个在球面上计算坑洼高度的函数
-function craterField(count, seed, minR, maxR) {
-  let s = seed;
-  const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  const cs = [];
-  for (let i = 0; i < count; i++) {
-    const u = rnd() * 2 - 1, th = rnd() * Math.PI * 2, r = Math.sqrt(1 - u * u);
-    const rad = minR + Math.pow(rnd(), 3) * (maxR - minR);
-    cs.push([r * Math.cos(th), u, r * Math.sin(th), rad, Math.cos(rad * 1.6)]);
-  }
-  return (x, y, z) => {
-    let hgt = 0;
-    for (let i = 0; i < cs.length; i++) {
-      const c = cs[i];
-      const dt = x * c[0] + y * c[1] + z * c[2];
-      if (dt < c[4]) continue;
-      const ang = Math.acos(Math.min(1, dt)) / c[3];
-      if (ang < 1) hgt -= (1 - ang * ang) * 0.6;
-      else if (ang < 1.6) hgt += Math.sin((ang - 1) / 0.6 * Math.PI) * 0.35;
-    }
-    return hgt;
-  };
-}
-
-const n1 = makeNoise(7), n2 = makeNoise(13), n3 = makeNoise(29);
-const fbm1 = fbmFactory(n1), fbm2 = fbmFactory(n2), fbm3 = fbmFactory(n3);
-
-const GEN = {
-  mercury(w, h) {
-    const cr = craterField(260, 11, 0.02, 0.16);
-    const c1 = hex('#4a4440'), c2 = hex('#8f877e'), c3 = hex('#c4bbb0');
-    return paint(w, h, (x, y, z) => {
-      const n = fbm1(x * 3, y * 3, z * 3, 6) + cr(x, y, z) * 0.5;
-      const t = clamp(0.5 + n * 0.9);
-      return ramp([[0, c1], [0.5, c2], [1, c3]], t);
-    });
-  },
-  venus(w, h) {
-    const st = [[0, hex('#8a5a2b')], [0.35, hex('#c9944f')], [0.65, hex('#e9cc8c')], [1, hex('#fbefcf')]];
-    return paint(w, h, (x, y, z) => {
-      const q = fbm2(x * 2, y * 2, z * 2, 4);
-      const n = fbm1(x * 1.5 + q * 2, y * 5 + q * 1.5, z * 1.5 + q * 2, 6);
-      return ramp(st, 0.5 + n * 1.1);
-    });
-  },
-  earth(w, h) {
-    const deep = hex('#04153a'), mid = hex('#0a3a7a'), shallow = hex('#1f7fb3');
-    const sand = hex('#c9b27a'), green = hex('#2f6b2a'), dgreen = hex('#1d4a22'),
-      desert = hex('#b8935a'), mount = hex('#7a6a58'), ice = hex('#eef4fa'), tundra = hex('#6d7a5e');
-    return paint(w, h, (x, y, z, lat) => {
-      const warp = fbm3(x * 1.2, y * 1.2, z * 1.2, 3) * 0.6;
-      const e = fbm1(x * 1.6 + warp, y * 1.6 + warp, z * 1.6, 7) + 0.03;
-      const alat = Math.abs(lat) / (Math.PI / 2);
-      if (alat > 0.86 + fbm2(x * 4, y * 4, z * 4, 3) * 0.12) return ice;
-      if (e < 0) {
-        const t = clamp(-e / 0.35);
-        return t < 0.15 ? mixc(shallow, mid, t / 0.15) : mixc(mid, deep, clamp((t - 0.15) / 0.85));
-      }
-      const m = fbm2(x * 3, y * 3, z * 3, 5); // 湿度
-      const dry = clamp(0.5 + m * 1.5 - Math.abs(alat - 0.28) * 1.2 + (alat < 0.15 ? -0.5 : 0));
-      let c = mixc(mixc(green, dgreen, clamp(m * 2 + 0.5)), desert, smooth(0.45, 0.7, dry));
-      c = mixc(sand, c, smooth(0.0, 0.035, e) * 0.85 + 0.15);
-      if (alat > 0.62) c = mixc(c, tundra, smooth(0.62, 0.78, alat));
-      c = mixc(c, mount, smooth(0.16, 0.3, e));
-      if (e > 0.3) c = mixc(c, ice, smooth(0.3, 0.38, e));
-      return c;
-    });
-  },
-  earthClouds(w, h) {
-    return paint(w, h, (x, y, z, lat) => {
-      const q = fbm3(x * 2, y * 2, z * 2, 3);
-      const n = fbm2(x * 2.5 + q, y * 5 + q * 2, z * 2.5 + q, 6);
-      const band = Math.cos(lat * 3.2) * 0.08;
-      const a = smooth(0.02, 0.32, n + band);
-      return [255, 255, 255, a * 235];
-    });
-  },
-  moon(w, h) {
-    const cr = craterField(320, 5, 0.015, 0.14);
-    const dark = hex('#3a3a3c'), mid = hex('#8a8783'), lite = hex('#c9c5bd');
-    return paint(w, h, (x, y, z) => {
-      const maria = smooth(0.05, 0.18, fbm2(x * 1.4, y * 1.4, z * 1.4, 4) + (x > 0.2 ? 0.08 : -0.1));
-      const n = fbm1(x * 5, y * 5, z * 5, 5) * 0.5 + cr(x, y, z) * 0.6;
-      const base = mixc(mid, dark, maria * 0.85);
-      return mixc(base, lite, clamp(0.45 + n));
-    });
-  },
-  mars(w, h) {
-    const cr = craterField(120, 23, 0.02, 0.1);
-    const st = [[0, hex('#3d1a10')], [0.35, hex('#7a3219')], [0.6, hex('#b5532a')], [0.85, hex('#d98a55')], [1, hex('#e9b48a')]];
-    const ice = hex('#f3ece6');
-    return paint(w, h, (x, y, z, lat) => {
-      const n = fbm1(x * 2.2, y * 2.2, z * 2.2, 7) + cr(x, y, z) * 0.25;
-      const dark = fbm3(x * 1.3, y * 1.3, z * 1.3, 4);
-      let c = ramp(st, 0.58 + n * 1.0 - smooth(0.05, 0.25, dark) * 0.3);
-      const alat = Math.abs(lat) / (Math.PI / 2);
-      c = mixc(c, ice, smooth(0.86, 0.92, alat + n * 0.1));
-      return c;
-    });
-  },
-  jupiter(w, h) {
-    const st = [[0, hex('#6b4a33')], [0.2, hex('#a7714a')], [0.38, hex('#d9b48a')], [0.55, hex('#f2e4cb')],
-      [0.7, hex('#c7926a')], [0.85, hex('#e8d2b0')], [1, hex('#8c5e3e')]];
-    // 大红斑位置
-    const sLat = -22 * Math.PI / 180, sLon = 1.2;
-    const sx = Math.cos(sLat) * Math.cos(sLon), sy = Math.sin(sLat), sz = Math.cos(sLat) * Math.sin(sLon);
-    return paint(w, h, (x, y, z, lat, lon) => {
-      const turb = fbm1(x * 3, y * 9, z * 3, 5) * 0.12 + fbm2(x * 8, y * 20, z * 8, 3) * 0.03;
-      const v = y + turb;
-      const band = Math.sin(v * 14.0) * 0.5 + Math.sin(v * 23.0 + 1.3) * 0.25 + Math.sin(v * 41.0) * 0.1;
-      let c = ramp(st, 0.5 + band * 0.45);
-      // 大红斑：椭圆 + 旋涡
-      let dlon = lon - sLon; dlon = Math.atan2(Math.sin(dlon), Math.cos(dlon));
-      const ex = dlon / 0.26, ey = (lat - sLat) / 0.11;
-      const r = Math.sqrt(ex * ex + ey * ey);
-      if (r < 1.5) {
-        const sw = fbm3(ex * 2 + r, ey * 2, r * 3, 3) * 0.3;
-        const k = smooth(1.3, 0.6, r + sw);
-        c = mixc(c, mixc(hex('#b5462a'), hex('#e58a5c'), clamp(0.5 + sw * 2 - r * 0.3)), k);
-        if (r > 0.9 && r < 1.3) c = mixc(c, hex('#f5e7d0'), (1 - Math.abs(r - 1.1) / 0.2) * 0.35);
-      }
-      void sx; void sy; void sz;
-      return c;
-    });
-  },
-  saturn(w, h) {
-    const st = [[0, hex('#8a7048')], [0.3, hex('#c9a96e')], [0.55, hex('#e8d4a2')], [0.75, hex('#f3e6c3')], [1, hex('#b8975e')]];
-    return paint(w, h, (x, y, z) => {
-      const turb = fbm1(x * 3, y * 10, z * 3, 4) * 0.05;
-      const v = y + turb;
-      const band = Math.sin(v * 18.0) * 0.4 + Math.sin(v * 31.0 + 0.7) * 0.2 + Math.sin(v * 7.0) * 0.3;
-      return ramp(st, 0.55 + band * 0.4);
-    });
-  },
-  uranus(w, h) {
-    const a = hex('#9fe0e4'), b = hex('#bff0ef'), c = hex('#7cc8d4');
-    return paint(w, h, (x, y, z) => {
-      const v = y + fbm1(x * 2, y * 6, z * 2, 3) * 0.03;
-      const band = Math.sin(v * 12.0) * 0.5;
-      return mixc(mixc(a, b, 0.5 + band * 0.4), c, smooth(0.6, 0.95, Math.abs(y)) * 0.6);
-    });
-  },
-  neptune(w, h) {
-    const st = [[0, hex('#0f1f7a')], [0.4, hex('#2a49c8')], [0.7, hex('#4f78ee')], [1, hex('#9db8ff')]];
-    const sLat = -20 * Math.PI / 180, sLon = 2.4;
-    return paint(w, h, (x, y, z, lat, lon) => {
-      const turb = fbm1(x * 3, y * 8, z * 3, 5) * 0.08;
-      const v = y + turb;
-      const band = Math.sin(v * 10.0) * 0.4 + Math.sin(v * 27.0) * 0.15;
-      let c = ramp(st, 0.5 + band * 0.5);
-      let dlon = lon - sLon; dlon = Math.atan2(Math.sin(dlon), Math.cos(dlon));
-      const r = Math.sqrt((dlon / 0.22) ** 2 + ((lat - sLat) / 0.1) ** 2);
-      c = mixc(c, hex('#0a1250'), smooth(1.1, 0.5, r) * 0.8);
-      // 亮白云带
-      const wisp = smooth(0.25, 0.4, fbm2(x * 4, y * 14, z * 4, 4)) * smooth(0.12, 0.0, Math.abs(lat + 0.6));
-      c = mixc(c, hex('#e8f0ff'), wisp * 0.7);
-      return c;
-    });
-  },
-};
-
-const cache = {};
-export function planetCanvas(id, size = 512) {
-  const key = id + size;
-  if (!cache[key]) cache[key] = GEN[id](size, size / 2);
-  return cache[key];
-}
-
-/** 真实贴图（NASA / USGS / Solar System Scope，见 assets/CREDITS.md）；加载失败时退回程序生成 */
 export function loadImage(name, small) {
   return new Promise((res) => {
-    const im = new Image(); im.decoding = 'async';
-    const to = setTimeout(() => res(null), 20000);
-    im.onload = () => { clearTimeout(to); res(im); };
-    im.onerror = () => { clearTimeout(to); res(null); };
-    im.src = `assets/${name}${small ? '_s' : ''}.webp`;
+    const im = new Image(); im.decoding = 'async'; const to = setTimeout(() => res(null), 20000);
+    im.onload = () => { clearTimeout(to); res(im); }; im.onerror = () => { clearTimeout(to); res(null); };
+    im.src = new URL(`../assets/${name}${small ? '_s' : ''}.webp`, import.meta.url).href;
   });
 }
-
+export function imageTexture(im, srgb = true) {
+  const t = new THREE.Texture(im); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.wrapS = THREE.RepeatWrapping; t.needsUpdate = true; return t;
+}
 /** 灰度图 → 白色 + 透明度（云层） */
 export function alphaFromGray(im) {
-  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
-  const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+  const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
   const d = g.getImageData(0, 0, c.width, c.height), a = d.data;
   for (let i = 0; i < a.length; i += 4) { const v = a[i]; a[i] = a[i + 1] = a[i + 2] = 255; a[i + 3] = Math.min(255, Math.max(0, v - 8) * 1.12); }
-  g.putImageData(d, 0, 0); return c;
+  g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; return t;
 }
 
-export function canvasTexture(canvas) {
-  const t = new THREE.CanvasTexture(canvas);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  t.wrapS = THREE.RepeatWrapping;
-  return t;
+/** 可平铺的噪声：RG = 坡度，B = 高度 */
+export function noiseTexture(n = 256) {
+  let s = 1234567; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647), h = new Float32Array(n * n);
+  let amp = 1, tot = 0;
+  for (let f = 4; f <= 64; f *= 2) {
+    const g = new Float32Array(f * f).map(rnd); tot += amp;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const u = x / n * f, v = y / n * f, i = u | 0, j = v | 0, a = u - i, b = v - j, p = a * a * (3 - 2 * a), q = b * b * (3 - 2 * b), I = (i + 1) % f, J = (j + 1) % f;
+      h[y * n + x] += amp * ((g[j * f + i] * (1 - p) + g[j * f + I] * p) * (1 - q) + (g[J * f + i] * (1 - p) + g[J * f + I] * p) * q);
+    }
+    amp *= 0.55;
+  }
+  let lo = 9, hi = -9; for (let i = 0; i < h.length; i++) { h[i] /= tot; lo = Math.min(lo, h[i]); hi = Math.max(hi, h[i]); }
+  const d = new Uint8Array(n * n * 4), at = (x, y) => (h[((y + n) % n) * n + ((x + n) % n)] - lo) / (hi - lo);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = (y * n + x) * 4; d[i] = 128 + (at(x + 1, y) - at(x - 1, y)) * 520; d[i + 1] = 128 + (at(x, y + 1) - at(x, y - 1)) * 520; d[i + 2] = at(x, y) * 255; d[i + 3] = 255; }
+  const t = new THREE.DataTexture(d, n, n); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 
-// 土星环：径向条带（含卡西尼缝）
-export function ringCanvas(kind = 'saturn') {
-  const w = 1024, c = document.createElement('canvas');
-  c.width = w; c.height = 4;
-  const ctx = c.getContext('2d');
-  const img = ctx.createImageData(w, 4);
+// ---------- 显卡烘焙 ----------
+let R = null, quad = null, qcam = null, qscene = null;
+export function initBake(renderer) { R = renderer; quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; qscene = new THREE.Scene(); qscene.add(quad); qcam = new THREE.Camera(); }
+export function bake(frag, w, h, { srgb = false, uniforms = {}, repeat = true, mips = true } = {}) {
+  const rt = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false, generateMipmaps: mips, minFilter: mips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, magFilter: THREE.LinearFilter, colorSpace: srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace });
+  if (repeat) rt.texture.wrapS = THREE.RepeatWrapping; rt.texture.anisotropy = 4;
+  const m = new THREE.ShaderMaterial({ uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `varying vec2 vUv; ${SNOISE}\n${frag}` });
+  quad.material = m; const old = R.getRenderTarget(), ac = R.autoClear; R.autoClear = false; R.setRenderTarget(rt); R.render(qscene, qcam); R.setRenderTarget(old); R.autoClear = ac; m.dispose();
+  rt.texture.image = rt.texture.image || { width: w, height: h }; return rt.texture;
+}
+
+const WORLD = /* glsl */`
+uniform float uSeed;
+vec3 hash3(vec3 p){ p = fract(p * vec3(.1031,.1030,.0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
+// 陨石坑：每个格子一个坑，返回高度
+float SD = 0.;
+float craters(vec3 p, float f, float dens){ p *= f; vec3 c = floor(p); float h = 0.;
+  for (int i=0;i<27;i++){ vec3 o = vec3(float(i%3), float((i/3)%3), float(i/9)) - 1.; vec3 g = c + o, r = hash3(g + SD); if (r.x > dens) continue; vec3 r2 = hash3(g + SD + 17.3);
+    vec3 q = normalize((g + .2 + .6 * r2) ) * length(p); float rad = .14 + .36 * r.y * r.y * r.y, d = length(p - q) / rad, age = mix(.22, 1., r.z * r.z);
+    if (d < 1.7) h += age * rad * (d < 1. ? max(d * d - 1., -.62 - .1 * rad) * .9 + .22 * smoothstep(.72,1.,d) : .22 * exp(-(d - 1.) * 5.)); }
+  return h / f * 6.; }
+float rock(vec3 p){ SD = uSeed * 13.; vec3 w = p + vec3(snoise(p * 5.), snoise(p * 5. + 9.), snoise(p * 5. + 19.)) * .012; float h = craters(w, 2.1, .30) * .55; SD += 41.; h += craters(w, 5., .36) * .62; SD += 41.; h += craters(w, 12., .5) * .62; SD += 41.; h += craters(w, 30., .6) * .6; return h + fbm(p * 3. + uSeed) * .07 + fbm(p * 11. + uSeed) * .022; }
+float bowl(vec3 p, vec3 c, float r){ float d = acos(clamp(dot(p, normalize(c)), -1., 1.)) / r; return d < 1. ? (d*d - 1.) * r * 1.2 + .3 * r * smoothstep(.75,1.,d) + r * .5 * exp(-d*d*40.) : .3 * r * exp(-(d-1.)*6.); }
+uniform int uKind; uniform vec3 uA, uB2;
+float H(vec3 p){
+  if (uKind == 1) return rock(p) + bowl(p, vec3(.9,.1,.35), .42) * 1.2;                                   // 火卫一：斯蒂克尼
+  if (uKind == 2) return rock(p) * .55;                                                                    // 平滑的小石头
+  if (uKind == 3) { float h = (craters(p, 5., .25) * .4 + craters(p, 13., .45) * .45) * smoothstep(-.4,.35,p.y) + fbm(p*3.)*.05; for (int i=0;i<4;i++){ float x = p.x + (float(i)-1.5)*.16 + snoise(p*5.)*.03; h -= .022*exp(-x*x*3000.)*smoothstep(-.72,-.86,p.y); } h += (abs(snoise(p*7.)) * .02 + abs(snoise(p*17. + 3.)) * .009) * smoothstep(.35,-.5,p.y); return h; }
+  if (uKind == 4) return rock(p) * 1.1 + bowl(p, vec3(.95,.05,.3), .34) * 1.6;                             // 土卫一：赫歇尔
+  if (uKind == 5) return rock(p) + .05 * exp(-p.y*p.y*1800.);                                              // 土卫八：赤道山脊
+  if (uKind == 6) { float h = rock(p) * .7; float m = smoothstep(.05,.12, snoise(p*1.25 + 4.)); vec3 q = abs(p); return mix(h, .012*sin((q.x+q.z*.7+p.y)*60. + snoise(p*4.)) + fbm(p*9.)*.03 - .04, m); }
+  if (uKind == 7) return rock(p) * .8 - .06 * exp(-pow(abs(snoise(p*1.1)) * 14., 2.));
+  if (uKind == 9) { float s = smoothstep(.84,.90, dot(p, normalize(vec3(.95,.25,-.18))) + snoise(p*3.)*.05); return mix(rock(p) * .42 + fbm(p*7.)*.05, snoise(p*14.)*.003 - .03, s); }
+  if (uKind == 10) return rock(p) * .9; if (uKind == 11) return rock(p) + bowl(p, vec3(.1,-1.,.05), .75) * .7 + .03*sin(p.y*60.)*exp(-p.y*p.y*20.);
+  if (uKind == 12) return rock(p) * .35 + fbm(p*5.)*.06;
+  return rock(p); }
+vec3 albedo(vec3 p, float h){ float n = fbm(p*3. + uSeed), n2 = snoise(p*9.);
+  vec3 c = mix(uA, uB2, smoothstep(-.75,.75, n + h * .35 + .25 * n2)); c *= .95 + .07 * snoise(p * 26.);
+  if (uKind == 3) { for (int i=0;i<4;i++){ float x = p.x + (float(i)-1.5)*.16 + snoise(p*5.)*.03; c = mix(c, vec3(.50,.66,.70), .55*exp(-x*x*2200.)*smoothstep(-.70,-.84,p.y)); } }
+  if (uKind == 5) { float d = smoothstep(-.12,.16, p.x + snoise(p*3.)*.18 - abs(p.y)*.35 + .05); c = mix(c, vec3(.075,.058,.045)*(1.+n*.5), d); }
+  if (uKind == 8) c = mix(c, vec3(.24,.15,.115), smoothstep(.62,.95, p.y + n*.12)*.7);
+  if (uKind == 9) { vec3 tan1 = vec3(.52,.40,.28); float dark = smoothstep(.10,.32, .30 - abs(p.y + .20 + n*.12)) * smoothstep(.45,-.1, p.x); c = mix(c, vec3(.13,.075,.052), dark*.8); c = mix(c, vec3(.56,.42,.30), smoothstep(.72,.95,p.y)*.5);
+    vec3 a = normalize(vec3(.95,.25,-.18)), b = normalize(vec3(.90,.24,.36)); float s = smoothstep(.84,.90, dot(p,a) + snoise(p*3.)*.05), s2 = smoothstep(.84,.95, dot(p,b) + fbm(p*5.)*.10); c = mix(c, vec3(.46,.40,.33), s2*.7); c = mix(c, vec3(.50,.45,.385)*(1.+.05*snoise(p*14.)), s); }
+  if (uKind == 10) { float s = acos(clamp(dot(p, normalize(vec3(.8,.34,.5))),-1.,1.)); c = mix(c, vec3(1.), exp(-s*s*2600.) + .5*exp(-pow((s-.055)*70.,2.))*smoothstep(.1,.5,n2)); }
+  if (uKind == 13) c = mix(c, vec3(.34,.10,.05), smoothstep(.86,.95, dot(p, normalize(vec3(.6,.3,.7)))));
+  return c; }
+vec3 dirOf(vec2 uv){ float lon = uv.x * 6.2831853, lat = (uv.y - .5) * 3.14159265; return vec3(-cos(lat)*cos(lon), sin(lat), cos(lat)*sin(lon)); }`;
+
+/** 画一颗岩石 / 冰封世界：返回 {map, grad} */
+export function bakeWorld({ kind = 0, seed = 0, a = '#555', b = '#aaa', w = 768 }) {
+  const uniforms = { uKind: { value: kind }, uSeed: { value: seed }, uA: { value: new THREE.Color(a) }, uB2: { value: new THREE.Color(b) } };
+  const map = bake(`${WORLD} void main(){ vec3 p = dirOf(vUv); float h = H(p); gl_FragColor = vec4(clamp(albedo(p, h) * (1. + clamp(h, -.3, .3) * .45), 0., 1.), 1.); }`, w, w / 2, { srgb: true, uniforms });
+  const grad = bake(`${WORLD} void main(){ float e = .0035, la = max(cos((vUv.y - .5) * 3.14159), .05); float h = H(dirOf(vUv)), hx = H(dirOf(vUv + vec2(e / 2. / la, 0.))), hy = H(dirOf(vUv + vec2(0., e))); gl_FragColor = vec4(clamp(vec2(hx - h, hy - h) / (e * 3.14159) * .16, -1., 1.) * .5 + .5, h * .5 + .5, 1.); }`, w, w / 2, { uniforms });
+  return { map, grad };
+}
+/** 橙色雾气包裹的土卫六 */
+export const bakeTitan = () => bake(`${WORLD} void main(){ vec3 p = dirOf(vUv); float n = fbm(p*2.) * .03 + snoise(vec3(p.y*5.)) * .02; gl_FragColor = vec4(vec3(.72,.47,.20) * (1. + n) * mix(1., .78, smoothstep(.1,.9,p.y)), 1.); }`, 512, 256, { srgb: true, uniforms: { uKind: { value: 0 }, uSeed: { value: 0 }, uA: { value: new THREE.Color() }, uB2: { value: new THREE.Color() } } });
+
+/** 四种云絮拼成一张（星云用） */
+export const bakePuffs = () => bake(`void main(){ vec2 k = floor(vUv * 2.), q = fract(vUv * 2.) - .5; float s = k.x + k.y * 2.; vec3 p = vec3(q * 3.2, s * 9.7);
+  vec3 w = vec3(snoise(p * .7), snoise(p * .7 + 7.), 0.) * .55 + vec3(snoise(p * 2.1 + 3.), snoise(p * 2.1 + 11.), 0.) * .13; float n = 0., m = 0., a = .5; vec3 u = p * .8 + w; for (int i=0;i<7;i++){ n += a * snoise(u); m += a * (1. - abs(snoise(u * 1.3 + 5.))); u = u * 2.03 + 1.3; a *= .47; }
+  float r = length(q) * 2.; float f = pow(smoothstep(1., 0., r + snoise(p * .8 + 3.) * .16), 1.5); float d = clamp(.42 + n * .55 + (m - .62) * .42, 0., 1.) * f; gl_FragColor = vec4(d, d * d, fbm(p * 1.4) * .5 + .5, d); }`, 1024, 1024, { repeat: false });
+
+/** 星系盘面：rgb 发光，a 尘埃遮挡 */
+export function bakeGalaxy({ arms = 2, pitch = 0.24, bar = 0, seed = 1, core = '#ffdcae', arm = '#b4c4e4', hii = '#e08a94', dust = 0.6, floc = 0.5, w = 1024, ringy = 0 }) {
+  const c = (h) => ({ value: new THREE.Color(h) });
+  return bake(`uniform float A, P, B, S, D, F, G; uniform vec3 uCore, uArm, uH;
+    float rdg(vec3 p){ float n = 0., a = .55; for (int i = 0; i < 5; i++) { float v = 1. - abs(snoise(p)); n += a * v * v * v; p = p * 2.03 + 3.1; a *= .55; } return n; }
+    float fb(vec3 p){ float n = 0., a = .5; for (int i = 0; i < 5; i++) { n += a * snoise(p); p = p * 2.1 + 1.7; a *= .55; } return n; }
+    void main(){ vec2 q = (vUv - .5) * 2.; float r = length(q), th = atan(q.y, q.x); if (r > 1.) { gl_FragColor = vec4(0.); return; }
+      // 沿旋臂拉长的坐标：同一条臂上的尘埃和星团顺着臂走
+      float lr = log(max(r, .02) / .1), u = th - lr / P; vec3 np = vec3(q * 3., S); float wob = fb(np * .55) * .75 + fb(np * 1.6) * .28; vec3 sp = vec3(vec2(cos(u), sin(u)) * 4.2, lr * 1.5 + S);
+      float ph = A * u + wob * (1. + F * .4), x = mod(ph + 3.14159, 6.2831853) - 3.14159; float seg = smoothstep(-.55, .45, fb(vec3(cos(u) * 1.1, sin(u) * 1.1, lr * 1.3 + S * 2.)) + .18);
+      float a1 = x < 0. ? exp(-x * x / .34) : exp(-x * x / 1.25); float fl = fb(sp * vec3(1.7, 1.7, 1.5)), fl2 = fb(np * 5.5), fil = rdg(sp * vec3(1.15, 1.15, 1.6)), fil2 = rdg(sp * vec3(3.2, 3.2, 4.) + 5.);
+      float in0 = smoothstep(.05, .22, r), disc = exp(-r * 3.1) * (1. - smoothstep(.72, 1., r)), arm = a1 * (.45 + .75 * seg) * (1. + fl * .9 * (.6 + F * .5) + fl2 * .95); float body = .34 + .16 * fl + .10 * fl2 + arm * 1.55 * in0;
+      if (G > 0.) { float rg = r + fb(np * 1.1) * .035; body = mix(body, exp(-pow((rg - .76) / (rg < .76 ? .055 : .105), 2.)) * (1. + fl * .9 + fl2 * .7) * 9. + .05, G); in0 = mix(in0, smoothstep(.4, .7, r), G); }
+      float bulge = exp(-r * 15.) * 2.4 + exp(-r * 6.5) * .42; if (B > 0.) { vec2 z = mat2(.84,-.54,.54,.84) * q; bulge += exp(-pow(abs(z.x) / B, 2.6) - pow(abs(z.y) / (B * .24), 1.8)) * .75; }
+      vec3 dcol = mix(uCore, uArm, smoothstep(.06, .48, r + arm * .06)); vec3 col = uCore * bulge + dcol * disc * body * 1.55;
+      // 年轻星团与电离氢区：小而亮的点，只在旋臂上
+      float k1 = snoise(np * 17.), k2 = snoise(np * 41. + 4.), on = a1 * seg * in0 * disc; if (G > 0.) on = mix(on, disc * smoothstep(.62, .7, r) * 3., G); col += vec3(.72,.84,1.12) * smoothstep(.48, 1., k1 * .5 + k2 * .55 + fl2 * .25) * on * 2.6; col += uH * smoothstep(.55, .9, snoise(np * 29. + 9.) * .75 + fl * .3 + fl2 * .2) * on * 2.8;
+      // 尘埃：旋臂内缘最浓，伸出羽毛状的细丝；透过来的光会变红
+      float lane = exp(-pow((x + .62) / .34, 2.)) * (.55 + .45 * seg); float du = clamp((lane * smoothstep(.18, .95, fil + .28) * 1.25 + smoothstep(.62, 1.25, fil2 * .75 + fil * .5) * (.32 + a1 * .4)) * in0 * smoothstep(1., .55, r) * D * 1.35, 0., 1.6); col *= exp(-du * vec3(.95, 1.35, 1.75)); float ed = 1. - smoothstep(.74, 1., r);
+      gl_FragColor = vec4(sqrt(clamp(col * .55 * ed, 0., 1.)), clamp(du * .32, 0., .7) * ed); }`, w, w, { repeat: false, uniforms: { A: { value: arms }, P: { value: pitch }, B: { value: bar }, S: { value: seed * 3.3 }, D: { value: dust }, F: { value: floc }, G: { value: ringy }, uCore: c(core), uArm: c(arm), uH: c(hii) } });
+}
+
+/** 宇宙微波背景：冷热斑点 */
+export const bakeCMB = () => bake(`void main(){ float lon = vUv.x * 6.2831853, lat = (vUv.y - .5) * 3.14159; vec3 p = vec3(cos(lat)*cos(lon), sin(lat), cos(lat)*sin(lon)); float n = snoise(p*5.)*.35 + snoise(p*14.)*.5 + snoise(p*30.)*.55 + snoise(p*62.)*.35 + snoise(p*120.)*.2; n = clamp(n * .55 + .5, 0., 1.);
+  vec3 c = mix(vec3(.02,.06,.32), vec3(.10,.42,.85), smoothstep(0.,.32,n)); c = mix(c, vec3(.85,.80,.42), smoothstep(.32,.55,n)); c = mix(c, vec3(1.,.42,.06), smoothstep(.55,.78,n)); c = mix(c, vec3(.55,.03,.01), smoothstep(.8,1.,n)); gl_FragColor = vec4(c, 1.); }`, 2048, 1024, {});
+
+/** 土星 / 天王星的环：径向条带 */
+export function ringTexture(kind) {
+  const w = 1024, c = document.createElement('canvas'); c.width = w; c.height = 1; const g = c.getContext('2d'), im = g.createImageData(w, 1);
+  let s = 77; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647), k1 = Array.from({ length: 65 }, rnd), k2 = Array.from({ length: 257 }, rnd), k3 = Array.from({ length: 700 }, rnd);
+  const vn = (k, t) => { const u = t * (k.length - 1), i = Math.min(k.length - 2, u | 0), f = u - i; return k[i] + (k[i + 1] - k[i]) * f * f * (3 - 2 * f); };
+  const st = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   for (let x = 0; x < w; x++) {
-    const t = x / (w - 1);
-    let a, col;
-    if (kind === 'saturn') {
-      const fine = 0.75 + 0.25 * Math.sin(t * 380) * Math.sin(t * 97 + 1) + n1(t * 60, 0.5, 0.5) * 0.5;
-      a = 0;
-      if (t < 0.14) a = 0.12 * (t / 0.14);              // C 环（暗淡）
-      else if (t < 0.24) a = 0.22;
-      else if (t < 0.58) a = 0.85 + 0.1 * Math.sin(t * 60);   // B 环（最亮）
-      else if (t < 0.64) a = 0.04;                       // 卡西尼缝
-      else if (t < 0.9) a = 0.6;                         // A 环
-      else if (t < 0.915) a = 0.08;                      // 恩克缝
-      else if (t < 0.97) a = 0.5;
-      else a = 0.5 * (1 - (t - 0.97) / 0.03);
-      a *= clamp(fine);
-      col = mixc(hex('#7d6a52'), hex('#efe0c0'), clamp(0.3 + t * 0.9 + n1(t * 30, 2, 2)));
-    } else {
-      a = 0; col = [200, 220, 230];
-      for (const r of [0.15, 0.3, 0.45, 0.6, 0.95]) a += Math.exp(-(((t - r) / 0.008) ** 2)) * 0.5;
-    }
-    for (let y = 0; y < 4; y++) {
-      const i = (y * w + x) * 4;
-      img.data[i] = col[0]; img.data[i + 1] = col[1]; img.data[i + 2] = col[2]; img.data[i + 3] = clamp(a) * 255;
-    }
+    const t = x / (w - 1), n = vn(k1, t) * 0.45 + vn(k2, t) * 0.35 + vn(k3, t) * 0.2; let a, v;
+    if (kind === 'saturn') { // C、B、卡西尼缝、A（含恩克缝）
+      const C = st(0, 0.02, t) * (1 - st(0.265, 0.285, t)), Bb = st(0.265, 0.285, t) * (1 - st(0.686, 0.694, t)), Cs = st(0.686, 0.694, t) * (1 - st(0.76, 0.768, t)), A = st(0.76, 0.768, t) * (1 - st(0.985, 1, t));
+      a = C * (0.10 + n * 0.22) + Bb * (0.62 + n * 0.42) + Cs * (0.05 + n * 0.1) + A * (0.45 + n * 0.28) * (Math.abs(t - 0.945) < 0.004 ? 0.05 : 1);
+      v = 0.45 + n * 0.5 + Bb * 0.12;
+    } else { a = 0; for (const [r, q, wd] of [[0.1, 0.35, 0.004], [0.2, 0.3, 0.004], [0.36, 0.45, 0.005], [0.5, 0.4, 0.004], [0.62, 0.35, 0.004], [0.9, 0.95, 0.012]]) a += q * Math.exp(-(((t - r) / wd) ** 2)); v = 0.5; }
+    const i = x * 4, tint = kind === 'saturn' ? [236, 214, 178] : [170, 185, 195]; for (let j = 0; j < 3; j++) im.data[i + j] = Math.min(255, tint[j] * (0.5 + v * 0.62)); im.data[i + 3] = Math.min(1, a) * 255;
   }
-  ctx.putImageData(img, 0, 0);
-  return c;
+  g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; return t;
 }
-
-// 柔和的径向光斑贴图
-export function glowTexture(inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,255,0)', size = 128, mid = 0.25) {
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  const g = c.getContext('2d');
-  const gr = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
-  gr.addColorStop(0, inner);
-  gr.addColorStop(mid, inner.replace(/[\d.]+\)$/, '0.35)'));
-  gr.addColorStop(1, outer);
-  g.fillStyle = gr;
-  g.fillRect(0, 0, size, size);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-// 星云贴图：带噪声的彩色云团
-export function nebulaTexture(c1, c2, seed = 1, size = 256) {
-  const nz = fbmFactory(makeNoise(seed));
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = size;
-  const ctx = cv.getContext('2d');
-  const img = ctx.createImageData(size, size);
-  const A = hex(c1), B = hex(c2);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const u = x / size - 0.5, v = y / size - 0.5;
-      const r = Math.sqrt(u * u + v * v) * 2;
-      const n = nz(u * 3 + 10, v * 3 + 10, seed * 0.37, 6);
-      const n2v = nz(u * 6 + 3, v * 6 + 3, seed * 0.11 + 5, 4);
-      const fall = clamp(1 - r);
-      const a = clamp((n * 1.6 + 0.35) * fall * fall * 1.4);
-      const c = mixc(A, B, clamp(0.5 + n2v * 1.5));
-      const i = (y * size + x) * 4;
-      img.data[i] = c[0]; img.data[i + 1] = c[1]; img.data[i + 2] = c[2]; img.data[i + 3] = a * 255;
-    }
-  }
-  ctx.putImageData(img, 0, 0);
-  const t = new THREE.CanvasTexture(cv);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-// 卡片头像：把等距柱状纹理投影成一个带光照的小球
-export function portrait(src, size = 120, opts = {}) {
-  const c = document.createElement('canvas');
-  c.width = c.height = size;
-  const ctx = c.getContext('2d');
-  const tmp = document.createElement('canvas');
-  const sw = tmp.width = Math.min(512, src.width), sh = tmp.height = sw / 2;
-  const sctx = tmp.getContext('2d', { willReadFrequently: true });
-  sctx.drawImage(src, 0, 0, sw, sh);
-  const sd = sctx.getImageData(0, 0, sw, sh).data;
-  const img = ctx.createImageData(size, size);
-  const L = [-0.55, 0.35, 0.76];
-  const R = size * 0.46;
-  const rot = opts.rot || 0;
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const px = (x - size / 2) / R, py = -(y - size / 2) / R;
-      const r2 = px * px + py * py;
-      const i = (y * size + x) * 4;
-      if (r2 > 1) continue;
-      const pz = Math.sqrt(1 - r2);
-      const lat = Math.asin(py);
-      let lon = Math.atan2(pz, px) + rot;
-      lon = ((lon % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
-      const sx = Math.min(sw - 1, Math.floor(lon / (Math.PI * 2) * sw));
-      const sy = Math.min(sh - 1, Math.floor((0.5 - lat / Math.PI) * sh));
-      const si = (sy * sw + sx) * 4;
-      const lam = Math.max(0, px * L[0] + py * L[1] + pz * L[2]);
-      const shade = 0.12 + 1.05 * Math.pow(lam, 0.8);
-      const rim = Math.pow(1 - pz, 3) * 0.6;
-      const edge = clamp((1 - Math.sqrt(r2)) * R * 0.9);
-      img.data[i] = clamp(sd[si] / 255 * shade + rim * 0.3) * 255;
-      img.data[i + 1] = clamp(sd[si + 1] / 255 * shade + rim * 0.4) * 255;
-      img.data[i + 2] = clamp(sd[si + 2] / 255 * shade + rim * 0.6) * 255;
-      img.data[i + 3] = edge * 255;
-    }
-  }
-  ctx.putImageData(img, 0, 0);
-  return c;
-}
-
-export const GEN_IDS = Object.keys(GEN);

@@ -1,281 +1,215 @@
-// 深空：银河系全景 + 著名深空天体
+// 太阳系以外的模型：星云、星团、致密星、星系、黑洞、宇宙网
 import * as THREE from 'three';
-import { makeGalaxy } from './sky.js';
-import { dustMaterial, diskMaterial, photonRingMaterial, shared } from './shaders.js';
-import { glowTexture, nebulaTexture } from './textures.js';
+import { shared, dustMaterial, glowMaterial, blackHoleMaterial, SNOISE } from './shaders.js';
+import { bakePuffs, bakeGalaxy, bakeCMB } from './textures.js';
+import { pointCloud } from './sky.js';
+import { star, billboard, gauss } from './solar.js';
 
-const rand = (a = 0, b = 1) => a + Math.random() * (b - a);
-const gauss = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+const R0 = Math.random, rand = (a, b) => a + R0() * (b - a), pick = (a) => a[R0() * a.length | 0];
+const sph = (r) => { const u = R0() * 2 - 1, a = R0() * 6.2832, s = Math.sqrt(1 - u * u); return [r * s * Math.cos(a), r * u, r * s * Math.sin(a)]; };
+let atlas = null;
+const QUAD = new THREE.PlaneGeometry(1, 1);
 
-// 银河系尺度：1 单位 ≈ 16.7 光年（银河系直径 10 万光年 ≈ 6000 单位）
-export const GAL_R = 3000;
-export const GAL_CENTER = new THREE.Vector3(-1560, 0, 0); // 太阳（原点）距银心约 2.6 万光年
-
-function cloud(n, fill, opts) {
-  const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), size = new Float32Array(n);
-  const o = { p: [0, 0, 0], c: [1, 1, 1], s: 1 };
-  for (let i = 0; i < n; i++) { fill(o, i); pos.set(o.p, i * 3); col.set(o.c, i * 3); size[i] = o.s; }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
-  g.setAttribute('aSize', new THREE.BufferAttribute(size, 1));
-  const p = new THREE.Points(g, dustMaterial(opts));
-  p.frustumCulled = false;
-  return p;
-}
-
-function sprite(tex, scale, opacity, color) {
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity, color: color || 0xffffff }));
-  s.scale.setScalar(scale);
-  s.userData.base = opacity;
-  return s;
-}
-
-// 十字星芒贴图
-function spikeTexture() {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const g = c.getContext('2d');
-  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.08, 'rgba(220,235,255,0.8)'); gr.addColorStop(0.3, 'rgba(150,190,255,0.15)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-  g.globalCompositeOperation = 'lighter';
-  for (const [w, h] of [[128, 3], [3, 128]]) {
-    const lg = w > h ? g.createLinearGradient(0, 0, 128, 0) : g.createLinearGradient(0, 0, 0, 128);
-    lg.addColorStop(0, 'rgba(180,210,255,0)'); lg.addColorStop(0.5, 'rgba(230,240,255,0.9)'); lg.addColorStop(1, 'rgba(180,210,255,0)');
-    g.fillStyle = lg; g.fillRect(64 - w / 2, 64 - h / 2, w, h);
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-
-function blackHole(R, withJet) {
-  const g = new THREE.Group();
-  const horizon = new THREE.Mesh(new THREE.SphereGeometry(R, 48, 32), new THREE.MeshBasicMaterial({ color: 0x000000 }));
-  g.add(horizon);
-  const disk = new THREE.Mesh(new THREE.RingGeometry(R * 1.5, R * 6, 160, 1), diskMaterial(R * 1.5, R * 6));
-  disk.rotation.x = -Math.PI / 2 + 0.22;
-  g.add(disk);
-  const ring = new THREE.Mesh(new THREE.PlaneGeometry(R * 7.5, R * 7.5), photonRingMaterial());
-  g.add(ring);
-  const glow = sprite(glowTexture('rgba(255,150,70,1)', 'rgba(255,90,30,0)', 128, 0.12), R * 22, 0.35);
-  g.add(glow);
-  let jet = null;
-  if (withJet) {
-    jet = cloud(3200, (o) => {
-      const t = Math.pow(Math.random(), 1.6);
-      const side = Math.random() < 0.85 ? 1 : -1;
-      const L = R * 60 * t;
-      const w = R * (0.25 + t * 2.2) * Math.abs(gauss()) * 0.5;
-      const a = rand(0, Math.PI * 2);
-      // 喷流里的亮结
-      const knot = Math.pow(Math.abs(Math.sin(t * 23.0)), 8);
-      o.p = [Math.cos(a) * w, side * (R * 1.6 + L), Math.sin(a) * w];
-      const f = (1 - t * 0.75) * rand(0.12, 0.3) * (side > 0 ? 1 : 0.35) * (1 + knot * 1.5);
-      o.c = [f * 0.55, f * 0.72, f * 1.15];
-      o.s = R * rand(0.18, 0.5);
-    }, { max: 18, soft: 1.8 });
-    jet.rotation.z = 0.22;
-    g.add(jet);
-  }
-  const mats = [disk.material, ring.material];
-  return {
-    group: g,
-    update(cam) { ring.quaternion.copy(cam.quaternion); },
-    setOpacity(f) {
-      for (const m of mats) m.uniforms.uOpacity.value = f;
-      glow.material.opacity = glow.userData.base * f;
-      if (jet) jet.material.uniforms.uOpacity.value = f;
-      horizon.visible = f > 0.02;
-    },
-  };
-}
-
-export function buildDeep() {
-  const group = new THREE.Group();
-  const objects = new Map();
-  const fade = []; // setOpacity 回调
-
-  // —— 银河系 ——
-  const mw = makeGalaxy({ count: 56000, R: GAL_R, arms: 4, minor: true, near: [260, 1400], pitch: 0.27, bar: 0.24, thick: 0.016, bright: 0.85, size: 1.0 });
-  mw.position.copy(GAL_CENTER);
-  mw.rotation.y = 0.5;
-  group.add(mw);
-  fade.push((f) => mw.setOpacity(f));
-  objects.set('milkyway', { id: 'milkyway', pos: GAL_CENTER.clone(), view: new THREE.Vector3(0.0, 0.62, 0.78), dist: 7600, anchor: mw });
-
-  // 银心黑洞 人马座 A*
-  const sgr = blackHole(22, false);
-  sgr.group.position.copy(GAL_CENTER);
-  group.add(sgr.group);
-  fade.push((f) => sgr.setOpacity(f));
-  objects.set('sgra', { id: 'sgra', pos: GAL_CENTER.clone(), view: new THREE.Vector3(0.3, 0.28, 1).normalize(), dist: 330, bh: sgr });
-
-  // 「你在这里」标记
-  const here = new THREE.Group();
-  const ringGeo = new THREE.RingGeometry(1, 1.12, 64);
-  const hereRings = [];
-  for (let i = 0; i < 2; i++) {
-    const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: 0x9fe7ff, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
-    m.rotation.x = -Math.PI / 2;
-    here.add(m); hereRings.push(m);
-  }
-  const hereDot = sprite(glowTexture('rgba(255,240,200,1)', 'rgba(255,200,120,0)', 64, 0.15), 60, 1);
-  here.add(hereDot);
-  group.add(here);
-  fade.push((f) => { here.visible = f > 0.01; hereDot.material.opacity = f; });
-
-  const spikes = spikeTexture();
-
-  // —— 猎户座大星云 M42 ——（位置为示意，大小已放大）
-  const orion = new THREE.Group();
-  orion.position.set(80, -14, -40);
-  const oR = 16;
-  // 若干不规则「团块」叠加出星云形态：外围 Hα 红粉，核心 OIII 青绿
-  const lobes = Array.from({ length: 8 }, (_, i) => ({
-    c: [gauss() * 0.45, gauss() * 0.35, gauss() * 0.2], s: [rand(0.18, 0.5), rand(0.15, 0.4), rand(0.1, 0.25)], teal: i < 2,
-  }));
-  lobes[0].c = [0.05, 0.02, 0]; lobes[1].c = [-0.1, -0.08, 0.05];
-  const orionCloud = cloud(4200, (o) => {
-    const L = lobes[Math.floor(Math.random() * lobes.length)];
-    const x = L.c[0] + gauss() * L.s[0], y = L.c[1] + gauss() * L.s[1], z = L.c[2] + gauss() * L.s[2];
-    o.p = [x * oR * 1.4, y * oR, z * oR];
-    const d = Math.sqrt(x * x + y * y + z * z);
-    const k = Math.random();
-    let c;
-    if (L.teal && k < 0.7) c = [0.35, 0.95, 0.85];
-    else if (k < 0.6) c = [1.0, 0.22, 0.4];
-    else if (k < 0.82) c = [0.95, 0.4, 0.75];
-    else if (k < 0.93) c = [1.0, 0.6, 0.45];
-    else c = [0.45, 0.55, 1.0];
-    const f = rand(0.06, 0.2) * (1.4 - Math.min(d, 1));
-    o.c = c.map((v) => v * f);
-    o.s = rand(2.5, 7);
-  }, { max: 90, soft: 2.4 });
-  const orionStars = cloud(160, (o) => {
-    o.p = [gauss() * oR * 0.5, gauss() * oR * 0.4, gauss() * oR * 0.3];
-    const f = rand(0.5, 1.2); o.c = [f * 0.85, f * 0.9, f]; o.s = rand(0.25, 0.6);
-  }, { max: 6, soft: 0.5 });
-  orion.add(orionStars);
-  orion.add(sprite(nebulaTexture('#ff3f6a', '#ff9a7a', 42, 256), oR * 3.8, 0.4));
-  const tealNeb = sprite(nebulaTexture('#3fd9c8', '#7fb0ff', 43, 256), oR * 2.0, 0.45);
-  tealNeb.position.set(0.5, 0.3, 1);
-  orion.add(tealNeb);
-  const violetNeb = sprite(nebulaTexture('#8f4fff', '#ff5fb0', 44, 256), oR * 3.0, 0.25);
-  violetNeb.position.set(-oR * 0.5, oR * 0.4, -2);
-  violetNeb.material.rotation = 1.3;
-  orion.add(violetNeb);
-  orion.add(orionCloud);
-  orion.add(sprite(nebulaTexture('#ff4f7a', '#5fd4ff', 42, 256), oR * 3.4, 0.55));
-  for (let i = 0; i < 4; i++) {
-    const s = sprite(spikes, oR * 0.45, 0.9);
-    s.position.set(rand(-1, 1) * 1.5, rand(-1, 1) * 1.5, rand(-1, 1));
-    orion.add(s);
-  }
-  group.add(orion);
-  fade.push((f) => { orionCloud.material.uniforms.uOpacity.value = f; orionStars.material.uniforms.uOpacity.value = f; orion.children.forEach((c) => { if (c.isSprite) c.material.opacity = c.userData.base * f; }); orion.visible = f > 0.01; });
-  objects.set('orion', { id: 'orion', pos: orion.position, view: new THREE.Vector3(0.2, 0.25, 1).normalize(), dist: oR * 4.6 });
-
-  // —— 昴星团 M45 ——
-  const ple = new THREE.Group();
-  ple.position.set(40, 10, 32);
-  const pR = 10;
-  const bright = [[0, 0, 0], [0.5, 0.25, 0.2], [-0.45, 0.4, -0.1], [0.15, -0.5, 0.3], [-0.6, -0.25, 0.2], [0.75, -0.2, -0.3], [-0.15, 0.7, 0.1], [0.3, 0.6, -0.4], [-0.8, 0.1, -0.3]];
-  for (const [x, y, z] of bright) {
-    const s = sprite(spikes, pR * rand(0.5, 0.85), 1, 0xcfe0ff);
-    s.position.set(x * pR, y * pR, z * pR);
-    ple.add(s);
-  }
-  const pleStars = cloud(380, (o) => {
-    const r = Math.abs(gauss()) * pR * 0.8, a = rand(0, 6.28), b = Math.acos(rand(-1, 1));
-    o.p = [r * Math.sin(b) * Math.cos(a), r * Math.cos(b), r * Math.sin(b) * Math.sin(a)];
-    const f = rand(0.4, 1.1); o.c = [f * 0.8, f * 0.88, f]; o.s = rand(0.3, 0.8);
-  }, { max: 8, soft: 0.6 });
-  ple.add(pleStars);
-  ple.add(sprite(nebulaTexture('#4f7dff', '#9fd0ff', 77, 256), pR * 3.2, 0.4));
-  group.add(ple);
-  fade.push((f) => { pleStars.material.uniforms.uOpacity.value = f; ple.children.forEach((c) => { if (c.isSprite) c.material.opacity = c.userData.base * f; }); ple.visible = f > 0.01; });
-  objects.set('pleiades', { id: 'pleiades', pos: ple.position, view: new THREE.Vector3(-0.3, 0.2, 1).normalize(), dist: pR * 4.2 });
-
-  // —— 蟹状星云 M1 ——
-  const crab = new THREE.Group();
-  crab.position.set(240, 4, -70);
-  const cR = 12;
-  const strands = Array.from({ length: 90 }, () => {
-    const u = new THREE.Vector3(gauss(), gauss(), gauss()).normalize();
-    const v = new THREE.Vector3(gauss(), gauss(), gauss()).cross(u).normalize();
-    return { u, v, p0: rand(0, 6.28), len: rand(0.4, 1.4), r: rand(0.72, 1.0), warm: Math.random() < 0.72 };
+/** 体积感云团：一批朝向镜头的云絮，一次绘制；a 越大越能挡住后面的光（尘埃） */
+export function puffs(list, { gain = 0.62, near = 0.7 } = {}) {
+  atlas ||= bakePuffs(); const n = list.length, g = new THREE.InstancedBufferGeometry(); g.index = QUAD.index; g.setAttribute('position', QUAD.attributes.position); g.setAttribute('uv', QUAD.attributes.uv);
+  const pos = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3), dat = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), col = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+  g.setAttribute('iP', pos); g.setAttribute('iD', dat); g.setAttribute('iC', col); g.instanceCount = n;
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uT: { value: atlas }, uK: { value: gain }, uNear: { value: near }, uTime: shared.time }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendEquation: THREE.AddEquation,
+    vertexShader: `attribute vec3 iP, iC; attribute vec4 iD; uniform float uNear, uTime; varying vec2 vUv; varying vec4 vC; void main(){ vec4 mv = modelViewMatrix * vec4(iP, 1.); float s = length(modelMatrix[0].xyz) * iD.x, a = iD.y + uTime * .008 * (fract(iD.y * 7.) - .5); vec2 q = mat2(cos(a), sin(a), -sin(a), cos(a)) * position.xy; float fade = smoothstep(s * .08, s * uNear, -mv.z); mv.xy += q * s;
+      vUv = (uv * .984 + .008 + vec2(mod(iD.z, 2.), floor(iD.z / 2.))) * .5; vC = vec4(iC, iD.w) * fade; gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform sampler2D uT; uniform float uK; varying vec2 vUv; varying vec4 vC; void main(){ vec4 t = texture2D(uT, vUv); float d = t.r; if (d < .004) discard; gl_FragColor = vec4(vC.rgb * (d * .55 + d * d * .9) * (.6 + t.b * .8) * uK, clamp(d * vC.a, 0., 1.)); }`,
   });
-  const tv = new THREE.Vector3();
-  const crabFil = cloud(3600, (o) => {
-    const S = strands[Math.floor(Math.random() * strands.length)];
-    const ph = S.p0 + Math.random() * S.len;
-    tv.copy(S.u).multiplyScalar(Math.cos(ph)).addScaledVector(S.v, Math.sin(ph));
-    const r = cR * (S.r + gauss() * 0.025);
-    o.p = [tv.x * r * 1.35 + gauss() * 0.15, tv.y * r * 0.95 + gauss() * 0.15, tv.z * r + gauss() * 0.15];
-    const f = rand(0.3, 0.75);
-    o.c = S.warm ? [f, f * 0.36, f * 0.16] : [f * 0.95, f * 0.8, f * 0.4];
-    o.s = rand(0.5, 1.3);
-  }, { max: 24, soft: 1.2 });
-  const crabCore = cloud(1400, (o) => {
-    const r = Math.abs(gauss()) * cR * 0.4, a = rand(0, 6.28), b = Math.acos(rand(-1, 1));
-    o.p = [r * Math.sin(b) * Math.cos(a) * 1.3, r * Math.cos(b), r * Math.sin(b) * Math.sin(a)];
-    const f = rand(0.08, 0.22); o.c = [f * 0.55, f * 0.75, f * 1.2]; o.s = rand(3, 7);
-  }, { max: 60, soft: 2 });
-  const pulsar = sprite(spikes, cR * 0.5, 1, 0xd8e8ff);
-  crab.add(crabFil, crabCore, pulsar);
-  group.add(crab);
-  fade.push((f) => { crabFil.material.uniforms.uOpacity.value = f; crabCore.material.uniforms.uOpacity.value = f; pulsar.userData.f = f; crab.visible = f > 0.01; });
-  objects.set('crab', { id: 'crab', pos: crab.position, view: new THREE.Vector3(0.4, 0.3, 1).normalize(), dist: cR * 4.4 });
-
-  // —— 仙女座星系 M31 ——（距离为示意）
-  const m31 = makeGalaxy({ count: 22000, R: 2400, arms: 2, near: [200, 900], pitch: 0.2, bar: 0.0, thick: 0.02, bright: 0.85, size: 1.1,
-    bulgeColor: [1.0, 0.8, 0.55], armColor: [0.7, 0.75, 1.0] });
-  m31.position.set(-8500, -1500, -9000);
-  m31.rotation.set(1.25, 0.3, 0.4);
-  group.add(m31);
-  fade.push((f) => m31.setOpacity(f));
-  m31.updateMatrixWorld();
-  objects.set('andromeda', { id: 'andromeda', pos: m31.position, view: new THREE.Vector3(0.2, 0.27, 1).normalize().applyQuaternion(m31.quaternion), dist: 6400, anchor: m31 });
-
-  // —— M87* ——（距离为示意）
-  const m87 = blackHole(40, true);
-  m87.group.position.set(6500, -2000, -9000);
-  m87.group.rotation.set(0.2, 0.4, 0.15);
-  const m87host = cloud(4000, (o) => {
-    const r = Math.abs(gauss()) * 650, a = rand(0, 6.28), b = Math.acos(rand(-1, 1));
-    o.p = [r * Math.sin(b) * Math.cos(a), r * Math.cos(b) * 0.85, r * Math.sin(b) * Math.sin(a)];
-    if (r < 260) { o.p = [0, 99999, 0]; }
-    const f = rand(0.1, 0.25); o.c = [f, f * 0.82, f * 0.6]; o.s = rand(8, 18);
-  }, { max: 30, soft: 1.5 });
-  m87.group.add(m87host);
-  group.add(m87.group);
-  fade.push((f) => { m87.setOpacity(f); m87host.material.uniforms.uOpacity.value = f; m87.group.visible = f > 0.01; });
-  objects.set('m87', { id: 'm87', pos: m87.group.position, view: new THREE.Vector3(0.1, 0.3, 1).normalize(), dist: 620, bh: m87 });
-
-  let opacity = 0, dimS = 1;
-  const api = {
-    group, objects, here,
-    setOpacity(f) { opacity = f; group.visible = f > 0.001; for (const cb of fade) cb(f); },
-    update(dt, cam, focusId) {
-      if (!group.visible) return;
-      mw.rotation.y += dt * 0.004;
-      m31.rotation.y += dt * 0.006;
-      sgr.update(cam); m87.update(cam);
-      // 银心聚焦时压暗银河，免得遮住黑洞
-      const dim = focusId === 'sgra' ? 0.16 : (focusId === 'orion' || focusId === 'pleiades' || focusId === 'crab' ? 0.3 : 1);
-      dimS += (dim - dimS) * Math.min(1, dt * 2);
-      mw.setOpacity(opacity * dimS);
-      const t = shared.time.value;
-      here.visible = opacity > 0.01 && (!focusId || focusId === 'milkyway');
-      for (let i = 0; i < hereRings.length; i++) {
-        const k = ((t * 0.5 + i * 0.5) % 1);
-        const camD = cam.position.distanceTo(here.position);
-        hereRings[i].scale.setScalar(camD * (0.01 + k * 0.03));
-        hereRings[i].material.opacity = (1 - k) * 0.8 * opacity;
-      }
-      hereDot.scale.setScalar(cam.position.distanceTo(here.position) * 0.03);
-      pulsar.material.opacity = (pulsar.userData.f ?? 0) * (0.55 + 0.45 * Math.abs(Math.sin(t * 6)));
-    },
-  };
-  api.setOpacity(0);
-  return api;
+  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 1;
+  const order = list.map((_, i) => i), dep = new Float32Array(n), v = new THREE.Vector3(); let next = 0;
+  const fill = () => { order.forEach((k, i) => { const o = list[k]; pos.setXYZ(i, ...o.p); dat.setXYZW(i, o.s, o.r ?? (k * 2.4) % 6.28, o.f ?? k % 4, o.a ?? 0); col.setXYZ(i, ...o.c); }); pos.needsUpdate = dat.needsUpdate = col.needsUpdate = true; }; fill();
+  mesh.sort = (cam, t) => { if (t < next) return; next = t + 0.5; const e = new THREE.Matrix4().multiplyMatrices(cam.matrixWorldInverse, mesh.matrixWorld).elements; for (let i = 0; i < n; i++) { const p = list[i].p; dep[i] = e[2] * p[0] + e[6] * p[1] + e[10] * p[2]; } order.sort((a, b) => dep[a] - dep[b]); fill(); }; void v;
+  return mesh;
 }
+const wrap = (g, ps = [], extra) => ({ group: g, body: g, update: (dt, t, cam) => { for (const p of ps) p.sort(cam, t); extra && extra(dt, t, cam); } });
+const stars = (n, fn, o = {}) => pointCloud(n, fn, dustMaterial({ max: 7, min: 0.8, soft: 0.6, ...o }));
+const spike = (c, s, k = 1) => billboard(glowMaterial(c, k, 9, 0.8), s);
+
+/** 暗星云剪影：画一次形状，边缘用噪声吹散，迎光的一侧发亮；前后几层叠出厚度 */
+function silhouette(R, draw, { size = 2, col, rim, light, z = 0, wob = 0.020 }) {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); x.fillStyle = '#fff'; draw(x); const s = document.createElement('canvas'); s.width = s.height = 64; const y = s.getContext('2d'); y.imageSmoothingQuality = 'high'; y.drawImage(c, 0, 0, 64, 64); const t = new THREE.CanvasTexture(s), t2 = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = t2.wrapS = t2.wrapT = THREE.ClampToEdgeWrapping; const g = new THREE.Group();
+  for (let i = 0; i < 4; i++) { const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uT: { value: t2 }, uB: { value: t }, uC: { value: new THREE.Color(...col) }, uR: { value: new THREE.Color(...rim) }, uL: { value: new THREE.Vector2(...light) }, uW: { value: wob }, uI: { value: i }, uTime: shared.time }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying vec2 vUv; uniform sampler2D uT, uB; uniform vec3 uC, uR; uniform vec2 uL; uniform float uW, uI, uTime; ${SNOISE} void main(){ vec3 q = vec3(vUv * 6., uI * 1.7 + uTime * .006); vec2 w = vec2(snoise(q), snoise(q + 9.)) * uW + vec2(snoise(q * 3.3), snoise(q * 3.3 + 5.)) * uW * .5 + vec2(snoise(q * 9.), snoise(q * 9. + 3.)) * uW * .22; vec2 u = vUv + w; float a = texture2D(uT, u).a * .5 + texture2D(uB, u).a * .5; float n = fbm(vec3(vUv * 9., uI * 3.)); a = smoothstep(.34 + uI * .03, .62 + uI * .05, a + n * .16); if (a < .01) discard;
+      float e = clamp(texture2D(uB, u).a - texture2D(uB, u + uL * .055).a, 0., 1.); vec3 c = uC * (.7 + n * 1.3) + uR * pow(e, 2.2) * (.35 + n * .8) * .62; gl_FragColor = vec4(c, a * smoothstep(0., .14, vUv.y)); }` }); const p = new THREE.Mesh(new THREE.PlaneGeometry(size * R, size * R), m); p.position.z = (z + (i - 1.5) * 0.028) * R; p.renderOrder = 1 + z; g.add(p); } return g;
+}
+export const NEB = {
+  orion(R) {
+    const g = new THREE.Group(), L = []; const C = [[0.28, 0.85, 0.95], [0.92, 0.36, 0.36], [0.86, 0.50, 0.56], [1, 0.55, 0.36], [0.55, 0.42, 0.62]];
+    for (let i = 0; i < 150; i++) { const a = rand(0, 6.28), e = Math.pow(R0(), 0.7), r = R * (0.22 + e * 0.95), p = [Math.cos(a) * r * 1.15, Math.sin(a) * r * 0.85 + gauss() * R * 0.08, -R * 0.35 + e * e * R * 0.85 + gauss() * R * 0.14], k = r / R, c = k < 0.45 ? (R0() < 0.6 ? C[0] : C[2]) : k < 0.8 ? pick([C[1], C[1], C[2], C[3]]) : pick([C[1], C[4], C[4], C[2]]), f = (0.52 - k * 0.3) * rand(0.5, 1.2); L.push({ p, s: R * rand(0.5, 1.05), c: c.map((v) => v * f), a: 0.12 }); }
+    for (let i = 0; i < 34; i++) { const a = rand(0.2, 2.6), r = R * rand(0.35, 0.95); L.push({ p: [Math.cos(a) * r, Math.sin(a) * r * 0.7, R * rand(0.05, 0.4)], s: R * rand(0.3, 0.6), c: [0.05, 0.02, 0.02], a: 0.7 }); }
+    const pf = puffs(L); g.add(pf, stars(320, (o) => { const k = Math.abs(gauss()) * R * 0.4; o.p = sph(k); const f = rand(0.5, 1.6); o.c = [f * 0.85, f * 0.92, f]; o.s = R * rand(0.006, 0.016); }));
+    for (const [x, y, z, s] of [[0, 0, 0, 1], [0.05, 0.04, 0.01, 0.8], [-0.045, 0.035, 0, 0.7], [0.01, -0.055, 0.02, 0.75]]) { const q = spike('#bcd8ff', R * 0.5 * s, 1.3); q.position.set(x * R, y * R, z * R); g.add(q); } return wrap(g, [pf]);
+  },
+  pillars(R) {
+    const g = new THREE.Group(), L = []; for (let i = 0; i < 74; i++) { const y = rand(-1, 1); L.push({ p: [gauss() * R * 0.7, y * R * 0.95, -R * rand(0.5, 0.95)], s: R * rand(0.7, 1.3), c: (y > -0.1 ? [0.10, 0.42, 0.52] : [0.55, 0.36, 0.20]).map((v) => v * rand(0.4, 0.85)), a: 0.08 }); }
+    for (let i = 0; i < 26; i++) L.push({ p: [rand(-1, 1) * R, -R * rand(0.75, 1.15), R * rand(0.1, 0.4)], s: R * rand(0.35, 0.6), c: [0.34, 0.17, 0.08].map((v) => v * rand(0.3, 0.8)), a: 0.5 });
+    const col = (c, x, top, w, lean, seed) => { c.beginPath(); const l = [], r = [], n = 26; for (let i = 0; i <= n; i++) { const t = i / n, y = 520 - (520 - top) * t, k = w * (1.5 - t * 0.95) * (0.88 + 0.16 * Math.sin(t * 11 + seed) + 0.1 * Math.sin(t * 23 + seed * 2)), m = x + lean * t * t + Math.sin(t * 5 + seed) * 9; l.push([m - k, y]); r.push([m + k * (0.92 + 0.12 * Math.sin(t * 15 + seed)), y]); } l.forEach((p, i) => c[i ? 'lineTo' : 'moveTo'](...p)); const [ax, ay] = l[n], [bx, by] = r[n]; c.bezierCurveTo(ax - 5, ay - w * 1.6, bx + 7, by - w * 1.7, bx, by); r.reverse().forEach((p) => c.lineTo(...p)); c.closePath(); c.fill(); };
+    const s1 = silhouette(R, (c) => { col(c, 150, 70, 44, 26, 1); c.beginPath(); c.ellipse(120, 190, 13, 40, 0.5, 0, 7); c.ellipse(214, 150, 10, 30, -0.4, 0, 7); c.fill(); }, { size: 2.3, col: [0.17, 0.075, 0.032], rim: [1.5, 0.9, 0.45], light: [0.5, 0.86], z: 0 }), s2 = silhouette(R, (c) => col(c, 270, 190, 34, 24, 3), { size: 2.3, col: [0.15, 0.064, 0.030], rim: [1.5, 0.85, 0.42], light: [0.4, 0.9], z: 0.16 }), s3 = silhouette(R, (c) => col(c, 372, 290, 30, 22, 5), { size: 2.3, col: [0.13, 0.058, 0.030], rim: [1.4, 0.8, 0.42], light: [0.2, 0.95], z: 0.07 });
+    const pf = puffs(L); g.add(pf, s1, s2, s3, stars(240, (o) => { o.p = [gauss() * R, gauss() * R, gauss() * R * 0.8]; const f = rand(0.4, 1.4); o.c = R0() < 0.4 ? [f, f * 0.6, f * 0.4] : [f * 0.85, f * 0.95, f]; o.s = R * rand(0.005, 0.014); }));
+    for (let i = 0; i < 5; i++) { const s = spike('#ffd2b0', R * rand(0.12, 0.28), 1); s.position.set(rand(-0.9, 0.9) * R, rand(0.2, 1) * R, rand(0.2, 0.5) * R); g.add(s); } return wrap(g, [pf]);
+  },
+  horsehead(R) {
+    const g = new THREE.Group(), L = []; for (let i = 0; i < 110; i++) { const x = rand(-1.3, 1.3), y = rand(-0.9, 1.1); L.push({ p: [x * R, y * R, -R * rand(0.35, 0.7)], s: R * rand(0.5, 0.95), c: [0.62, 0.10, 0.16].map((v) => v * rand(0.3, 0.8) * (1.15 - Math.abs(x) * 0.5)), a: 0.05 }); }
+    for (let i = 0; i < 60; i++) { const x = rand(-1.5, 1.5); L.push({ p: [x * R, (-1.02 + Math.sin(x * 3) * 0.07 + gauss() * 0.06) * R, R * rand(0.02, 0.3)], s: R * rand(0.45, 0.7), c: [0.06, 0.024, 0.026], a: 0.95 }); }
+    const head = silhouette(R, (c) => { c.beginPath(); c.moveTo(120, 520); c.bezierCurveTo(168, 430, 196, 380, 190, 318); c.bezierCurveTo(182, 262, 190, 196, 232, 150); c.lineTo(238, 104); c.quadraticCurveTo(258, 118, 266, 138); c.bezierCurveTo(300, 146, 330, 172, 356, 214); c.bezierCurveTo(384, 250, 414, 268, 412, 294); c.bezierCurveTo(408, 324, 376, 332, 352, 318); c.bezierCurveTo(330, 306, 312, 304, 296, 316); c.bezierCurveTo(286, 352, 300, 400, 336, 440); c.bezierCurveTo(376, 478, 420, 500, 440, 520); c.closePath(); c.fill(); }, { size: 2.1, col: [0.050, 0.018, 0.018], rim: [0.42, 0.14, 0.11], light: [0.6, 0.8], z: 0.02, wob: 0.026 }); head.position.y = -0.08 * R;
+    const pf = puffs(L); g.add(pf, head); const s = spike('#cfe0ff', R * 0.7, 1.2); s.position.set(0.95 * R, 0.62 * R, -0.2 * R); g.add(s, stars(200, (o) => { o.p = [rand(-1.6, 1.6) * R, rand(-0.6, 1.4) * R, rand(-1, -0.4) * R]; const f = rand(0.4, 1.2); o.c = [f, f * 0.85, f * 0.8]; o.s = R * rand(0.004, 0.011); })); return wrap(g, [pf]);
+  },
+  carina(R) {
+    const g = new THREE.Group(), L = []; for (let i = 0; i < 190; i++) { const p = [gauss() * R * 0.62, gauss() * R * 0.42, gauss() * R * 0.5], k = Math.hypot(...p) / R, c = p[1] > 0.12 * R ? pick([[0.28, 0.42, 0.60], [0.34, 0.56, 0.64]]) : pick([[1, 0.42, 0.24], [0.95, 0.3, 0.38], [1, 0.62, 0.34]]); L.push({ p, s: R * rand(0.45, 0.95), c: c.map((v) => v * rand(0.18, 0.42) * (1.4 - Math.min(1, k))), a: 0.12 }); }
+    for (let i = 0; i < 80; i++) { const x = rand(-1, 1); L.push({ p: [x * R, (-0.16 + 0.16 * Math.sin(x * 4) + 0.08 * Math.sin(x * 11) + gauss() * 0.05) * R, (0.35 + gauss() * 0.1) * R], s: R * rand(0.22, 0.42), c: [0.26, 0.10, 0.045].map((v) => v * rand(0.5, 1.3)), a: 0.8 }); }
+    const pf = puffs(L); g.add(pf, stars(420, (o) => { o.p = [gauss() * R * 0.7, gauss() * R * 0.6, gauss() * R * 0.6]; const f = rand(0.5, 1.5); o.c = [f * 0.9, f * 0.95, f]; o.s = R * rand(0.004, 0.012); })); return wrap(g, [pf]);
+  },
+  ring(R, big) { // 桶形的环；big = 螺旋星云
+    const g = new THREE.Group(), L = [], n = big ? 190 : 150; for (let i = 0; i < n; i++) { const a = rand(0, 6.28), k = Math.pow(R0(), 0.6), r = R * (big ? 0.42 + k * 0.5 : 0.48 + k * 0.42), th = gauss() * R * 0.16, c = k < 0.35 ? [0.22, 0.62, 0.70] : k < 0.68 ? (big ? [0.70, 0.46, 0.44] : [0.72, 0.78, 0.50]) : [0.92, 0.40, 0.26]; L.push({ p: [Math.cos(a) * r * 1.12, Math.sin(a) * r * 0.95, th + (big ? Math.sin(a * 1 + k * 2) * R * 0.14 : 0)], s: R * rand(0.28, 0.5), c: c.map((v) => v * rand(0.22, 0.46)), a: 0.08 }); }
+    for (let i = 0; i < 26; i++) L.push({ p: [gauss() * R * 0.25, gauss() * R * 0.22, gauss() * R * 0.3], s: R * rand(0.4, 0.7), c: [0.07, 0.24, 0.36], a: 0 });
+    for (let i = 0; i < 36; i++) { const a = rand(0, 6.28), r = R * rand(1.05, 1.4); L.push({ p: [Math.cos(a) * r, Math.sin(a) * r * 0.9, gauss() * R * 0.2], s: R * rand(0.4, 0.7), c: [0.18, 0.035, 0.03], a: 0 }); }
+    const pf = puffs(L); g.add(pf); if (big) g.add(stars(900, (o) => { const a = rand(0, 6.28), r = R * (0.40 + R0() * 0.14), l = R0(); o.p = [Math.cos(a) * r * (1 + l * 0.07), Math.sin(a) * r * 0.86 * (1 + l * 0.07), gauss() * R * 0.05]; const f = 0.18 * (1 - l); o.c = [f * 1.1, f * 0.8, f * 0.7]; o.s = R * 0.010; }));
+    const s = spike('#cfe6ff', R * 0.35, 1.2); g.add(s); return wrap(g, [pf]);
+  },
+  crab(R) {
+    const g = new THREE.Group(), T = Array.from({ length: 110 }, () => { const u = new THREE.Vector3(...sph(1)), v = new THREE.Vector3(...sph(1)).cross(u).normalize(); return { u, v, p0: rand(0, 6.28), len: rand(0.4, 1.5), r: rand(0.66, 1), warm: R0() < 0.7 }; }), t = new THREE.Vector3();
+    const fil = stars(6500, (o) => { const S = pick(T), ph = S.p0 + R0() * S.len; t.copy(S.u).multiplyScalar(Math.cos(ph)).addScaledVector(S.v, Math.sin(ph)); const r = R * (S.r + gauss() * 0.018 + 0.05 * Math.sin(ph * 9)); o.p = [t.x * r * 1.3, t.y * r * 0.92, t.z * r]; const f = rand(0.10, 0.34); o.c = S.warm ? [f * 1.6, f * 0.45, f * 0.18] : [f * 0.6, f * 1.1, f * 0.7]; o.s = R * rand(0.012, 0.034); }, { max: 14, soft: 1.4 });
+    const L = []; for (let i = 0; i < 46; i++) { const p = sph(R * 0.55 * Math.cbrt(R0())); L.push({ p: [p[0] * 1.3, p[1], p[2]], s: R * rand(0.6, 1), c: [0.14, 0.26, 0.60].map((v) => v * rand(0.4, 0.9)), a: 0.04 }); } for (let i = 0; i < 50; i++) { const p = sph(R * rand(0.75, 1)); L.push({ p: [p[0] * 1.3, p[1] * 0.92, p[2]], s: R * rand(0.3, 0.55), c: [0.55, 0.16, 0.07].map((v) => v * rand(0.4, 0.9)), a: 0.08 }); }
+    const pf = puffs(L), pu = spike('#dbe8ff', R * 0.45, 1.4), jt = new THREE.Mesh(new THREE.RingGeometry(R * 0.05, R * 0.17, 48), new THREE.ShaderMaterial({ uniforms: { uTime: shared.time, uR: { value: R } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec3 p; uniform float uTime, uR; void main(){ float r = length(p.xy) / uR; float w = pow(.5 + .5 * sin(r * 110. - uTime * 2.), 6.); gl_FragColor = vec4(vec3(.4,.5,.75) * w * smoothstep(.17,.06,r) * .9, 1.); }' }));
+    jt.rotation.set(1, 0.4, 0); g.add(pf, fil, jt, pu); return wrap(g, [pf], (dt, tt) => { pu.material.uniforms.uK.value = 0.7 + 1.1 * Math.pow(Math.abs(Math.sin(tt * 7)), 8); });
+  },
+  pleiades(R) {
+    const g = new THREE.Group(), B = [[0, 0, 0, 1], [0.48, 0.12, 0.1, 0.85], [-0.42, 0.22, -0.05, 0.8], [-0.30, -0.18, 0.12, 0.78], [-0.52, -0.02, 0.05, 0.62], [-0.36, 0.40, -0.1, 0.55], [0.50, 0.24, -0.06, 0.5], [-0.55, 0.28, 0, 0.4], [-0.62, 0.16, 0.06, 0.38]], L = [];
+    for (const [x, y, z, s] of B) { const q = spike('#a9c8ff', R * 0.62 * s, 1.15); q.position.set(x * R, y * R, z * R); g.add(q); for (let i = 0; i < 7 * s + 2; i++) L.push({ p: [(x + gauss() * 0.10) * R, (y + gauss() * 0.10 - 0.04) * R, (z + gauss() * 0.1) * R], s: R * rand(0.35, 0.75) * (0.5 + s * 0.6), c: [0.13, 0.20, 0.42].map((v) => v * rand(0.4, 1) * s), a: 0.03 }); }
+    const pf = puffs(L); g.add(pf, stars(520, (o) => { o.p = sph(Math.abs(gauss()) * R * 0.75); const f = rand(0.3, 1); o.c = [f * 0.78, f * 0.88, f]; o.s = R * rand(0.005, 0.016); })); return wrap(g, [pf]);
+  },
+  etacar(R) {
+    const g = new THREE.Group(), L = []; for (const s of [-1, 1]) for (let i = 0; i < 85; i++) { const p = sph(1), k = 0.52 + gauss() * 0.03; L.push({ p: [p[0] * R * k * 0.95, (s * 0.52 + p[1] * k) * R, p[2] * R * k * 0.95], s: R * rand(0.2, 0.36), c: pick([[0.75, 0.50, 0.34], [0.62, 0.58, 0.62], [0.95, 0.5, 0.28]]).map((v) => v * rand(0.15, 0.42)), a: 0.32 }); }
+    for (let i = 0; i < 40; i++) { const a = rand(0, 6.28), r = rand(0.3, 1.0); L.push({ p: [Math.cos(a) * r * R, gauss() * 0.05 * R, Math.sin(a) * r * R], s: R * rand(0.18, 0.4), c: [0.7, 0.22, 0.22].map((v) => v * (1 - r * 0.7) * 0.6), a: 0.05 }); }
+    for (let i = 0; i < 40; i++) { const p = sph(R * rand(1, 1.6)); L.push({ p, s: R * rand(0.4, 0.7), c: [0.35, 0.05, 0.06], a: 0 }); } const pf = puffs(L); g.add(pf, spike('#e6eeff', R * 1.1, 1.7)); g.rotation.set(0.3, 0, 0.7); return wrap(g, [pf]);
+  },
+  sn1987a(R) {
+    const g = new THREE.Group(), ringPts = (r, y, n, c, k) => stars(n, (o) => { const a = R0() * 6.2832, b = 0.65 + 0.6 * Math.pow(Math.max(0, Math.sin(a * 11)), 6); o.p = [Math.cos(a) * r * R, y * R + gauss() * 0.006 * R, Math.sin(a) * r * R + gauss() * 0.006 * R]; o.c = c.map((v) => v * k * b); o.s = R * rand(0.015, 0.035); }, { max: 16, soft: 1.3 });
+    g.add(ringPts(0.42, 0, 2000, [1, 0.62, 0.30], 0.32), ringPts(0.92, 0.52, 1800, [1, 0.35, 0.30], 0.12), ringPts(0.92, -0.52, 1800, [1, 0.35, 0.30], 0.12)); const L = []; for (let i = 0; i < 44; i++) { const p = sph(R * 0.24 * Math.cbrt(R0())); L.push({ p: [p[0] * 0.7, p[1] * 1.3, p[2] * 0.7], s: R * rand(0.12, 0.24), c: pick([[1, 0.32, 0.2], [0.3, 0.7, 1], [1, 0.7, 0.4]]).map((v) => v * 0.34), a: 0.12 }); }
+    const pf = puffs(L); g.add(pf, billboard(glowMaterial('#ffb090', 0.18, 5), R * 1.8)); const sh = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({ uniforms: { uK: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'varying vec3 n, v; void main(){ vec4 m = modelViewMatrix * vec4(position,1.); n = normalize(normalMatrix * normal); v = normalize(-m.xyz); gl_Position = projectionMatrix * m; }', fragmentShader: 'varying vec3 n, v; uniform float uK; void main(){ float f = pow(1. - abs(dot(n, v)), 3.); gl_FragColor = vec4(vec3(1.,.55,.3) * f * uK * .3, 1.); }' })); g.add(sh); g.rotation.set(0.75, 0, 0.25);
+    return wrap(g, [pf], (dt, t) => { const k = (t * 0.11) % 1; sh.scale.setScalar(R * (0.1 + k * 1.5)); sh.material.uniforms.uK.value = Math.pow(1 - k, 2) * 1.6; });
+  },
+  hltau(R) {
+    const g = new THREE.Group(), d = new THREE.Mesh(new THREE.CircleGeometry(R, 128), new THREE.ShaderMaterial({ uniforms: { uTime: shared.time, uR: { value: R } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `varying vec3 p; uniform float uTime, uR; ${SNOISE} void main(){ float r = length(p.xy) / uR, a = atan(p.y, p.x) + uTime * .05 / (r + .1); float gap = 1.; gap *= 1. - .8 * exp(-pow((r - .20) / .022, 2.)); gap *= 1. - .85 * exp(-pow((r - .36) / .028, 2.)); gap *= 1. - .7 * exp(-pow((r - .50) / .022, 2.)); gap *= 1. - .85 * exp(-pow((r - .68) / .038, 2.)); gap *= 1. - .6 * exp(-pow((r - .84) / .025, 2.));
+        float n = snoise(vec3(cos(a) * 3., sin(a) * 3., r * 14.)) * .5 + .5; float e = smoothstep(1., .82, r) * gap; vec3 c = mix(vec3(1.3, .85, .45), vec3(.75, .20, .06), smoothstep(.05, .8, r)) * (.35 + n * .5) * exp(-r * 1.4) * 1.5; gl_FragColor = vec4(c * e, e * .75); }` })); d.rotation.x = -Math.PI / 2; g.add(d);
+    const s = star({ r: R * 0.055, hot: '#ffe8b0', mid: '#ffa04a', cool: '#c84a10', tint: '#ffa050', corona: 1.2 }); g.add(s.group); const L = []; for (const q of [-1, 1]) for (let i = 0; i < 26; i++) { const t = i / 26; L.push({ p: [gauss() * R * 0.02 * (1 + t * 4), q * (0.1 + t * 1.1) * R, gauss() * R * 0.02 * (1 + t * 4)], s: R * (0.12 + t * 0.3), c: [0.45, 0.58, 0.80].map((v) => v * (1 - t) * 0.35), a: 0 }); } for (let i = 0; i < 60; i++) { const p = sph(R * rand(0.8, 1.5)); L.push({ p: [p[0], p[1] * 0.6, p[2]], s: R * rand(0.6, 1), c: [0.18, 0.08, 0.05].map((v) => v * rand(0.3, 0.8)), a: 0.10 }); }
+    const pf = puffs(L); g.add(pf); g.rotation.set(0.35, 0, 0.2); return wrap(g, [pf], s.update);
+  },
+  mainseq(R) { // 一排从冷到热的主序星
+    const g = new THREE.Group(), up = []; const S = [[-0.92, 0.07, ['#ffb080', '#ff5a28', '#8a1606'], '#ff5a30'], [-0.62, 0.11, ['#ffd9a0', '#ff9040', '#c04010'], '#ff8a40'], [-0.24, 0.155, ['#fff3cf', '#ffb84a', '#e06a14'], '#ffae50'], [0.24, 0.21, ['#ffffff', '#e8ecff', '#a8b8f0'], '#c4d2ff'], [0.86, 0.31, ['#ffffff', '#9cc0ff', '#4a78e8'], '#6f9cff']];
+    for (const [x, r, [hot, mid, cool], tint] of S) { const s = star({ r: r * R, hot, mid, cool, tint, corona: 0.9, spots: 0.4 }); s.group.position.set(x * R, 0, 0); g.add(s.group); up.push(s.update); } const ln = new THREE.Mesh(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(-R * 1.05, -R * 0.42, 0), new THREE.Vector3(R * 1.25, -R * 0.42, 0)), 1, R * 0.004, 6), new THREE.MeshBasicMaterial({ color: '#4a4f58' })); g.add(ln); return wrap(g, [], (dt) => up.forEach((f) => f(dt)));
+  },
+  mira(R) { const g = new THREE.Group(), s = star({ r: R, hot: '#ffb070', mid: '#f0521c', cool: '#8a1606', tint: '#ff5a24', corona: 1.1, scale: 1.3, spots: 0.35 }); g.add(s.group); const L = []; for (let i = 0; i < 70; i++) { const t = Math.pow(i / 70, 1.3); L.push({ p: [-(0.9 + t * 7) * R, t * R * 0.6 + gauss() * R * (0.2 + t * 0.5), gauss() * R * (0.2 + t * 0.5)], s: R * (0.9 + t * 1.4), c: [0.20, 0.27, 0.38].map((v) => v * (1 - t) * 0.35), a: 0 }); } const pf = puffs(L); g.add(pf); return wrap(g, [pf], (dt, t) => { s.update(dt); s.body.scale.setScalar(1 + 0.07 * Math.sin(t * 0.5)); }); },
+  siriusb(R) { const g = new THREE.Group(), s = star({ r: R, hot: '#ffffff', mid: '#dbe8ff', cool: '#9ab8f0', tint: '#8fb4ff', corona: 0.9, scale: 4, spots: 0, gain: 1.25 }), a = star({ r: R * 2.6, hot: '#ffffff', mid: '#c8d8ff', cool: '#86a8f0', tint: '#8fb0ff', corona: 0.8 }); a.group.position.set(-R * 16, R * 4, -R * 14); g.add(s.group, a.group); return wrap(g, [], (dt) => { s.update(dt); a.update(dt); }); },
+  pulsar(R, mag) {
+    const g = new THREE.Group(), sp = new THREE.Group(), s = star({ r: R, hot: '#ffffff', mid: mag ? '#dfe4ff' : '#e2ecff', cool: '#9fb4e0', tint: '#a9bfe8', corona: 0.8, scale: 5, spots: 0.2 }); g.add(sp); sp.add(s.group);
+    const bm = new THREE.ShaderMaterial({ uniforms: { uTime: shared.time, uC: { value: new THREE.Color('#b9cdf0') } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 vUv; varying vec3 n, v; void main(){ vUv = uv; vec4 m = modelViewMatrix * vec4(position,1.); n = normalize(normalMatrix * normal); v = normalize(-m.xyz); gl_Position = projectionMatrix * m; }', fragmentShader: 'varying vec2 vUv; varying vec3 n, v; uniform float uTime; uniform vec3 uC; void main(){ float f = pow(abs(dot(n, v)), 1.6); float l = vUv.y; gl_FragColor = vec4(uC * f * pow(l, 2.2) * .26, 1.); }' });
+    if (!mag) for (const q of [1, -1]) { const L = R * 16, c = new THREE.Mesh(new THREE.ConeGeometry(R * 1.5, L, 40, 1, true), bm); c.position.y = q * (L / 2 + R * 0.7); if (q > 0) c.rotation.x = Math.PI; sp.add(c); }
+    const pts = [], lines = mag ? 14 : 8; for (let i = 0; i < lines; i++) for (const k of mag ? [3, 5, 8] : [3.4, 6]) { const a = i / lines * 6.2832; let pr = null; for (let j = 0; j <= 40; j++) { const th = 0.12 + (Math.PI - 0.24) * j / 40, r = k * R * Math.sin(th) ** 2, p = [r * Math.sin(th) * Math.cos(a), r * Math.cos(th), r * Math.sin(th) * Math.sin(a)]; if (pr) pts.push(...pr, ...p); pr = p; } }
+    const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); const fl = new THREE.LineSegments(fg, new THREE.LineBasicMaterial({ color: '#aebbd0', transparent: true, opacity: mag ? 0.16 : 0.09, blending: THREE.AdditiveBlending, depthWrite: false })); sp.add(fl); sp.rotation.z = 0.45; const fx = mag ? billboard(glowMaterial('#dfe6ff', 0.3, 5, 0), R * 12) : null; if (fx) g.add(fx);
+    return wrap(g, [], (dt, t) => { s.update(dt); g.rotation.y += dt * (mag ? 0.5 : 2.4); if (fx) fx.material.uniforms.uK.value = 0.12 + 1.4 * Math.pow(Math.max(0, Math.sin(t * 0.9) * Math.sin(t * 2.3)), 10); });
+  },
+  cluster(R, n, warm = true) { const g = new THREE.Group(); g.add(stars(n, (o) => { const u = R0(), r = R * 0.16 * u / Math.sqrt(Math.max(0.004, 1 - u * u)), k = Math.min(r, R * (0.9 + R0() * 0.3)); o.p = sph(k); const w = R0(), f = rand(0.25, 0.9) * (w > 0.985 ? 2 : 1); o.c = w > 0.93 ? [f * 1.2, f * 0.55, f * 0.28] : w > 0.12 ? [f, f * 0.86, f * 0.64] : [f * 0.6, f * 0.78, f * 1.2]; o.s = R * rand(0.005, 0.012) * (w > 0.95 ? 1.8 : 1); }, { max: 8, min: 0.9 }), billboard(glowMaterial(warm ? '#ffdca8' : '#cfe0ff', 0.42, 6), R * 2.2)); return wrap(g); },
+  fermi(R) { const g = new THREE.Group(), m = new THREE.ShaderMaterial({ uniforms: { uTime: shared.time }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'varying vec3 n, v, p; void main(){ p = position; vec4 m = modelViewMatrix * vec4(position,1.); n = normalize(normalMatrix * normal); v = normalize(-m.xyz); gl_Position = projectionMatrix * m; }', fragmentShader: `varying vec3 n, v, p; uniform float uTime; ${SNOISE} void main(){ vec3 q = normalize(p); float f = pow(1. - abs(dot(n, v)), 2.2), k = fbm(q * 2.6 + vec3(0., -uTime * .03, 0.)) * .5 + .5; gl_FragColor = vec4(mix(vec3(.30,.32,.52), vec3(.52,.48,.62), k) * .30 * (f * .4 + .08) * (.35 + k), 1.); }` });
+    for (const s of [0, 1]) { const b = new THREE.Mesh(new THREE.SphereGeometry(R, 64, 48), m); b.scale.set(0.78, 1.12, 0.78); b.position.y = s ? -R * 4.1 : 0; g.add(b); } return wrap(g); },
+};
+
+/** 星系：烘焙好的盘面 + 有厚度的星点 + 核球 */
+export function galaxy(o) {
+  const { R, n = 9000, thick = 0.018, pts = 1, gain = 1 } = o, g = new THREE.Group(), body = new THREE.Group(); g.add(body); const map = bakeGalaxy(o);
+  const m = new THREE.ShaderMaterial({ uniforms: { uT: { value: map }, uK: { value: gain * 1.5 }, uR: { value: R } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    vertexShader: 'varying vec2 vUv; varying vec3 vW, vN; void main(){ vUv = uv; vN = normalize(mat3(modelMatrix) * vec3(0.,0.,1.)); vec4 w = modelMatrix * vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: 'varying vec2 vUv; varying vec3 vW, vN; uniform sampler2D uT; uniform float uK, uR; void main(){ vec4 t = texture2D(uT, vUv); vec3 V = cameraPosition - vW; float d = length(V), e = abs(dot(V / d, vN)); float f = smoothstep(.0, .16, e) * smoothstep(uR * .03, uR * .35, d); vec3 c = t.rgb * t.rgb * uK * 1.6; gl_FragColor = vec4(c * f, t.a * f); }' });
+  const disk = new THREE.Mesh(new THREE.PlaneGeometry(R * 2, R * 2), m); disk.rotation.x = -Math.PI / 2; body.add(disk);
+  const { arms = 2, pitch = 0.24, bar = 0 } = o, A = new THREE.Color(o.arm || '#b4c4e4'), C = new THREE.Color(o.core || '#ffdcae'), bul = o.bulge || 0.2;
+  const pc = pointCloud(n, (q) => {
+    if (R0() < bul) { const r = Math.abs(gauss()) * 0.085 * R * (o.fat || 1), p = sph(r), f = rand(0.15, 0.5); q.p = [p[0], p[1] * 0.75, p[2]]; q.c = [C.r * f, C.g * f, C.b * f]; q.s = R * 0.006; return; }
+    const t = 0.1 + 0.88 * Math.pow(R0(), 0.75), arm = R0() < 0.6, a = arm ? (R0() * arms | 0) * 6.2832 / arms + Math.log(t / 0.1) / pitch + gauss() * 0.34 : R0() * 6.2832, k = o.ringy ? 0.78 + gauss() * 0.07 : t, f = rand(0.05, 0.22) * (R0() < 0.04 ? 2.6 : 1), h2 = arm && R0() < 0.02; q.p = [Math.cos(a) * k * R, gauss() * thick * R * (1.3 - t * 0.6), -Math.sin(a) * k * R]; q.c = h2 ? [f * 1.7, f * 0.8, f * 0.95] : [A.r * f + 0.05, A.g * f + 0.05, A.b * f + 0.06]; q.s = R * (h2 ? 0.011 : rand(0.002, 0.0045));
+  }, dustMaterial({ max: 9, min: 0.7, soft: 0.8, near: [R * 0.01, R * 0.06], opacity: pts })); body.add(pc);
+  const gl = billboard(glowMaterial(o.core || '#ffdcae', (o.glow ?? 0.5) * gain, 7), R * (o.fat ? 1.5 : 0.95)); body.add(gl); void bar;
+  if (o.tilt) body.rotation.set(...o.tilt);
+  const dm = pc.material.uniforms.uOpacity, k0 = m.uniforms.uK.value, k1 = gl.material.uniforms.uK.value; return { group: g, body, disk, glow: gl, fade(k) { m.uniforms.uK.value = k0 * k; gl.material.uniforms.uK.value = k1 * k; dm.value = pts * (0.25 + 0.75 * k); }, update: (dt) => { body.rotateY(dt * (o.spin ?? 0.006)); } };
+}
+/** 没有盘面的星系：椭圆 / 矮星系 / 不规则 */
+export function blob({ R, n = 5000, c = '#ffd8a0', flat = 0.8, clump = 0, glow = 0.7, tilt, gas = 0 }) {
+  const g = new THREE.Group(), C = new THREE.Color(c), K = Array.from({ length: gas ? 14 : 9 }, (_, i) => (gas && i < 5 ? [(i - 2) * 0.17, gauss() * 0.03, (i - 2) * 0.05, 0.10] : [gauss() * 0.42, gauss() * 0.12, gauss() * 0.34, rand(0.07, 0.2)]));
+  g.add(pointCloud(n, (o) => { let p; if (R0() < clump) { const k = pick(K); p = [k[0] + gauss() * k[3], k[1] + gauss() * k[3] * 0.6, k[2] + gauss() * k[3]].map((v) => v * R); } else { p = sph(Math.min(1.5, Math.abs(gauss()) * 0.36) * R); p[1] *= flat; } const f = rand(0.10, 0.42), h = clump && R0() < 0.06; o.p = p; o.c = h ? [f * 1.7, f * 0.75, f * 0.85] : [C.r * f, C.g * f, C.b * f]; o.s = R * rand(0.006, 0.013) * (h ? 2 : 1); }, dustMaterial({ max: 9, min: 0.7, soft: 0.9, near: [R * 0.01, R * 0.05] })), billboard(glowMaterial(c, glow, 6), R * 2.2)); if (tilt) g.rotation.set(...tilt); if (!gas) return wrap(g); const L = []; // 偏心的棒 + 一层散开的旧星光 + 少量粉色电离氢区
+  for (let i = 0; i < 70; i++) { const t = gauss() * 0.30, w = 0.09; L.push({ p: [t, gauss() * 0.05, gauss() * w + t * 0.35].map((v) => v * R), s: R * rand(0.22, 0.42), c: [0.70, 0.67, 0.62].map((v) => v * rand(0.05, 0.11) * gas), a: 0.02 }); }
+  for (let i = 0; i < 80; i++) L.push({ p: [gauss() * 0.40, gauss() * 0.10, gauss() * 0.34].map((v) => v * R), s: R * rand(0.30, 0.60), c: [0.50, 0.55, 0.66].map((v) => v * rand(0.025, 0.06) * gas), a: 0.02 });
+  for (const k of K) if (R0() < 0.7) L.push({ p: [k[0], k[1], k[2]].map((v) => v * R), s: R * rand(0.04, 0.10), c: [0.85, 0.42, 0.50].map((v) => v * rand(0.4, 0.8) * gas), a: 0.02 });
+  const pf = puffs(L); g.add(pf); return wrap(g, [pf]);
+}
+/** 星系尘埃带、喷流等附件 */
+export function dustLane(R, w = 0.16) { const L = []; for (let i = 0; i < 90; i++) { const a = R0() * 6.2832, r = R * rand(0.45, 0.72); L.push({ p: [Math.cos(a) * r, gauss() * R * w * 0.16 + Math.sin(a * 2) * R * 0.03, Math.sin(a) * r], s: R * rand(0.12, 0.26), c: [0.05, 0.022, 0.012], a: 0.95 }); if (i % 3 === 0) L.push({ p: [Math.cos(a) * r * 1.04, gauss() * R * w * 0.2, Math.sin(a) * r * 1.04], s: R * 0.03, c: [0.45, 0.28, 0.30], a: 0 }); } return puffs(L); }
+export function jet(R, len, c = [0.72, 0.84, 1.15], both = true, k = 1) {
+  return pointCloud(3600, (o) => { const t = Math.pow(R0(), 1.5), s = both ? (R0() < 0.72 ? 1 : -1) : 1, w = R * (0.10 + t * 1.5) * Math.abs(gauss()) * 0.6, a = R0() * 6.28, kn = Math.pow(Math.abs(Math.sin(t * 21)), 8), f = (1 - t * 0.8) * rand(0.08, 0.24) * (s > 0 ? 1 : 0.35) * (1 + kn * 2) * k; o.p = [Math.cos(a) * w, s * (R * 0.8 + t * len), Math.sin(a) * w]; o.c = c.map((v) => v * f); o.s = R * rand(0.18, 0.5) * (1 + t); }, dustMaterial({ max: 26, soft: 1.7 }));
+}
+
+/** 黑洞：rs = 史瓦西半径（场景单位） */
+export function blackHole(ctx, { rs = 4, tilt = 0.25, hot = 1, gain = 1, jets = 0, rv = 16, outer = 9.5, tint }) {
+  const g = new THREE.Group(), m = blackHoleMaterial({ steps: ctx.small ? 60 : 84, rv, hot, gain, outer, tint }), s = new THREE.Mesh(new THREE.SphereGeometry(rs * rv, 48, 32), m); g.add(s);
+  const f = new THREE.Object3D(); f.rotation.set(tilt, 0, tilt * 0.5); g.add(f); if (jets) { const j = jet(rs * 1.6, rs * jets); f.add(j); }
+  const q = new THREE.Matrix4(); s.onBeforeRender = () => { f.updateWorldMatrix(true, false); q.copy(f.matrixWorld).invert(); m.uniforms.uM.value.setFromMatrix4(q); m.uniforms.uC.value.setFromMatrixPosition(g.matrixWorld); m.uniforms.uRs.value = rs; m.uniforms.uSky.value = ctx.skyCube(); };
+  return { group: g, body: s, frame: f, rs, update() {} };
+}
+/** 天鹅座 X-1：黑洞 + 蓝超巨星 + 被扯下来的气流 */
+export function cygx1(ctx, rs) {
+  const b = blackHole(ctx, { rs, tilt: 0.3, hot: 1.25, gain: 1.15, jets: 22 }), s = star({ r: rs * 9, hot: '#ffffff', mid: '#a8c8ff', cool: '#4f80f0', tint: '#6f9cff', corona: 0.7 }), sp = new THREE.Vector3(-rs * 34, rs * 3, -rs * 22); s.group.position.copy(sp); b.group.add(s.group);
+  b.group.add(pointCloud(2600, (o) => { const t = R0(), e = 1 - t, w = rs * (0.4 + e * 2.4) * gauss() * 0.4, p = sp.clone().multiplyScalar(e * 0.78 + 0.16); p.x += Math.sin(t * 3.1) * rs * 5; p.z -= Math.sin(t * 3.1) * rs * 4; o.p = [p.x + w, p.y * (0.4 + e * 0.6) + w * 0.6, p.z + w * 0.5]; const f = rand(0.05, 0.2); o.c = [f * (0.6 + t * 1.2), f * 0.8, f * (1.5 - t * 0.8)]; o.s = rs * rand(0.3, 0.9); }, dustMaterial({ max: 26, soft: 1.7 }))); const u = b.update; b.update = (dt) => { u(); s.update(dt); }; return b;
+}
+/** 被引力拉成弧线的背景星系 */
+export function lensArcs(R) {
+  const g = new THREE.Group(), m = new THREE.ShaderMaterial({ uniforms: { uR: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(0.,0.,0.,1.); mv.xy += position.xy * length(modelMatrix[0].xyz); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: `varying vec2 vUv; ${SNOISE} void main(){ vec2 c = (vUv - .5) * 2.; float r = length(c), a = atan(c.y, c.x); vec3 col = vec3(0.); for (int i = 0; i < 17; i++) { float f = float(i), R = .24 + fract(f * .618) * .46, a0 = f * 2.4, w = .10 + fract(f * .37) * .26; float da = abs(mod(a - a0 + 3.1416, 6.2832) - 3.1416); float k = exp(-pow((r - R) / (.0042 + .003 * fract(f * .71)), 2.)) * smoothstep(w, w * .3, da) * (.55 + .25 * snoise(vec3(a * 6., f, 0.))); col += k * mix(vec3(1.,.66,.45), vec3(.62,.76,1.05), fract(f * .53)); } gl_FragColor = vec4(col * .9 * smoothstep(1., .9, r), 1.); }` });
+  const a = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); a.scale.setScalar(R * 1.25); a.frustumCulled = false; const e = blob({ R: R * 0.36, n: 1500, c: '#ffdcb0', glow: 0.9 }); g.add(a, e.group, clusterField(R, 46)); return wrap(g);
+}
+/** 一群小星系（星系团） */
+let smudge = null;
+export function clusterField(R, n, warm = 0.75, flat = 0.8, k = 1) {
+  smudge ||= new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: {},
+    vertexShader: 'attribute vec3 iP, iC; attribute vec4 iD; varying vec2 vUv; varying vec3 vC; varying float vK; void main(){ vUv = (uv - .5) * 2.; vC = iC; vK = iD.w; vec4 mv = modelViewMatrix * vec4(iP, 1.); float s = iD.x; vec2 q = position.xy * vec2(1., iD.z); q = mat2(cos(iD.y), sin(iD.y), -sin(iD.y), cos(iD.y)) * q; mv.xy += q * s; vC *= smoothstep(s * .3, s * 1.6, -mv.z); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'varying vec2 vUv; varying vec3 vC; varying float vK; void main(){ float r = length(vUv); if (r > 1.) discard; float a = atan(vUv.y, vUv.x), arm = mix(1., .35 + 1.1 * pow(.5 + .5 * cos(2. * a - log(r + .05) * 5.), 2.), vK * smoothstep(.12, .3, r)); gl_FragColor = vec4(vC * (exp(-r * 4.2) * arm * .85 + exp(-r * 13.) * .8) * smoothstep(1., .6, r), 1.); }' });
+  const g = new THREE.InstancedBufferGeometry(), P = new Float32Array(n * 3), D = new Float32Array(n * 4), C = new Float32Array(n * 3); g.index = QUAD.index; g.setAttribute('position', QUAD.attributes.position); g.setAttribute('uv', QUAD.attributes.uv);
+  for (let i = 0; i < n; i++) { const p = sph(Math.min(1.1, Math.abs(gauss()) * 0.48) * R), sp = R0() > warm ? 1 : 0, f = rand(0.35, 1); P.set([p[0], p[1] * flat, p[2]], i * 3); D.set([R * k * (0.05 + 0.15 * Math.pow(R0(), 2.2)) * (i < 3 ? 2.6 : 1.15), R0() * 6.28, rand(0.3, 1), sp], i * 4); C.set(sp ? [f * 0.6, f * 0.78, f * 1.2] : [f * 1.1, f * 0.8, f * 0.52], i * 3); }
+  g.setAttribute('iP', new THREE.InstancedBufferAttribute(P, 3)); g.setAttribute('iD', new THREE.InstancedBufferAttribute(D, 4)); g.setAttribute('iC', new THREE.InstancedBufferAttribute(C, 3)); g.instanceCount = n; const m = new THREE.Mesh(g, smudge); m.frustumCulled = false; return m;
+}
+export function clusterOf(R, n, gas = '#7a5cff', k = 0.35) { const g = new THREE.Group(); g.add(clusterField(R, n), billboard(glowMaterial(gas, k, 3.2), R * 2.6)); return wrap(g); }
+export function bullet(R) { const g = new THREE.Group(), L = []; const lump = (x, r, c, n, k) => { for (let i = 0; i < n; i++) { const p = sph(R * r * Math.cbrt(R0())); L.push({ p: [p[0] + x * R, p[1], p[2]], s: R * rand(0.4, 0.7), c: c.map((v) => v * k * rand(0.5, 1)), a: 0 }); } }; lump(-0.75, 0.42, [0.26, 0.34, 0.8], 22, 0.16); lump(0.72, 0.28, [0.26, 0.34, 0.8], 16, 0.16); lump(-0.22, 0.34, [0.85, 0.34, 0.44], 22, 0.16); lump(0.28, 0.2, [0.85, 0.36, 0.44], 16, 0.2); const pf = puffs(L), a = clusterField(R * 0.55, 36), b = clusterField(R * 0.35, 20); a.position.x = -R * 0.75; b.position.x = R * 0.72; g.add(pf, a, b); return wrap(g, [pf]); }
+/** 引力波：两个互绕的黑洞 + 荡开的涟漪 */
+export function mergers(ctx, R) {
+  const g = new THREE.Group(), a = blackHole(ctx, { rs: R * 0.032, rv: 9, outer: 5, gain: 0.7, tilt: 0.1 }), b = blackHole(ctx, { rs: R * 0.026, rv: 9, outer: 5, gain: 0.7, tilt: 0.1 }); g.add(a.group, b.group);
+  const w = new THREE.Mesh(new THREE.PlaneGeometry(R * 2.4, R * 2.4, 110, 110), new THREE.ShaderMaterial({ uniforms: { uTime: shared.time, uR: { value: R } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, wireframe: true, vertexShader: 'uniform float uTime, uR; varying float h, r; void main(){ vec3 p = position; r = length(p.xy) / uR; float a = atan(p.y, p.x); h = sin(a * 2. - uTime * 1.6 + r * 22.) * smoothstep(.12, .3, r) * exp(-r * 1.1); p.z += h * uR * .075 - uR * .10 * exp(-r * r * 40.); gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.); }', fragmentShader: 'varying float h, r; void main(){ gl_FragColor = vec4(mix(vec3(.30,.34,.40), vec3(.75,.80,.88), h * .5 + .5) * (.03 + max(h, 0.) * .11) * smoothstep(1.2, .5, r), 1.); }' })); w.rotation.x = -Math.PI / 2; w.position.y = -R * 0.32; g.add(w);
+  return wrap(g, [], (dt, t) => { const q = t * 0.8, d = R * 0.36; a.group.position.set(Math.cos(q) * d * 0.46, 0, Math.sin(q) * d * 0.46); b.group.position.set(-Math.cos(q) * d * 0.54, 0, -Math.sin(q) * d * 0.54); });
+}
+/** 类星体 */
+export function quasar(R) { const g = new THREE.Group(); const d = galaxy({ R: R * 0.5, arms: 2, n: 3000, core: '#ffe9d0', arm: '#c8d2e6', w: 512, glow: 0, spin: 0.05 }); d.body.rotation.set(0.5, 0, 0.2); g.add(d.group); const j = jet(R * 0.12, R * 2.2, [0.8, 0.9, 1.15], false, 0.6); j.rotation.set(0.5, 0, 0.2); g.add(j, billboard(glowMaterial('#e6eeff', 1.5, 8, 0.8), R * 2.6)); return wrap(g, [], (dt) => d.update(dt)); }
+/** 宇宙黎明的小星系 */
+export function dawn(R) { const g = new THREE.Group(); for (let i = 0; i < 7; i++) { const b = blob({ R: R * rand(0.12, i ? 0.24 : 0.42), n: i ? 500 : 2200, c: i ? '#e89a78' : '#f0b48c', clump: 0.5, glow: 0.9 }); if (i) b.group.position.set(...sph(R * rand(0.5, 1))); g.add(b.group); } const L = []; for (let i = 0; i < 16; i++) L.push({ p: sph(R * Math.cbrt(R0()) * 1.2), s: R * rand(0.6, 1.1), c: [0.022, 0.013, 0.012].map((v) => v * rand(0.4, 1)), a: 0.02 }); const pf = puffs(L); g.add(pf); return wrap(g, [pf]); }
+
+/** 宇宙网：节点之间的细丝。返回网，以及节点位置 */
+export function cosmicWeb(S, n, seedNodes, voids) {
+  const N = seedNodes.map((p) => new THREE.Vector3(...p)); let tries = 0;
+  while (N.length < 210 && tries++ < 6000) { const p = new THREE.Vector3(...sph(S * Math.cbrt(R0()))); if (voids.some(([c, r]) => p.distanceTo(c) < r)) continue; if (N.some((q) => q.distanceTo(p) < S * 0.13)) continue; N.push(p); }
+  const E = []; N.forEach((a, i) => { const near = N.map((b, j) => [a.distanceTo(b), j]).filter(([, j]) => j > i).sort((x, y) => x[0] - y[0]).slice(0, 3); for (const [d, j] of near) if (d < S * 0.45) { const m = a.clone().add(N[j]).multiplyScalar(0.5); if (voids.some(([c, r]) => m.distanceTo(c) < r * 0.9)) continue; E.push([a, N[j], new THREE.Vector3(...sph(d * 0.10)), d]); } });
+  const tot = E.reduce((s, e) => s + e[3], 0), cum = []; let acc = 0; for (const e of E) cum.push(acc += e[3] / tot); const t = new THREE.Vector3();
+  const pts = pointCloud(n, (o) => { const u = R0(); if (u < 0.22) { const c = pick(N), r = Math.abs(gauss()) * S * 0.014; t.set(...sph(r)).add(c); const f = rand(0.25, 0.9); o.c = [f * 1.4, f * 1.2, f * 0.95]; o.s = S * rand(0.0024, 0.006); } else { const x = R0(); let lo = 0, hi = cum.length - 1; while (lo < hi) { const m = (lo + hi) >> 1; if (cum[m] < x) lo = m + 1; else hi = m; } const [a, b, k] = E[lo], q = R0(), w = S * 0.007 * (1 + Math.sin(q * 3.14) * 1.2); t.lerpVectors(a, b, q).addScaledVector(k, Math.sin(q * 3.1416)); t.x += gauss() * w; t.y += gauss() * w; t.z += gauss() * w; const f = rand(0.18, 0.9) * (0.7 + 0.6 * Math.abs(q - 0.5) * 2); o.c = [f * 1.25, f * 1.28, f * 1.42]; o.s = S * rand(0.0022, 0.0058); } o.p = [t.x, t.y, t.z]; }, dustMaterial({ max: 11, min: 1.15, soft: 0.8, near: [3, 40] }));
+  const g = new THREE.Group(); g.add(pts); return wrap(g);
+}
+/** 微波背景的球壳：越靠近边缘越清楚 */
+export function cmbShell(S) {
+  const m = new THREE.ShaderMaterial({ uniforms: { uT: { value: bakeCMB() }, uK: { value: 0 }, uTime: shared.time }, transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 vUv; varying vec3 vP; void main(){ vUv = uv; vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: `varying vec2 vUv; varying vec3 vP; uniform sampler2D uT; uniform float uK, uTime; void main(){ vec3 c = texture2D(uT, vUv).rgb; gl_FragColor = vec4(c * uK * (.85 + .15 * sin(uTime * .6 + c.r * 9.)), 1.); }` });
+  const s = new THREE.Mesh(new THREE.SphereGeometry(S, 96, 64), m); s.frustumCulled = false; s.renderOrder = -1; return { mesh: s, set(k) { m.uniforms.uK.value = k; s.visible = k > 0.004; } };
+}
+/** 沿曲线的星流（相撞星系的尾巴） */
+export const cloudCurve = (n, at, w, c) => pointCloud(n, (o) => { const t = Math.pow(R0(), 1.3), p = at(t), k = w(t), f = rand(0.12, 0.4) * (1 - t * 0.6); o.p = [p[0] + gauss() * k, p[1] + gauss() * k, p[2] + gauss() * k]; o.c = c.map((v) => v * f); o.s = rand(0.4, 1); }, dustMaterial({ max: 8, min: 0.7 }));
+/** 穿行其间的普通恒星 */
+export const scatter = (n, S, c = [0, 0, 0], b = null) => pointCloud(n, (o) => { const p = b ? [rand(-1, 1) * b[0], rand(-1, 1) * b[1], rand(-1, 1) * b[2]] : sph(S * Math.cbrt(R0())), w = R0(), f = rand(0.25, 0.9); o.p = [p[0] + c[0], p[1] + c[1], p[2] + c[2]]; o.c = w < 0.35 ? [f, f * 0.62, f * 0.38] : w < 0.7 ? [f, f * 0.9, f * 0.74] : [f * 0.66, f * 0.8, f * 1.15]; o.s = rand(0.5, 1.7) + (w > 0.985 ? 2.5 : 0); }, dustMaterial({ max: 9, min: 0.8, soft: 0.9, near: [2, 14] }));
+/** 远远近近的小星系 */
+export const scatterGal = (n, S) => clusterField(S, n, 0.5, 0.9, 0.055);
