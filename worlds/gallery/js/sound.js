@@ -1,0 +1,19 @@
+/* 展厅的声音：很轻的空气声、脚步、纸页与铃，全部现场合成 */
+let C, out, wet, on = true, amb = null, kind = "";
+const now = () => C.currentTime;
+function init() {
+  if (C) return true; const A = window.AudioContext || window.webkitAudioContext; if (!A) return false; C = new A(); out = C.createGain(); out.gain.value = on ? 0.9 : 0; const cp = C.createDynamicsCompressor(); out.connect(cp).connect(C.destination);
+  const len = C.sampleRate * 2.4, ir = C.createBuffer(2, len, C.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let lp = 0; for (let i = 0; i < len; i++) { const t = i / len, k = 0.5 - 0.42 * t; lp += ((Math.random() * 2 - 1) - lp) * k; d[i] = lp * Math.pow(1 - t, 3.2) * (i < 500 ? i / 500 : 1); } } const cv = C.createConvolver(); cv.buffer = ir; wet = C.createGain(); wet.gain.value = 0.55; wet.connect(cv).connect(out); return true;
+}
+let NB; const noise = () => { if (NB) return NB; NB = C.createBuffer(1, C.sampleRate * 3, C.sampleRate); const d = NB.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return NB; };
+const flt = (t, f, q = 0.7) => { const b = C.createBiquadFilter(); b.type = t; b.frequency.value = f; b.Q.value = q; return b; };
+function burst(f, q, g, dur, type = "bandpass", rev = 0.6, at = 0) { const s = C.createBufferSource(); s.buffer = noise(); const b = flt(type, f, q), e = C.createGain(), t = now() + at; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g, t + 0.004); e.gain.exponentialRampToValueAtTime(1e-4, t + dur); s.connect(b).connect(e); e.connect(out); const r = C.createGain(); r.gain.value = rev; e.connect(r).connect(wet); s.start(t, Math.random() * 2, dur + 0.05); }
+function tone(f, g, dur, at = 0, type = "sine", rev = 0.8) { const o = C.createOscillator(), e = C.createGain(), t = now() + at; o.type = type; o.frequency.value = f; e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(g, t + 0.012); e.gain.exponentialRampToValueAtTime(1e-4, t + dur); o.connect(e); e.connect(out); const r = C.createGain(); r.gain.value = rev; e.connect(r).connect(wet); o.start(t); o.stop(t + dur + 0.05); }
+const SOFT = { ukiyoe: 1, ink: 2, nature: 2, hall: 2, show: 2 };
+export const snd = {
+  get on() { return on; }, set(v) { on = v; if (C) { if (v) C.resume(); out.gain.setTargetAtTime(v ? 0.9 : 0, now(), 0.1); } }, wake() { if (on && init() && C.state === "suspended") C.resume(); if (C && !amb) this.room(kind || "hall"); },
+  room(id) { kind = id; if (!C) return; if (amb) { const o = amb; o.g.gain.setTargetAtTime(0, now(), 0.6); setTimeout(() => o.s.stop(), 3500); } const s = C.createBufferSource(); s.buffer = noise(); s.loop = true; const f = flt("lowpass", { hall: 260, nature: 300, ukiyoe: 420, ink: 380 }[id] || 220, 0.4), g = C.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(id === "ink" || id === "ukiyoe" ? 0.022 : 0.03, now(), 1.2); s.connect(f).connect(g).connect(out); s.start(); amb = { s, g }; },
+  foot() { if (!C || !on) return; const st = SOFT[kind] === 2, k = 0.8 + Math.random() * 0.4; if (st) { burst(1500 * k, 1.2, 0.05, 0.05); burst(190 * k, 1, 0.10, 0.09); } else { burst(420 * k, 1.4, 0.10, 0.07); burst(110 * k, 1.2, 0.16, 0.12); if (Math.random() < 0.12) tone(210 * k, 0.006, 0.18, 0.05, "sawtooth"); } },
+  tick() { if (C && on) burst(2600, 2, 0.05, 0.03, "bandpass", 0.2); }, page() { if (C && on) { burst(3200, 0.6, 0.05, 0.22, "highpass", 0.3); burst(1800, 0.8, 0.03, 0.12, "bandpass", 0.3, 0.06); } },
+  chime(n = 0) { if (!C || !on) return; const s = [523.25, 587.33, 659.25, 783.99, 880][n % 5]; tone(s, 0.09, 1.8); tone(s * 2.01, 0.025, 1.2); tone(s * 1.5, 0.05, 1.7, 0.09); }, miss() { if (C && on) { burst(180, 1.5, 0.14, 0.12); } }, done() { if (C && on) [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.08, 2.2, i * 0.13)); }, stamp() { if (C && on) { burst(140, 1, 0.4, 0.14); burst(900, 1, 0.08, 0.05); } },
+};

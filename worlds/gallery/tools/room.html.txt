@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><base href="../"><script type="importmap">{"imports":{"three":"../../shared/vendor/three/three.module.min.js","three/addons/":"../../shared/vendor/three/addons/"}}</script><style>body{margin:0;background:#000}canvas{width:100vw;height:100vh;display:block}</style><canvas id=c></canvas>
+<script src="rooms.js"></script><script src="works-meta.js"></script><script src="works.js">
+/* 导出一个展厅的几何与灯，给 bake.py 用 */
+const lin=c=>{const q=new THREE.Color(c);return[q.r,q.g,q.b]},avg=t=>{if(!t||!t.image)return[1,1,1];const c=document.createElement("canvas");c.width=c.height=8;const x=c.getContext("2d");x.drawImage(t.image,0,0,8,8);const d=x.getImageData(0,0,8,8).data;let o=[0,0,0];for(let i=0;i<256;i+=4)for(let k=0;k<3;k++)o[k]+=Math.pow(d[i+k]/255,2.2)/64;return o};
+const b64=a=>{const u=new Uint8Array(a.buffer);let s="";for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+import {tex} from "./js/gl/kit.js";
+window.dumpRoom=async(id)=>{const J={id,grids:[],meshes:[],item:0};const add=(g,alb,art,name,v)=>{const p=g.attributes.position.array,n=g.attributes.normal.array;J.meshes.push({name,alb,art,v,p:b64(new Float32Array(p)),n:b64(new Float32Array(n)),i:b64(new Uint32Array(g.index.array)),uv:art?b64(new Float32Array(g.attributes.uv.array)):0})};
+const D={grid(...a){J.grids.push(a)},plane(g,c,map,art){let a=[.5,.5,.5];if(c){a=[0,0,0];for(const q of c){const l=lin(q);for(let k=0;k<3;k++)a[k]+=l[k]/c.length}}if(map){const m=avg(tex(map));a=a.map((v,k)=>v*m[k])}add(g,a,art?art.met:0,"plane",0)},mesh(g,k,m){if(!m.userData.lit)return;const c=[m.color.r,m.color.g,m.color.b],t=m.map?avg(m.map):[1,1,1];add(g,c.map((v,i)=>v*t[i]),0,k,1)}};
+const M=id.split("_");if(M[1]){extra.mine.light=M[1];extra.mine.lightSpec=LIGHTS[M[1]]}const X={hall:1,show:1,mine:1}[M[0]];J.add=!!X;
+await st.enter(M[0],M[0]==="hall"?[all[0]]:X?all.filter(a=>a.boosted).slice(3,10):by[M[0]],{...extra,dump:D,nobake:true});J.defs=st.room.L.defs.filter(d=>!(X&&d.it));J.expo=st.room.C.expo;J.shrunk=st.room.shrunk;J.H=st.room.H;return JSON.stringify(J)};
+</script>
+<script type="module">
+import { Stage } from "./js/gl/stage.js";
+import { LIGHTS } from "./js/gl/moods.js";
+import * as THREE from "three";
+const by={};const all=[];for(const [id,room,ak,cn,title,date,medium,desc,star] of MET_WORKS){const m=MET_META[id],a=MET_ARTISTS[ak];const o={id:"met"+id,met:id,title:cn,orig:title,artist:a[0],cn:a[1],date,room,group:ak,w:m[0],h:m[1],lqip:m[2],boosted:!!star};(by[room]||=[]).push(o);all.push(o)}
+const N=Object.fromEntries(ROOMS.map(r=>[r.id,r]));const nm={hall:"中庭",mine:"我的展厅",show:"特展厅"};
+const st=window.st=new Stage(document.getElementById("c"),{nameOf:i=>N[i]?.name.split(" ")[0]||nm[i],introOf:i=>N[i],pic:(a,h)=>`img/${a.met}${h?"":"_s"}.webp`,pick(i){st.focus(i.i)},door(){},});
+const q=new URLSearchParams(location.search),id=q.get("r")||"impression";st.mode="walk";window.err=null;
+const extra=window.extra={show:{name:"水的画法",en:"Painting Water",wall:"#77726a",intro:"水没有形状，也没有自己的颜色。有人用一笔一笔的碎光拼它，有人只用几根线就让它立起来。"},mine:{light:"day",wallSpec:{color:"#8b8f86",det:"linen",rough:.95,env:.1},floorSpec:{map:"oak",scale:3.4,gloss:.28,blur:2.9,color:"#e6cdb8",env:.3},trim:"ivorypaint",count:7,lightSpec:LIGHTS.day}};
+window.go=async(id)=>{window.ready=0;await st.enter(id, id==="hall"?[all[0]]:id==="show"||id==="mine"?all.filter(a=>a.boosted).slice(3,10):by[id], extra);for(let i=0;i<200&&!st.room.loaded;i++)await new Promise(r=>setTimeout(r,50));window.ready=1};if(!q.has("wait"))await go(id);
+
+/* 导出一个展厅的几何与灯，给 bake.py 用 */
+const lin=c=>{const q=new THREE.Color(c);return[q.r,q.g,q.b]},avg=t=>{if(!t||!t.image)return[1,1,1];const c=document.createElement("canvas");c.width=c.height=8;const x=c.getContext("2d");x.drawImage(t.image,0,0,8,8);const d=x.getImageData(0,0,8,8).data;let o=[0,0,0];for(let i=0;i<256;i+=4)for(let k=0;k<3;k++)o[k]+=Math.pow(d[i+k]/255,2.2)/64;return o};
+const b64=a=>{const u=new Uint8Array(a.buffer);let s="";for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)};
+import {tex} from "./js/gl/kit.js";
+window.dumpRoom=async(id)=>{const J={id,grids:[],meshes:[],item:0};const add=(g,alb,art,name,v)=>{const p=g.attributes.position.array,n=g.attributes.normal.array;J.meshes.push({name,alb,art,v,p:b64(new Float32Array(p)),n:b64(new Float32Array(n)),i:b64(new Uint32Array(g.index.array)),uv:art?b64(new Float32Array(g.attributes.uv.array)):0})};
+const D={grid(...a){J.grids.push(a)},plane(g,c,map,art){let a=[.5,.5,.5];if(c){a=[0,0,0];for(const q of c){const l=lin(q);for(let k=0;k<3;k++)a[k]+=l[k]/c.length}}if(map){const m=avg(tex(map));a=a.map((v,k)=>v*m[k])}add(g,a,art?art.met:0,"plane",0)},mesh(g,k,m){if(!m.userData.lit)return;const c=[m.color.r,m.color.g,m.color.b],t=m.map?avg(m.map):[1,1,1];add(g,c.map((v,i)=>v*t[i]),0,k,1)}};
+const M=id.split("_");if(M[1]){extra.mine.light=M[1];extra.mine.lightSpec=LIGHTS[M[1]]}const X={hall:1,show:1,mine:1}[M[0]];J.add=!!X;
+await st.enter(M[0],M[0]==="hall"?[all[0]]:X?all.filter(a=>a.boosted).slice(3,10):by[M[0]],{...extra,dump:D,nobake:true});J.defs=st.room.L.defs.filter(d=>!(X&&d.it));J.expo=st.room.C.expo;J.shrunk=st.room.shrunk;J.H=st.room.H;return JSON.stringify(J)};
+</script>
