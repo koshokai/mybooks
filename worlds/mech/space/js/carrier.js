@@ -174,7 +174,7 @@ export async function loadCarrier({ base = "assets/space/", tier = {}, onProgres
   function update(t, camera, k = 0.5) {
     uT.value = t % 3600; uK.value += (Math.max(0, Math.min(1, k)) - uK.value) * 0.08;
     if (camera) {
-      camera.getWorldPosition(c).applyMatrix4(inv.copy(group.matrixWorld).invert()); const d = c.length(); far = d > (far ? NEAR : FAR); near.visible = !far; lo.visible = far;
+      camera.getWorldPosition(c).applyMatrix4(inv.copy(group.matrixWorld).invert()); const d = c.length(); far = d > (far ? NEAR : FAR) * (low ? 0.34 : 1); near.visible = !far; lo.visible = far;
       const dx = Math.max(0, Math.abs(c.x) - 85), dy = Math.max(0, Math.abs(c.y) - 40), dz = Math.max(0, Math.abs(c.z) - 170); fine.visible = Math.hypot(dx, dy, dz) < (low ? FINE * 0.6 : FINE);
     }
     if (!far) { meta.radar.forEach(([x, y, z, s, w], i) => spin.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromAxisAngle(Y, t * 0.55 * w), S.setScalar(s)))); spin.instanceMatrix.needsUpdate = true; }

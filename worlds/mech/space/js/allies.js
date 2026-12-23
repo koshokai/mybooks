@@ -39,10 +39,19 @@ export function createAllies(S) {
       const d = a.p.distanceTo(T.p), fc = a1.copy(T.p).sub(a.p).normalize().dot(a.F); if (a.cd <= 0 && d < 430 && fc > 0.9 && W.los(a.p, T.p)) { a.nb++; S.intercept(a.p, T.p, T.v, 380, a2); a2.sub(a.p).normalize(); a2.x += rr(-0.015, 0.015); a2.y += rr(-0.015, 0.015); a3.copy(a.p).addScaledVector(a.F, 9).addScaledVector(a.X, a.nb % 2 ? 4 : -4).addScaledVector(a.U, 5); S.shoot("A", a3, a2.normalize(), 380, 30, { life: 1.5, r: 1.6, big: 1, ally: a }); e("ashot", { a, p: a3.clone(), big: 1 }); a.cd = a.nb % 3 ? 0.22 : 1.5; } }
     S.turnTo(a, T ? T.p : a4.copy(a.p).addScaledVector(P.F, 100), 1.7, dt); a1.copy(a.goal).sub(a.p); const gd = a1.length(); a1.multiplyScalar(gd > 25 ? 1 / gd : gd / 625).multiplyScalar(T ? a.T.sp : Math.max(a.T.sp, P.v.length() * 1.05)).sub(a.v); a.v.addScaledVector(a1, Math.min(1, dt * 1.6)); avoid(a, dt, 5); move(a, dt);
   }
+  // 霆：近战突击。盯小型机和落单的大机，冲过去一刀，再拉开
+  function ting(a, dt) {
+    a.t += dt; a.cd -= dt; a.sl = Math.max(0, (a.sl || 0) - dt); let T = a.tgt && !a.tgt.dead ? a.tgt : null;
+    if (!T || a.t > 7) { let b = 1e9; T = null; for (const f of S.foes) { if (f.flee || f.kind === "bi") continue; const d = f.p.distanceTo(a.p) + (f.kind === "wing" ? -200 : f.kind === "ace" ? 500 : f.T.small ? 0 : 150) + (f.p.distanceTo(P.p) < 260 ? -120 : 0); if (d < b) { b = d; T = f; } } a.tgt = T; a.t = 0; if (T && !T.T.small) e("ally", { a, k: "engage", f: T }); }
+    if (!T) { a.goal.copy(P.p).addScaledVector(P.X, 70).addScaledVector(P.F, -40).addScaledVector(P.U, 20); a.st = "run"; }
+    else if (a.st !== "far") { a.goal.copy(T.p).addScaledVector(T.v, 0.25); const d = a.p.distanceTo(T.p); if (d < 20 + T.r && a.cd <= 0) { a.cd = 1.25; a.sl = 0.45; a.nb++; a1.copy(T.p).sub(a.p).normalize(); S.shoot("A", a2.copy(a.p).addScaledVector(a1, 2), a1, 260, T.T.small ? 70 : 85, { life: 0.16, r: 7, big: 1, ally: a }); e("aslash", { a, p: T.p.clone(), n: a.nb }); if (!T.T.small || a.nb % 2 === 0) { a.st = "far"; a.t = 0; a3.set(rr(-1, 1), rr(-0.3, 0.6), rr(-1, 1)).normalize(); a.goal.copy(T.p).addScaledVector(a3, T.T.small ? 90 : 170); } } }
+    else if (a.p.distanceTo(a.goal) < 50 || a.t > 1.6) { a.st = "run"; a.t = 0; }
+    const rush = T && a.st !== "far"; S.turnTo(a, a.goal, 3.2, dt); a1.copy(a.goal).sub(a.p); const gd = a1.length() || 1; a1.multiplyScalar(1 / gd).multiplyScalar(T ? (rush ? 250 : 190) : Math.max(a.T.sp, P.v.length() * 1.05) * clamp(gd / 80, 0.3, 1)).sub(a.v); a.v.addScaledVector(a1, Math.min(1, dt * 3)); avoid(a, dt, 5); move(a, dt);
+  }
   S.extra = (dt) => {
     for (let i = S.allies.length - 1; i >= 0; i--) { const a = S.allies[i]; a.flash = Math.max(0, a.flash - dt * 6);
       if (a.out) { a.t += dt; const b = A.home || a4.set(0, 0, -3000); a1.copy(b).sub(a.p).normalize(); S.turnTo(a, a2.copy(a.p).addScaledVector(a1, 100), 1.5, dt); a2.copy(a.F).multiplyScalar(a.kind === "jet" ? 150 : 120).sub(a.v); a.v.addScaledVector(a2, Math.min(1, dt)); a.p.addScaledVector(a.v, dt); W.push(a.p, a.r); if (a.t > 9 || a.p.distanceTo(P.p) > 1500) { a.gone = true; S.allies.splice(i, 1); } continue; }
-      (a.kind === "jet" ? jet : sui)(a, dt); }
+      (a.kind === "jet" ? jet : a.kind === "ting" ? ting : sui)(a, dt); }
     // 引走一部分小型敌机：留给玩家的不少于三台
     assignT -= dt; if (assignT <= 0) { assignT = 0.8; const L = small(), mine = L.filter((f) => !f.at || f.at.gone || f.at.out); for (const f of L) if (f.at && (f.at.gone || f.at.out)) f.at = null; let free = mine.length - 3; for (const a of S.allies) { if (a.out || free <= 0) continue; const cap = a.kind === "jet" ? 2 : 3, has = L.filter((f) => f.at === a).length; if (has >= cap) continue; let b = 520, bf = null; for (const f of mine) { if (f.at) continue; const d = f.p.distanceTo(a.p); if (d < b && f.st !== "dive" && f.st !== "run") { b = d; bf = f; } } if (bf) { bf.at = a; free--; } } }
     // 母舰炮火

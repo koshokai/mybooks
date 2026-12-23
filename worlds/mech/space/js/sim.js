@@ -86,6 +86,7 @@ export function createSim(opt = {}) {
   /** kind: bolt 子弹 / mis 导弹 / beam 狙击 / melee 近战 / burn 热浪 */
   function hurt(d, from, kind, src) {
     if (P.dead || P.exec) return "miss"; if (P.dashT > 0 || P.inv > 0) { if (P.dashT > 0) { S.stat.dodge++; ev("dodge", { kind }); } return "dodge"; }
+    if (P.still > 2 && kind !== "burn") d *= 1 + Math.min(1.2, (P.still - 2) * 0.4); // 停着不动：被集火，越久越疼
     a5.copy(from).sub(P.p).normalize(); const face = a5.dot(P.F);
     if (P.guard && kind !== "burn" && face > -0.25) {
       const pw = 0.24 * (M.parry || 1) * (kind === "melee" ? 1.25 : 1); if (P.guardT < pw && !P.guardUsed) { S.stat.parry++; P.heat = Math.max(0, P.heat - 18); P.inv = 0.3; ev("parry", { p: P.p.clone().addScaledVector(a5, 8), kind }); S.slow = Math.max(S.slow, kind === "bolt" ? 0.12 : 0.35); return "parry"; }
@@ -231,6 +232,7 @@ export function createSim(opt = {}) {
   function bombPoint(out) { const T = P.tgt; if (T && P.lock >= 1 && !P.jam) { const d = T.p.distanceTo(P.p); return out.copy(P.tp || T.p).addScaledVector(T.v, d / 520); } const h = W.seg(P.cam, a1.copy(P.cam).addScaledVector(P.F, 520)); return out.lerpVectors(P.cam, a1, Math.min(1, h)); } S.bombPoint = bombPoint;
   function blast(p, R0 = 62, dmg = 340) { for (const f of [...S.foes]) { if (f.inv > 0) continue; const d = f.p.distanceTo(p) - f.r; if (d > R0) continue; const k = clamp(1.15 - d / R0, 0.3, 1); a2.copy(f.p).sub(p).normalize(); if (f.T.small) damage(f, dmg * k, null, a2, { kind: "bomb" }); else { if (f.gun && !f.gun.off && shieldUp(f)) { f.gun.hp -= dmg * 0.9 * k; if (f.gun.hp <= 0) breakPart(f, f.gun); } damage(f, dmg * k, null, a2, { pen: 0.8, kind: "bomb" }); if (!f.dead) { foeHeat(f, 30 * k); f.v.addScaledVector(a2, 60 * k); } } } ev("blast", { p: p.clone(), r: R0 }); }
   function moveP(dt) {
+    if (S.foes.length && !S.travel && P.v.lengthSq() < 45 * 45) { P.still = (P.still || 0) + dt; if (P.still > 2 && !(P.stillW > S.t)) { P.stillW = S.t + 9; ev("pinned", {}); } } else P.still = Math.max(0, (P.still || 0) - dt * 3);
     P.p.addScaledVector(P.v, dt); const deep = W.push(P.p, 8.5); if (deep > 0) { const vn = P.v.dot(W.outN); if (vn < 0) { P.v.addScaledVector(W.outN, -vn * 1.25); if (-vn > 45) ev("bump", { k: Math.min(1, -vn / 200), p: P.p.clone().addScaledVector(W.outN, -8) }); } }
     for (const f of S.foes) { if (f.T.small) continue; a1.copy(P.p).sub(f.p); const l = a1.length(); if (l < 15 && l > 0.01 && !(P.mel && P.mel.t < 0.3)) { a1.divideScalar(l); P.p.addScaledVector(a1, 15 - l); const vn = P.v.dot(a1); if (vn < 0) P.v.addScaledVector(a1, -vn); } }
     P.speed = P.v.length(); a1.copy(P.p).sub(S.site.p); const far = a1.length() - S.site.r; P.out = far > 0 ? far : 0; if (far > 0 && !S.travel) { P.v.addScaledVector(a1.normalize(), -Math.min(far * 1.6, 260) * dt); }
