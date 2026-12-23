@@ -18,7 +18,7 @@ export function createAllies(S) {
   S.allyHurt = (a, d, src) => { if (a.gone || a.out) return; a.hp -= d * (a.kind === "sui" ? 0.6 : 1); a.flash = 1; if (a.hp <= 0) { a.hp = 0; a.out = true; a.st = "out"; a.t = 0; for (const f of S.foes) if (f.at === a) f.at = null; e("ally", { a, k: "down", src }); } else if (a.kind === "sui" && a.hp < a.max * 0.35 && !a.warned) { a.warned = 1; e("ally", { a, k: "low" }); } };
   const avoid = (a, dt, k = 9) => { const L = W.query(a.p.x - 45, a.p.y - 45, a.p.z - 45, a.p.x + 45, a.p.y + 45, a.p.z + 45); for (const q of L) { a3.copy(a.p).sub(q.c); const g = a3.length() - q.r; if (g < 48) a.v.addScaledVector(a3.normalize(), (48 - Math.max(0, g)) * k * dt); } };
   const move = (a, dt) => { a.p.addScaledVector(a.v, dt); if (W.push(a.p, a.r) > 0) { const vn = a.v.dot(W.outN); if (vn < 0) a.v.addScaledVector(W.outN, -vn * 1.3); } };
-  const small = () => S.foes.filter((f) => f.T.small), big = () => S.foes.filter((f) => !f.T.small);
+  const small = () => S.foes.filter((f) => f.T.small && !f.flee), big = () => S.foes.filter((f) => !f.T.small);
 
   function jet(a, dt) {
     a.t += dt; a.cd -= dt; if (!a.tgt || a.tgt.dead) { const L = small(); let b = 1e9; a.tgt = null; for (const f of L) { const d = f.p.distanceTo(a.p) + (f.at === a ? -150 : 0) + (S.allies.some((q) => q !== a && q.tgt === f) ? 200 : 0); if (d < b) { b = d; a.tgt = f; } } if (!a.tgt) { const L2 = big(); a.tgt = L2[0] || null; } }
@@ -46,7 +46,7 @@ export function createAllies(S) {
     // 引走一部分小型敌机：留给玩家的不少于三台
     assignT -= dt; if (assignT <= 0) { assignT = 0.8; const L = small(), mine = L.filter((f) => !f.at || f.at.gone || f.at.out); for (const f of L) if (f.at && (f.at.gone || f.at.out)) f.at = null; let free = mine.length - 3; for (const a of S.allies) { if (a.out || free <= 0) continue; const cap = a.kind === "jet" ? 2 : 3, has = L.filter((f) => f.at === a).length; if (has >= cap) continue; let b = 520, bf = null; for (const f of mine) { if (f.at) continue; const d = f.p.distanceTo(a.p); if (d < b && f.st !== "dive" && f.st !== "run") { b = d; bf = f; } } if (bf) { bf.at = a; free--; } } }
     // 母舰炮火
-    const sh = A.ship; if (sh) { sh.cd -= dt; if (sh.cd <= 0) { const L = small().filter((f) => f.p.distanceTo(P.p) > 60); if (L.length) { const f = L[Math.floor(S.R() * L.length)]; sh.cd = 0.55; sh.n++; a1.copy(f.p).addScaledVector(f.v, 0.5); e("flak", { from: sh.p.clone(), p: a1.clone(), f }); S.damage(f, 26, null, null, { kind: "ally", p: a1 }); if (sh.n % 6 === 0) sh.cd = 3.2; } else sh.cd = 1; } }
+    const sh = A.ship; if (sh) { sh.cd -= dt; if (sh.cd <= 0) { const L = small().filter((f) => f.p.distanceTo(P.p) > 60); if (L.length) { const f = L[Math.floor(S.R() * L.length)]; sh.cd = 0.9; sh.n++; a1.copy(f.p).addScaledVector(f.v, 0.5); e("flak", { from: sh.p.clone(), p: a1.clone(), f }); S.damage(f, 26, null, null, { kind: "ally", p: a1 }); if (sh.n % 6 === 0) sh.cd = 3.2; } else sh.cd = 1; } }
   };
   return A;
 }
