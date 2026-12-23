@@ -15,7 +15,7 @@ import { createInput } from "./input.js";
 
 const $ = (s) => document.querySelector(s), V = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, ex = (dt, k) => 1 - Math.exp(-dt * k), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const qs = new URLSearchParams(location.search), TEST = qs.has("test");
-const FOE_MODELS = [];
+const FOE_MODELS = ["ebi", "eyuan", "eace", "emote", "ewing"]; // 蚀的新外形；哪个没载到就用旧模型顶上
 const SAVE = "wx.mech.space", save = Object.assign({ dex: {}, unl: {}, diff: "normal", auto: 2, gun: "pulse", pod: "swarm", mod: "mirror", sens: 1, reach: 0, best: null, parts: 0, bay: 0, bayGun: 0 }, (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || {}; } catch { return {}; } })());
 const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch {} };
 const LOCK = { rail: ["yuan", "gun"], pierce: ["bi", "pod"], emp: ["jing", "pod"], vector: ["ace", "mod"] }, open = (id) => !LOCK[id] || !!save.unl[id];

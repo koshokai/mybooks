@@ -54,7 +54,7 @@ const MECH = [{ y: 1.8, r: 4.4 }, { y: -5, r: 3.8 }, { y: 7, r: 2.2 }];
 const FOES = {
   mote: { hp: 22, r: 5, sp: 120, acc: 150, small: 1, turn: 3 },
   wing: { hp: 60, r: 7, sp: 175, acc: 170, small: 1, turn: 2.2 },
-  bi: { hp: 640, r: 8, sp: 62, acc: 70, turn: 0.62, cool: 13, body: MECH, front: 0.3, parts: [{ id: "thr", name: "喷口", at: [0, 4, -4.4], r: 3.9, hp: 110 }, { id: "gun", name: "盾牌", at: [0, 0, 9], r: 0, hp: 300 }, { id: "core", name: "核心", at: [0, 3, 3], r: 2.9, hp: 1e9 }] },
+  bi: { hp: 640, r: 8, sp: 62, acc: 70, turn: 0.62, cool: 13, body: MECH, front: 0.3, parts: [{ id: "thr", name: "喷口", at: [0, 4, -4.4], r: 3.9, hp: 110 }, { id: "gun", name: "盾牌", at: [0, 0, 9], r: 0, hp: 300 }, { id: "core", name: "核心", at: [0, 4, 3], r: 2.9, hp: 1e9 }] },
   yuan: { hp: 430, r: 8, sp: 78, acc: 90, turn: 1.5, cool: 16, body: MECH, front: 0.26, parts: [{ id: "thr", name: "喷口", at: [0, 4, -4.4], r: 3.6, hp: 80 }, { id: "gun", name: "长炮", at: [-3.4, 1, 10], r: 3.6, hp: 140 }, { id: "core", name: "核心", at: [0, 3, 3], r: 2.7, hp: 1e9 }] },
   jing: { hp: 320, r: 8, sp: 88, acc: 100, turn: 2, cool: 16, body: [{ y: 0, r: 5 }], front: 0.5, parts: [{ id: "thr", name: "喷口", at: [0, -5, -1], r: 3.2, hp: 60 }, { id: "gun", name: "天线环", at: [0, 7, 0], r: 4.6, hp: 80 }, { id: "core", name: "核心", at: [0, 0, 3.5], r: 2.6, hp: 1e9 }] },
   ace: { hp: 1900, r: 8, sp: 120, acc: 190, turn: 3.2, cool: 11, body: MECH, front: 0.32, parts: [{ id: "thr", name: "喷口", at: [0, 4, -4.4], r: 3.6, hp: 340 }, { id: "gun", name: "持枪臂", at: [-3.6, 1, 5], r: 3, hp: 300 }, { id: "core", name: "核心", at: [0, 3, 3], r: 2.7, hp: 1e9 }] },
@@ -149,7 +149,7 @@ export function createSim(opt = {}) {
   const jammedAt = (p) => { for (const f of S.foes) if (f.kind === "jing" && f.jam && f.p.distanceTo(p) < f.jam) return f; return null; };
 
   // ———————————————— 玩家：锁定与瞄准 ————————————————
-  const CAM = (out, z) => (P.jet ? out.copy(P.p).addScaledVector(P.U, 8).addScaledVector(P.F, -50) : out.copy(P.p).addScaledVector(P.U, z ? 9.5 : 12.5).addScaledVector(P.X, z ? -7 : -5).addScaledVector(P.F, z ? -22 : -42)); S.camPos = CAM;
+  const CAM = (out, z) => (P.jet ? out.copy(P.p).addScaledVector(P.U, 8).addScaledVector(P.F, -50) : out.copy(P.p).addScaledVector(P.U, z ? 13 : 12.5).addScaledVector(P.X, z ? -6 : -5).addScaledVector(P.F, z ? 6 : -42)); S.camPos = CAM;
   function intercept(from, tp, tv, sp, out) { a1.copy(tp).sub(from); const A = tv.lengthSq() - sp * sp, B = 2 * a1.dot(tv), C = a1.lengthSq(); let t; const Q = B * B - 4 * A * C; if (Q < 0 || Math.abs(A) < 1e-3) t = Math.sqrt(C) / sp; else { const s = Math.sqrt(Q), t1 = (-B - s) / (2 * A), t2 = (-B + s) / (2 * A); t = Math.min(t1 > 0 ? t1 : 9, t2 > 0 ? t2 : 9); if (t > 8) t = Math.sqrt(C) / sp; } return out.copy(tp).addScaledVector(tv, t); }
   /** 自动选部位：核心敞开打核心；看得见背后打喷口；否则打武器 */
   function pickPart(f) {
