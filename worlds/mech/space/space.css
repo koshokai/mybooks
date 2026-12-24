@@ -50,5 +50,5 @@ body:not(.touch) #ui { pointer-events: none; } #ui section, #ui button, #ui a { 
 [data-mode="play"] #ult { display: block; } body.touch #ult { display: none; }
 #ult i { position: absolute; inset: 0; width: var(--u, 0%); background: linear-gradient(90deg, rgba(99, 220, 255, .25), rgba(99, 220, 255, .55)); } #ult span { position: relative; }
 #ult.rdy { border-color: var(--am); animation: hot .5s infinite alternate; } #ult.rdy i { background: linear-gradient(90deg, rgba(255, 184, 74, .4), rgba(255, 184, 74, .8)); }
-.ult { --s: 54px; right: calc(var(--r) + 4px); bottom: calc(var(--b) + 232px); background: conic-gradient(rgba(99, 220, 255, .4) var(--u, 0%), rgba(8, 18, 28, .4) 0); }
+.ult { --s: 54px; right: calc(var(--r) + 4px); bottom: calc(var(--b) + 172px); background: conic-gradient(rgba(99, 220, 255, .4) var(--u, 0%), rgba(8, 18, 28, .4) 0); }
 .ult.rdy { border-color: var(--am); background: rgba(255, 184, 74, .5); animation: hot .5s infinite alternate; }
