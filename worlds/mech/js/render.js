@@ -45,9 +45,9 @@ export function createPipeline(canvas) {
     t: { value: null }, tB: { value: null }, tR: { value: null }, uBloom: { value: 0.55 }, uExp: { value: 1 }, uTime: { value: 0 }, uAsp: { value: 1 },
     uSpeed: { value: 0 }, uRadial: { value: 0 }, uC: { value: new THREE.Vector2(0.5, 0.5) }, uImpact: { value: 0 }, uImpCol: { value: new THREE.Color(0.02, 0.05, 0.10) }, uImpHi: { value: new THREE.Color(1, 0.98, 0.92) },
     uCA: { value: 0 }, uBars: { value: 0 }, uFade: { value: 1 }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uHurt: { value: 0 }, uSat: { value: 1.08 }, uCool: { value: 1 },
-    uMono: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) }, uDuo: { value: 0 },
+    uMono: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) }, uDuo: { value: 0 }, uGrain: { value: 0.009 }, uDith: { value: 0 },
   };
-  const mFin = mat(`varying vec2 vUv; uniform sampler2D t, tB, tR; uniform float uBloom, uExp, uTime, uAsp, uSpeed, uRadial, uImpact, uCA, uBars, uFade, uHurt, uSat, uCool, uMono, uDuo; uniform vec3 uTint; uniform vec2 uC; uniform vec3 uImpCol, uImpHi; uniform vec4 uFlash;
+  const mFin = mat(`varying vec2 vUv; uniform sampler2D t, tB, tR; uniform float uBloom, uExp, uTime, uAsp, uSpeed, uRadial, uImpact, uCA, uBars, uFade, uHurt, uSat, uCool, uMono, uDuo, uGrain, uDith; uniform vec3 uTint; uniform vec2 uC; uniform vec3 uImpCol, uImpHi; uniform vec4 uFlash;
     float h1(float n){ return fract(sin(n * 127.1) * 43758.5453); }
     vec3 g(vec2 p){ vec3 c = texture2D(t, p).rgb; if (!(abs(c.r) + abs(c.g) + abs(c.b) < 1e4)) c = vec3(0.0); return clamp(c, 0.0, 40.0); }
     vec3 aces(vec3 v){ v = mat3(0.59719,0.07600,0.02840,0.35458,0.90834,0.13383,0.04823,0.01566,0.83777) * v; vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return clamp(mat3(1.60475,-0.10208,-0.00327,-0.53108,1.10813,-0.07276,-0.07367,-0.00605,1.07602) * (a / b), 0.0, 1.0); }
@@ -82,10 +82,10 @@ export function createPipeline(canvas) {
       if (uMono > 0.001) { float m = dot(c, vec3(0.3, 0.6, 0.1)); c = mix(c, vec3(m * 0.85, m, m * 1.08), uMono); }
       c = mix(c, vec3(0.75, 0.06, 0.02), uHurt * smoothstep(0.52, 1.0, length(e)) * 0.6);
       c = mix(c, uFlash.rgb, uFlash.a);
-      c += (h1(dot(gl_FragCoord.xy, vec2(0.0671, 0.0583)) + fract(uTime) * 3.7) - 0.5) * 0.009;
+      float gr = h1(dot(gl_FragCoord.xy, vec2(0.0671, 0.0583)) + fract(uTime) * 3.7) - 0.5; c += gr * uGrain;
       if (uBars > 0.001) c *= step(uBars * 0.105, vUv.y) * step(vUv.y, 1.0 - uBars * 0.105);
       c *= uFade;
-      gl_FragColor = vec4(pow(max(c, 0.0), vec3(1.0 / 2.2)), 1.0);
+      gl_FragColor = vec4(pow(max(c, 0.0), vec3(1.0 / 2.2)) + gr * uDith, 1.0);
     }`, fin);
 
   const P = {

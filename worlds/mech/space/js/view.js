@@ -26,7 +26,7 @@ MOVES.smash = { dur: 0.95, hit: [0.3, 0.6], cancel: 0.8, keys: [ // 燧的重锤
 
 export function createView({ scene, camera, tier, models, sun, fin }) {
   let S = null, P = null; const W = { uGlowP: { value: new THREE.Vector4() }, uGlowC: { value: new THREE.Color() } }, light = new THREE.PointLight(0xffffff, 0, 130, 1.5); scene.add(light);
-  const fx = createFX(scene, W, tier.particles), T = fx.T, root = new THREE.Group(); scene.add(root); fx.light = light; fx.onWater = false; fx.water = -1e6;
+  const fx = createFX(scene, W, tier.particles), T = fx.T, root = new THREE.Group(); scene.add(root); fx.light = light; fx.onWater = false; fx.water = -1e6; fx.uNear.value = 1;
   const a1 = new V(), a2 = new V(), a3 = new V(), a4 = new V(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), Z = new THREE.Matrix4().makeScale(0, 0, 0), ONE = new V(1, 1, 1);
   const mk = (m, paint, glow = 3.6) => { const r = createRig(m, { physical: tier.physical, glow }); r.setPaint(paint); r.shared.uRimCol.value.setRGB(0.55, 0.72, 0.95); r.group.visible = false; root.add(r.group); return { rig: r, anim: createAnimator(r), roll: 0 }; };
   const setRim = (r) => { a1.set(-0.6, 0.35, -0.4).transformDirection(camera.matrixWorldInverse); r.shared.uRimDir.value.copy(a1); };

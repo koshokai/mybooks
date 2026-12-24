@@ -22,18 +22,18 @@ export function createFX(scene, W, tierK = 1, layerHide = []) {
   at.aP.array.fill(-1e3); pg.instanceCount = N;
   const pm = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
-    uniforms: { uTime, uSunC: { value: new THREE.Color(1.5, 0.95, 0.68) }, uAmb: { value: new THREE.Color(0.42, 0.36, 0.46) } },
-    vertexShader: `attribute vec4 aP, aV, aC, aS; attribute vec2 aG; uniform float uTime; varying vec2 vU; varying vec4 vC; varying vec4 vD;
-      void main(){ float age = uTime - aP.w, k = age / aV.w; vU = uv; vC = aC; float ty = floor(aS.z + 0.5); vD = vec4(k, ty, aS.w, age);
+    uniforms: { uTime, uSunC: { value: new THREE.Color(1.5, 0.95, 0.68) }, uAmb: { value: new THREE.Color(0.42, 0.36, 0.46) }, uNear: { value: 0 } },
+    vertexShader: `attribute vec4 aP, aV, aC, aS; attribute vec2 aG; uniform float uTime, uNear; varying vec2 vU; varying vec4 vC; varying vec4 vD; varying float vN;
+      void main(){ vN = 1.0; float age = uTime - aP.w, k = age / aV.w; vU = uv; vC = aC; float ty = floor(aS.z + 0.5); vD = vec4(k, ty, aS.w, age);
         if (k < 0.0 || k >= 1.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
         float dr = max(aG.y, 0.001); vec3 p = aP.xyz + aV.xyz * (1.0 - exp(-dr * age)) / dr - vec3(0.0, 0.5 * aG.x * age * age, 0.0);
         float e = 1.0 - pow(1.0 - k, 3.0); float s = mix(aS.x, aS.y, (ty == 4.0 || ty == 5.0 || ty == 1.0 || ty == 7.0) ? e : k);
         if (ty == 5.0) { vec3 q = p + vec3(position.x, 0.0, position.y) * s; gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.0); return; }
         vec4 mv = viewMatrix * vec4(p, 1.0);
         if (ty == 2.0) { vec3 v = aV.xyz * exp(-dr * age) - vec3(0.0, aG.x * age, 0.0); vec3 vv = (viewMatrix * vec4(v, 0.0)).xyz; vec2 d = normalize(vv.xy + vec2(1e-5)); float L = s * (1.0 + length(v) * 0.10); mv.xy += d * position.y * L + vec2(d.y, -d.x) * position.x * s * 0.34; }
-        else { float a = aS.w * 6.283 + (ty == 6.0 || ty == 0.0 ? 0.0 : age * (aS.w - 0.5) * 1.2); mat2 r = mat2(cos(a), sin(a), -sin(a), cos(a)); if (ty == 6.0) r = mat2(1.0, 0.0, 0.0, 1.0); mv.xy += r * position.xy * s; mv.z += (ty == 0.0 || ty == 6.0) ? 0.6 : 0.0; }
+        else { float a = aS.w * 6.283 + (ty == 6.0 || ty == 0.0 ? 0.0 : age * (aS.w - 0.5) * 1.2); mat2 r = mat2(cos(a), sin(a), -sin(a), cos(a)); if (ty == 6.0) r = mat2(1.0, 0.0, 0.0, 1.0); mv.xy += r * position.xy * s; mv.z += (ty == 0.0 || ty == 6.0) ? 0.6 : 0.0; if (uNear > 0.0 && ty != 2.0) { float z = -(viewMatrix * vec4(p, 1.0)).z, q = smoothstep(0.8, 6.0, z / max(s, 0.5)); q = mix(1.0, 0.03 + 0.97 * q, smoothstep(2.5, 6.0, s)); vN = q; } }
         gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `varying vec2 vU; varying vec4 vC; varying vec4 vD; uniform vec3 uSunC, uAmb; uniform float uTime; ${NOISE}
+    fragmentShader: `varying vec2 vU; varying vec4 vC; varying vec4 vD; varying float vN; uniform vec3 uSunC, uAmb; uniform float uTime; ${NOISE}
       void main(){ vec2 p = vU * 2.0 - 1.0; float r = length(p), k = vD.x, a = 0.0; vec3 c = vC.rgb; int ty = int(vD.y + 0.5); float ad = vC.a;
         if (ty == 0) { a = pow(max(1.0 - r, 0.0), 2.2) * (1.0 - k); ad = 1.0; }
         else if (ty == 1) { float n = fb(p * 1.6 + vD.z * 37.0 + vec2(0.0, -vD.w * 0.8)); float ed = (1.0 - r) * 1.25 + n * 0.9 - 0.62 - k * k * 1.15; a = smoothstep(0.0, 0.07, ed) * smoothstep(1.0, 0.94, r); float ht = clamp(ed * 1.5 + (1.0 - k) * 0.9 - 0.45 - k * 0.8, 0.0, 1.0);
@@ -44,7 +44,7 @@ export function createFX(scene, W, tierK = 1, layerHide = []) {
         else if (ty == 4) { float w = mix(0.22, 0.03, k); a = smoothstep(w, 0.0, abs(r - 1.0 + w)) * (1.0 - k) * (1.0 - k); ad = 1.0; }
         else if (ty == 5) { float n = fb(p * 7.0 + vD.z * 9.0); float w = mix(0.30, 0.10, k); a = smoothstep(w, 0.0, abs(r - 1.0 + w)) * smoothstep(0.25, 0.65, n + (1.0 - k) * 0.3) * (1.0 - k); }
         else { float s = max(0.0, 1.0 - abs(p.x) * 1.02) * exp(-abs(p.y) * 26.0) + max(0.0, 1.0 - abs(p.y) * 1.02) * exp(-abs(p.x) * 26.0) + exp(-r * r * 26.0) * 1.4; float q = 1.0 - k; a = s * q * smoothstep(0.0, 0.12, k + 0.05); ad = 1.0; }
-        if (a < 0.003) discard; a = min(a, 1.5); gl_FragColor = vec4(c * a, min(a, 1.0) * (1.0 - ad)); }`,
+        a *= vN; if (a < 0.003) discard; a = min(a, 1.5); gl_FragColor = vec4(c * a, min(a, 1.0) * (1.0 - ad)); }`,
   });
   const pts = add(new THREE.Mesh(pg, pm)); pts.renderOrder = 20;
   let cur = 0, lo = 1e9, hi = -1;
@@ -105,7 +105,7 @@ export function createFX(scene, W, tierK = 1, layerHide = []) {
   let mc = 0;
 
   let load = 0; const glow = { t: 9, d: 1, k: 0 };
-  const api = {
+  const api = { uNear: pm.uniforms.uNear,
     uTime, T, emit, line, ball, plumeCol: plM.uniforms.uCol, bladeCol: bm.uniforms.uCol, hide: [pts, lines, plume, blade, ...balls.map((b) => b.s), ...arcs.map((a) => a.q)], light: null, ripples: null, water: 0.85, onWater: true,
     flash(p, col, r = 34, d = 0.35, k = 1) { if (glow.t < glow.d && glow.k * (1 - glow.t / glow.d) > k * 1.2) return; Object.assign(glow, { t: 0, d, k }); W.uGlowP.value.set(p.x, p.y, p.z, r); glow.c = col; if (api.light) { api.light.position.copy(p); api.light.color.setRGB(...col); } },
     spark(p, n, sp, col, dir, s = 0.5) { for (let i = 0; i < n * tierK; i++) { V.set(rr(-1, 1), rr(-0.6, 1.2), rr(-1, 1)).normalize(); if (dir) V.addScaledVector(dir, 1.2).normalize(); const q = sp * rr(0.4, 1.3); emit(p.x, p.y, p.z, V.x * q, V.y * q, V.z * q, rr(0.25, 0.8), s * rr(0.6, 1.4), 0.05, T.SPARK, ...col, { grav: 26, drag: 1.6 }); } },

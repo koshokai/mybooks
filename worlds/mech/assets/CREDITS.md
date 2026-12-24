@@ -35,6 +35,8 @@
 - [Damaged Concrete Floor](https://polyhaven.com/a/damaged_concrete_floor)
 - [Metal Plate 02](https://polyhaven.com/a/metal_plate_02)
 - [Asphalt 02](https://polyhaven.com/a/asphalt_02)
+- [Cliff Side](https://polyhaven.com/a/cliff_side)（`space/cliff*.webp`，星球碎片断面）
+- [Rock Face 03](https://polyhaven.com/a/rock_face_03)（`space/crust*.webp`，星球碎片地表）
 
 ## 代码与字体
 - [three.js](https://threejs.org/) r160（MIT）

@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { SITES, rng } from "./world.js";
 import { MOODS } from "./vista.js";
 import { ACT, L as LAY } from "./acts.js";
+import { plate } from "./structures.js";
 
 const V = THREE.Vector3;
 export const SUN = new V(0.74, 0.40, -0.34).normalize();       // 恒星在左后上方：行星露出大半个亮面，机体有侧光
@@ -176,7 +177,7 @@ export function createDust(tier) {
 
 export async function loadTextures(tier, tick) {
   const s = tier.name === "low" ? "_s" : "", an = tier.aniso; const [milky, planet, rock, rockN, det, panel, cont, steelN, buf] = await Promise.all([tex(COS + `milky${s}.webp`, {}, tick), tex(COS + `jupiter${s}.webp`, { rep: true, an }, tick), tex(COS + "rocks.webp", { an }, tick), tex(COS + "rocks_n.webp", { srgb: false, an }, tick), tex("assets/tex/damaged_concrete_floor_nor.jpg", { srgb: false, rep: true, an }, tick), tex("assets/level/panel.webp", { rep: true, an }, tick), tex("assets/level/cont.webp", { rep: true, an }, tick), tex("assets/tex/metal_plate_02_nor.jpg", { srgb: false, rep: true, an }, tick), fetch(COS + "rocks.bin").then((r) => { if (!r.ok) throw new Error("石头模型没有载入"); return r.arrayBuffer(); })]);
-  let earth, night; if (LAY && LAY.sky.includes("earth")) [earth, night] = await Promise.all([tex(COS + `earth${s}.webp`, { rep: true, an }, tick), tex(COS + `earth_night${s}.webp`, { rep: true, an }, tick)]); milky.generateMipmaps = false; milky.minFilter = THREE.LinearFilter; return { milky, earth, night, planet, rock, rockN, det, panel, cont, steelN, buf };
+  let earth, night; if (LAY && LAY.sky.includes("earth")) [earth, night] = await Promise.all([tex(COS + `earth${s}.webp`, { rep: true, an }, tick), tex(COS + `earth_night${s}.webp`, { rep: true, an }, tick)]); milky.generateMipmaps = false; milky.minFilter = THREE.LinearFilter; let cliff, cliffN, crust; if (ACT >= 4) [cliff, cliffN, crust] = await Promise.all([tex(`assets/space/cliff${s}.webp`, { rep: true, an }, tick), tex(`assets/space/cliff_n${s}.webp`, { srgb: false, rep: true, an }, tick), tex(`assets/space/crust${s}.webp`, { rep: true, an }, tick)]); return { cliff, cliffN, crust, milky, earth, night, planet, rock, rockN, det, panel, cont, steelN, buf };
 }
 /** 环境反射：拍一张星空 + 恒星 + 行星，再补一点环带反光，免得背光面全黑 */
 export function makeEnv(renderer, sky) {
@@ -205,7 +206,7 @@ export function createPort(T, pos, gate) {
   let nv = 0, ni = 0; for (const [a] of L) { nv += a.attributes.position.count; ni += a.index.count; } const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), I = new Uint32Array(ni), v = new V(), nm = new THREE.Matrix3(); let a0 = 0, b0 = 0;
   for (const [a, m] of L) { const p = a.attributes.position, n = a.attributes.normal; nm.getNormalMatrix(m); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m); v.toArray(P, (a0 + i) * 3); const ax = v.x, ay = v.y, az = v.z; v.fromBufferAttribute(n, i).applyMatrix3(nm).normalize().toArray(N, (a0 + i) * 3); U[(a0 + i) * 2] = (Math.abs(v.y) > 0.7 ? ax : Math.atan2(az, ax) * 80) / 60; U[(a0 + i) * 2 + 1] = (Math.abs(v.y) > 0.7 ? az : ay) / 60; } for (let i = 0; i < a.index.count; i++) I[b0 + i] = a.index.getX(i) + a0; a0 += p.count; b0 += a.index.count; }
   const G = new THREE.BufferGeometry(); G.setAttribute("position", new THREE.BufferAttribute(P, 3)); G.setAttribute("normal", new THREE.BufferAttribute(N, 3)); G.setAttribute("uv", new THREE.BufferAttribute(U, 2)); G.setIndex(new THREE.BufferAttribute(I, 1)); G.computeBoundingSphere();
-  g.add(new THREE.Mesh(G, new THREE.MeshStandardMaterial({ map: T.panel, normalMap: T.steelN, color: 0xa9adb2, metalness: 0.55, roughness: 0.5 })));
+  g.add(new THREE.Mesh(G, plate(new THREE.MeshStandardMaterial({ map: T.panel, normalMap: T.steelN, color: 0xc4c8cc, metalness: 0.5, roughness: 0.55 }), { round: 1 })));
   // 灯火：舷窗（暖色，密）+ 泊位灯（琥珀）+ 灯室
   const N2 = 900, lp = new Float32Array(N2 * 3), lc = new Float32Array(N2 * 3); for (let i = 0; i < N2; i++) { let x, yy, z; const k = R(); if (k < 0.55) { const a = rr(0, 6.283), h = rr(-500, top - 10), r = 26 + (1 - (h + 520) / (top + 520)) * 40 + 3; x = Math.cos(a) * r; yy = Math.round(h / 9) * 9; z = Math.sin(a) * r; } else { const a = rr(0, 6.283), rad = RG + (R() < 0.5 ? 27 : -27); x = Math.cos(a) * rad; yy = yr + Math.round(rr(-12, 12) / 6) * 6; z = Math.sin(a) * rad; } lp.set([x, yy, z], i * 3); const w = R() < 0.12; lc.set(w ? [1.0, 0.45, 0.16] : [1.0, 0.82, 0.55], i * 3); }
   const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.BufferAttribute(lp, 3)); lg.setAttribute("color", new THREE.BufferAttribute(lc, 3)); const uPx = { value: 1 }, uDk = { value: 1 };

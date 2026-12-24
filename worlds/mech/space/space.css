@@ -76,3 +76,7 @@ body:not(.touch) #ui { pointer-events: none; } #ui section, #ui button, #ui a { 
 @media (max-height: 520px) { #ranks { gap: 2px 26px; margin: 2px 0 4px; } #ranks b { font-size: 26px; } #ranks p { font-size: 12.5px; } #rows { grid-template-columns: repeat(3, 1fr) !important; gap: 0 18px !important; } #rows div { padding: 3px 0 !important; font-size: 12px; } }
 /* 结局：先完整看几秒画，再淡入成绩 */
 #end.pic { animation: artin 1.2s both; } #end.pic > div { background: rgba(2, 5, 10, .62); box-shadow: 0 0 0 100vmax rgba(2, 5, 10, .62); animation: endin 1.2s 3.6s both; } @keyframes endin { from { opacity: 0; visibility: hidden; } to { opacity: 1; visibility: visible; } }
+/* 台词垫一层淡底，压在亮星球上也看得清；窄屏先收起最基本的几个键 */
+#say { padding: 5px 34px; background: linear-gradient(90deg, transparent, rgba(4, 9, 16, .62) 14%, rgba(4, 9, 16, .62) 86%, transparent); }
+@media (max-width: 1280px) { .keys span:nth-child(1), .keys span:nth-child(4), .keys span:nth-child(5), .keys span:nth-child(10), .keys span:nth-child(11) { display: none; } }
+#grade { transition: opacity .3s; } body[data-mode="end"] #grade, body[data-mode="hub"] #grade { opacity: 0 !important; animation: none !important; }
