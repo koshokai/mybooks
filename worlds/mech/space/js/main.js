@@ -17,7 +17,7 @@ import { createInput } from "./input.js";
 
 const $ = (s) => document.querySelector(s), V = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, ex = (dt, k) => 1 - Math.exp(-dt * k), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const qs = new URLSearchParams(location.search), TEST = qs.has("test");
-const FOE_MODELS = ["ebi", "eyuan", "eace", "emote", "ewing", "shuang", "suih", "tingx", "jshuang"]; // 蚀的新外形；哪个没载到就用旧模型顶上
+const CAST = { shuang: "luan", jshuang: "jlan", xsui: "sui", xting: "ting", xjet: "jlan", xbi: "sui", xshield: null, xyuan: "ting", xace: "lan", xjing: null, xmote: "jshi", xwing: "jshi" }; // 出场的模型 → 万一没载到，用哪个旧模型顶上（平时不载，省流量和显存）
 const SAVE = "wx.mech.space", save = Object.assign({ dex: {}, unl: {}, diff: "normal", auto: 2, gun: "pulse", pod: "swarm", mod: "mirror", sens: 1, reach: 0, best: null, parts: 0, bay: 0, bayGun: 0, wing: 0, mis: {}, bag: [], eq: null, loot: { n: 0, pity: 0 }, rank: [] }, (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || {}; } catch { return {}; } })());
 const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch {} };
 const LOCK = { rail: ["yuan", "gun"], pierce: ["bi", "pod"], emp: ["jing", "pod"], vector: ["ace", "mod"] }, open = (id) => !LOCK[id] || !!save.unl[id];
@@ -28,9 +28,9 @@ const sun = new THREE.DirectionalLight(0xfff1de, 4.6), rim = new THREE.Direction
 let port = null, ship = null, vista = null, S, M, view, hud, sky, rocks, dock, dust, mode = "load", time = 0, last = 0, prS = 1, paused = false, slowT = 0, cine = null, fade = 1, fadeTo = 1, hurts = [], quality, frame = 0, hintQ = [], hintT = 0, seen = {}, nextName = "", ans = 0, lookRing = 0, orbit = 0.5;
 
 // ———————————————— 载入 ————————————————
-let gNt = 0, lastFoes = 0, done = 0; const TOTAL = 20, tick = () => { done++; $("#ldBar i").style.transform = `scaleX(${Math.min(1, done / TOTAL)})`; };
+let gNt = 0, lastFoes = 0, done = 0; const TOTAL = 26, tick = () => { done++; $("#ldBar i").style.transform = `scaleX(${Math.min(1, done / TOTAL)})`; };
 async function boot() {
-  audio.preload(); const [T, ...ms] = await Promise.all([loadTextures(tier, tick), ...["lan", "sui", "ting", "jshi", "jlan", "luan"].map((n) => loadModel(n, "assets/lan/", tick))]), models = Object.fromEntries(["lan", "sui", "ting", "jshi", "jlan", "luan"].map((n, i) => [n, ms[i]])); for (const [n, m] of await Promise.all(FOE_MODELS.map((n) => loadModel(n, "assets/lan/", () => {}).then((m) => [n, m], () => [n, null])))) if (m) models[n] = m;
+  audio.preload(); const [T, ...ms] = await Promise.all([loadTextures(tier, tick), ...Object.keys(CAST).map((n) => loadModel(n, "assets/lan/").catch(() => null).then((m) => (tick(), m)))]), models = {}; Object.keys(CAST).forEach((n, i) => { if (ms[i]) models[n] = ms[i]; }); for (const n in CAST) if (!models[n] && CAST[n]) models[CAST[n]] = await loadModel(CAST[n], "assets/lan/");
   sky = createSky(T, tier); scene.environment = makeEnv(renderer, sky); scene.environmentIntensity = 1; scene.add(sky.group); sky.group.traverse((o) => { const m = o.material; if (m && m.transparent) { m.transparent = false; if (m.blending === THREE.NormalBlending) { m.blending = THREE.CustomBlending; m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; } } }); dust = createDust(tier); scene.add(dust.mesh);
   newSim(); rocks = createRocks(S.W, T, T.buf, tier); dock = createDock(S.W, T); scene.add(rocks.group, dock.group); port = createPort(T, PORT, GATE); scene.add(port.group); try { ship = await loadCarrier({ base: "assets/space/", tier, onProgress: tick }); ship.group.position.copy(CARRIER.p); scene.add(ship.group); } catch (e) { console.warn(e); ship = null; }
   view = createView({ scene, camera, tier, models, sun, fin }); view.sunDir.copy(SUN); view.bind(S); vista = createVista(S.W, tier, view.riftMat()); scene.add(vista.group); try { view.warm && view.warm(renderer); } catch (e) { console.warn(e); } hud = createHud(S, camera);

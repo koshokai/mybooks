@@ -31,12 +31,13 @@ export async function loadModel(name, base = "assets/lan/", onProgress) {
   if (cache[name]) return cache[name];
   const tl = new THREE.TextureLoader();
   const tex = (u, srgb) => new Promise((ok, no) => tl.load(base + u, (t) => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; onProgress && onProgress(u); ok(t); }, undefined, no));
-  const [meta, buf, mask, decal] = await Promise.all([
+  const sculpt = name[0] === "x"; // x 开头：雕刻机体，自带颜色 / 法线 / 遮蔽·粗糙·发光三张贴图
+  const [meta, buf, mask, decal, tN, tM] = await Promise.all([
     fetch(base + name + ".json").then((r) => r.json()),
     fetch(base + name + ".bin").then((r) => r.arrayBuffer()).then((b) => { onProgress && onProgress("bin"); return b; }),
-    tex(name + "_mask.webp", false), name === "lan" ? tex("decal.webp", true) : null,
+    tex(name + (sculpt ? "_a.webp" : "_mask.webp"), sculpt), name === "lan" ? tex("decal.webp", true) : null, sculpt ? tex(name + "_n.webp", false) : null, sculpt ? tex(name + "_m.webp", false) : null,
   ]);
-  const c = (cache[name] = { name, meta, buf, mask, decal, geo: null });
+  const c = (cache[name] = { name, meta, buf, mask, decal, tN, tM, geo: null });
   buildGeometry(c);
   return c;
 }
@@ -142,6 +143,28 @@ export function stylize(mat, shared, { mask, wear = 0.4, rim = 1, dirt = 0.35 } 
   return mat;
 }
 
+/** 雕刻机体的材质：贴图里已经有颜色、凹凸、遮蔽和裂缝里的光；沿用同一套轮廓光 / 闪白 / 近处网点 */
+function sculptMat(c, shared, uGlow, uTint) {
+  const m = new THREE.MeshStandardMaterial({ map: c.mask, normalMap: c.tN, metalness: c.meta.metal ?? 0.3, roughness: 1 });
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, shared, { tMask: { value: c.tM }, uGlow, uTint });
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vMk;").replace("#include <fog_vertex>", "#include <fog_vertex>\nvMk = uv;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
+      varying vec2 vMk; uniform sampler2D tMask; uniform float uFlash, uNear; uniform vec3 uRimCol, uRimDir, uFlashCol, uGlow, uTint;`)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+      { float nz_ = length(vViewPosition); if (nz_ < uNear && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(uNear * 0.45, uNear, nz_) + 0.04) discard; }
+      vec3 mk = texture2D(tMask, vMk).rgb; diffuseColor.rgb *= uTint * mix(0.35, 1.0, mk.r);`)
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(mk.g, 0.06, 1.0);")
+      .replace("#include <aomap_fragment>", "#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= mix(0.2, 1.0, mk.r); reflectedLight.indirectSpecular *= smoothstep(0.05, 0.95, mk.r);")
+      .replace("#include <opaque_fragment>", `
+      { vec3 V_ = normalize(vViewPosition); float f = 1.0 - clamp(dot(normal, V_), 0.0, 1.0); float side = clamp(dot(normal, uRimDir) * 0.6 + 0.4, 0.0, 1.0);
+        outgoingLight += uRimCol * f * f * f * side * smoothstep(0.15, 0.8, mk.r); outgoingLight += uGlow * mk.b * mk.b; outgoingLight = mix(outgoingLight, uFlashCol, uFlash); }
+      #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => "wx-sculpt";
+  return m;
+}
+
 export const makeShared = () => ({
   uNear: NEAR, uFlash: { value: 0 }, uFlashCol: { value: new THREE.Color(3, 3, 3) }, uScan: { value: 999 }, uScanCol: { value: new THREE.Color(0.6, 2.4, 3.2) }, uSunVis: { value: 1 },
   uRimCol: { value: new THREE.Color(0.5, 0.7, 1.0) }, uRimDir: { value: new THREE.Vector3(0, 0.4, 0) },
@@ -149,10 +172,11 @@ export const makeShared = () => ({
 
 export function createRig(c, { physical = true, glow = 6, dirt = 0.35, wearK = 1 } = {}) {
   const shared = makeShared();
-  const mats = {}, list = [];
+  const mats = {}, list = [], uGlow = { value: new THREE.Color() }, uTint = { value: new THREE.Color(1, 1, 1) };
   for (const s of c.slots) {
     let m;
-    if (s === "G") m = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
+    if (s === "X") m = sculptMat(c, shared, uGlow, uTint);
+    else if (s === "G") m = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
     else if (s === "D") m = stylize(new THREE.MeshStandardMaterial({ map: c.decal, transparent: true, roughness: 0.55, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false }), shared, { mask: null, rim: 0.6 });
     else {
       const [me, ro, wear, cc] = SURF[s];
@@ -194,11 +218,12 @@ export function createRig(c, { physical = true, glow = 6, dirt = 0.35, wearK = 1
         mats[s].metalness = p.metal && s !== "B" ? p.metal : SURF[s][0]; mats[s].roughness = p.metal && s !== "B" ? 0.24 : SURF[s][1];
       }
       if (mats.D) mats.D.color.setHex(p.A === 0x1c1e24 ? 0xb8bcc4 : 0xffffff);
+      if (p.T != null) uTint.value.setHex(p.T).multiplyScalar(p.Tk || 1);
       api.glowColor.setHex(p.G); api.setGlow(1);
       shared.uScanCol.value.copy(api.glowColor).multiplyScalar(3);
     },
     /** 发光部件亮度（0 = 断电） */
-    setGlow(k) { mats.G.color.copy(api.glowColor).multiplyScalar(0.02 + api.glowPower * k); },
+    setGlow(k) { uGlow.value.copy(api.glowColor).multiplyScalar(0.02 + api.glowPower * k); if (mats.G) mats.G.color.copy(api.glowColor).multiplyScalar(0.02 + api.glowPower * k); },
   };
   api.setPaint(c.name === "lan" ? PAINTS[0] : RUST);
   return api;
