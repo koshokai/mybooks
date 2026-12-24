@@ -12,7 +12,7 @@ const PAINT = { // 蚀的涂装：同族的暗红，三台各有侧重
   ace: { id: "e1", A: 0x1b1c22, A2: 0x4a1210, B: 0x0b0b0e, C: 0xa3281a, G: 0xff3a1e, metal: 0 }, bi: { id: "e2", A: 0x4a4038, A2: 0x1d1c20, B: 0x0d0c0e, C: 0xb0893c, G: 0xff8a2a, metal: 0 },
   yuan: { id: "e3", A: 0x2a2f3a, A2: 0x6a6660, B: 0x0d0e14, C: 0x8c1230, G: 0xff2a5c, metal: 0 }, cour: { id: "e5", A: 0xb9c2c8, A2: 0x3a4650, B: 0x15181c, C: 0x7fd0e0, G: 0x8fe8ff, metal: 0 }, small: { id: "e4", A: 0x3a322e, A2: 0x6b241a, B: 0x141216, C: 0xc06a2c, G: 0xff5a1e, metal: 0 },
   // 雕刻机体的颜色画在贴图里，这里只管发光色；T 是整体染色
-  xbi: { id: "x1", G: 0xff4a1c }, xyuan: { id: "x2", G: 0xff2a16 }, xace: { id: "x3", G: 0xff2414 }, xjing: { id: "x4", G: 0xff4a3c }, xmote: { id: "x5", G: 0xff5a1e }, xwing: { id: "x6", G: 0xff4a1c }, xcour: { id: "x7", G: 0x8fe8ff, T: 0xdff2ff, Tk: 3 }, xsui: { id: "x8", G: 0xffb347 }, xting: { id: "x9", G: 0x58c4ff }, xjet: { id: "x10", G: 0x66dcff },
+  xbi: { id: "x1", G: 0xff4a1c }, xbi2: { id: "x1", G: 0xff4a1c }, xyuan: { id: "x2", G: 0xff2a16 }, xace: { id: "x3", G: 0xff2414 }, xjing: { id: "x4", G: 0xff4a3c }, xmote: { id: "x5", G: 0xff5a1e }, xwing: { id: "x6", G: 0xff4a1c }, xcour: { id: "x7", G: 0x8fe8ff, T: 0xdff2ff, Tk: 3 }, xsui: { id: "x8", G: 0xffb347 }, xting: { id: "x9", G: 0x58c4ff }, xjet: { id: "x10", G: 0x66dcff },
 };
 const HIP = 10.5;
 MOVES.smash = { dur: 0.95, hit: [0.3, 0.6], cancel: 0.8, keys: [ // 燧的重锤：举过头顶 → 砸到正前方 → 压住 → 收
@@ -88,7 +88,7 @@ export function createView({ scene, camera, tier, models, sun, fin }) {
     const sl = (a.kind === "ting" && a.sl > 0) || (a.kind === "sui" && !a.out && (a.ham || !tg)); pose(o, a, dt, { aim: tg && !a.out && !a.ham && a.kind !== "ting" ? 1 : 0, aimDir: ad, spread: a.out ? 1.2 : sp > 170 ? 1 : 0.5, dive: (((!tg || a.kind === "ting") && !sl) || (a.ham && !a.sw && !a.hit)) && sp > 120 ? 1 : 0, blade: sl ? 1 : 0, boost: sp > 200 || (a.ham && sp > 120) }); const th = clamp(sp / 110, 0.2, 1.5), c = o.rig.glowColor, col = [c.r * 3, c.g * 3, c.b * 3]; flames(o, th, col);
     o.rig.shared.uFlash.value = a.flash > 0.6 ? 0.02 : 0; o.rig.setGlow(a.out ? 0.25 : 0.9); if (a.out && Rn() < dt * 14) { a1.copy(a.p).addScaledVector(a.F, -4); spark(a1, 3, 24, [4, 2, 0.8]); fx.emit(a1.x, a1.y, a1.z, a.v.x * 0.5, a.v.y * 0.5, a.v.z * 0.5, 1.3, 1.5, 6, T.SMOKE, 0.14, 0.13, 0.13); }
   }
-  const FM = { bi: ["xbi", "sui"], yuan: ["xyuan", "ting"], ace: ["xace", "lan"] }; const foeOf = (k) => { let o = foeRig[k]; if (!o) { const [n, old] = FM[k], own = !!models[n]; o = foeRig[k] = mk(models[n] || models[old], PAINT[own ? n : k], 4.4); dress[k] && dress[k](o); } return o; };
+  const FM = { bi: ["xbi2", "sui"], yuan: ["xyuan", "ting"], ace: ["xace", "lan"] }; const foeOf = (k) => { let o = foeRig[k]; if (!o) { const [n, old] = FM[k], own = !!models[n]; o = foeRig[k] = mk(models[n] || models[old], PAINT[own ? n : k], 4.4); dress[k] && dress[k](o); } return o; };
   function rigOf(f) { if (f.vis) return f.vis; if (f.T.small) return null; if (f.kind === "jing") { const o = { jam: 1, rig: { group: jam.G, setGlow() {} }, roll: 0 }; jam.ant.visible = true; jam.G.scale.setScalar(1); return (f.vis = o); }
     const o = foeOf(f.kind); o.anim.reset(); o.rig.setGlow(1); for (const s of ["L", "R"]) o.rig.bones["wing." + s].scale.setScalar(1); if (f.kind === "ace") o.rig.bones.rifle.scale.setScalar(1); if (o.shield) { o.shield.visible = true; o.shield.position.set(o.sx || 0, HIP + (o.sy || 0), 9); o.shield.rotation.set(0, 0, 0); } o.rig.group.visible = true; return (f.vis = o); }
 
