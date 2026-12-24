@@ -4,6 +4,7 @@
  */
 import * as THREE from "three";
 import { SITES, rng } from "./world.js";
+import { MOODS } from "./vista.js";
 
 const V = THREE.Vector3;
 export const SUN = new V(0.74, 0.40, -0.34).normalize();       // 恒星在左后上方：行星露出大半个亮面，机体有侧光
@@ -23,10 +24,10 @@ export function createSky(T, tier) {
   const g = new THREE.Group(), D = 1000, uTime = { value: 0 }, uAns = { value: 0 }, sun = { value: SUN }; g.renderOrder = -50;
   const add = (geo, mat, o) => { mat.depthTest = mat.depthWrite = false; mat.fog = false; const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.renderOrder = o; g.add(m); return m; };
   // 银河 + 极淡的星云 + 恒星
-  add(new THREE.SphereGeometry(D * 2, 40, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { tM: { value: T.milky }, uSun: sun }, vertexShader: "varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `varying vec3 vD; uniform sampler2D tM; uniform vec3 uSun; ${NOISE} void main(){ vec3 d = normalize(vD); vec3 q = vec3(d.x * 0.82 + d.y * 0.57, d.y * 0.82 - d.x * 0.57, d.z); vec2 uv = vec2(atan(q.z, q.x) / 6.28318 + 0.62, asin(clamp(q.y, -1.0, 1.0)) / 3.14159 + 0.5);
+  add(new THREE.SphereGeometry(D * 2, 40, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, uniforms: { tM: { value: T.milky }, uSun: sun, uNa: { value: new V(...MOODS[0].a) }, uNb: { value: new V(...MOODS[0].b) } }, vertexShader: "varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `varying vec3 vD; uniform sampler2D tM; uniform vec3 uSun, uNa, uNb; ${NOISE} void main(){ vec3 d = normalize(vD); vec3 q = vec3(d.x * 0.82 + d.y * 0.57, d.y * 0.82 - d.x * 0.57, d.z); vec2 uv = vec2(atan(q.z, q.x) / 6.28318 + 0.62, asin(clamp(q.y, -1.0, 1.0)) / 3.14159 + 0.5);
       vec3 c = textureGrad(tM, uv, vec2(0.0004, 0.0), vec2(0.0, 0.0006)).rgb; c = c * c; c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.38) * vec3(0.86, 0.92, 1.08) * 0.34;
-      float n = fb(d * 2.6 + 3.0), m = fb(d * 5.2 + n * 2.0); c += vec3(0.010, 0.022, 0.034) * smoothstep(0.42, 0.85, n) + vec3(0.040, 0.016, 0.030) * smoothstep(0.55, 0.95, m) * smoothstep(0.35, 0.7, n);
+      float n = fb(d * 2.6 + 3.0), m = fb(d * 5.2 + n * 2.0); float w = smoothstep(0.36, 0.78, n), v = smoothstep(0.44, 0.82, m); c += uNa * w * (0.35 + 0.9 * v) + uNb * v * smoothstep(0.62, 0.38, n) * 1.1 + (uNa + uNb) * pow(w * v, 3.0) * 1.6; c *= 1.0 - 0.55 * smoothstep(0.55, 0.30, m) * w;
       float s = dot(d, uSun); c += vec3(1.0, 0.93, 0.84) * (pow(max(s, 0.0), 900.0) * 3.0 + pow(max(s, 0.0), 60.0) * 0.16 + pow(max(s, 0.0), 8.0) * 0.022); c = mix(c, vec3(60.0, 55.0, 48.0), smoothstep(0.99990, 0.99994, s));
       gl_FragColor = vec4(c, 1.0); }` }), -50);
   { const R = rng(3), N = tier.name === "low" ? 1500 : 3200, p = new Float32Array(N * 3), c = new Float32Array(N * 4); for (let i = 0; i < N; i++) { const z = R() * 2 - 1, a = R() * 6.2832, r = Math.sqrt(1 - z * z); p.set([r * Math.cos(a) * D * 1.9, z * D * 1.9, r * Math.sin(a) * D * 1.9], i * 3); const m = Math.pow(R(), 7), k = R(); c.set([k < 0.3 ? 1 : k < 0.7 ? 0.95 : 0.72, k < 0.3 ? 0.8 : 0.95, k < 0.3 ? 0.62 : 1, 0.35 + m * 5], i * 4); }
@@ -36,11 +37,12 @@ export function createSky(T, tier) {
   const pq = new THREE.Group(); pq.position.copy(PLANET).multiplyScalar(D); pq.quaternion.copy(TILT); g.add(pq); const r = PR * D, ringN = new V(0, 1, 0).applyQuaternion(TILT), pc = { value: pq.position.clone() }, rn = { value: ringN }, uR = { value: new V(r, r * 1.34, r * 2.55) };
   const bands = `float band(float x){ float a = 0.55 + 0.45 * sin(x * 41.0) * sin(x * 17.0 + 1.0); a *= 0.62 + 0.38 * sin(x * 173.0 + sin(x * 61.0) * 2.0); a *= 0.8 + 0.2 * sin(x * 611.0); a *= smoothstep(0.0, 0.05, x) * smoothstep(1.0, 0.94, x); a *= 1.0 - 0.94 * smoothstep(0.025, 0.012, abs(x - 0.62)); a *= 1.0 - 0.6 * smoothstep(0.010, 0.004, abs(x - 0.86)); return clamp(a, 0.0, 1.0) * mix(0.55, 1.0, smoothstep(0.1, 0.5, x)); }`;
   const ringV = "varying vec3 vP; void main(){ vP = (modelMatrix * vec4(position, 1.0)).xyz - uCam; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", uCam = { value: new V() };
-  const ringMat = (front) => new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, uniforms: { uSun: sun, uC: pc, uN: rn, uR, uCam, uAns, uTime }, vertexShader: "uniform vec3 uCam; " + ringV,
-    fragmentShader: `varying vec3 vP; uniform vec3 uSun, uC, uN, uR; uniform float uAns, uTime; ${bands} ${NOISE} void main(){ vec3 d = vP - uC; float x = (length(d) - uR.y) / (uR.z - uR.y); if (x < 0.0 || x > 1.0) discard; ${front ? "if (dot(vP, vP) > dot(uC, uC)) discard;" : ""}
+  const uRing = { value: new V(...MOODS[0].ring) };
+  const ringMat = (front) => new THREE.ShaderMaterial({ transparent: true, side: THREE.DoubleSide, uniforms: { uSun: sun, uC: pc, uN: rn, uR, uCam, uAns, uTime, uRing }, vertexShader: "uniform vec3 uCam; " + ringV,
+    fragmentShader: `varying vec3 vP; uniform vec3 uSun, uC, uN, uR, uRing; uniform float uAns, uTime; ${bands} ${NOISE} void main(){ vec3 d = vP - uC; float x = (length(d) - uR.y) / (uR.z - uR.y); if (x < 0.0 || x > 1.0) discard; ${front ? "if (dot(vP, vP) > dot(uC, uC)) discard;" : ""}
       float a = band(x); float b = -dot(d, uSun); float sh = 1.0; if (b > 0.0) { float q = length(d + uSun * b); sh = smoothstep(uR.x * 0.985, uR.x * 1.02, q); } // 行星投在环上的影子
       vec3 V_ = normalize(vP); float fw = pow(max(dot(V_, uSun), 0.0), 4.0); float lit = 0.30 + 0.46 * abs(dot(uN, uSun)) + fw * 0.12; float gr = 0.86 + 0.28 * n3(d * 0.045);
-      vec3 c = mix(vec3(0.62, 0.55, 0.47), vec3(0.88, 0.90, 0.92), smoothstep(0.1, 0.8, x)) * lit * sh * gr; float al = a * 0.86;
+      vec3 c = mix(vec3(0.62, 0.55, 0.47), vec3(0.88, 0.90, 0.92), smoothstep(0.1, 0.8, x)) * mix(uRing, vec3(1.0), 0.25 * sin(x * 23.0) + 0.1) * lit * sh * gr; float al = a * 0.86;
       float an = atan(d.z, d.x); float cell = floor(an * 90.0) + floor(x * 26.0) * 211.0; float h = h3(vec3(cell, 3.0, 9.0)); float on = step(0.90, h) * step(h3(vec3(cell, 1.0, 2.0)), uAns); vec2 f = fract(vec2(an * 90.0, x * 26.0)) - 0.5; c += vec3(6.0, 1.3, 0.5) * on * smoothstep(0.30, 0.0, length(f)) * (0.6 + 0.4 * sin(uTime * 3.0 + h * 90.0)); al = max(al, on * smoothstep(0.3, 0.1, length(f))); // 结尾：环里一盏接一盏亮起来
       gl_FragColor = vec4(min(c * 0.5, vec3(0.62)), al); }` });
   const ringG = new THREE.RingGeometry(r * 1.34, r * 2.55, 180, 1); ringG.rotateX(-Math.PI / 2);
@@ -52,7 +54,8 @@ export function createSky(T, tier) {
       float nl = dot(N, uSun); float day = smoothstep(-0.06, 0.42, nl) * (0.35 + 0.65 * max(nl, 0.0)); vec3 d = N * uR.x; float den = dot(uSun, uN), k = -dot(d, uN) / den; float sh = 1.0; if (k > 0.0) { float x = (length(d + uSun * k) - uR.y) / (uR.z - uR.y); if (x > 0.0 && x < 1.0) sh = 1.0 - 0.78 * band(x); }
       float rim = pow(1.0 - clamp(dot(N, V_), 0.0, 1.0), 3.0); c = c * day * sh * 1.05 + vec3(0.30, 0.62, 0.90) * rim * smoothstep(-0.15, 0.4, nl) * 0.75 + vec3(0.9, 0.38, 0.16) * smoothstep(0.16, 0.0, abs(nl - 0.05)) * 0.06; gl_FragColor = vec4(c, 1.0); }` }), -46);
   mk(ringG, ringMat(true), -45);
-  return { group: g, uAns, update(cam, t, px) { g.position.copy(cam.position); uCam.value.copy(cam.position); uTime.value = t; g.userData.stars.material.uniforms.uPx.value = px; g.updateMatrixWorld(true); } };
+  const nu = g.children[0].material.uniforms, mv = new V();
+  return { group: g, uAns, /** 色调慢慢换到这一关的 */ mood(i, dt) { const m = MOODS[i] || MOODS[0], k = 1 - Math.exp(-dt * 0.8); nu.uNa.value.lerp(mv.set(...m.a), k); nu.uNb.value.lerp(mv.set(...m.b), k); uRing.value.lerp(mv.set(...m.ring), k); }, update(cam, t, px) { g.position.copy(cam.position); uCam.value.copy(cam.position); uTime.value = t; g.userData.stars.material.uniforms.uPx.value = px; g.updateMatrixWorld(true); } };
 }
 
 // ———————————————— 岩石 ————————————————
