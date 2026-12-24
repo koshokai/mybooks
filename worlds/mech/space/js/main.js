@@ -97,11 +97,11 @@ const kn = (k, short) => (short ? (dev() ? "按 " : "点") + KN[k][dev()] : (dev
 const key = (k) => (dev() ? `<kbd>${KN[k][dev()]}</kbd>` : `「${KN[k][0]}」`);
 const HINT = {
   call: () => `按${key("call")}呼叫长明号炮击：打在你锁定的目标一带，一秒半后落下`,
-  fire: () => `大致朝向它们，按住${key("fire")}。枪口会自动跟上`, mis: () => `一大群？按住${key("mis")}，圈里的目标会一个个锁上，放开就全打出去`, dash: () => `点一下${key("boost")}是闪避，闪的一瞬间打不中你；按住是加速`,
-  guard: () => `${key("guard")}举盾。快被打中的那一刻才按，会把子弹弹回去`, flank: () => `它转身很慢。按住${key("boost")}绕到背后，打亮着的喷口`, cover: () => (dev() ? "红线停住就要开火：躲到石头后面，或横着闪一下" : "红线停住就要开火：躲石头后面，或横着闪一下"),
+  fire: () => `大致朝向它们，按住${key("fire")}。枪口会自动跟上`, mis: () => `一大群？按住${key("mis")}，圈里的目标会一个个锁上，放开就全打出去`, dash: () => (dev() ? `点一下${key("boost")}是闪避，闪的一瞬间打不中你；按住是加速` : "在屏幕右边<b>快速一划</b>就是闪避，往哪划往哪闪，那一瞬间打不中你"),
+  guard: () => `${key("guard")}举盾。快被打中的那一刻才按，会把子弹弹回去`, flank: () => `它转身很慢。按住${key("boost")}绕到背后，打亮着的喷口`, cover: () => (dev() ? "红线停住就要开火：躲到石头后面，或横着闪一下" : "红线停住就要开火：躲石头后面，或往旁边快划一下闪开"),
   team: () => "「壁」面朝岳燃的时候，背对着你。这时候打它的喷口",
   jet: () => `那台「信使」要去报信，人形追不上。按${key("form")}变成飞机去追`,
-  jet2: () => `飞机形态：${key("boost")}滚转能甩掉导弹；按住${key("mis")}看落点，放开投重型弹；${key("melee")}变回人形顺势一刀`,
+  jet2: () => `飞机形态：${dev() ? key("boost") + "滚转" : "左右快速一划翻滚，"}能甩掉导弹；按住${key("mis")}看落点，放开投重型弹；${key("melee")}变回人形顺势一刀`,
   salvage: () => `靠近残骸按住${key("scan")}，拆零件修装甲`, scan: () => `按住${key("scan")}`, jam: () => "它周围锁不上，也不会自动跟枪。把准星压在天线环上自己打，或者先贴近", ace: () => `它突进、刀光一闪时按${key("guard")}，弹开它就会露出破绽`,
   vent: () => `准星右边烧进黄色热区了：按${key("vent")}，立刻冷却，还会短时间增伤`, part: () => (dev() === 1 ? "滚轮切换要打的部位：喷口、武器、核心" : dev() ? "十字键左右切换要打的部位" : "点「部位」切换要打的地方：喷口、武器、核心"), exec: () => `它撑不住了。靠近按${key("melee")}处决`, next: () => (dev() === 1 ? "<kbd>Tab</kbd> 换目标" : dev() ? "按下右摇杆换目标" : "双击右半边屏幕换目标") };
 function hint(k) { const el = $("#tut"); if (!k) { el.classList.remove("on"); hintT = 0; return; } if (seen[k]) return; seen[k] = 1; hintQ.push(k); }
@@ -168,7 +168,7 @@ function tickFrame(raw) { if (mode === "play" && (gNt -= raw) <= 0) { gNt = 0.3;
     if (S.slow > slowT) slowT = S.slow; S.slow = 0; slowT = Math.max(0, slowT - raw); const ts = slowT > 0 ? 0.16 : P.exec ? 0.85 : 1; dt = raw * ts; const n = Math.max(1, Math.ceil(dt / 0.0175)), h = dt / n; let I = input.read(raw); if (I.pause) pause(true); if (input.take("pause")) { pause(true); return; }
     if (cine) { cine.t += raw; if (cine.t >= cine.d) cine = null; I = { mx: 0, my: 0, mz: 0, yaw: 0, pitch: 0 }; if (lookRing) { const k = ex(raw, 1.6); P.yaw = wrap(P.yaw + wrap(Math.atan2(PLANET.x, PLANET.z) + 0.18 - P.yaw) * k); P.pitch += (0.06 - P.pitch) * k; ans = Math.min(1, ans + raw * 0.17); sky.uAns.value = ans; } }
     if (S.partNext) { I.part = 1; S.partNext = 0; } if (window.__bot) I = window.__bot(dt) || I;
-    for (let i = 0; i < n; i++) { S.step(h, I); if (i === 0) I = { ...I, yaw: 0, pitch: 0, dash: false, guardP: false, melee: false, vent: false, ult: false, next: false, part: 0, call: false }; const L = S.ev; S.ev = []; for (const e of L) onEv(e); }
+    for (let i = 0; i < n; i++) { S.step(h, I); if (i === 0) I = { ...I, yaw: 0, pitch: 0, flick: null, dash: false, guardP: false, melee: false, vent: false, ult: false, next: false, part: 0, call: false }; const L = S.ev; S.ev = []; for (const e of L) onEv(e); }
     if (P.heat >= S.HOT[0] && !seen.vent) hint("vent"); if (P.tgt && P.tgt.parts.length && P.lock >= 1 && S.stage >= 1 && S.t > 0 && !seen.part && !hintQ.length && hintT <= 0) hint("part"); if (S.canExec(P.tgt)) hint("exec");
   } else S.t += raw;
   // 提示逐条出，互不打断

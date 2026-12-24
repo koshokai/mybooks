@@ -191,6 +191,7 @@ export function createSim(opt = {}) {
     if (P.exec) return execStep(dt);
     P.morph = Math.max(0, (P.morph || 0) - dt); P.bombCd = Math.max(0, (P.bombCd || 0) - dt); P.rollT = Math.max(0, (P.rollT || 0) - dt); if (P.bombN < S.bombMax) { P.bombT -= dt; if (P.bombT <= 0) { P.bombN++; P.bombT = 11; ev("bombUp", {}); } }
     if (I.form && P.morph <= 0 && P.stun <= 0 && !P.mel && (P.jet || P.over <= 0)) { P.jet = !P.jet; P.morph = 0.4; P.guard = false; P.charge = 0; P.misHold = 0; P.marks = []; P.zoom = false; if (P.jet) { const s = Math.max(P.v.dot(P.F), 120); P.v.copy(P.F).multiplyScalar(s); } ev("form", { jet: P.jet }); }
+    if (I.flick) { P.fk = I.flick; P.fkT = 0.25; } else P.fkT = Math.max(0, (P.fkT || 0) - dt); const fk = P.fkT > 0 && P.dashCd <= 0 && P.over <= 0 && (P.jet || (P.dashN > 0 && P.stun <= 0)) ? P.fk : null; if (fk) P.fkT = 0; I = { ...I, flick: fk }; // 冷却差一点时划的，先记着
     if (P.jet) return jetStep(dt, I);
     // 视角：手动输入 + 自动跟随目标
     const zm = P.zoom ? 0.55 : 1; P.yaw = wrap(P.yaw - I.yaw * zm); P.pitch = clamp(P.pitch - I.pitch * zm, -1.35, 1.35); P.zoom = !!I.aim; P.drift = !!I.drift;
@@ -199,7 +200,7 @@ export function createSim(opt = {}) {
     // —— 飞行：有惯性。漂移键 = 只转身、不改航向 ——
     const free = P.stun <= 0, wx = I.mx, wz = I.my, wy = I.mz || 0; a1.set(0, 0, 0); if (free) a1.addScaledVector(P.X, -wx).addScaledVector(P.F, wz).addScaledVector(UP, wy); const m = a1.length(); if (m > 1) a1.divideScalar(m);
     P.boost = !!I.boost && P.over <= 0 && m > 0.1 && free; if (P.boost) addHeat(4.2 * dt * (P.dashT > 0 ? 0 : 1));
-    if (I.dash && P.over <= 0 && free && P.dashN > 0 && P.dashCd <= 0) { P.dashN--; P.dashCd = 0.32; P.dashT = 0.26; P.reN = 0.85; if (m < 0.1) a1.copy(P.F).negate(); P.dd = a1.clone().normalize(); P.v.copy(P.dd).multiplyScalar(300); addHeat(11 * (M.dashHeat || 1)); P.mel = null; ev("dash", { d: P.dd }); }
+    if ((I.dash || I.flick) && P.over <= 0 && free && P.dashN > 0 && P.dashCd <= 0) { P.dashN--; P.dashCd = 0.32; P.dashT = 0.26; P.reN = 0.85; if (I.flick) a1.copy(P.X).multiplyScalar(-I.flick[0]).addScaledVector(P.U, I.flick[1]); else if (m < 0.1) a1.copy(P.F).negate(); P.dd = a1.clone().normalize(); P.v.copy(P.dd).multiplyScalar(300); addHeat(11 * (M.dashHeat || 1)); P.mel = null; ev("dash", { d: P.dd }); }
     if (P.dashN < (M.dash || 1)) { P.reN -= dt; if (P.reN <= 0) { P.dashN = M.dash || 1; } }
     if (P.dashT <= 0 && !P.mel) { const top = P.boost ? 185 : P.guard ? 55 : P.over > 0 ? 60 : 92, acc = P.boost ? 330 : 200; if (P.drift) P.v.addScaledVector(a1, acc * 0.5 * dt); else { a2.copy(a1).multiplyScalar(top).sub(P.v); const l = a2.length(), k = (m > 0.1 ? acc : 95) * dt; P.v.add(a2.multiplyScalar(Math.min(1, k / (l || 1)))); } const s = P.v.length(); if (s > 210) P.v.multiplyScalar(Math.exp(-dt * 3)); }
     // —— 护盾 ——
@@ -227,7 +228,7 @@ export function createSim(opt = {}) {
     axes(P); const hot = P.over > 0; P.boost = !!I.boost && !hot; if (P.boost) addHeat(9 * dt); if (!hot) P.heat = Math.max(0, P.heat - (P.fireCd > 0 ? 6 : 21) * dt);
     const top = hot ? 150 : P.boost ? 390 : I.my < -0.3 ? 150 : 255; a1.copy(P.F).multiplyScalar(top).addScaledVector(P.X, -I.mx * 42).addScaledVector(UP, (I.mz || 0) * 42).sub(P.v); if (P.rollT <= 0.25) P.v.addScaledVector(a1, Math.min(1, dt * (P.boost ? 2.2 : 3.2)));
     // 滚转：一小段无敌，朝你飞来的导弹全部丢失目标
-    if (I.dash && !hot && P.dashCd <= 0) { P.dashCd = 1.1; P.rollT = 0.5; P.inv = Math.max(P.inv, 0.45); P.rollS = I.mx > 0.2 ? -1 : I.mx < -0.2 ? 1 : (P.rollS || 1) * -1; P.v.addScaledVector(P.X, P.rollS * 170); addHeat(7); let n = 0; for (const m of S.missiles) if (m.own !== "P" && m.tgt === P) { m.tgt = null; n++; } if (n) S.stat.dodge += n; ev("roll", { s: P.rollS, n }); }
+    if ((I.dash || I.flick) && !hot && P.dashCd <= 0) { const rx = I.flick ? I.flick[0] : I.mx; P.dashCd = I.flick ? 0.8 : 1.1; P.rollT = 0.5; P.inv = Math.max(P.inv, 0.45); P.rollS = rx > 0.2 ? -1 : rx < -0.2 ? 1 : (P.rollS || 1) * -1; if (I.flick) P.v.addScaledVector(P.X, -rx * 170).addScaledVector(P.U, I.flick[1] * 130); else P.v.addScaledVector(P.X, P.rollS * 170); addHeat(7); let n = 0; for (const m of S.missiles) if (m.own !== "P" && m.tgt === P) { m.tgt = null; n++; } if (n) S.stat.dodge += n; ev("roll", { s: P.rollS, n }); }
     // 机炮：两门，射速高，指哪打哪
     if (I.fire && P.fireCd <= 0 && !hot && P.morph <= 0) { fireDir(b2); P.shotN++; local(P, P.shotN % 2 ? 4.2 : -4.2, -0.5, 9, b3); shoot("P", b3, b2, 900, 15 * S.jetGun, { life: 1.1, r: 1.1, jet: 1 }); S.stat.shots++; P.fireCd = 0.075; addHeat(1.75); P.noise = (P.noise || 0) + 1; ev("shot", { p: b3.clone(), d: b2.clone(), gun: "jet", k: 1 }); }
     // 重型弹：按住看落点，放开投出。直线飞，碰到东西或飞到落点就炸一大片，盾也挡不住
