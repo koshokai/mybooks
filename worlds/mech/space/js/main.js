@@ -17,7 +17,7 @@ import { createInput } from "./input.js";
 
 const $ = (s) => document.querySelector(s), V = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, ex = (dt, k) => 1 - Math.exp(-dt * k), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const qs = new URLSearchParams(location.search), TEST = qs.has("test");
-const CAST = { shuang: "luan", jshuang: "jlan", xsui2: "sui", xting: "ting", xjet: "jlan", xbi: "sui", xshield2: null, xyuan: "ting", xace: "lan", xjing: null, xmote: "jshi", xwing: "jshi" }; // 出场的模型 → 万一没载到，用哪个旧模型顶上（平时不载，省流量和显存）
+const CAST = { xluan: "luan", xjluan: "jlan", xsui2: "sui", xting: "ting", xjet: "jlan", xbi: "sui", xshield2: null, xyuan: "ting", xace: "lan", xjing: null, xmote: "jshi", xwing: "jshi" }; // 出场的模型 → 万一没载到，用哪个旧模型顶上（平时不载，省流量和显存）
 const SAVE = "wx.mech.space", save = Object.assign({ dex: {}, unl: {}, diff: "normal", auto: 2, gun: "pulse", pod: "swarm", mod: "mirror", sens: 1, reach: 0, best: null, parts: 0, bay: 0, bayGun: 0, wing: 0, mis: {}, bag: [], eq: null, loot: { n: 0, pity: 0 }, rank: [] }, (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || {}; } catch { return {}; } })());
 const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch {} };
 const LOCK = { rail: ["yuan", "gun"], pierce: ["bi", "pod"], emp: ["jing", "pod"], vector: ["ace", "mod"] }, open = (id) => !LOCK[id] || !!save.unl[id];

@@ -6,7 +6,7 @@ import * as THREE from "three";
 import { Kit3 } from "../../js/arms.js";
 
 const V = THREE.Vector3, Rn = Math.random, rr = (a, b) => a + (b - a) * Rn(), clamp = (x, a, b) => (x < a ? a : x > b ? b : x), ex = (dt, k) => 1 - Math.exp(-dt * k);
-const DK = [0.05, 0.055, 0.065], GM = [0.17, 0.185, 0.21], WH = [0.60, 0.62, 0.63], GD = [0.74, 0.47, 0.13], OR = [0.75, 0.26, 0.04], ON = [1, 1, 1], CO = [0.36, 0.17, 0.08];
+const DK = [0.05, 0.055, 0.065], GM = [0.17, 0.185, 0.21], WH = [0.50, 0.545, 0.60], GD = [0.74, 0.47, 0.13], OR = [0.75, 0.26, 0.04], ON = [1, 1, 1], CO = [0.36, 0.17, 0.08];
 const G1 = { glow: true, c: 0.12 };
 
 /** 每把枪：still 不动的部分；moving 会动的部分，各有名字；mz 枪口 */
@@ -49,6 +49,18 @@ export function createArsenal({ me, root, fx, tier, camera, QC }) {
   const T = fx.T, low = tier.name === "low", a1 = new V(), a2 = new V(), a3 = new V(), a4 = new V(), u1 = new V(), u2 = new V(), q1 = new THREE.Quaternion(), M = new THREE.Matrix4(), ONE = new V(1, 1, 1);
   const B = me.rig.bones, C0 = [me.rig.glowColor.r, me.rig.glowColor.g, me.rig.glowColor.b];
   const lit = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.38, side: THREE.DoubleSide });
+  lit.onBeforeCompile = (sh) => { // 板缝、铆钉、磨损：按物体坐标算，不用贴图
+    sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vOb;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvOb = position;");
+    sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
+      varying vec3 vOb; float gH(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      float gN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gH(i), gH(i + vec2(1, 0)), f.x), mix(gH(i + vec2(0, 1)), gH(i + vec2(1, 1)), f.x), f.y); } float gW;`)
+      .replace("#include <color_fragment>", `#include <color_fragment>
+      { vec3 fn = abs(normalize(cross(dFdx(vOb), dFdy(vOb)))); vec2 p = fn.x > max(fn.y, fn.z) ? vOb.zy : fn.y > fn.z ? vOb.zx : vOb.xy;
+        vec2 q = p / vec2(1.25, 0.62); q.x += gH(vec2(floor(q.y), 3.0)); vec2 f = fract(q), g = min(f, 1.0 - f) * vec2(1.25, 0.62), w = fwidth(p) + 0.012; float fade = 1.0 - smoothstep(0.04, 0.16, max(w.x, w.y));
+        float s = max(1.0 - smoothstep(0.0, w.x, g.x), 1.0 - smoothstep(0.0, w.y, g.y)), r = 1.0 - smoothstep(0.022, 0.022 + w.x, length(g - 0.09)); gW = gN(p * 3.0 + 7.0) * 0.6 + gN(p * 11.0) * 0.4;
+        diffuseColor.rgb *= (0.80 + 0.34 * gW) * (0.90 + 0.18 * gH(floor(q))) * (1.0 - 0.6 * s * fade) * (1.0 - 0.45 * r * fade); }`)
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(roughness + (gW - 0.5) * 0.4, 0.15, 0.9);");
+  };
   const part = (fn, glow) => { const k = new Kit3(); fn(k); const G = k.build([1, 1, 1], 1); for (const m of G.children) { m.material.dispose(); m.material = m.name === "glow" ? glow : lit; m.receiveShadow = false; } return G; };
   // 去掉模型自带的那把枪（只改索引）
   { const g0 = me.rig.mesh.geometry, sk = me.rig.mesh.skeleton.bones, bi = sk.findIndex((b) => b.name === "rifle"); if (bi >= 0) { const I = g0.index.array, K = g0.attributes.skinIndex.array, out = [], g = new THREE.BufferGeometry(); for (const n in g0.attributes) g.setAttribute(n, g0.attributes[n]); for (const q of g0.groups.length ? g0.groups : [{ start: 0, count: I.length, materialIndex: 0 }]) { const s = out.length; for (let t = q.start; t < q.start + q.count; t += 3) if (K[I[t] * 4] !== bi) out.push(I[t], I[t + 1], I[t + 2]); if (g0.groups.length) g.addGroup(s, out.length - s, q.materialIndex); } g.setIndex(new THREE.BufferAttribute(new Uint32Array(out), 1)); g.boundingSphere = g0.boundingSphere; g.userData = g0.userData; me.rig.mesh.geometry = g; } }

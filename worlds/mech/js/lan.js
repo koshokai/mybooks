@@ -158,10 +158,10 @@ function sculptMat(c, shared, uGlow, uTint) {
       .replace("#include <aomap_fragment>", "#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= mix(0.2, 1.0, mk.r); reflectedLight.indirectSpecular *= smoothstep(0.05, 0.95, mk.r);")
       .replace("#include <opaque_fragment>", `
       { vec3 V_ = normalize(vViewPosition); float f = 1.0 - clamp(dot(normal, V_), 0.0, 1.0); float side = clamp(dot(normal, uRimDir) * 0.6 + 0.4, 0.0, 1.0);
-        outgoingLight += uRimCol * f * f * f * side * smoothstep(0.15, 0.8, mk.r); outgoingLight += uGlow * mk.b * mk.b; outgoingLight = mix(outgoingLight, uFlashCol, uFlash); }
+        outgoingLight += uRimCol * f * f * f * side * smoothstep(0.15, 0.8, mk.r); outgoingLight += ${c.meta.amber ? 'mix(uGlow, vec3(0.6, 0.2, 0.02) * max(uGlow.r, max(uGlow.g, uGlow.b)), smoothstep(0.25, 0.6, diffuseColor.r - diffuseColor.b))' : 'uGlow'} * mk.b * mk.b; outgoingLight = mix(outgoingLight, uFlashCol, uFlash); }
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => "wx-sculpt";
+  m.customProgramCacheKey = () => "wx-sculpt" + (c.meta.amber ? "-am" : "");
   return m;
 }
 
