@@ -4,7 +4,7 @@
 
 | 文件 | 生成模型 | 版本（Hugging Face 提交号） | 许可 | 链接 |
 |---|---|---|---|---|
-| `story/story2_dark_ship.*` | Z-Image-Turbo | f332072 | Apache-2.0 | https://huggingface.co/Tongyi-MAI/Z-Image-Turbo |
+| `story/*`（七张剧情插图） | Z-Image-Turbo | f332072 | Apache-2.0 | https://huggingface.co/Tongyi-MAI/Z-Image-Turbo |
 | `sky/sky_cyan*.webp` | Z-Image-Turbo | f332072 | Apache-2.0 | 同上 |
 | `mesh/mech_white_ref.png` | Z-Image-Turbo | f332072 | Apache-2.0 | 同上 |
 | `cast/zhi_b.webp` | Animagine XL 4.0 | 2b7c1b3 | CreativeML Open RAIL++-M | https://huggingface.co/cagliostrolab/animagine-xl-4.0 |
