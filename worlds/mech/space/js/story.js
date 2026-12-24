@@ -10,7 +10,7 @@ import { REC_NEED } from "./acts.js";
 export const STORY = {
   2: { par: [170, 200, 130], stages: [{ title: "黑匣子的航线", sub: "归灯号最后一次开着灯走过的路" }, { title: "归灯号", sub: "四百三十米长，一盏灯都没有" }, { title: "看门的人", sub: "它们守了这艘船四十年" }], opening: ["黑匣子里，存着归灯号最后一段航线。", "四十年来，没有人知道那艘船停在哪里。它没有坏，也没有被击沉。", "它只是，把自己的灯关了。", "长明号放出三艘救援艇。每一艘都带着够一百个人用的毯子。"] },
   3: { par: [150, 210, 180], stages: [{ title: "雁阵", sub: "四十架，从同一个方向飞来" }, { title: "灯台港", sub: "潮门口唯一的灯" }, { title: "断后", sub: "一艘和长明号一模一样的黑船" }], opening: ["上一仗，长明号放出去四十架「夜鹭」无人机。一架都没有回来。", "今天早上，它们回来了。编队整齐，保持着长明号教它们的间距。", "只是没有一架，回答呼叫。", "它们身后，是灯台港。"] },
-  4: { par: [150, 200, 210], stages: [{ title: "回家的路", sub: "蚀从哪里来，就回哪里去" }, { title: "无人之城", sub: "六万扇窗，没有一扇亮着" }, { title: "收灯场", sub: "它们把偷来的光，全堆在这里" }], opening: ["潮门关了。岳燃留在了门的另一边。", "长明号没有回头。它跟着蚀，一路飞到它们出发的地方。", "那里有一颗太阳。已经熄了很久。", "太阳底下，有一座城。"] },
+  4: { par: [150, 200, 210], stages: [{ title: "回家的路", sub: "蚀从哪里来，就回哪里去" }, { title: "碎星", sub: "这里曾经是一颗行星" }, { title: "收灯场", sub: "它们把偷来的光，全堆在这里" }], opening: ["潮门关了。岳燃留在了门的另一边。", "长明号没有回头。它跟着蚀，一路飞到它们出发的地方。", "那里有一颗太阳。已经熄了很久。", "太阳旁边，漂着一颗碎掉的星球，和一支没有人的舰队。"] },
   5: { par: [170, 260, 170], stages: [{ title: "逆潮", sub: "全舰队，向着收灯人" }, { title: "收灯人", sub: "它收了几万年的灯，都关在这里" }, { title: "万家灯火", sub: "地球上空 · 最后一夜" }], opening: ["它叫收灯人。每一颗被蚀带走的光，最后都送到它手里。", "它不恨谁。它只是还没有听到那句话。", "说那句话，要用全宇宙都看得见的亮度。", "说完以后，所有的灯，就再也藏不住了。"] },
 };
 /** 航行记录：散在第二到第四幕的战场里，找齐五条，最后才知道该说什么 */
@@ -22,7 +22,7 @@ export const RECS = [
   { id: "e", act: 3, s: 1, at: [260, 70, -140], name: "灯台港 · 信号室", text: "它们每次来之前，都发同一段脉冲。译不出来。只听得出，句子的末尾是在问。" },
   { id: "f", act: 3, s: 2, at: [-160, -30, 90], name: "黑船 · 龙骨", text: "船里没有舱室，没有水，没有空气。造它的东西照着我们造，却不知道船是给人坐的。" },
   { id: "g", act: 4, s: 0, at: [180, 40, 200], name: "路标", text: "路上每隔一段就有一根。译文：再往前，就到家了。" },
-  { id: "h", act: 4, s: 1, at: [-120, 20, 230], name: "门口的灯", text: "每一户门口都留着一盏灯。灯底下刻着同一句话：等船回来。" },
+  { id: "h", act: 4, s: 1, at: [-120, 20, 230], name: "门口的灯", text: "每一间舱室门口，都留着一盏灯。灯底下刻着同一句话：等船回来。" },
   { id: "i", act: 4, s: 2, at: [150, 60, -190], name: "最后的值班室", text: "太阳要熄了，我们造了收灯的孩子，让它们去借光。等借够了，要有人告诉它们，可以停了。今晚，值班的只剩我一个。" },
 ];
 
@@ -91,14 +91,14 @@ export function flows(act, c) {
       rift(370, 0.2, 40); foe("jing", 340, -0.5, 30); pack(5, 310, 0.4, 1.2); say("cap", "长明号只能送到这里。再往前，就靠你们了。", 3.2); later(8, () => jets(2)); goal("封住蚀隙", "先拆静噪的天线环，再打裂口"); yield clear(); yield 1; say("zhi", "路上每隔一段就有一根柱子。是路标。", 3); yield 2;
     },
     function* () {
-      leave(); music("calm"); yield 1.4; say("xi", "六万扇窗。……一扇亮的都没有。", 3.4); yield 3.8; say("ji", "没有弹坑，没有尸体。他们不是被打死的。是冷死的。", 4); yield 4; say("deng", "中间那座塔，还有一点电。", 2.4); goal("去城中心", "靠近发信塔，按住扫描"); yield poi(site(0, 30, 0), "空巢 · 发信塔"); e("log", {}); say("chao", "……灯……收到……了吗……", 3.4); yield 3.8; say("xi", "这就是蚀每次进攻前发的那段脉冲。它不是警告。它在问。", 4.2); yield 3.6;
-      say("ji", "塔醒了。", 1.6); music("battle"); towers([[170, 30, 40], [-150, 20, 150], [40, 50, -190], [-170, 40, -90]]); ji(); pack(8, 320, 0, 2); goal("打掉四座收光塔", "用楼挡子弹。从楼后绕出来，趁它散热开火"); yield clear(5); foe("bi", 280, 0.4); foe("jing", 330, -0.6, 30); pack(5, 320, 2, 1.4); yield clear(3); foe("yuan", 400, 0.8, 80); foe("yuan", 400, -0.8, 80); pack(3, 330, 1.6, 1.2, "wing"); yield clear(); yield 1;
+      leave(); music("calm"); yield 1.4; say("xi", "这些石头……断面是一层一层的。这里本来有一颗星球。", 3.4); yield 3.8; say("ji", "战舰都断了，可是没有弹孔。它们没有打过仗。是跟星球一起碎的。", 4); yield 4; say("deng", "中间那艘旗舰，还有一点电。", 2.4); goal("去旗舰残骸", "穿过碎片，靠近后按住扫描"); yield poi(site(0, 30, 0), "旗舰残骸 · 发信机"); e("log", {}); say("chao", "……灯……收到……了吗……", 3.4); yield 3.8; say("xi", "这就是蚀每次进攻前发的那段脉冲。它不是警告。它在问。", 4.2); yield 3.6;
+      say("ji", "碎片后面，有塔醒了。", 1.6); music("battle"); towers([[170, 30, 40], [-150, 20, 150], [40, 50, -190], [-170, 40, -90]]); ji(); pack(8, 320, 0, 2); goal("打掉四座收光塔", "用星球碎片和断舰挡子弹。绕出来，趁它散热开火"); yield clear(5); foe("bi", 280, 0.4); foe("jing", 330, -0.6, 30); pack(5, 320, 2, 1.4); yield clear(3); foe("yuan", 400, 0.8, 80); foe("yuan", 400, -0.8, 80); pack(3, 330, 1.6, 1.2, "wing"); yield clear(); yield 1;
       music("calm"); say("zhi", "他们造了蚀，让它们去收光，好把太阳点回来。然后……没等到。", 4.6); yield 4.8; say("xi", "所以它们一直在收。几万年，没有人告诉它们，可以停了。", 4.4); yield 4.6; e("city", { k: 0.10 }); say("deng", "有几扇窗亮了。大概是我们刚才碰了电源。", 3.4); yield 3.4;
     },
     function* () {
       jets(2); say("cap", "前方有大量光源。它们收来的灯，全堆在那里。", 3.4); yield 3; music("battle"); towers([[190, 80, 0], [-150, 80, 115], [-150, 80, -115]]); foe("bi", 280, 0); foe("yuan", 420, 0.3, 60); foe("jing", 350, -0.4, 40); goal("攻入收灯场", "三台精英互相配合。先拆静噪，再绕背打壁，最后追远星"); later(3, () => { ji(); say("ji", "静噪给我。", 1.8); }); yield clear(3); rift(360, 0.5, 40); pack(6, 320, 0, 1.6); yield clear(1); yield 1;
       music(null); yield 1; const f = S.spawn("ace", at(300, 0, 20), { hp: 2100, max: 2100 }); f.quiet = 4.5; f.inv = 4; e("aceIn", { f }); say("shi", "知潮。手……再低一点。", 3); yield 3.2; say("zhi", "这次不是外婆。它学的是我。", 3); yield 1.6; music("boss"); e("intro", { f, big: 1 }); goal("击败你自己", "它的每一招都是你用过的。弹反它的突进"); watch(() => f.phase === 2, () => { music("final"); say("shi", "可以……停了……吗。", 3); later(3.4, () => say("xi", "知潮，它刚才……是在问你。", 3)); later(6, () => { if (!f.dead) { pack(7, 330, 2, 1.6); jets(3); } }); }); yield () => f.dead; yield clear(); music(null); yield 1.8;
-      say("zhi", "我没有回答它。", 2.6); yield 3; say("ji", "……地面在动。", 2); yield 2.2; music("dawn"); say("deng", "不是地面。我们一直站在它里面。", 3.4); e("answer", {}); e("city", { k: 0.3 }); yield 3.8; say("xi", "收灯人。所有的蚀，都在往它那里飞。", 3.4); yield 3.4; say("cap", "它的航向定了。是地球。", 3.4); yield 4;
+      say("zhi", "我没有回答它。", 2.6); yield 3; say("ji", "……这些黑刺在动。", 2); yield 2.2; music("dawn"); say("deng", "不是刺。是肋骨。我们一直在它的手心里。", 3.4); e("answer", {}); e("city", { k: 0.3 }); yield 3.8; say("xi", "收灯人。所有的蚀，都在往它那里飞。", 3.4); yield 3.4; say("cap", "它的航向定了。是地球。", 3.4); yield 4;
     },
   ];
 
@@ -110,7 +110,7 @@ export function flows(act, c) {
     },
     function* () {
       const n = S.recN || 0, know = n >= REC_NEED; jets(3); ran(); ji(); music("battle"); const h = S.spawn("heart", site(0, 0, 0)); h.quiet = 2; h.floor = h.max * 0.05; h.sealed = 1; h.inv = 1; e("intro", { f: h, big: 1 }); towers([[200, 40, 0], [62, -50, 190], [-162, 40, 118], [-162, -50, -118], [62, 40, -190]]); say("xi", "五座塔在给它供电！先拆塔！", 2.6); goal("拆掉五座收光塔", "塔在，灯芯就打不动。绕着灯笼飞，一座一座拆"); tut("tower"); pack(5, 320, 0, 1.4);
-      yield () => !S.foes.some((f) => f.kind === "tower"); music("boss"); say("ran", "灯芯露出来了！", 1.8); goal("打灯芯", "合拢时只管躲：地上的红圈会炸。壳张开的四秒，全力打"); tut("heart"); let pt = 0; watch(() => { if (h.yield) return true; pt += 1 / 60; if (pt > 22 && S.foes.length < 5) { pt = 0; pack(4, 330, S.rr(-1, 1), 1.4, S.R() < 0.5 ? "drone" : "mote"); } return false; }, () => {}); watch(() => h.phase === 2, () => { music("final"); say("shi", "还差……很多……灯……", 3); later(4, () => { if (!h.yield) { jets(2); say("cap", "全舰火力给你。它一张开，我们就打。", 2.8); } }); }); yield () => h.yield;
+      yield () => !S.foes.some((f) => f.kind === "tower"); music("boss"); say("ran", "灯芯露出来了！", 1.8); goal("打灯芯", "合拢时只管躲：出现红圈就离开，它会炸。壳张开的四秒，全力打"); tut("heart"); let pt = 0; watch(() => { if (h.yield) return true; pt += 1 / 60; if (pt > 22 && S.foes.length < 5) { pt = 0; pack(4, 330, S.rr(-1, 1), 1.4, S.R() < 0.5 ? "drone" : "mote"); } return false; }, () => {}); watch(() => h.phase === 2, () => { music("final"); say("shi", "还差……很多……灯……", 3); later(4, () => { if (!h.yield) { jets(2); say("cap", "全舰火力给你。它一张开，我们就打。", 2.8); } }); }); yield () => h.yield;
       music(null); S.settle(); say("xi", "停火！它的壳……自己打开了。", 2.8); yield 3; say("shi", "可以……停了……吗。", 3.2); yield 3.6;
       if (know) {
         say("xi", `我们找到了 ${n} 条记录。轮机舱、信号室、门口的灯……拼起来，就是那句话该怎么说。`, 5); yield 5; say("deng", "说出口，全宇宙都看得见我们。", 3); yield 3.2; say("zhi", "四十年前外婆回了一次，它们就来了。因为她只说了“你好”。", 4.6); yield 4.8; say("zhi", "没有人告诉过它们，灯，收到了。", 3.6); yield 3.6; music("dawn"); e("free", {}); M.good = 1; h.hp = 0; S.foes.length = 0; P.tgt = null; e("answer", { p: SITES[1].p.clone() }); yield 5; say("xi", "它把灯放出来了……可是声音太小。外面还有几十万台，听不见。", 4.4); yield 4.6; say("cap", "那就到地球上空去说。用所有人的灯。", 3.6); yield 2.4;
