@@ -1,4 +1,5 @@
 /* 星际样板关 · 把内核里的东西画出来：机体、尾焰、弹道、爆炸、残骸、镜头 */
+import { ACT } from "./acts.js";
 import { foldWings } from "./wings.js";
 import * as THREE from "three";
 import { createRig, PAINTS } from "../../js/lan.js";
@@ -12,7 +13,7 @@ const PAINT = { // 蚀的涂装：同族的暗红，三台各有侧重
   ace: { id: "e1", A: 0x1b1c22, A2: 0x4a1210, B: 0x0b0b0e, C: 0xa3281a, G: 0xff3a1e, metal: 0 }, bi: { id: "e2", A: 0x4a4038, A2: 0x1d1c20, B: 0x0d0c0e, C: 0xb0893c, G: 0xff8a2a, metal: 0 },
   yuan: { id: "e3", A: 0x2a2f3a, A2: 0x6a6660, B: 0x0d0e14, C: 0x8c1230, G: 0xff2a5c, metal: 0 }, cour: { id: "e5", A: 0xb9c2c8, A2: 0x3a4650, B: 0x15181c, C: 0x7fd0e0, G: 0x8fe8ff, metal: 0 }, small: { id: "e4", A: 0x3a322e, A2: 0x6b241a, B: 0x141216, C: 0xc06a2c, G: 0xff5a1e, metal: 0 },
   // 雕刻机体的颜色画在贴图里，这里只管发光色；T 是整体染色
-  xbi: { id: "x1", G: 0xff4a1c }, xbi2: { id: "x1", G: 0xff4a1c }, xyuan: { id: "x2", G: 0xff2a16 }, xace: { id: "x3", G: 0xff2414 }, xjing: { id: "x4", G: 0xff4a3c }, xmote: { id: "x5", G: 0xff5a1e }, xwing: { id: "x6", G: 0xff4a1c }, xcour: { id: "x7", G: 0x8fe8ff, T: 0xdff2ff, Tk: 3 }, xsui: { id: "x8", G: 0xffb347 }, xting: { id: "x9", G: 0x58c4ff }, xjet: { id: "x10", G: 0x66dcff },
+  xbi: { id: "x1", G: 0xff4a1c }, xbi2: { id: "x1", G: 0xff4a1c }, xyuan: { id: "x2", G: 0xff2a16 }, xace: { id: "x3", G: 0xff2414 }, xjing: { id: "x4", G: 0xff4a3c }, xmote: { id: "x5", G: 0xff5a1e }, xwing: { id: "x6", G: 0xff4a1c }, xcour: { id: "x7", G: 0x8fe8ff, T: 0xdff2ff, Tk: 3 }, xsui: { id: "x8", G: 0xffb347 }, xting: { id: "x9", G: 0x58c4ff }, xjet: { id: "x10", G: 0x66dcff }, xdrone: { id: "x11", G: 0xff3a1e, T: 0x5a4a4c, Tk: 1 },
 };
 const HIP = 10.5;
 MOVES.smash = { dur: 0.95, hit: [0.3, 0.6], cancel: 0.8, keys: [ // 燧的重锤：举过头顶 → 砸到正前方 → 压住 → 收
@@ -75,7 +76,7 @@ export function createView({ scene, camera, tier, models, sun, fin }) {
     const body = k.build([1.9, 0.6, 0.35], 2.4); let bug = null; if (models.xjing) { bug = createRig(models.xjing, { physical: tier.physical, glow: 3.8 }); bug.setPaint(PAINT.xjing); G.add(bug.group); } else G.add(body); const ant = new THREE.Group(); ant.position.y = 7; for (const [r, t] of [[7.4, 0], [5.6, 1]]) { const q = new Kit3(); q.ring(0, r, 0.7, GM, { glow: false, n: 40 }).ring(0, r - 0.72, 0.16, ON, { n: 40 }); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; q.box(Math.cos(a) * r, 0, Math.sin(a) * r, 1.1, 1.3, 1.1, VI); } const m = q.build([1.7, 0.5, 2.4], 2.6); m.rotation.x = t ? 1.1 : 0.25; ant.add(m); } G.add(ant); G.visible = false; root.add(G); G.traverse((m) => { m.frustumCulled = false; });
     return { G, ant, body, bug, glow: G };
   }
-  const swarm = {}; for (const [kind, sc, n, mn] of [["mote", 0.62, 26, "xmote"], ["wing", 1.05, 6, "xwing"], ["cour", 1.15, 3, "xwing"]]) { const md = models[mn] || models.jshi, own = !!models[mn]; const r = createRig(md, { physical: false, glow: kind === "cour" ? 5 : 4 }); r.setPaint(PAINT[own ? (kind === "cour" ? "xcour" : mn) : kind === "cour" ? "cour" : "small"]); const m = new THREE.InstancedMesh(md.geo, r.mesh.material, n); m.frustumCulled = false; m.count = 0; m.castShadow = false; root.add(m); swarm[kind] = { m, sc: own ? 1 : sc, r }; }
+  const swarm = {}; for (const [kind, sc, n, mn] of [["mote", 0.62, 26, "xmote"], ["wing", 1.05, 6, "xwing"], ["cour", 1.15, 3, "xwing"], ...(ACT > 1 ? [["drone", 0.8, 26, "xjet"]] : [])]) { const md = models[mn] || models.jshi, own = !!models[mn]; const r = createRig(md, { physical: false, glow: kind === "cour" ? 5 : 4 }); r.setPaint(PAINT[own ? (kind === "cour" ? "xcour" : kind === "drone" ? "xdrone" : mn) : kind === "cour" ? "cour" : "small"]); const m = new THREE.InstancedMesh(md.geo, r.mesh.material, n); m.frustumCulled = false; m.count = 0; m.castShadow = false; root.add(m); swarm[kind] = { m, sc: own ? 1 : sc, r }; }
   const jam = jammer();
   // —— 援军：雨燕（战斗机，整队一次画完）和岳燃的「燧」 ——
   const GUARD = { id: "g1", A: 0xd9d6c8, A2: 0x1f6b55, B: 0x20262c, C: 0xc39a4e, G: 0x5ff2e0, metal: 0 }, RAN = { id: "g2", A: 0xa8351f, A2: 0xd8d2c2, B: 0x1d2026, C: 0xd9a03a, G: 0xffb347, metal: 0 };
@@ -116,7 +117,7 @@ export function createView({ scene, camera, tier, models, sun, fin }) {
   function crawl(R, t, k, off) { for (let i = 0; i < 4; i++) for (const s of ["L", "R"]) { const x = s === "L" ? 1 : -1, p = t * 2.2 + i * 1.7 + (x > 0 ? 0 : Math.PI), a = R.bones["leg" + i + "." + s], b = R.bones["tib" + i + "." + s]; if (!a) return; a.quaternion.setFromAxisAngle(legA, x * (Math.sin(p) * 0.09 * k + off * 0.25)).multiply(legQ.setFromAxisAngle(legB, Math.cos(p) * 0.12 * k)); b.quaternion.setFromAxisAngle(legA, x * (Math.sin(p + 1.1) * 0.13 * k - off * 0.7)); } }
 
   function drawFoe(f, dt, t) {
-    if (f.kind === "rift") return drawRift(f, dt, t);
+    if (f.kind === "rift") return drawRift(f, dt, t); if (f.T.fix) return;
     if (f.T.small) { const s = swarm[f.flee ? "cour" : f.kind]; if (s.m.count >= s.m.instanceMatrix.count) return; f.bank = (f.bank || 0) + (clamp(-f.v.dot(f.X) * 0.012, -1.1, 1.1) - (f.bank || 0)) * ex(dt, 5); basis(f.F, f.X, f.U, q1); q1.multiply(q2.setFromAxisAngle(a1.set(0, 0, 1), f.bank)); s.m.setMatrixAt(s.m.count++, M.compose(f.p, q1, a2.set(s.sc, s.sc, s.sc))); a1.copy(f.p).addScaledVector(f.F, -8 * s.sc); a2.copy(a1).addScaledVector(f.F, -(5 + f.v.length() * 0.07) * s.sc * rr(0.8, 1.2)); fx.line(a1, a2, 1.3 * s.sc, 0.1, 2.2, 0.75, 0.22, 0); if (f.st === "dive" || f.st === "run") { a1.copy(f.p).addScaledVector(f.F, 8 * s.sc); fx.line(a1, a2.copy(a1).addScaledVector(f.F, 1), 1.2, 0.2, 3, 0.8, 0.2); } return; }
     const o = rigOf(f), op = f.open > 0 || f.stag > 0; o.rig.group.visible = true;
     if (o.jam) { basis(f.F, f.X, f.U, q1); jam.G.quaternion.copy(q1); jam.G.position.copy(f.p); jam.ant.visible = !f.gun.off; if (jam.bug) { crawl(jam.bug, t, 1 + f.v.length() * 0.012, op ? 1 : 0); jam.bug.setGlow(op ? (Math.sin(t * 34) > 0 ? 1.3 : 0.15) : 0.8 + 0.5 * f.front); jam.bug.shared.uFlash.value = f.flash > 0.75 ? 0.035 : 0; setRim(jam.bug); } const w = f.jam ? 2.2 + f.front * 14 : 0.2; jam.ant.children[0].rotation.y += dt * w; jam.ant.children[1].rotation.y -= dt * w * 1.4; if (f.st === "pulse") { const k = f.front; fx.line(a1.copy(f.p).addScaledVector(f.U, 7), a2.copy(a1).addScaledVector(f.U, 0.5), 5 + 9 * k, 5 + 9 * k, 1.2 * k, 0.4 * k, 1.9 * k); } for (const s of jam.bug ? [1, -1] : [0]) { a1.copy(f.p).addScaledVector(f.U, jam.bug ? -3.6 : -6.5).addScaledVector(f.X, s).addScaledVector(f.F, jam.bug ? -2.8 : 0); fx.line(a1, a2.copy(a1).addScaledVector(f.U, -7 * rr(0.8, 1.2)), jam.bug ? 0.9 : 1.2, 0.1, jam.bug ? 2.2 : 1.0, 0.5, jam.bug ? 0.25 : 1.7, 0); } if (f.gun.off && Rn() < dt * 14) spark(a1.copy(f.p).addScaledVector(f.U, 6), 4, 30, [2, 0.8, 3]); }
@@ -185,7 +186,7 @@ export function createView({ scene, camera, tier, models, sun, fin }) {
     camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); me.rig.group.visible = E || camera.position.distanceTo(P.p) > 13;
   }
 
-  const api = { riftMat: () => rfM.clone(),
+  const api = { fx, riftMat: () => rfM.clone(),
     bind(sim) { S = sim; P = sim.P; },
     fx, me, light, boom, spark, get shake() { return shake; }, addShake(k) { shake = Math.min(2.2, shake + k); }, muzzle, jam, foeRig,
     /** 开场预热：把所有会出现的机体先建好、编译好着色器，免得第一次出场时卡一下 */
@@ -208,6 +209,10 @@ export function createView({ scene, camera, tier, models, sun, fin }) {
         case "deflect": fx.emit(e.p.x, e.p.y, e.p.z, 0, 0, 0, 0.14, 4.4, 1, T.STAR, 5, 1.8, 0.8); spark(e.p, 5, 70, [5, 2, 0.8], null, 0.4); break;
         case "pop": boom(e.p, e.emp ? 0.7 : 0.55, { fire: 0.5, col: e.emp ? [0.7, 0.3, 1.6] : undefined }); break;
         case "break": boom(e.p, 1.15); debris(e.p, 14, 46, 1.2, e.f.v); shake += 0.6; if (e.f.vis) { const B = e.f.vis.rig.bones; if (B && e.q.id === "thr") for (const s of ["L", "R"]) B["wing." + s].scale.setScalar(0.001); if (B && e.f.kind === "ace" && e.q.id === "gun") B.rifle.scale.setScalar(0.001); if (e.f.vis.gun && e.q.id === "gun") e.f.vis.gun.visible = false; } break;
+        case "haz": fx.emit(e.h.p.x, e.h.p.y, e.h.p.z, 0, 0, 0, 0.4, 2, 10, T.RING, 2.4, 0.6, 0.2); break;
+        case "hazHit": boom(e.p, 1.9, {}); fx.emit(e.p.x, e.p.y, e.p.z, 0, 0, 0, 0.5, 10, e.r * 1.1, T.RING, 3.4, 1.2, 0.4); shake += clamp(0.9 - e.p.distanceTo(P.p) / 400, 0, 0.8); break;
+        case "heartOpen": fx.flash(e.f.p, [4, 2.4, 1], 260, 0.5, 2); fx.emit(e.f.p.x, e.f.p.y, e.f.p.z, 0, 0, 0, 0.9, 20, 120, T.RING, 3, 1.8, 0.7); shake += 0.4; break;
+        case "free": fx.flash(e.p || S.site.p, [5, 3.6, 1.8], 500, 1.6, 2.4); shake += 0.6; break;
         case "kill": { const f = e.f; if (f.kind === "rift") break; if (f.T.small) { boom(f.p, f.kind === "wing" ? 1.0 : 0.75, { fire: 0.7, v: f.v }); debris(f.p, 4, 40, 0.7, f.v); break; } boom(f.p, 1.9, { v: f.v }); debris(f.p, 26, 52, 1.6, f.v); shake += 1.1; fin.uRadial.value = 0.9; const w = S.wrecks[S.wrecks.length - 1]; if (w && f.vis) { w.vis = f.vis; f.vis.rig.setGlow(0.0); } for (let i = 1; i < 4; i++) later.push({ t: i * 0.22, fn: () => boom(a1.copy(f.p).add(a2.set(rr(-6, 6), rr(-7, 7), rr(-6, 6))).clone(), 0.9) }); break; }
         case "ahammer": { fx.flash(e.p, [3, 1.5, 0.5], 60, 0.25, 1.4); for (let i = 0; i < 2; i++) fx.emit(e.p.x, e.p.y, e.p.z, 0, 0, 0, 0.3 + i * 0.12, 2, 15 + i * 9, T.RING, 1.3, 0.75, 0.3); fx.emit(e.p.x, e.p.y, e.p.z, 0, 0, 0, 0.14, 7, 15, T.STAR, 6, 3.4, 1.4); spark(e.p, 34, 95, [5, 2.4, 0.8], e.a.F, 0.8); debris(e.p, 7, 34, 0.7, e.f.v); shake += clamp(0.6 - e.p.distanceTo(P.p) / 700, 0, 0.5); break; }
         case "aslash": { if (e.ham) { const o = bigRig.sui; if (o) o.anim.play("smash"); break; } const o = bigRig.ting; if (o) o.anim.play(e.n % 2 ? "slash1" : "slash2"); fx.flash(e.p, [0.6, 2.2, 3], 26, 0.16, 0.5); spark(e.p, 8, 60, [1.2, 3.4, 4.5]); break; }
@@ -241,7 +246,7 @@ export function createView({ scene, camera, tier, models, sun, fin }) {
     },
     update(dt, raw, t, extra) {
       fx.lineReset(); for (const k in swarm) swarm[k].m.count = 0; for (let i = later.length - 1; i >= 0; i--) if ((later[i].t -= dt) <= 0) { later[i].fn(); later.splice(i, 1); }
-      cam(dt, raw, extra); drawPlayer(dt, t); drawShield(dt, t); drawCiws(dt); rfN = 0; for (const m of rfs) m.visible = false; for (const f of S.foes) drawFoe(f, dt, t); jets.count = 0; for (const k in bigRig) bigRig[k].rig.group.visible = false; for (const a of S.allies) drawAlly(a, dt, t); jets.visible = jets.count > 0; jets.instanceMatrix.needsUpdate = true; drawWrecks(dt, t); drawDrops(dt, t); drawOrd(dt); for (const k in swarm) { swarm[k].m.visible = swarm[k].m.count > 0; swarm[k].m.instanceMatrix.needsUpdate = true; }
+      cam(dt, raw, extra); drawPlayer(dt, t); drawShield(dt, t); drawCiws(dt); rfN = 0; for (const m of rfs) m.visible = false; for (const f of S.foes) drawFoe(f, dt, t); for (const f of S.calm) drawFoe(f, dt, t); jets.count = 0; for (const k in bigRig) bigRig[k].rig.group.visible = false; for (const a of S.allies) drawAlly(a, dt, t); jets.visible = jets.count > 0; jets.instanceMatrix.needsUpdate = true; drawWrecks(dt, t); drawDrops(dt, t); drawOrd(dt); for (const k in swarm) { swarm[k].m.visible = swarm[k].m.count > 0; swarm[k].m.instanceMatrix.needsUpdate = true; }
       sun.target.position.copy(P.p); sun.position.copy(P.p).addScaledVector(api.sunDir, 90); fx.update(dt, t);
     }, sunDir: new V(0, 1, 0),
   };

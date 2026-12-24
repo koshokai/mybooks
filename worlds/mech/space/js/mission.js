@@ -5,14 +5,17 @@
 import { Vector3 as V } from "three";
 import { SITES, CARRIER } from "./world.js";
 import { createAllies } from "./allies.js";
+import { ACT } from "./acts.js";
+import { STORY, RECS, flows } from "./story.js";
 
-export const STAGES = [
+const ST = STORY[ACT];
+export const STAGES = ST ? ST.stages : [
   { title: "碎环", sub: "潮门另一侧 · 环带外缘" },
   { title: "望舒船坞", sub: "归灯号的护卫机，四十年没有回港" },
   { title: "静噪", sub: "链路中断" },
   { title: "蚀影", sub: "归灯号残骸" },
 ];
-export const OPENING = [
+export const OPENING = ST ? ST.opening : [
   "四十年前，移民船「归灯号」穿过潮门，去看门后面有什么。船上三百一十二人，没有一个人回来。",
   "从门里掉出来的东西，淹了我们的城。我们叫它「蚀」。",
   "昨天夜里，归灯号的信标自己亮了。",
@@ -47,7 +50,7 @@ export function createMission(S) {
   const radio = (ev) => { if (ev.k === "down") { chat = 5; if (ev.a.kind === "sui") say("ran", "推进器坏了……我退回长明号。剩下的拜托了！", 3.6); else if (ev.a.kind === "ting") say("ji", "中弹，脱离。别回头。", 2.6); else say("yan", "雨燕中弹，返航。", 2.4); return; } if (ev.k === "low" || ev.k === "saved") chat = 0; if (chat > 0 || ev.a.kind !== "sui") return; const L = { taunt: ["它盯着我呢！绕后，打喷口！", "我顶住它正面，你快去背后！"], loose: ["它转向你了，小心冲撞！"], low: ["装甲见底了！知潮，过来掩护我一下！"], saved: ["呼……欠你一次。齐射的能量分你一半！"], engage: ev.f && ev.f.kind === "yuan" ? ["那台打冷枪的交给我来追！"] : null }[ev.k]; if (!L) return; chat = 7; say("ran", L[Math.floor(S.R() * L.length)], 3); };
   M.onAlly = radio;
 
-  const FLOW = [
+  const FLOW = ST ? flows(ACT, { S, P, M, A, e, say, at, rift, pack, clear, siege, courier, later, watch, behind, jets, ran, leave }) : [
     function* () {
       A.carrier(CARRIER.p); e("music", { n: "calm" }); e("cat", {}); yield 3; say("xi", "夜航一号，弹射完成。链路正常，弹道我替你算。", 3.8); yield 3.4; jets(3); say("yan", "雨燕编队跟上了。小沈，前面交给我们开路。", 3.4); yield 3; say("deng", "先别往里冲。石头缝里有东西在动。", 3); yield 3;
       S.base = { p: CARRIER.p.clone().add(new V(0, 30, 0)), hp: 100, max: 100, name: "长明号", ship: 1 }; say("cap", "舰桥呼叫夜航一号。蚀追着亮的东西走——这片环带里，现在只有长明号亮着。", 4.6); yield 4.4; say("cap", "灯一灭，潮门就关，舰上两千人谁也回不了家。把它们挡在外面。", 4.4); yield 2.2;
@@ -83,7 +86,7 @@ export function createMission(S) {
     },
   ];
 
-  function run(i) { M.i = i; S.stage = i; M.state = "fight"; S.travel = false; S.site = SITES[i]; M.beacon = null; side = []; S.foes.length = 0; S.wrecks.length = 0; for (const it of S.takeDrops()) e("loot", { it, p: S.P.p.clone() }); S.poi = null; S.base = null; M.hull = null; M.g0 = { dmg: S.stat.dmg, time: S.stat.time, kills: S.stat.kills, exec: S.stat.exec, saves: S.stat.saves || 0 }; S.clearOrd(); A.clear(); e("link", { on: true }); co = FLOW[i](); wait = 0; cond = null; e("stage", { i, ...STAGES[i] }); }
+  function run(i) { M.i = i; S.stage = i; M.state = "fight"; S.travel = false; S.site = SITES[i]; M.beacon = null; side = []; S.foes.length = 0; S.calm.length = 0; M.hold = null; S.wrecks.length = 0; for (const it of S.takeDrops()) e("loot", { it, p: S.P.p.clone() }); S.poi = null; S.base = null; M.hull = null; M.g0 = { dmg: S.stat.dmg, time: S.stat.time, kills: S.stat.kills, exec: S.stat.exec, saves: S.stat.saves || 0 }; S.clearOrd(); A.clear(); e("link", { on: true }); co = FLOW[i](); wait = 0; cond = null; e("stage", { i, ...STAGES[i] }); }
   /** 从某一段开始（首次进入或失败重来）；第一段第一次是从长明号弹射 */
   M.start = (i, fresh = true) => { S.place(i); if (i === 0 && !M.fails) { M.deck(); P.v.set(0, 0, 0); M.catT = 2.3; } S.revive(fresh ? P.max : P.max * 0.8); run(i); if (M.catT > 0) S.travel = true; };
   /** 站到长明号的弹射轨起点 */
@@ -92,13 +95,17 @@ export function createMission(S) {
   M.fails = 0; M.catT = 0; M.retry = () => { M.fails++; S.aid = Math.max(0.6, 1 - M.fails * 0.12); M.start(M.i); };
   /** 呼叫长明号：打在锁定目标或准星前方 */
   const call = () => { const s = A.strike; if (!M.linked) { e("callNo", { why: "链路断了 · 舰桥听不见" }); return; } if (s.cd > 0) { e("callNo", { why: `舰炮装填中 · ${Math.ceil(s.cd)} 秒` }); return; } if (M.state !== "fight" || !S.foes.length) { e("callNo", { why: "附近没有目标" }); return; } A.call(P.tgt && !P.tgt.dead ? tmp.copy(P.tgt.p).addScaledVector(P.tgt.v, 1.2) : tmp.copy(P.p).addScaledVector(P.F, 300), (A.ship || { p: CARRIER.p }).p); S.stat.calls = (S.stat.calls || 0) + 1; };
-  const PAR = [150, 150, 150, 130];
+  const PAR = ST ? ST.par : [150, 150, 150, 130];
+  if (ST) S.recs = RECS.filter((r) => r.act === ACT && !(S.o.recGot || {})[r.id]).map((r) => { const p = new V(...r.at).add(SITES[r.s].p); S.W.push(p, 14); return { p, poi: 1, k: 0, name: r.name, rec: r }; });
   /** 过关评分：守得好、伤得少、没倒下、打得快 */
   const grade = () => { const g = M.g0, s = S.stat, hull = S.base ? Math.max(0, S.base.hp) : M.hull, dmg = s.dmg - g.dmg, t = s.time - g.time, fails = M.fails; let n = 100; if (hull != null) n -= (100 - hull) * 0.45; n -= Math.min(30, dmg / 45); n -= Math.min(36, fails * 14); n -= Math.min(15, Math.max(0, t - PAR[M.i]) / 6); n += Math.min(8, ((s.saves || 0) - g.saves) * 5 + (s.exec - g.exec) * 2); const r = n >= 88 ? "S" : n >= 74 ? "A" : n >= 55 ? "B" : "C"; const q = { i: M.i, r, n: Math.round(Math.min(100, n)), hull: hull == null ? null : Math.round(hull), name: S.base ? S.base.name : M.hullN, dmg: Math.round(dmg), sec: Math.round(t), fails, kills: s.kills - g.kills, saves: (s.saves || 0) - g.saves }; M.grades[M.i] = q; e("grade", { g: q }); return q; };
   M.grades = []; M.linked = true;
   S.script = (dt, I) => {
     if (M.catT > 0) { M.catT -= dt; P.v.x = 0; P.v.y = M.catT < 0.4 ? 14 : 0; P.v.z = M.catT > 1.5 ? 0 : Math.min(240, P.v.z + 300 * dt); if (M.catT <= 0) { S.travel = false; e("catOff", {}); } }
     if (S.base && S.base.ship && !P.dead) { const near = P.p.distanceTo(S.base.p) < 300; if (near) { if (P.hp < P.max) P.hp = Math.min(P.max, P.hp + 70 * dt); if (P.heat > 0) P.heat = Math.max(0, P.heat - 25 * dt); } if (near !== !!M.sup) { M.sup = near; if (near) e("resup", {}); } }
+    { const b = S.base; if (b && b.to && !P.dead) { const d = tmp.copy(b.to).sub(b.p), l = d.length(); b.mov = l > 1; if (b.mov) b.p.addScaledVector(d.divideScalar(l), Math.min(l, b.sp * dt)); } }
+    { const h = M.hold; if (h && !P.dead && S.base) { h.on = P.p.distanceTo(S.base.p) < h.r; if (h.on) h.k = Math.min(1, h.k + dt / h.d); } }
+    for (const v of S.ev) if (v.t === "poi" && v.T.rec && !v.T.got) { v.T.got = 1; S.recN++; e("rec", { r: v.T.rec }); }
     chat -= dt; for (const q of [...side]) if (q.c ? q.c() : (q.t -= dt) <= 0) { side.splice(side.indexOf(q), 1); q.fn(); }
     for (const v of S.ev) { if (v.t === "ally" && !v.seen) { v.seen = 1; radio(v); if (v.k === "down" && M.state === "fight" && M.linked) { const i0 = M.i; if (v.a.kind === "sui") later(24, () => { if (M.i === i0 && S.foes.length && !S.allies.some((q) => q.kind === "sui" && !q.out)) { ran(); say("ran", "推进器换好了，我回来了！", 2.6); } }); else if (v.a.kind === "jet") later(18, () => { if (M.i === i0 && S.foes.length && S.allies.filter((q) => q.kind === "jet" && !q.out).length < 3) jets(1); }); } } if (v.t === "link") M.linked = v.on; }
     if (M.state === "travel") { const b = M.beacon; if (P.p.distanceTo(b) < 70) { const hp = Math.max(P.hp, P.max * 0.7); P.hp = hp; M.fails = 0; S.aid = 1; run(M.i + 1); } return; }

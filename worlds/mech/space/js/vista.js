@@ -5,11 +5,12 @@
 import * as THREE from "three";
 import { Kit3 } from "../../js/arms.js";
 import { SITES, CARRIER, PORT, rng } from "./world.js";
+import { ACT, L as LAY } from "./acts.js";
 
 const V = THREE.Vector3;
 export const NEST = new V(2700, 1750, 5600);
 /** 每一关的色调：星云两色、环带、潮晶 */
-export const MOODS = [
+export const MOODS = LAY ? LAY.moods : [
   { a: [0.015, 0.105, 0.135], b: [0.125, 0.035, 0.085], ring: [1.12, 0.93, 0.74], c: [0.25, 1.5, 1.7] },
   { a: [0.020, 0.075, 0.130], b: [0.170, 0.085, 0.025], ring: [1.10, 0.98, 0.78], c: [0.3, 1.6, 1.2] },
   { a: [0.075, 0.030, 0.165], b: [0.015, 0.085, 0.150], ring: [0.80, 0.82, 1.18], c: [1.0, 0.6, 2.2] },
@@ -52,5 +53,5 @@ export function createVista(W, tier, riftMat) {
     const m = new THREE.Points(q, new THREE.ShaderMaterial({ ...ADD, uniforms: { uT }, vertexShader: "attribute vec3 e; attribute vec4 k; varying vec3 vC; uniform float uT; void main(){ float t = uT * k.z; vec3 q = position; if (k.x > 0.5) { q = mix(position, e, fract(uT * 0.012 * k.z + k.w)); vC = k.w > 0.5 ? vec3(1.8, 1.3, 0.7) : vec3(0.7, 1.6, 1.8); gl_PointSize = 3.5; } else { float c = floor(t * 0.7 + k.y), f = fract(t * 0.7 + k.y), h = fract(sin(c * 12.9 + k.y) * 43758.5); q += (vec3(h, fract(h * 7.0), fract(h * 13.0)) - 0.5) * 420.0; float b = step(0.45, h) * exp(-f * 9.0); vC = mix(vec3(5.0, 1.6, 0.5), vec3(1.4, 3.6, 4.4), step(0.72, k.w)) * b; gl_PointSize = 3.0 + 11.0 * b; } gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.0); }", fragmentShader: "varying vec3 vC; void main(){ vec2 p = gl_PointCoord * 2.0 - 1.0; float a = max(0.0, 1.0 - dot(p, p)); gl_FragColor = vec4(vC * a * a, 1.0); }" })); m.frustumCulled = false; m.renderOrder = 4; g.add(m); }
 
   const c0 = new THREE.Color();
-  return { group: g, update(cam, t, mood, dt) { uT.value = t % 3600; const k = 1 - Math.exp(-dt * 0.8), m = MOODS[mood] || MOODS[0]; uC.value.lerp(c0.setRGB(...m.c), k); rift.quaternion.copy(nest.quaternion).invert().multiply(cam.quaternion); riftMat.uniforms.uT.value = t * 0.35; riftMat.uniforms.uO.value = 0.42 + 0.16 * Math.sin(t * 0.23); fleet.position.set(-Math.sin(t * 0.01) * 60, Math.sin(t * 0.05) * 8, -Math.min(500, t * 0.4)); } };
+  return { group: g, update(cam, t, mood, dt) { uT.value = t % 3600; const k = 1 - Math.exp(-dt * 0.8), m = MOODS[mood] || MOODS[0]; uC.value.lerp(c0.setRGB(...m.c), k); rift.quaternion.copy(nest.quaternion).invert().multiply(cam.quaternion); riftMat.uniforms.uT.value = t * 0.35; riftMat.uniforms.uO.value = 0.42 + 0.16 * Math.sin(t * 0.23); { const k2 = LAY ? LAY.sky[mood] || LAY.sky[0] : "ring"; fleet.visible = k2 !== "earth"; nest.visible = k2 === "ring"; } fleet.position.set(-Math.sin(t * 0.01) * 60, Math.sin(t * 0.05) * 8, -Math.min(500, t * 0.4)); } };
 }
