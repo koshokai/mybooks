@@ -50,6 +50,7 @@ export function createAllies(S) {
   const R2 = () => S.R();
   function sui(a, dt) {
     a.t += dt; a.cd -= dt; const L = big(); let T = a.tgt && !a.tgt.dead ? a.tgt : null; if (!T || a.t > 6) { T = L.find((f) => f.kind === "bi") || L.find((f) => f.kind === "yuan" && f.p.distanceTo(a.p) < 600) || L.find((f) => f.kind !== "ace") || L[0] || null; if (T !== a.tgt) { a.tgt = T; if (T) e("ally", { a, k: "engage", f: T }); } a.t = 0; }
+    if (hammer(a, dt, T)) return;
     if (!T) { a.goal.copy(P.p).addScaledVector(P.X, -60).addScaledVector(P.F, -50); for (const f of S.foes) if (f.at === a && !f.T.small) f.at = null; }
     else { // 站到敌人的另一侧：它面朝燧，背就对着你
       a1.copy(T.p).sub(P.p); a1.y *= 0.4; const l = a1.length() || 1; a1.divideScalar(l); a.goal.copy(T.p).addScaledVector(a1, T.kind === "ace" ? 190 : 135).addScaledVector(a2.crossVectors(a1, a3.set(0, 1, 0)).normalize(), Math.sin(S.t * 0.5 + a.seed) * 40);
@@ -58,6 +59,18 @@ export function createAllies(S) {
       a.hitT = (a.hitT || 2) - dt; if (a.hitT <= 0) { a.hitT = 2.4; if (a.p.distanceTo(T.p) < 260 && !T.open && !(T.stag > 0)) { S.allyHurt(a, T.kind === "ace" ? 90 : 170, T); e("ahit", { a, p: a.p.clone() }); } }
       const d = a.p.distanceTo(T.p), fc = a1.copy(T.p).sub(a.p).normalize().dot(a.F); if (a.cd <= 0 && d < 430 && fc > 0.9 && W.los(a.p, T.p)) { a.nb++; S.intercept(a.p, T.p, T.v, 380, a2); a2.sub(a.p).normalize(); a2.x += rr(-0.015, 0.015); a2.y += rr(-0.015, 0.015); a3.copy(a.p).addScaledVector(a.F, 9).addScaledVector(a.X, a.nb % 2 ? 4 : -4).addScaledVector(a.U, 5); S.shoot("A", a3, a2.normalize(), 380, 30, { life: 1.5, r: 1.6, big: 1, ally: a }); e("ashot", { a, p: a3.clone(), big: 1 }); a.cd = a.nb % 3 ? 0.22 : 1.5; } }
     S.turnTo(a, T ? T.p : a4.copy(a.p).addScaledVector(P.F, 100), 1.7, dt); a1.copy(a.goal).sub(a.p); const gd = a1.length(); a1.multiplyScalar(gd > 25 ? 1 / gd : gd / 625).multiplyScalar(T ? a.T.sp : Math.max(a.T.sp, P.v.length() * 1.05)).sub(a.v); a.v.addScaledVector(a1, Math.min(1, dt * 1.6)); avoid(a, dt, 5); move(a, dt);
+  }
+  /** 燧的重锤：每十来秒提着锤子冲到跟前，抡一下，砸完退回原位。ham：提锤，sw：离砸中还有多久 */
+  function hammer(a, dt, T) {
+    a.hc = (a.hc ?? 2.5) - dt; a.sw = a.sw || 0;
+    if (!a.ham) { if (a.hc > 0 || !T || a.sos > 0 || a.p.distanceTo(T.p) > 260 || !W.los(a.p, T.p)) return false; a.ham = 1; a.ht = 0; a.sw = 0; }
+    a.ht += dt; const stop = () => { a.ham = 0; a.sw = 0; a.hc = rr(8, 11); a.cd = 0.8; };
+    if (!T || (!a.sw && a.ht > 3)) { stop(); return false; }
+    const d = a.p.distanceTo(T.p), reach = 11 + T.r; a1.copy(T.p).sub(a.p).divideScalar(d || 1);
+    if (!a.sw && !a.hit && d < reach + 22) { a.sw = 0.34; e("aslash", { a, p: T.p.clone(), n: 0, ham: 1 }); }
+    else if (a.sw > 0 && (a.sw -= dt) <= 0) { a.sw = 0; a.hit = 0.5; if (d < reach + 34) { a3.copy(a.p).addScaledVector(a1, Math.max(0, d - T.r - 6)); S.shoot("A", a3, a1, 260, 150, { life: 0.2, r: 8, big: 1, ally: a }); e("ahammer", { a, f: T, p: a.p.clone().addScaledVector(a1, Math.max(4, d - T.r * 0.6)) }); } }
+    else if (a.hit > 0 && (a.hit -= dt) <= 0) { a.hit = 0; stop(); return true; }
+    S.turnTo(a, T.p, 4, dt); a2.copy(a1).multiplyScalar(d > reach ? Math.min(235, 60 + (d - reach) * 5) : -20).addScaledVector(T.v, 0.8).sub(a.v); a.v.addScaledVector(a2, Math.min(1, dt * 3.4)); avoid(a, dt, 5); move(a, dt); return true;
   }
   // 霆：近战突击。盯小型机和落单的大机，冲过去一刀，再拉开
   function ting(a, dt) {
