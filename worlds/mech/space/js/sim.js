@@ -293,7 +293,9 @@ export function createSim(opt = {}) {
 
   const AI = {
     /** 蜂：一群。绕着玩家转，轮流俯冲打几发 */
-    mote(f, dt) { const n = f.T.sp, T = tg(f), los = T === P ? f.los : true; f.t += dt; if (f.st === "in") { f.st = "orbit"; f.orb = rr(0, 6.28); f.oh = rr(-0.6, 0.6); f.od = rr(110, 190); }
+    mote(f, dt) { if (f.siege && S.base) { // 冲舰：不理你，直扑长明号，撞上就炸掉一块舰体
+        f.t += dt; const b = S.base; a1.copy(b.p); a1.x += Math.sin(f.seed) * 60; a1.y += 20 + Math.cos(f.seed * 1.7) * 30; f.goal.copy(a1); turnTo(f, f.goal, 2.5, dt); fly(f, dt, f.T.sp * 0.62, 0); if (f.p.distanceTo(a1) < 80) { b.hp = Math.max(0, b.hp - 8); ev("breach", { p: f.p.clone(), hp: b.hp }); kill(f, "siege"); if (b.hp <= 0 && !P.dead) { P.dead = true; ev("dead", { by: "base" }); } } return; }
+      const n = f.T.sp, T = tg(f), los = T === P ? f.los : true; f.t += dt; if (f.st === "in") { f.st = "orbit"; f.orb = rr(0, 6.28); f.oh = rr(-0.6, 0.6); f.od = rr(110, 190); }
       f.orb += dt * (0.55 + 0.25 * Math.sin(f.seed)); if (f.st === "orbit") { f.goal.set(T.p.x + Math.cos(f.orb) * f.od, T.p.y + f.oh * f.od, T.p.z + Math.sin(f.orb) * f.od); f.cd -= dt * D.fire; if (f.cd <= 0 && los && f.p.distanceTo(T.p) < 330) { let bz = 0; for (const q of S.foes) if (q.kind === "mote" && q.st === "dive" && tg(q) === T) bz++; if (bz < 1 + D.tok) { f.st = "dive"; f.t = 0; f.nb = 0; } else f.cd = rr(0.4, 1); } }
       else { f.goal.copy(T.p); if (f.t > 0.7 + f.nb * 0.2 && f.nb < 3) { f.nb++; bolt(f, [0, 0, 4], 300, 13, 0.03, undefined, T); } if (f.t > 1.6 || f.p.distanceTo(T.p) < 45) { f.st = "orbit"; f.cd = rr(2.6, 5); f.orb = Math.atan2(f.p.z - T.p.z, f.p.x - T.p.x) + rr(0.6, 1.4); } }
       fly(f, dt, f.st === "dive" ? n * 1.15 : n, 25); turnTo(f, f.st === "dive" ? T.p : a5.copy(f.p).addScaledVector(f.v, 1), f.T.turn, dt); },
