@@ -1,4 +1,5 @@
 /* 星际样板关 · 把内核里的东西画出来：机体、尾焰、弹道、爆炸、残骸、镜头 */
+import { foldWings } from "./wings.js";
 import * as THREE from "three";
 import { createRig, PAINTS } from "../../js/lan.js";
 import { createAnimator } from "../../js/anim.js";
@@ -21,7 +22,7 @@ export function createView({ scene, camera, tier, models, sun, fin }) {
 
   // ———————————————— 机体 ————————————————
   const LUAN = { id: "shuang", A: 0xc6c5be, A2: 0x7d838b, B: 0x2c3037, C: 0xe08a1e, G: 0x66dcff, metal: 0 };
-  const me = mk(models.shuang || models.luan, LUAN, 3.2); const JS = !!models.jshuang, pj = createRig(models.jshuang || models.jlan, { physical: false, glow: 3.6 }); pj.setPaint(LUAN); pj.group.visible = false; root.add(pj.group); let jm = 0, jroll = 0, jbank = 0; me.rig.group.visible = true; me.rig.mesh.castShadow = true; fx.plumeCol.value.copy(me.rig.glowColor); fx.bladeCol.value.copy(me.rig.glowColor);
+  const me = mk(models.shuang || models.luan, LUAN, 3.2); const JS = !!models.jshuang, pj = createRig(models.jshuang || models.jlan, { physical: false, glow: 3.6 }); pj.setPaint(LUAN); pj.group.visible = false; root.add(pj.group); let wf = 1, jm = 0, jroll = 0, jbank = 0; me.rig.group.visible = true; me.rig.mesh.castShadow = true; fx.plumeCol.value.copy(me.rig.glowColor); fx.bladeCol.value.copy(me.rig.glowColor);
   const PODS = []; { const cb = me.rig.bones.chest, cr = me.rig.rest.chest, gm = new THREE.BoxGeometry(1, 1, 1), dk = new THREE.MeshBasicMaterial({ color: 0x5a626c }), lt = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.6, 0.5) });
     if (cb && cr) for (const sd of [1, -1]) for (const [x, y, z, w, h, d] of [[6.6, 16, -1.5, 2.0, 1.4, 2.8], [4.2, 18.2, -3, 1.7, 1.7, 3.0], [7.6, 12.8, -2.2, 1.8, 1.3, 2.5]]) { const g = new THREE.Group(), box = new THREE.Mesh(gm, dk); box.scale.set(w, h, d); g.add(box); for (const zz of [0.5, -0.5]) for (const xx of [-0.25, 0.25]) { const f = new THREE.Mesh(gm, lt); f.scale.set(w * 0.32, h * 0.5, 0.25); f.position.set(xx * w, 0, zz * d); g.add(f); } g.position.set(sd * x - cr.x, y - cr.y, z - cr.z); g.rotation.set(-0.5, sd * 0.35, 0); g.scale.setScalar(0.001); g.visible = false; cb.add(g); PODS.push(g); } }
   let podK = 0;
@@ -106,9 +107,9 @@ export function createView({ scene, camera, tier, models, sun, fin }) {
     for (let i = 0; i < 14; i++) fx.setPlume(i, M, 0, 0, 0); fx.bladeOn = false; pj.setGlow(P.over > 0 ? 0.2 : P.boost ? 1.6 : 1); near = 0;
   }
   function drawPlayer(dt, t) {
-    jm += ((P.jet ? 1 : 0) - jm) * ex(dt, 11); if (Math.abs(jm - (P.jet ? 1 : 0)) < 0.01) jm = P.jet ? 1 : 0; const isJ = jm >= 0.5; pj.group.visible = isJ; me.rig.group.visible = !isJ; if (isJ) return drawJet(dt, t); { const k = clamp(1 - jm * 1.5, 0.25, 1); me.rig.group.scale.set(k * 1.13, k, k * 1.12); }
+    jm += ((P.jet ? 1 : 0) - jm) * ex(dt, 7); if (Math.abs(jm - (P.jet ? 1 : 0)) < 0.01) jm = P.jet ? 1 : 0; const isJ = jm >= 0.5; pj.group.visible = isJ; me.rig.group.visible = !isJ; if (isJ) { wf = 0; return drawJet(dt, t); } { const k = clamp(1.3 - jm * 1.5, 0.25, 1); me.rig.group.scale.set(k * 1.13, k, k * 1.12); }
     const o = me, st = o.anim.st, E = P.exec, slash = P.mel || E, bo = P.boost && !P.mel; const aim = !slash && !P.guard && P.over <= 0 ? 1 : 0; const dir = (P.vd = P.vd || new V()); if (P.hasLead) dir.copy(P.lead).sub(P.p).normalize(); else dir.copy(P.F); // 自动跟枪时枪口指着目标
-    pose(o, P, dt, { aim: aim && (P.noise > 0 || P.charge > 0 || !bo) ? 1 : 0, aimDir: dir, blade: slash ? 1 : 0, guard: P.guard ? 1 : 0, spread: P.over > 0 || P.vent > 0 ? 1.3 : bo ? 0.9 : 0.35, dive: bo && P.noise <= 0 && !P.charge ? 1 : 0, moveRate: 1.15 });
+    pose(o, P, dt, { aim: aim && (P.noise > 0 || P.charge > 0 || !bo) ? 1 : 0, aimDir: dir, blade: slash ? 1 : 0, guard: P.guard ? 1 : 0, spread: P.over > 0 || P.vent > 0 ? 1.3 : bo ? 0.9 : 0.35, dive: bo && P.noise <= 0 && !P.charge ? 1 : 0, moveRate: 1.15 }); if (models.shuang) { wf = P.jet ? Math.max(0, 1 - jm * 2) : wf + (1 - wf) * ex(dt, 5.5); foldWings(o.rig, wf); o.rig.group.updateMatrixWorld(true); }
     { const tk = P.ultT > 0 ? 1 : 0; podK += (tk - podK) * ex(dt, tk ? 14 : 7); const on = podK > 0.02; for (const g of PODS) { g.visible = on; if (on) g.scale.setScalar(Math.max(0.001, podK * (1 + 0.25 * Math.sin(Math.min(1, podK) * 3.14)))); } }
     let push = P.over > 0 ? 0.12 : P.dashT > 0 ? 2.0 : P.boost ? 1.6 : clamp(P.v.length() / 110, 0.18, 0.72); NZ.forEach((n, i) => { const k = n.w[0] ? push * n.w[0] : P.dashT > 0 && P.dd ? clamp(-n.x * P.dd.dot(P.X), 0, 1) * 1.3 : 0; if (!(n.k >= 0)) n.k = 0; n.k += (k - n.k) * ex(dt, k > n.k ? 26 : 9); if (n.k > 0.03 && i < 14) { M.multiplyMatrices(n.b.matrixWorld, n.m); fx.setPlume(i, M, n.r * (1.25 + 0.45 * Math.max(0, n.k - 0.7)), n.l * (0.5 + 1.1 * n.k), Math.min(1.3, n.k)); } else if (i < 14) fx.setPlume(i, M, 0, 0, 0); });
     const B = o.rig.bones.blade; fx.bladeOn = !!slash; if (slash) { B.localToWorld(a1.set(0, -0.6, 0)); B.localToWorld(a2.set(0, -6.4, 0)); fx.bladePush(a1, a2, P.p); fx.line(a1, a2, 0.95, 0.6, 1.4, 4.0, 5.2); }
