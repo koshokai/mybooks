@@ -141,7 +141,7 @@ export async function loadCarrier({ base = "assets/space/", tier = {}, onProgres
   const many = (g, m, n, f, p) => { const o = new THREE.InstancedMesh(g, m, n); for (let i = 0; i < n; i++) o.setMatrixAt(i, f(i)); o.computeBoundingSphere(); p.add(o); return o; };
   const f32 = ([n, off], k) => new Float32Array(buf, off, n * k);
   solid(new THREE.Mesh(geo("body"), mat), near); const lo = solid(new THREE.Mesh(geo("lo"), mat), group); lo.visible = false;
-  for (const k of ["turret", "crane", "jet", "tilt"]) many(geo(k), mat, meta.inst[k].length, (i) => { const [x, y, z, a, s] = meta.inst[k][i]; return M.compose(P.set(x, y, z), Q.setFromAxisAngle(Y, a), S.setScalar(s)); }, near).receiveShadow = true;
+  const inst = {}; for (const k of ["turret", "crane", "jet", "tilt"]) (inst[k] = many(geo(k), mat, meta.inst[k].length, (i) => { const [x, y, z, a, s] = meta.inst[k][i]; return M.compose(P.set(x, y, z), Q.setFromAxisAngle(Y, a), S.setScalar(s)); }, near)).receiveShadow = true;
   { const a = f32(meta.inst.raft, 4); many(geo("raft"), mat, a.length / 4, (i) => M.compose(P.fromArray(a, i * 4), Q.setFromAxisAngle(Y, a[i * 4 + 3]), S.setScalar(1)), fine); }
   const spin = many(geo("radar"), mat, meta.radar.length, () => M.identity(), near); spin.frustumCulled = false;
   // 栏杆：一根立柱三道横杆，三棱柱
@@ -179,5 +179,7 @@ export async function loadCarrier({ base = "assets/space/", tier = {}, onProgres
     }
     if (!far) { meta.radar.forEach(([x, y, z, s, w], i) => spin.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromAxisAngle(Y, t * 0.55 * w), S.setScalar(s)))); spin.instanceMatrix.needsUpdate = true; }
   }
-  return { group, update, boxes: meta.boxes, anchors: meta.anchors, meta };
+  /** 第 i 座炮塔转向世界坐标 p（只转水平方向，每次转一点） */
+  const aimA = {}; function aim(i, p) { if (far) return; const [x, y, z, a, s] = meta.inst.turret[i]; let t = a; if (p) { c.copy(p).applyMatrix4(inv.copy(group.matrixWorld).invert()); t = Math.atan2(c.x - x, c.z - z); } const n = aimA[i] === undefined ? a : aimA[i]; let d = (t - n) % 6.2832; if (d > 3.1416) d -= 6.2832; if (d < -3.1416) d += 6.2832; if (Math.abs(d) < 0.002) return; aimA[i] = n + d * 0.12; inst.turret.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromAxisAngle(Y, aimA[i]), S.setScalar(s))); inst.turret.instanceMatrix.needsUpdate = true; }
+  return { group, update, aim, boxes: meta.boxes, anchors: meta.anchors, meta };
 }

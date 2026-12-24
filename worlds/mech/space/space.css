@@ -58,3 +58,18 @@ body:not(.touch) #ui { pointer-events: none; } #ui section, #ui button, #ui a { 
 .arm button { min-height: 44px; padding: 0 16px; margin: 6px 8px 0 0; font-size: 13.5px; background: rgba(140, 180, 205, .20); } .arm .x { background: none; color: var(--dim); }
 #gunN, #gunN b { font-size: 12px; font-weight: 500; } #pArm { max-height: 34vh; overflow-y: auto; touch-action: pan-y; } #big.gold b { color: #ffc24a; }
 .arm p { margin: 0 !important; } #pArm .arm { padding-right: 96px; min-height: 60px; } #pArm .arm button { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); margin: 0; }
+
+/* 舰炮 */
+.call { left: calc(var(--l) + 178px); bottom: calc(var(--b) + 122px); background: conic-gradient(rgba(125, 240, 192, .30) var(--u, 0%), rgba(8, 18, 28, .4) 0); } .call.rdy { border-color: #7df0c0; background: rgba(125, 240, 192, .30); }
+/* 过关评级 */
+#grade { left: 50%; top: 20%; display: flex; align-items: center; gap: 18px; padding: 12px 24px 12px 18px; max-width: min(560px, 62vw); background: rgba(5, 12, 20, .78); border-left: 4px solid var(--g, var(--am)); opacity: 0; transform: translate(-50%, 10px); transition: opacity .35s, transform .35s; pointer-events: none; text-align: left; } #grade.on { opacity: 1; transform: translate(-50%, 0); }
+#grade > b { font-size: 62px; line-height: 1; font-weight: 900; color: var(--g, var(--am)); } #grade strong { font-size: 18px; } #grade p { font-size: 13px; line-height: 1.6; color: var(--dim); } #grade em { font-style: normal; color: #fff; font-weight: 700; } #grade .rw { color: var(--am); }
+[data-r="S"] { --g: #ffc24a; } [data-r="A"] { --g: #7df0c0; } [data-r="B"] { --g: #7cc8ff; } [data-r="C"] { --g: #a9b6c0; }
+#ranks { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 22px; margin: 8px 0 14px; } #ranks div { text-align: center; } #ranks b { display: block; font-size: 34px; font-weight: 900; line-height: 1.1; color: var(--g); } #ranks span { font-size: 12px; color: var(--dim); } #ranks p { width: 100%; font-size: 14px; }
+
+/* 键位只留一行，不压字幕 */
+.keys { flex-wrap: nowrap; white-space: nowrap; gap: 3px clamp(5px, .8vw, 13px); font-size: clamp(9.5px, .82vw, 11.5px); overflow: hidden; }
+#grade { top: 38%; }
+.touch #grade { top: 7px; gap: 12px; padding: 7px 16px 7px 12px; max-width: 48vw; } .touch #grade > b { font-size: 42px; } .touch #grade strong { font-size: 14px; } .touch #grade p { font-size: 11.5px; line-height: 1.45; }
+#grade em, #grade p { word-break: keep-all; } #grade em { white-space: nowrap; }
+@media (max-height: 520px) { #ranks { gap: 2px 26px; margin: 2px 0 4px; } #ranks b { font-size: 26px; } #ranks p { font-size: 12.5px; } #rows { grid-template-columns: repeat(3, 1fr) !important; gap: 0 18px !important; } #rows div { padding: 3px 0 !important; font-size: 12px; } }
