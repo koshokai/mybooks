@@ -23,6 +23,9 @@
 
 「蚀」为原创矢量图形。
 
+## 剧情插图（AI 生成 + 游戏内渲染）
+`story/` 里的七张插图：场景由开源模型 [Z-Image-Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo)（Apache-2.0）在本机生成，提示词见仓库 `art/pc48g` 分支的 `art/README.md`；画中的机甲是本项目自己的模型在游戏里渲染后合成的（脚本在 `../src/story/`）。
+
 ## 第三方（CC0，无需署名，此处致谢）
 [Poly Haven](https://polyhaven.com/license) 的表面材质。`tex/` 里的 5 张法线贴图是原文件，`level/` 里的 conc / floor / panel / corr / cont / asph 是由其颜色贴图去色、归一化后得到的灰度细节：
 
