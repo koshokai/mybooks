@@ -16,7 +16,7 @@ import { createInput } from "./input.js";
 const $ = (s) => document.querySelector(s), V = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, ex = (dt, k) => 1 - Math.exp(-dt * k), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const qs = new URLSearchParams(location.search), TEST = qs.has("test");
 const FOE_MODELS = ["ebi", "eyuan", "eace", "emote", "ewing", "shuang", "suih", "tingx", "jshuang"]; // 蚀的新外形；哪个没载到就用旧模型顶上
-const SAVE = "wx.mech.space", save = Object.assign({ dex: {}, unl: {}, diff: "normal", auto: 2, gun: "pulse", pod: "swarm", mod: "mirror", sens: 1, reach: 0, best: null, parts: 0, bay: 0, bayGun: 0 }, (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || {}; } catch { return {}; } })());
+const SAVE = "wx.mech.space", save = Object.assign({ dex: {}, unl: {}, diff: "normal", auto: 2, gun: "pulse", pod: "swarm", mod: "mirror", sens: 1, reach: 0, best: null, parts: 0, bay: 0, bayGun: 0, wing: 0 }, (() => { try { return JSON.parse(localStorage.getItem(SAVE)) || {}; } catch { return {}; } })());
 const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch {} };
 const LOCK = { rail: ["yuan", "gun"], pierce: ["bi", "pod"], emp: ["jing", "pod"], vector: ["ace", "mod"] }, open = (id) => !LOCK[id] || !!save.unl[id];
 const shell = (() => { try { return parent !== window && parent.__mechShell; } catch { return null; } })();
@@ -26,7 +26,7 @@ const sun = new THREE.DirectionalLight(0xfff1de, 4.6), rim = new THREE.Direction
 let port = null, ship = null, S, M, view, hud, sky, rocks, dock, dust, mode = "load", time = 0, last = 0, prS = 1, paused = false, slowT = 0, cine = null, fade = 1, fadeTo = 1, hurts = [], quality, frame = 0, hintQ = [], hintT = 0, seen = {}, nextName = "", ans = 0, lookRing = 0, orbit = 0.5;
 
 // ———————————————— 载入 ————————————————
-let done = 0; const TOTAL = 20, tick = () => { done++; $("#ldBar i").style.transform = `scaleX(${Math.min(1, done / TOTAL)})`; };
+let gNt = 0, done = 0; const TOTAL = 20, tick = () => { done++; $("#ldBar i").style.transform = `scaleX(${Math.min(1, done / TOTAL)})`; };
 async function boot() {
   audio.preload(); const [T, ...ms] = await Promise.all([loadTextures(tier, tick), ...["lan", "sui", "ting", "jshi", "jlan", "luan"].map((n) => loadModel(n, "assets/lan/", tick))]), models = Object.fromEntries(["lan", "sui", "ting", "jshi", "jlan", "luan"].map((n, i) => [n, ms[i]])); for (const [n, m] of await Promise.all(FOE_MODELS.map((n) => loadModel(n, "assets/lan/", () => {}).then((m) => [n, m], () => [n, null])))) if (m) models[n] = m;
   sky = createSky(T, tier); scene.environment = makeEnv(renderer, sky); scene.environmentIntensity = 1; scene.add(sky.group); sky.group.traverse((o) => { const m = o.material; if (m && m.transparent) { m.transparent = false; if (m.blending === THREE.NormalBlending) { m.blending = THREE.CustomBlending; m.blendSrc = THREE.SrcAlphaFactor; m.blendDst = THREE.OneMinusSrcAlphaFactor; } } }); dust = createDust(tier); scene.add(dust.mesh);
@@ -37,7 +37,7 @@ async function boot() {
   for (const k of ["bi", "yuan", "jing", "ace", "wing", "mote"]) S.spawn(k, new V(0, 0, 60 + S.foes.length * 20)); S.place(0); S.ev.length = 0; view.update(0.016, 0.016, 0.1); sky.update(camera, 0, prS); rocks.update(camera, 0, true); await (renderer.compileAsync ? renderer.compileAsync(scene, camera).catch(() => {}) : 0); PL.render(scene, camera, null); S.foes.length = 0; view.reset();
   hub(); fade = 0; fadeTo = 1; $("#load").classList.add("off"); setTimeout(() => $("#load").remove(), 900); requestAnimationFrame(loop); if (TEST && qs.has("stage")) launch(+qs.get("stage"), true);
 }
-function newSim() { S = createSim({ seed: 7, diff: save.diff, auto: save.auto, gun: open(save.gun) ? save.gun : "pulse", pod: open(save.pod) ? save.pod : "swarm", mod: open(save.mod) ? save.mod : "mirror", scanned: { ...save.dex }, bay: save.bay, bayGun: save.bayGun }); M = createMission(S); if (view) view.bind(S); if (view) hud = createHud(S, camera), hud.resize(); }
+function newSim() { S = createSim({ seed: 7, diff: save.diff, auto: save.auto, gun: open(save.gun) ? save.gun : "pulse", pod: open(save.pod) ? save.pod : "swarm", mod: open(save.mod) ? save.mod : "mirror", scanned: { ...save.dex }, bay: save.bay, bayGun: save.bayGun, wing: save.wing }); M = createMission(S); if (view) view.bind(S); if (view) hud = createHud(S, camera), hud.resize(); }
 const GFX = { auto: { name: "自动", desc: "卡的时候自动降清晰度，保流畅" }, sharp: { name: "清晰", desc: "锁定高清晰度，不自动降；发热和耗电会多一些" } };
 function gfx() { if (save.gfx === "sharp") { prS = Math.min(devicePixelRatio || 1, 2); PL.bloomOn = true; fin.uBloom.value = 0.5; } else if (quality) prS = quality.pr; resize(); }
 function resize() { const w = innerWidth, h = innerHeight; PL.setSize(w, h, prS); camera.aspect = w / h; camera.updateProjectionMatrix(); hud && hud.resize(); if (rocks) rocks.uH.value = (h * prS) / (2 * Math.tan(0.5)); }
@@ -49,7 +49,7 @@ const DD = { easy: { name: "学员", desc: "敌人慢半拍，一次只有一台
 function shipHome() { if (ship) { ship.group.position.copy(CARRIER.p); ship.group.rotation.set(0, 0, 0); } }
 function hubUI() {
   pick("#sGun", GUNS, save.gun, (k) => (save.gun = k)); pick("#sPod", PODS, save.pod, (k) => (save.pod = k)); pick("#sMod", MODS, save.mod, (k) => (save.mod = k)); pick("#sDiff", DD, save.diff, (k) => (save.diff = k)); pick("#sAuto", AUTO, String(save.auto), (k) => (save.auto = +k));
-  { const el = $("#sBay"); el.innerHTML = ""; $("#partN").textContent = `零件 ${save.parts}`; for (const [k, name, desc] of [["bay", "重型弹舱", "飞机形态的重型弹多带一发"], ["bayGun", "机炮供弹", "飞机形态的机炮伤害 +15%"]]) { const lv = save[k], cost = 2 + lv, b = document.createElement("button"); b.className = lv >= 3 ? "on" : ""; b.innerHTML = `<b>${name} · ${lv}/3</b><span>${desc}${lv >= 3 ? "（已满）" : ` · 需要 ${cost} 个零件`}</span>`; b.disabled = lv >= 3 || save.parts < cost; b.onclick = () => { save.parts -= cost; save[k]++; keep(); audio.play("card", 0.8); hubUI(); }; el.append(b); } }
+  { const el = $("#sBay"); el.innerHTML = ""; $("#partN").textContent = `零件 ${save.parts}`; for (const [k, name, desc, mx = 3] of [["wing", "翼炮", ["两翼各一门速射炮，跟着主枪一起打。升级加伤害", "伤害再加", "换快速供弹：射速加快", "伤害再加", "加装外侧一对：四门齐射", "四门齐射 · 满改"][save.wing || 0], 5], ["bay", "重型弹舱", "飞机形态的重型弹多带一发"], ["bayGun", "机炮供弹", "飞机形态的机炮伤害 +15%"]]) { const lv = save[k] || 0, cost = 2 + lv, b = document.createElement("button"); b.className = lv >= mx ? "on" : ""; b.innerHTML = `<b>${name} · ${lv}/${mx}</b><span>${desc}${lv >= mx ? "（已满）" : ` · 需要 ${cost} 个零件`}</span>`; b.disabled = lv >= mx || save.parts < cost; b.onclick = () => { save.parts -= cost; save[k] = lv + 1; keep(); audio.play("card", 0.8); hubUI(); }; el.append(b); } }
   const dx = $("#dex"); dx.innerHTML = ""; for (const k in DEX) { const d = DEX[k], on = save.dex[k], q = document.createElement("div"); q.className = on ? "" : "un"; q.innerHTML = on ? `<b>${d.name}</b><i>${d.role}</i><p>${d.tip}</p>` : `<b>？？？</b><i>未扫描</i><p>战斗中按住扫描，读出它的弱点。</p>`; dx.append(q); }
   const r = $("#bCont"); r.hidden = !(save.reach > 0); if (save.reach > 0) r.querySelector("span").textContent = STAGES[save.reach].title;
 }
@@ -103,7 +103,7 @@ function onEv(e) {
     case "fled": toast("信使逃走了 · 敌方增援", "bad"); sfx("alarm", 0.5); break;
     case "bump": sfx("land", 0.5 * e.k); break; case "scan": sfx("servo", 0.6); break; case "scanned": sfx("card", 0.8); learn(e.kind); break; case "salvage": sfx("heal", 0.8); save.parts++; keep(); toast("拆到零件 · 装甲 +220", "ok"); learn(e.T.kind); break; case "poi": sfx("card", 1); break; case "target": sfx("tick", 0.6); break; case "part": sfx("tick", 0.5); break;
     case "phase2": sfx("roar", 0.8, null, 1.3); cinematic(2.2, foeShot(e.f, 40, 1)); big("第二形态", "它不再等你先动手", "red"); break;
-    case "say": say(e.who, e.text, e.d); break; case "goal": $("#goal").innerHTML = `<b>${e.h}</b><span>${e.s || ""}</span>`; $("#goal").classList.remove("on"); void $("#goal").offsetWidth; $("#goal").classList.add("on"); break; case "tut": hint(e.k); break; case "pinned": toast("停着不动 · 被集火锁定", "bad"); sfx("alarm", 0.35); break; case "music": audio.music(e.n && (SM[e.n] || e.n)); break;
+    case "say": say(e.who, e.text, e.d); break; case "goal": $("#goal").innerHTML = `<b>${e.h}</b><span>${e.s || ""}</span><em id="gN"></em>`; gNt = 0; $("#goal").classList.remove("on"); void $("#goal").offsetWidth; $("#goal").classList.add("on"); break; case "tut": hint(e.k); break; case "pinned": toast("停着不动 · 被集火锁定", "bad"); sfx("alarm", 0.35); break; case "music": audio.music(e.n && (SM[e.n] || e.n)); break;
     case "stage": big(e.title, e.sub); sfx("mission", 0.6); save.reach = Math.max(save.reach, e.i); keep(); shipHome(); nextName = ""; view.reset(); break; case "intro": big(DEX[e.f.kind].name, DEX[e.f.kind].role, "red"); break; case "travel": nextName = e.next.title; sfx("clear", 0.5); break;
     case "aceIn": cinematic(5, foeShot(e.f, 34, 0)); break; case "log": sfx("relay", 0.8); break; case "answer": lookRing = 1; cinematic(9); sfx("relay", 0.6); break; case "end": end(); break; case "dead": dead(); break;
   }
@@ -124,7 +124,7 @@ function setUI() { pick("#pGfx", GFX, save.gfx || "auto", (k) => { save.gfx = k;
 // ———————————————— 主循环 ————————————————
 let accH = 0; const info = { k: kn, hurts: [], hide: false, next: "", link: true };
 function loop(now) { requestAnimationFrame(loop); const raw = Math.min(0.1, Math.max(0.001, (now - last) / 1000 || 0.016)); last = now; if (paused || document.hidden) return; tickFrame(raw); if (save.gfx !== "sharp") quality.tick(raw); }
-function tickFrame(raw) {
+function tickFrame(raw) { if (mode === "play" && (gNt -= raw) <= 0) { gNt = 0.3; const el = $("#gN"); if (el && S && M) { const P = S.P, D = (p) => { const d = p.distanceTo(P.p); return d >= 1000 ? (d / 1000).toFixed(1) + " km" : Math.round(d / 10) * 10 + " m"; }; let s = ""; if (M.state === "travel" && M.beacon) s = "▸ 信标 " + D(M.beacon); else if (S.poi && !S.poi.k) s = "▸ " + S.poi.name + " " + D(S.poi.p); else if (S.foes.length) { let n = null, m = 1e9; for (const f of S.foes) { const d = f.p.distanceTo(P.p); if (d < m) { m = d; n = f; } } s = "▸ 剩余敌机 " + S.foes.length + " · 最近 " + D(n.p); } if (el.textContent !== s) el.textContent = s; } }
   time += raw; frame++; const P = S.P; let dt = raw;
   if (mode === "play" || mode === "dead" || mode === "end") {
     if (S.slow > slowT) slowT = S.slow; S.slow = 0; slowT = Math.max(0, slowT - raw); const ts = slowT > 0 ? 0.16 : P.exec ? 0.85 : 1; dt = raw * ts; const n = Math.max(1, Math.ceil(dt / 0.0175)), h = dt / n; let I = input.read(raw); if (I.pause) pause(true); if (input.take("pause")) { pause(true); return; }
