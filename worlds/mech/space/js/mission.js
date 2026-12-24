@@ -80,7 +80,7 @@ export function createMission(S) {
     },
   ];
 
-  function run(i) { M.i = i; S.stage = i; M.state = "fight"; S.travel = false; S.site = SITES[i]; M.beacon = null; side = []; S.foes.length = 0; S.wrecks.length = 0; S.poi = null; S.base = null; S.clearOrd(); A.clear(); e("link", { on: true }); co = FLOW[i](); wait = 0; cond = null; e("stage", { i, ...STAGES[i] }); }
+  function run(i) { M.i = i; S.stage = i; M.state = "fight"; S.travel = false; S.site = SITES[i]; M.beacon = null; side = []; S.foes.length = 0; S.wrecks.length = 0; for (const it of S.takeDrops()) e("loot", { it, p: S.P.p.clone() }); S.poi = null; S.base = null; S.clearOrd(); A.clear(); e("link", { on: true }); co = FLOW[i](); wait = 0; cond = null; e("stage", { i, ...STAGES[i] }); }
   /** 从某一段开始（首次进入或失败重来）；第一段第一次是从长明号弹射 */
   M.start = (i, fresh = true) => { S.place(i); if (i === 0 && !M.fails) { M.deck(); P.v.set(0, 0, 0); M.catT = 2.3; } S.revive(fresh ? P.max : P.max * 0.8); run(i); if (M.catT > 0) S.travel = true; };
   /** 站到长明号的弹射轨起点 */

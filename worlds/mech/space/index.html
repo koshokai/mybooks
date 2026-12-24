@@ -24,8 +24,9 @@
       <header><a class="back" href="../../index.html"><svg viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7"/></svg>返回乐园</a><a class="back" href="index.html">潮心防线 · 七章</a><button id="bMute" class="back" aria-label="声音开关"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button></header>
       <div class="ttl"><h1>碎环</h1><p>长明号 · 夜航队。潮门另一侧，归灯号的信标亮了。</p></div>
       <div class="side">
-        <div id="tabs"><button class="on" data-t="t1">武装</button><button data-t="t2">难度与操作</button><button data-t="t3">图鉴</button></div>
-        <div class="tab" id="t1"><h3>主武器</h3><div class="pk" id="sGun"></div><h3>导弹舱</h3><div class="pk" id="sPod"></div><h3>机体模块</h3><div class="pk" id="sMod"></div><h3>弹药库 <small id="partN"></small></h3><div class="pk" id="sBay"></div></div>
+        <div id="tabs"><button class="on" data-t="t1">武装</button><button data-t="t4">缴获</button><button data-t="t2">难度与操作</button><button data-t="t3">图鉴</button></div>
+        <div class="tab" id="t1"><h3>主武器 <small id="gunN"></small></h3><div class="pk" id="sGun"></div><h3>导弹舱</h3><div class="pk" id="sPod"></div><h3>导弹改装</h3><div class="pk" id="sMis"></div><h3>机体模块</h3><div class="pk" id="sMod"></div><h3>弹药库 <small id="partN"></small></h3><div class="pk" id="sBay"></div></div>
+        <div class="tab" id="t4" hidden><h3>缴获武器 <small id="armN"></small></h3><div id="sArm"></div></div>
         <div class="tab" id="t2" hidden><h3>难度</h3><div class="pk" id="sDiff"></div><h3>瞄准</h3><div class="pk" id="sAuto"></div></div>
         <div class="tab" id="t3" hidden><div id="dex"></div></div>
         <div class="go"><button id="bGo"><b>出击</b><span>从头开始</span></button><button id="bCont" hidden><b>继续</b><span></span></button></div>
@@ -50,7 +51,7 @@
     </section>
     <div id="big"></div><div id="say"><b></b><span></span></div><div id="toast" role="status" aria-live="polite"></div>
     <section id="story" hidden><p></p><small>点击继续</small></section>
-    <div id="ult"><i></i><span></span></div><section id="pause" class="sheet"><div><h2>暂停</h2><button id="pGo" class="pri">继续</button><h3>瞄准</h3><div class="pk" id="pAuto"></div><h3>画质</h3><div class="pk" id="pGfx"></div><label>视角灵敏度<input id="pSens" type="range" min="0.4" max="2.2" step="0.1" /></label><div class="rw"><button id="pMute">声音：开</button><button id="pRe">本段重来</button><button class="toHub">返回整备</button></div></div></section>
+    <div id="ult"><i></i><span></span></div><section id="pause" class="sheet"><div><h2>暂停</h2><button id="pGo" class="pri">继续</button><h3>缴获武器</h3><div id="pArm"></div><h3>瞄准</h3><div class="pk" id="pAuto"></div><h3>画质</h3><div class="pk" id="pGfx"></div><label>视角灵敏度<input id="pSens" type="range" min="0.4" max="2.2" step="0.1" /></label><div class="rw"><button id="pMute">声音：开</button><button id="pRe">本段重来</button><button class="toHub">返回整备</button></div></div></section>
     <section id="dead" class="sheet"><div><h2>机体失去响应</h2><p id="dTip"></p><button id="bRetry" class="pri">从这一段再来</button><p class="dim" id="dAid"></p><button class="toHub">返回整备</button></div></section>
     <section id="end" class="sheet"><div><small>第一章 · 归灯号</small><h2>有人回答了。</h2><dl id="rows"></dl><button id="bAgain" class="pri">返回整备</button></div></section>
   </div>
