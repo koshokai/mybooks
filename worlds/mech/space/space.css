@@ -44,3 +44,11 @@ body:not(.touch) #ui { pointer-events: none; } #ui section, #ui button, #ui a { 
 #story { inset: 0; display: grid; place-content: center; justify-items: center; gap: 26px; background: #04070c; padding: 0 12vw; text-align: center; cursor: pointer; } #story p { font-size: clamp(16px, 4.4vh, 27px); line-height: 1.9; opacity: 0; } #story p.on { opacity: 1; transition: opacity .9s; } #story small { color: rgba(214, 232, 242, .4); }
 @media (max-height: 460px) { .ttl h1 { font-size: 18vh; } .pk button { padding: 6px 10px; } .pk button b { font-size: 14px; } .pk button span { font-size: 11px; } .go button { padding: 7px 14px; } #tabs button { height: 38px; font-size: 14px; } .side h3 { margin: 8px 0 4px; } .back { height: 40px; font-size: 13px; } }
 @media (prefers-reduced-motion: reduce) { #big.on, #toast div, .b.hot, #goal.on { animation-duration: .01s; } #big.on { animation: none; opacity: 1; } }
+
+/* 齐射（大招）：充能条和按键 */
+#ult { left: 50%; bottom: calc(var(--b) + 64px); transform: translateX(-50%); width: 168px; height: 20px; border: 1px solid rgba(207, 239, 255, .3); background: rgba(8, 18, 28, .45); border-radius: 3px; overflow: hidden; display: none; font-size: 11.5px; text-align: center; line-height: 19px; letter-spacing: .08em; }
+[data-mode="play"] #ult { display: block; } body.touch #ult { display: none; }
+#ult i { position: absolute; inset: 0; width: var(--u, 0%); background: linear-gradient(90deg, rgba(99, 220, 255, .25), rgba(99, 220, 255, .55)); } #ult span { position: relative; }
+#ult.rdy { border-color: var(--am); animation: hot .5s infinite alternate; } #ult.rdy i { background: linear-gradient(90deg, rgba(255, 184, 74, .4), rgba(255, 184, 74, .8)); }
+.ult { --s: 54px; right: calc(var(--r) + 4px); bottom: calc(var(--b) + 232px); background: conic-gradient(rgba(99, 220, 255, .4) var(--u, 0%), rgba(8, 18, 28, .4) 0); }
+.ult.rdy { border-color: var(--am); background: rgba(255, 184, 74, .5); animation: hot .5s infinite alternate; }
