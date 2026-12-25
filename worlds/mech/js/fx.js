@@ -20,10 +20,11 @@ export function createFX(scene, W, tierK = 1, layerHide = []) {
   const pg = new THREE.InstancedBufferGeometry(); pg.index = quad.index; pg.setAttribute("position", quad.attributes.position); pg.setAttribute("uv", quad.attributes.uv);
   for (const [k, n] of [["aP", 4], ["aV", 4], ["aC", 4], ["aS", 4], ["aG", 2]]) pg.setAttribute(k, (at[k] = mk(n)));
   at.aP.array.fill(-1e3); pg.instanceCount = N;
+  const uMe = { value: new THREE.Vector4(0, 0, 0, 0) }; /* 自己机体的位置；w > 0 时，挡在镜头和机体之间的大团火光变淡 */
   const pm = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
-    uniforms: { uTime, uSunC: { value: new THREE.Color(1.5, 0.95, 0.68) }, uAmb: { value: new THREE.Color(0.42, 0.36, 0.46) }, uNear: { value: 0 }, uHot: { value: 0 } },
-    vertexShader: `attribute vec4 aP, aV, aC, aS; attribute vec2 aG; uniform float uTime, uNear; varying vec2 vU; varying vec4 vC; varying vec4 vD; varying float vN;
+    uniforms: { uTime, uSunC: { value: new THREE.Color(1.5, 0.95, 0.68) }, uAmb: { value: new THREE.Color(0.42, 0.36, 0.46) }, uNear: { value: 0 }, uHot: { value: 0 }, uMe },
+    vertexShader: `attribute vec4 aP, aV, aC, aS; attribute vec2 aG; uniform float uTime, uNear; uniform vec4 uMe; varying vec2 vU; varying vec4 vC; varying vec4 vD; varying float vN;
       void main(){ vN = 1.0; float age = uTime - aP.w, k = age / aV.w; vU = uv; vC = aC; float ty = floor(aS.z + 0.5); vD = vec4(k, ty, aS.w, age);
         if (k < 0.0 || k >= 1.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
         float dr = max(aG.y, 0.001); vec3 p = aP.xyz + aV.xyz * (1.0 - exp(-dr * age)) / dr - vec3(0.0, 0.5 * aG.x * age * age, 0.0);
@@ -31,13 +32,14 @@ export function createFX(scene, W, tierK = 1, layerHide = []) {
         if (ty == 5.0) { vec3 q = p + vec3(position.x, 0.0, position.y) * s; gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.0); return; }
         vec4 mv = viewMatrix * vec4(p, 1.0);
         if (ty == 2.0) { vec3 v = aV.xyz * exp(-dr * age) - vec3(0.0, aG.x * age, 0.0); vec3 vv = (viewMatrix * vec4(v, 0.0)).xyz; vec2 d = normalize(vv.xy + vec2(1e-5)); float L = s * (1.0 + length(v) * 0.10); mv.xy += d * position.y * L + vec2(d.y, -d.x) * position.x * s * 0.34; }
-        else { float a = aS.w * 6.283 + (ty == 6.0 || ty == 0.0 ? 0.0 : age * (aS.w - 0.5) * 1.2); mat2 r = mat2(cos(a), sin(a), -sin(a), cos(a)); if (ty == 6.0) r = mat2(1.0, 0.0, 0.0, 1.0); mv.xy += r * position.xy * s; mv.z += (ty == 0.0 || ty == 6.0) ? 0.6 : 0.0; if (uNear > 0.0 && ty != 2.0) { float z = -(viewMatrix * vec4(p, 1.0)).z, q = smoothstep(0.8, 6.0, z / max(s, 0.5)); q = mix(1.0, 0.03 + 0.97 * q, smoothstep(2.5, 6.0, s)); vN = q; } }
+        else { float a = aS.w * 6.283 + (ty == 6.0 || ty == 0.0 ? 0.0 : age * (aS.w - 0.5) * 1.2); mat2 r = mat2(cos(a), sin(a), -sin(a), cos(a)); if (ty == 6.0) r = mat2(1.0, 0.0, 0.0, 1.0); mv.xy += r * position.xy * s; mv.z += (ty == 0.0 || ty == 6.0) ? 0.6 : 0.0; if (uNear > 0.0 && ty != 2.0) { float z = -(viewMatrix * vec4(p, 1.0)).z, q = smoothstep(0.8, 6.0, z / max(s, 0.5)); q = mix(1.0, 0.03 + 0.97 * q, smoothstep(2.5, 6.0, s)); vN = q; }
+          if (uMe.w > 0.0) { vec3 m = (viewMatrix * vec4(uMe.xyz, 1.0)).xyz, o = (viewMatrix * vec4(p, 1.0)).xyz; if (o.z > m.z - 5.0 && o.z < -0.5) { float f = m.z / o.z, R = 7.0 + s * 0.6 * f; vN *= mix(1.0, 0.14, uMe.w * smoothstep(1.6, 4.5, s) * (1.0 - smoothstep(R * 0.7, R * 1.15, length(o.xy * f - m.xy)))); } } }
         gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `varying vec2 vU; varying vec4 vC; varying vec4 vD; varying float vN; uniform vec3 uSunC, uAmb; uniform float uTime, uHot; ${NOISE}
       void main(){ vec2 p = vU * 2.0 - 1.0; float r = length(p), k = vD.x, a = 0.0; vec3 c = vC.rgb; int ty = int(vD.y + 0.5); float ad = vC.a;
         if (ty == 0) { a = pow(max(1.0 - r, 0.0), 2.2) * (1.0 - k); ad = 1.0; }
         else if (ty == 1) { float n = fb(p * 1.6 + vD.z * 37.0 + vec2(0.0, -vD.w * 0.8)); float ed = (1.0 - r) * 1.25 + n * 0.9 - 0.62 - k * k * 1.15; a = smoothstep(0.0, 0.07, ed) * smoothstep(1.0, 0.94, r); float ht = clamp(ed * 1.5 + (1.0 - k) * 0.9 - 0.45 - k * 0.8, 0.0, 1.0);
-          vec3 sm = mix(uAmb * 0.22, uSunC * 0.34, smoothstep(-0.6, 0.8, n * 1.4 - 0.5 + p.y * 0.5)); if (uHot > 0.5) { float g = fb(p * 3.4 + vD.z * 19.0 - vec2(0.0, vD.w * 0.5)); a = smoothstep(0.0, 0.16, ed + (g - 0.5) * 0.34) * smoothstep(1.0, 0.86, r) * (1.0 - k * k * 0.55); ht = clamp(ht - 0.10 + (g - 0.5) * 0.75, 0.0, 1.0); sm = vec3(dot(sm, vec3(0.34))) * vec3(1.0, 0.95, 0.92) * mix(0.22, 1.15, smoothstep(0.25, 0.8, g * 0.75 + p.y * 0.3 + 0.12)); } vec3 f = ht > 0.72 ? mix(vec3(6.0, 4.4, 2.2), vec3(3.6, 1.9, 0.62), uHot) : ht > 0.42 ? vC.rgb * 3.6 : vC.rgb * 1.5; c = mix(sm, f, smoothstep(0.10, 0.20, ht)); ad = 0.0; }
+          vec3 sm = mix(uAmb * 0.22, uSunC * 0.34, smoothstep(-0.6, 0.8, n * 1.4 - 0.5 + p.y * 0.5)); if (uHot > 0.5) { float g = fb(p * 3.4 + vD.z * 19.0 - vec2(0.0, vD.w * 0.5)); a = smoothstep(0.0, 0.16, ed + (g - 0.5) * 0.34) * smoothstep(1.0, 0.86, r) * (1.0 - k * k * 0.55); ht = clamp(ht - 0.10 + (g - 0.5) * 0.75, 0.0, 1.0); sm = vec3(dot(sm, vec3(0.34))) * vec3(1.0, 0.95, 0.92) * mix(0.22, 1.15, smoothstep(0.25, 0.8, g * 0.75 + p.y * 0.3 + 0.12)); } vec3 f = ht > 0.72 ? mix(vec3(6.0, 4.4, 2.2) * mix(vec3(0.34, 0.24, 0.12), vec3(1.0), smoothstep(0.6, 1.2, vC.r)), vec3(3.6, 1.9, 0.62), uHot) : ht > 0.42 ? vC.rgb * 3.6 : vC.rgb * 1.5; c = mix(sm, f, smoothstep(0.10, 0.20, ht)); ad = 0.0; }
         else if (ty == 7) { float n = fb(p * 1.5 + vD.z * 41.0 - vec2(0.0, vD.w * 0.25)); float ed = (1.0 - r) * 1.2 + n - 0.70; a = smoothstep(0.0, 0.45, ed) * smoothstep(1.0, 0.7, r) * (1.0 - k) * smoothstep(0.0, 0.08, k) * 0.75; c = mix(uAmb, uSunC, smoothstep(0.25, 0.75, n + p.y * 0.25)) * vC.rgb; }
         else if (ty == 2) { float w = abs(p.x), h = abs(p.y); a = smoothstep(1.0, 0.0, w) * smoothstep(1.0, 0.2, h); a *= a; a *= (1.0 - k * k); c *= mix(vec3(1.0), vec3(1.9, 1.75, 1.5) * (1.0 - k) * (1.0 - k) + vec3(1.0, 0.72, 0.5), uHot); ad = 1.0; }
         else if (ty == 3) { float n = fb(p * 2.4 + vD.z * 23.0); float ed = (1.0 - r) * 1.3 + n * 1.1 - 0.80 - k * 0.55; a = smoothstep(0.0, 0.22, ed) * smoothstep(1.0, 0.82, r) * (1.0 - k) * 0.72; c = mix(uAmb * 1.3, uSunC * 1.05, smoothstep(0.2, 0.75, n + p.y * 0.35)) * vC.rgb; }
@@ -59,11 +61,12 @@ export function createFX(scene, W, tierK = 1, layerHide = []) {
   const LN = 900, la = {}, lk = (n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(LN * n), n); a.setUsage(THREE.DynamicDrawUsage); return a; };
   const lg = new THREE.InstancedBufferGeometry(); lg.index = quad.index; lg.setAttribute("position", quad.attributes.position); lg.setAttribute("uv", quad.attributes.uv);
   for (const [k, n] of [["aA", 4], ["aB", 4], ["aC", 4]]) lg.setAttribute(k, (la[k] = lk(n)));
-  const lm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: {},
-    vertexShader: `attribute vec4 aA, aB, aC; varying vec2 vU; varying vec4 vC; void main(){ vU = uv; vC = aC; vec4 a = viewMatrix * vec4(aA.xyz, 1.0), b = viewMatrix * vec4(aB.xyz, 1.0); if (a.z > -0.6 && b.z > -0.6) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
+  const lm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uMe },
+    vertexShader: `attribute vec4 aA, aB, aC; uniform vec4 uMe; varying vec2 vU; varying vec4 vC; void main(){ vU = uv; vC = aC; vec4 a = viewMatrix * vec4(aA.xyz, 1.0), b = viewMatrix * vec4(aB.xyz, 1.0); if (a.z > -0.6 && b.z > -0.6) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
       if (a.z > -0.6) a = mix(b, a, (b.z + 0.6) / (b.z - a.z)); if (b.z > -0.6) b = mix(a, b, (a.z + 0.6) / (a.z - b.z));
       vec2 sa = a.xy / -a.z, sb = b.xy / -b.z; vec2 d = sb - sa; float l = length(d); d = l > 1e-5 ? d / l : vec2(0.0, 1.0); vec2 n = vec2(d.y, -d.x); float cap = aC.a > 0.5 ? 1.0 : 0.0;
-      vec4 m = uv.y > 0.5 ? b : a; float w = uv.y > 0.5 ? aB.w : aA.w; m.xy += n * position.x * w + d * (uv.y * 2.0 - 1.0) * w * cap; gl_Position = projectionMatrix * m; }`,
+      vec4 m = uv.y > 0.5 ? b : a; float w = uv.y > 0.5 ? aB.w : aA.w; m.xy += n * position.x * w + d * (uv.y * 2.0 - 1.0) * w * cap; if (uMe.w > 0.0 && max(aA.w, aB.w) > 1.5) { /* 粗光柱挡在机体前面时变淡 */ vec3 q = (viewMatrix * vec4(uMe.xyz, 1.0)).xyz, e = b.xyz - a.xyz; vec3 o = a.xyz + e * clamp(dot(q - a.xyz, e) / max(dot(e, e), 1e-4), 0.0, 1.0); if (o.z > q.z - 5.0 && o.z < -0.5) { float f = q.z / o.z, R = 6.0 + max(aA.w, aB.w) * f; vC.rgb *= mix(1.0, 0.3, uMe.w * (1.0 - smoothstep(R * 0.7, R * 1.2, length(o.xy * f - q.xy)))); } }
+      gl_Position = projectionMatrix * m; }`,
     fragmentShader: `varying vec2 vU; varying vec4 vC; void main(){ float x = abs(vU.x * 2.0 - 1.0); float a = pow(max(1.0 - x, 0.0), 1.6); if (vC.a > 0.5) { float y = abs(vU.y * 2.0 - 1.0); a *= smoothstep(1.0, 0.55, y); } vec3 c = vC.rgb * a + vec3(1.0) * smoothstep(0.55, 0.95, a) * dot(vC.rgb, vec3(0.4)); gl_FragColor = vec4(c, 1.0); }` });
   const lines = add(new THREE.Mesh(lg, lm)); lines.renderOrder = 21; let ln = 0;
   const line = (a, b, wa, wb, r, g, bl, cap = 1) => { if (ln >= LN) return; la.aA.array.set([a.x, a.y, a.z, wa], ln * 4); la.aB.array.set([b.x, b.y, b.z, wb], ln * 4); la.aC.array.set([r, g, bl, cap], ln * 4); ln++; };
@@ -105,7 +108,7 @@ export function createFX(scene, W, tierK = 1, layerHide = []) {
   let mc = 0;
 
   let load = 0, iron = false; const glow = { t: 9, d: 1, k: 0 };
-  const api = { uNear: pm.uniforms.uNear,
+  const api = { uNear: pm.uniforms.uNear, uMe,
     uTime, T, emit, line, ball, plumeCol: plM.uniforms.uCol, bladeCol: bm.uniforms.uCol, hide: [pts, lines, plume, blade, ...balls.map((b) => b.s), ...arcs.map((a) => a.q)], light: null, ripples: null, water: 0.85, onWater: true, land: null,
     flash(p, col, r = 34, d = 0.35, k = 1) { if (glow.t < glow.d && glow.k * (1 - glow.t / glow.d) > k * 1.2) return; Object.assign(glow, { t: 0, d, k }); W.uGlowP.value.set(p.x, p.y, p.z, r); glow.c = col; if (api.light) { api.light.position.copy(p); api.light.color.setRGB(...col); } },
     spark(p, n, sp, col, dir, s = 0.5) { for (let i = 0; i < n * tierK; i++) { V.set(rr(-1, 1), rr(-0.6, 1.2), rr(-1, 1)).normalize(); if (dir) V.addScaledVector(dir, 1.2).normalize(); const q = sp * rr(0.4, 1.3); emit(p.x, p.y, p.z, V.x * q, V.y * q, V.z * q, rr(0.25, 0.8), s * rr(0.6, 1.4), 0.05, T.SPARK, ...col, { grav: 26, drag: 1.6 }); } },
