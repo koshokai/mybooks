@@ -143,7 +143,7 @@ export async function loadCarrier({ base = "assets/space/", tier = {}, onProgres
   solid(new THREE.Mesh(geo("body"), mat), near); const lo = solid(new THREE.Mesh(geo("lo"), mat), group); lo.visible = false;
   const inst = {}; for (const k of ["turret", "crane", "jet", "tilt"]) (inst[k] = many(geo(k), mat, meta.inst[k].length, (i) => { const [x, y, z, a, s] = meta.inst[k][i]; return M.compose(P.set(x, y, z), Q.setFromAxisAngle(Y, a), S.setScalar(s)); }, near)).receiveShadow = true;
   { const a = f32(meta.inst.raft, 4); many(geo("raft"), mat, a.length / 4, (i) => M.compose(P.fromArray(a, i * 4), Q.setFromAxisAngle(Y, a[i * 4 + 3]), S.setScalar(1)), fine); }
-  const spin = many(geo("radar"), mat, meta.radar.length, () => M.identity(), near); spin.frustumCulled = false;
+  const spin = many(geo("radar"), mat, meta.radar.length, () => M.identity(), near); spin.frustumCulled = false; spin.name = "radar"; inst.turret.name = "turret"; // 会转的零件，碰撞体要跟着转
   // 栏杆：一根立柱三道横杆，三棱柱
   { const p = [], n = [], bar = (a, b, r) => { const d = b.clone().sub(a).normalize(), u = new V(0, 0, 1), w = d.clone().cross(u), c = [0, 1, 2].map((i) => u.clone().multiplyScalar(Math.cos(i * 2.0944)).addScaledVector(w, Math.sin(i * 2.0944))); for (let i = 0; i < 3; i++) { const e = c[i], f = c[(i + 1) % 3], q = [[a, e], [b, e], [b, f], [a, e], [b, f], [a, f]]; for (const [o, k] of q) { p.push(o.x + k.x * r, o.y + k.y * r, o.z + k.z * r); n.push(k.x, k.y, k.z); } } };
     bar(new V(0, 0, 0), new V(0, 1.25, 0), 0.055); for (const h of [0.45, 0.85, 1.25]) bar(new V(0, h, 0), new V(1, h, 0), 0.055);
@@ -177,7 +177,7 @@ export async function loadCarrier({ base = "assets/space/", tier = {}, onProgres
       camera.getWorldPosition(c).applyMatrix4(inv.copy(group.matrixWorld).invert()); const d = c.length(); far = d > (far ? NEAR : FAR) * (low ? 0.34 : 1); near.visible = !far; lo.visible = far;
       const dx = Math.max(0, Math.abs(c.x) - 85), dy = Math.max(0, Math.abs(c.y) - 40), dz = Math.max(0, Math.abs(c.z) - 170); fine.visible = Math.hypot(dx, dy, dz) < (low ? FINE * 0.6 : FINE);
     }
-    if (!far) { meta.radar.forEach(([x, y, z, s, w], i) => spin.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromAxisAngle(Y, t * 0.55 * w), S.setScalar(s)))); spin.instanceMatrix.needsUpdate = true; }
+    { meta.radar.forEach(([x, y, z, s, w], i) => spin.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromAxisAngle(Y, t * 0.55 * w), S.setScalar(s)))); spin.instanceMatrix.needsUpdate = true; }
   }
   /** 第 i 座炮塔转向世界坐标 p（只转水平方向，每次转一点） */
   const aimA = {}; function aim(i, p) { if (far) return; const [x, y, z, a, s] = meta.inst.turret[i]; let t = a; if (p) { c.copy(p).applyMatrix4(inv.copy(group.matrixWorld).invert()); t = Math.atan2(c.x - x, c.z - z); } const n = aimA[i] === undefined ? a : aimA[i]; let d = (t - n) % 6.2832; if (d > 3.1416) d -= 6.2832; if (d < -3.1416) d += 6.2832; if (Math.abs(d) < 0.002) return; aimA[i] = n + d * 0.12; inst.turret.setMatrixAt(i, M.compose(P.set(x, y, z), Q.setFromAxisAngle(Y, aimA[i]), S.setScalar(s))); inst.turret.instanceMatrix.needsUpdate = true; }
