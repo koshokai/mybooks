@@ -9,9 +9,9 @@ export function foldWings(rig, f) { // 在 anim.update 之后调用；f = 1 收�
   m.makeBasis(d, c, n).multiply(REST); const Q = q.setFromRotationMatrix(m).clone();
   const e = f * f * (3 - 2 * f), s1 = Math.min(1, f * 1.6); // 先滑进去，再折
   for (const s of ["L", "R"]) { const k = s === "L" ? 1 : -1, w = B["wing." + s], w1 = B["w1." + s], w2 = B["w2." + s], w3 = B["w3." + s]; q.copy(Q); if (k < 0) q.set(q.x, -q.y, -q.z, q.w);
-    w.quaternion.slerp(q, e); w.position.copy(w.userData.rest).add(t.set(k * FOLD.p[0], FOLD.p[1], FOLD.p[2]).multiplyScalar(e));
+    w.quaternion.slerp(q, e); w.position.copy(w.userData.rest).add(t.set(k * FOLD.p[0], FOLD.p[1], FOLD.p[2]).multiplyScalar(e)); const sc = 1 - 0.24 * e; w.scale.setScalar(sc); /* 收拢时整片往里缩一截，不挡机身 */
     w1.position.copy(w1.userData.rest).add(t.copy(AX).multiplyScalar(FOLD.slide[1]).addScaledVector(X0, FOLD.slide[0] * k).multiplyScalar(s1)); w1.quaternion.slerp(qi.identity(), s1);
     if (w3) { w3.position.copy(w3.userData.rest).addScaledVector(X0, -1.5 * k * e); w3.scale.setScalar(Math.max(0.001, 1 - e)); }
     if (w2) { // 垂尾留在原位竖着，不跟着翼折下去
-      qi.copy(w.quaternion).invert(); w2.position.copy(w2.userData.rest).add(w.userData.rest).sub(w.position).applyQuaternion(qi); w2.quaternion.premultiply(qi); } }
+      qi.copy(w.quaternion).invert(); w2.position.copy(w2.userData.rest).add(w.userData.rest).sub(w.position).applyQuaternion(qi).divideScalar(sc); w2.quaternion.premultiply(qi); } }
 }

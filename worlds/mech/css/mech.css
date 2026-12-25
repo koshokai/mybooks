@@ -107,3 +107,6 @@ html[lang="ja"] { --f: "Chakra Petch", "Noto Sans JP", "Hiragino Sans", "Yu Goth
 .touch:not(.port) #tut { left: 46%; max-width: 46vw; white-space: normal; text-align: center; font-size: 14px; } html[lang="ja"] #aset div { grid-template-columns: 72px 82px; } html[lang="ja"] #aset b { white-space: nowrap; font-size: 12px; } html[lang="ja"] .port #aset div { grid-template-columns: 1fr; }
 
 #big.sm { top: 19%; } #big.sm b { font-size: clamp(26px, 4.4vw, 46px); } #big.sm span { font-size: 14px; }
+
+/* 矮屏手机：暂停页的几个选择排成两列，不出界 */
+@media (max-height: 400px) and (orientation: landscape) { #pause > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; align-items: center; } #pause h2 { margin: 0; } #pause p { margin: 0; text-align: right; } #pause .pri { grid-column: 1 / -1; } #pause button { margin: 0; } #pause .back { grid-column: 1 / -1; margin: 0; justify-content: center; } }

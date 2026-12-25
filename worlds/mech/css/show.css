@@ -179,3 +179,6 @@ html[lang="ja"] .sl-qt { font-size: 14px; letter-spacing: 0; } @media (max-heigh
 /* 结算：这一趟带回来的装备 */
 .rs-lt { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; align-items: center; } .rs-lt i { width: 46px; height: 46px; background: color-mix(in srgb, var(--q) 30%, rgba(8, 12, 18, .7)); border-bottom: 3px solid var(--q); animation: swUp .3s both; animation-delay: calc(.6s + var(--i) * 50ms); } .rs-lt img { width: 100%; height: 100%; object-fit: contain; display: block; } .rs-lt span { font-size: 14px; color: var(--dim); }
 @media (max-height: 460px) { .rs-lt { margin-top: 5px; gap: 3px; } .rs-lt i { width: 32px; height: 32px; } }
+
+/* 矮屏手机（横着只有三百多像素高）：结算两列，按键始终露在底部 */
+@media (max-height: 400px) and (orientation: landscape) { .rs-in { width: min(560px, 74vw); margin-left: max(4vw, var(--pl)); } .rs-ttl h1 { font-size: 36px; } .rs-sub { margin: 7px 0 2px; } .rs-rows { grid-template-columns: 1fr 1fr; column-gap: 22px; } .rs-rows div { padding: 3px 0; } .rs-sc { padding: 3px 0 0; } .rs-rk { transform-origin: 100% 0; } .rs-bt { position: sticky; bottom: 0; margin-top: 8px; padding-top: 6px; } }

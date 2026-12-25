@@ -36,7 +36,7 @@ const [LX, , LZ] = POI.lamp;
 const RAW = [
   // ———————————————— 一 · 澄海 ————————————————
   {
-    title: "起潮", en: "RISING TIDE", type: "扫荡", place: "一号灯站外沿", time: "05:40", threat: 1, par: 230, foes: ["jelly", "crab", "urchin"],
+    title: "起潮", en: "RISING TIDE", type: "扫荡", place: "一号灯站外沿", time: "05:40", threat: 1, par: 160, foes: ["jelly", "crab", "urchin"],
     text: ["长明号第一次开出潮门。海图上写着：前方七座灯站，四十年前由归灯号点亮。", "第一座在澄海。三天前，它灭了。", "灯站周围全是没人开的采掘机器，它们排着队往灯底下走。先把它们拦住。"],
     goals: ["拦住机群", "击退锈蟹"],
     stages: [
@@ -46,7 +46,7 @@ const RAW = [
     after: [["ran", "它们大老远跑来，就为了一盏灯？"], ["deng", "你们不知道灯里烧的是什么。"]],
   },
   {
-    title: "信使", en: "THE COURIER", type: "追击", place: "石林水道", time: "07:12", threat: 1, par: 200, foes: ["ray", "jelly", "wing", "urchin"],
+    title: "信使", en: "THE COURIER", type: "追击", place: "石林水道", time: "07:12", threat: 1, par: 190, foes: ["ray", "jelly", "wing", "urchin"],
     text: ["灯站的灯座是空的，灯芯被人拆走了。拆得很干净。", "两架剪鳐带着灯芯的碎片往外海飞。它们飞得很快，变形才追得上。"],
     goals: ["追上第一架信使", "击落护航", "追上第二架信使"],
     stages: [
@@ -57,7 +57,7 @@ const RAW = [
     after: [["ji", "它为什么要拆，不直接砸？"], ["xi", "它要的不是灯灭。它要里面那一片。"]],
   },
   {
-    title: "孤机", en: "TWO ENGINES", type: "据守", place: "灯站发电机组", time: "11:30", threat: 2, par: 260, unlock: "charge", foes: ["jelly", "urchin", "crab", "ray"],
+    title: "孤机", en: "TWO ENGINES", type: "据守", place: "灯站发电机组", time: "11:30", threat: 2, par: 210, unlock: "charge", foes: ["jelly", "urchin", "crab", "ray"],
     text: ["灯站靠两台发电机供电，四十年没停过。第一任守灯人何渡，每天给它们擦一遍油。", "蚀现在冲着发电机来。至少保住一台，灯才点得起来。"],
     goals: ["守住发电机"],
     stages: [
@@ -74,7 +74,7 @@ const RAW = [
     after: [["xi", "日志里翻到一段，何渡写的。「第四千天。这片海里没有鱼。我还是每天放钩，总得有件事是等出来的。」"], ["ran", "……四千天。"]],
   },
   {
-    title: "雷潮", en: "THUNDER TIDE", type: "打捞", place: "雷区浅滩", time: "15:05", threat: 2, par: 270, unlock: "skill", foes: ["ray", "limu", "urchin", "jelly"],
+    title: "雷潮", en: "THUNDER TIDE", type: "打捞", place: "雷区浅滩", time: "15:05", threat: 2, par: 150, unlock: "skill", foes: ["ray", "limu", "urchin", "jelly"],
     text: ["灯芯碎成几片，散在雷区里。每一片都招雷。", "地上亮起白圈就离开。闪电不认人，蚀站进去也一样挨劈。"],
     goals: ["找回灯芯碎片", "冲出雷区"],
     stages: [
@@ -84,7 +84,7 @@ const RAW = [
     after: [["ran", "点了灯会把它们全招来，那还点？"], ["deng", "它们围着灯转，就不会去别的地方。"]],
   },
   {
-    title: "一号灯", en: "LAMP ONE", type: "灯站", boss: 1, place: "一号灯站", time: "19:20", threat: 3, par: 280, start: [30, 190, 0.34], foes: ["jelly", "crab", "urchin", "wing"],
+    title: "一号灯", en: "LAMP ONE", type: "灯站", boss: 1, place: "一号灯站", time: "19:20", threat: 3, par: 200, start: [30, 190, 0.34], foes: ["jelly", "crab", "urchin", "wing"],
     text: ["灯芯装回去了。站到灯站脚下，机体里的潮心会替它点火。", "点火需要一会儿。这一会儿里，它们会来。"],
     goals: ["重启一号灯", "击败巨锚"],
     stages: [
@@ -105,7 +105,7 @@ const RAW = [
     after: [["ji", "来过人吗？"], ["xi", "没有。四十年，我们是第一批。"]],
   },
   {
-    title: "供氧塔", en: "THREE TOWERS", type: "据守", place: "东侧供氧站", time: "15:40", threat: 2, par: 360, start: [235, 15, 1.57], unlock: "guard", foes: ["jelly", "crab", "urchin", "ray"],
+    title: "供氧塔", en: "THREE TOWERS", type: "据守", place: "东侧供氧站", time: "15:40", threat: 2, par: 180, start: [235, 15, 1.57], unlock: "guard", foes: ["jelly", "crab", "urchin", "ray"],
     text: ["三座供氧塔还在转。灯站点火要抽掉它们存了四十年的氧。", "敌人会直接冲着塔去。守住它们，至少保住两座。"],
     goals: ["守住供氧塔", "追回滤芯"],
     stages: [
@@ -121,7 +121,7 @@ const RAW = [
     after: [["xi", "塔底下的门开着。里面有三张床，铺好的，没人睡过。"]],
   },
   {
-    title: "沙下", en: "UNDER THE SAND", type: "拆巢", place: "台地背风面", time: "17:25", threat: 3, par: 280, unlock: "finisher", foes: ["jelly", "urchin", "crab", "limu"],
+    title: "沙下", en: "UNDER THE SAND", type: "拆巢", place: "台地背风面", time: "17:25", threat: 3, par: 320, unlock: "finisher", foes: ["jelly", "urchin", "crab", "limu"],
     text: ["沙子底下长出了四个巢。蚀把散落的零件叼回来，在里面拼成新的机器。", "巢不拆，增援就不会停。"],
     goals: ["拆掉四个蚀巢"],
     stages: [
@@ -130,7 +130,7 @@ const RAW = [
     after: [["xi", "还有一件事。四个巢里，两个是空的。"], ["ji", "拼好的那两台，走了。"]],
   },
   {
-    title: "第三张床", en: "THE THIRD BED", type: "护送", place: "供氧站至二号灯", time: "20:10", threat: 3, par: 280, start: [230, -40, 0], foes: ["urchin", "crab", "jelly", "ray", "wing"],
+    title: "第三张床", en: "THE THIRD BED", type: "护送", place: "供氧站至二号灯", time: "20:10", threat: 3, par: 220, start: [230, -40, 0], foes: ["urchin", "crab", "jelly", "ray", "wing"],
     text: ["点灯要用的氧，装在一条四十年前的运输艇上。它只会走一条路，走得很慢。", "把它送到二号灯脚下。它坏了，这盏灯就点不起来了。"],
     goals: ["护送运氧艇"],
     stages: [
@@ -140,7 +140,7 @@ const RAW = [
     after: [["deng", "归灯号上每个留下来的人，都是自己举的手。"]],
   },
   {
-    title: "二号灯", en: "LAMP TWO", type: "灯站", boss: 1, place: "二号灯站", time: "21:48", threat: 3, par: 300, start: [30, 190, 0.34], foes: ["jelly", "urchin", "limu", "rival"],
+    title: "二号灯", en: "LAMP TWO", type: "灯站", boss: 1, place: "二号灯站", time: "21:48", threat: 3, par: 200, start: [30, 190, 0.34], foes: ["jelly", "urchin", "limu", "rival"],
     text: ["氧已经灌进灯座了。点火吧。", "阿汐在赤漠上空听到一个很熟的信号。是我们自己机体的识别码。"],
     goals: ["重启二号灯", "击败蚀影"],
     stages: [
@@ -151,7 +151,7 @@ const RAW = [
   },
   // ———————————————— 三 · 熔原 ————————————————
   {
-    title: "火线", en: "FIRELINE", type: "突围", place: "岩柱外环", time: "09:30", threat: 3, par: 230, start: [-240, -260, 0.75], unlock: "awaken", foes: ["jelly", "crab", "urchin", "wing"],
+    title: "火线", en: "FIRELINE", type: "突围", place: "岩柱外环", time: "09:30", threat: 3, par: 150, start: [-240, -260, 0.75], unlock: "awaken", foes: ["jelly", "crab", "urchin", "wing"],
     text: ["三号灯在火山口后面。蚀把整片高地都架上了炮。", "没有绕开的路。冲过去。"],
     goals: ["冲过炮击区", "拿下高地"],
     stages: [
@@ -161,7 +161,7 @@ const RAW = [
     after: [["ran", "我喜欢这个人。"]],
   },
   {
-    title: "缚潮塔", en: "TIDE BINDERS", type: "拆除", place: "岩浆河两岸", time: "12:44", threat: 3, par: 320, start: [-60, -230, 0.3], foes: ["pylon", "crab", "urchin", "jelly", "limu"],
+    title: "缚潮塔", en: "TIDE BINDERS", type: "拆除", place: "岩浆河两岸", time: "12:44", threat: 3, par: 290, start: [-60, -230, 0.3], foes: ["pylon", "crab", "urchin", "jelly", "limu"],
     text: ["河两岸立起了几座塔，光束会锁定你。光束停下不动的那一刻，就是它要开火了。", "塔底下还有巢。先拆哪个，你来定。"],
     goals: ["拆掉塔和巢"],
     stages: [
@@ -170,7 +170,7 @@ const RAW = [
     after: [["deng", "他给每台机器都起了名字。二十六台。"]],
   },
   {
-    title: "冷却阀", en: "COOLING VALVES", type: "占领", place: "三号灯冷却管线", time: "15:18", threat: 3, par: 330, start: [0, -62, 0], foes: ["crab", "jelly", "urchin", "ray", "limu"],
+    title: "冷却阀", en: "COOLING VALVES", type: "占领", place: "三号灯冷却管线", time: "15:18", threat: 3, par: 310, start: [0, -62, 0], foes: ["crab", "jelly", "urchin", "ray", "limu"],
     text: ["三号灯的灯座太烫了，一点火就会熔掉。段铁山修了三个冷却阀，把火山的热引走。", "每打开一个，地面就会安静一点。"],
     goals: ["打开三个冷却阀"],
     stages: [
@@ -182,7 +182,7 @@ const RAW = [
     after: [["deng", "二十六台机器，最大的那台叫老大。"], ["deng", "段铁山教过它一件事：天黑了，就朝着灯走。"]],
   },
   {
-    title: "猎单", en: "THE LIST", type: "猎杀", place: "碎柱平原", time: "17:50", threat: 4, par: 320, start: [0, -62, 0], foes: ["crab", "limu", "ray", "pylon", "jelly", "urchin"],
+    title: "猎单", en: "THE LIST", type: "猎杀", place: "碎柱平原", time: "17:50", threat: 4, par: 260, start: [0, -62, 0], foes: ["crab", "limu", "ray", "pylon", "jelly", "urchin"],
     text: ["熔原上有四台被蚀占得最深的机器。它们不排队，自己找猎物。", "阿汐给它们起了代号，列了一张单子。每划掉一个，都能拆出好东西。"],
     goals: ["划掉单子上的四个名字"],
     stages: [
@@ -203,7 +203,7 @@ const RAW = [
   },
   // ———————————————— 四 · 晶雾 ————————————————
   {
-    title: "回声", en: "ECHO", type: "打捞", place: "水晶林入口", time: "03:20", threat: 3, par: 290, start: [-120, -200, 0.5], foes: ["ray", "jelly", "urchin", "crab"],
+    title: "回声", en: "ECHO", type: "打捞", place: "水晶林入口", time: "03:20", threat: 3, par: 210, start: [-120, -200, 0.5], foes: ["ray", "jelly", "urchin", "crab"],
     text: ["林听留在晶雾，是为了听地球。她把录音机挂满了整片林子。", "水晶会把声音放大几千倍，每隔一会儿就震出一圈光浪。跳起来，或者飞起来。"],
     goals: ["找回六台录音机"],
     stages: [
@@ -212,7 +212,7 @@ const RAW = [
     after: [["ji", "没人告诉她。"], ["deng", "没人能告诉她。"]],
   },
   {
-    title: "中继塔", en: "THE LISTENERS", type: "占领", place: "西侧高地", time: "04:35", threat: 3, par: 400, start: [-225, -240, -0.48], foes: ["jelly", "crab", "ray", "limu", "pylon", "urchin"],
+    title: "中继塔", en: "THE LISTENERS", type: "占领", place: "西侧高地", time: "04:35", threat: 3, par: 350, start: [-225, -240, -0.48], foes: ["jelly", "crab", "ray", "limu", "pylon", "urchin"],
     text: ["三座中继塔，四十年来只朝一个方向：地球。", "把它们转回来，对准晶雾，就能找到蚀藏在哪里。"],
     goals: ["重启三座中继塔"],
     stages: [
@@ -223,7 +223,7 @@ const RAW = [
     after: [["zhi", "老灯，你知道它在数什么。"], ["deng", "……等灯都亮了，我告诉你。"]],
   },
   {
-    title: "棱镜", en: "PRISM", type: "拆除", place: "水晶林深处", time: "06:10", threat: 4, par: 320, start: [0, -230, 0], foes: ["pylon", "ray", "crab", "jelly", "limu"],
+    title: "棱镜", en: "PRISM", type: "拆除", place: "水晶林深处", time: "06:10", threat: 4, par: 280, start: [0, -230, 0], foes: ["pylon", "ray", "crab", "jelly", "limu"],
     text: ["四座缚潮塔围成一圈，光束在水晶之间来回折。圈子中间就是四号灯的线路。", "水晶能挡光束。躲在后面，等它停下来。"],
     goals: ["拆掉四座缚潮塔"],
     stages: [
@@ -232,7 +232,7 @@ const RAW = [
     after: [["ji", "她说给谁听的？"], ["xi", "录音机没关。大概是说给我们听的。"]],
   },
   {
-    title: "雾上", en: "ABOVE THE FOG", type: "空战", place: "晶雾上空", time: "08:00", threat: 4, par: 280, start: [0, -62, 0], foes: ["wing", "ray", "jelly", "pylon"],
+    title: "雾上", en: "ABOVE THE FOG", type: "空战", place: "晶雾上空", time: "08:00", threat: 4, par: 210, start: [0, -62, 0], foes: ["wing", "ray", "jelly", "pylon"],
     text: ["雾顶上是蚀的航道。它们把从各处拆来的零件往归墟运。", "变形升空，把这条线切断。"],
     goals: ["切断航道", "追上运输机"],
     stages: [
@@ -242,7 +242,7 @@ const RAW = [
     after: [["deng", "那地方四十年前还有个名字。后来没人叫了。"]],
   },
   {
-    title: "四号灯", en: "LAMP FOUR", type: "灯站", boss: 1, place: "四号灯站", time: "10:26", threat: 4, par: 320, start: [30, 190, 0.34], foes: ["jelly", "ray", "limu", "urchin", "rival.sui"],
+    title: "四号灯", en: "LAMP FOUR", type: "灯站", boss: 1, place: "四号灯站", time: "10:26", threat: 4, par: 240, start: [30, 190, 0.34], foes: ["jelly", "ray", "limu", "urchin", "rival.sui"],
     text: ["四号灯只有巴掌大，藏在一整块水晶里。它亮的时候，整片林子都会响。", "蚀影又来了一台。这回走得很慢，每一步都很重。"],
     goals: ["重启四号灯", "击败蚀影 · 燧"],
     stages: [
@@ -253,7 +253,7 @@ const RAW = [
   },
   // ———————————————— 五 · 寒渊 ————————————————
   {
-    title: "寒潮", en: "COLD SNAP", type: "死守", place: "冰原热泉区", time: "00:15", threat: 4, par: 230, start: [0, -62, 0], foes: ["urchin", "ray", "jelly", "crab", "limu"],
+    title: "寒潮", en: "COLD SNAP", type: "死守", place: "冰原热泉区", time: "00:15", threat: 4, par: 320, start: [0, -62, 0], foes: ["urchin", "ray", "jelly", "crab", "limu"],
     text: ["寒渊的风一来，装甲会从外往里冻。只有热泉口旁边是暖和的。", "裴寒把热泉口一个一个凿出来，凿了十一年。在下一班支援到之前，撑住。"],
     goals: ["撑到支援赶来"],
     stages: [
@@ -262,7 +262,7 @@ const RAW = [
     after: [["xi", "裴寒的日志大半是数字：深度，水温，又深了一米。"], ["xi", "最后一页写着：「今天有东西顶了一下我的管子。它暖和吗？」"]],
   },
   {
-    title: "热井", en: "HEAT WELLS", type: "据守", place: "双井口", time: "02:40", threat: 4, par: 320, start: [0, -62, 0], foes: ["crab", "urchin", "ray", "limu", "jelly"],
+    title: "热井", en: "HEAT WELLS", type: "据守", place: "双井口", time: "02:40", threat: 4, par: 310, start: [0, -62, 0], foes: ["crab", "urchin", "ray", "limu", "jelly"],
     text: ["两口热井连着五号灯。井停了，灯座会冻裂。", "寒潮会来。井口旁边是暖和的，敌人也知道。"],
     goals: ["守住热井"],
     stages: [
@@ -277,7 +277,7 @@ const RAW = [
     after: [["deng", "裴寒往冰下送过一根加热管，一百米。后来那根管子不见了。"]],
   },
   {
-    title: "裂冰", en: "BROKEN ICE", type: "竞速", place: "冰河主道", time: "04:18", threat: 4, par: 270, start: [-300, 60, 1.6], foes: ["ray", "urchin", "wing", "jelly", "crab"],
+    title: "裂冰", en: "BROKEN ICE", type: "竞速", place: "冰河主道", time: "04:18", threat: 4, par: 230, start: [-300, 60, 1.6], foes: ["ray", "urchin", "wing", "jelly", "crab"],
     text: ["冰面在裂。沿着冰河主道冲过去，抢在它们前面，把航标一个个点亮。", "路上有暖和的地方，不多。"],
     goals: ["点亮航标", "击退追兵"],
     stages: [
@@ -287,7 +287,7 @@ const RAW = [
     after: [["ran", "它是不是……以为裴寒还在？"], ["deng", "别替它想。想多了下不去手。"]],
   },
   {
-    title: "飞痕", en: "CONTRAIL", type: "空战", place: "寒渊高空", time: "06:52", threat: 5, par: 290, start: [-120, -200, 0.4], foes: ["wing", "ray", "urchin", "rival.ting"],
+    title: "飞痕", en: "CONTRAIL", type: "空战", place: "寒渊高空", time: "06:52", threat: 5, par: 250, start: [-120, -200, 0.4], foes: ["wing", "ray", "urchin", "rival.ting"],
     text: ["天上有一道飞痕，转弯的角度和白霁一模一样。", "白霁说：我去。长明号说：不许一个人去。"],
     goals: ["赢下空战", "击败蚀影 · 霆"],
     stages: [
@@ -297,7 +297,7 @@ const RAW = [
     after: [["zhi", "它学我们，我们也学它。"], ["xi", "那最后谁会变成谁？"], ["zhi", "我们会犹豫。它不会。"]],
   },
   {
-    title: "五号灯", en: "LAMP FIVE", type: "灯站", boss: 1, place: "五号灯站", time: "09:33", threat: 5, par: 380, music: "boss", start: [30, 190, 0.34], foes: ["ray", "urchin", "jelly", "crab", "eel"],
+    title: "五号灯", en: "LAMP FIVE", type: "灯站", boss: 1, place: "五号灯站", time: "09:33", threat: 5, par: 370, music: "boss", start: [30, 190, 0.34], foes: ["ray", "urchin", "jelly", "crab", "eel"],
     text: ["裴寒送下去的加热管，一百米长，在冰下活了过来，绕着这座灯转了很多年。", "它潜下去的时候，看水面的泡沫；它张嘴的时候，打它的喉咙；身上鼓起来的冷却罐也能打爆。"],
     goals: ["重启五号灯", "击沉潜蛟"],
     stages: [
@@ -309,7 +309,7 @@ const RAW = [
   },
   // ———————————————— 六 · 铁坟 ————————————————
   {
-    title: "坠舰带", en: "FALLING HULLS", type: "竞速", place: "护航舰队残骸带", time: "22:05", threat: 4, par: 260, start: [-320, -120, 1.2], foes: ["urchin", "jelly", "wing", "crab", "limu"],
+    title: "坠舰带", en: "FALLING HULLS", type: "竞速", place: "护航舰队残骸带", time: "22:05", threat: 4, par: 330, start: [-320, -120, 1.2], foes: ["urchin", "jelly", "wing", "crab", "limu"],
     text: ["四十年前，一支护航舰队在这里替归灯号挡住了追兵。四百一十二个人，没有一艘船回来。", "残骸还在往下掉。看见红圈就跑。"],
     goals: ["穿过残骸带", "清出落脚点"],
     stages: [
@@ -319,7 +319,7 @@ const RAW = [
     after: [["xi", "追兵。日志里写的是「追兵」。"], ["zhi", "谁会追一艘去探路的船？"], ["deng", "…………"]],
   },
   {
-    title: "四百一十二", en: "FOUR HUNDRED TWELVE", type: "打捞", place: "旗舰「守岁」残骸", time: "23:30", threat: 4, par: 300, start: [0, -200, 3.14], foes: ["crab", "ray", "urchin", "jelly", "limu"],
+    title: "四百一十二", en: "FOUR HUNDRED TWELVE", type: "打捞", place: "旗舰「守岁」残骸", time: "23:30", threat: 4, par: 180, start: [0, -200, 3.14], foes: ["crab", "ray", "urchin", "jelly", "limu"],
     text: ["顾望用六年时间，把四百一十二个名字刻在装甲板上，立在舰队中间。", "蚀正在拆这些板子去做零件。把它们找回来。"],
     goals: ["找回六块铭牌"],
     stages: [
@@ -328,7 +328,7 @@ const RAW = [
     after: [["deng", "四百一十三。"]],
   },
   {
-    title: "护盾塔", en: "SHIELD TOWERS", type: "拆除", place: "蚀的外壳", time: "01:12", threat: 5, par: 360, start: [0, -200, 3.14], foes: ["pylon", "crab", "limu", "jelly", "wing", "urchin"],
+    title: "护盾塔", en: "SHIELD TOWERS", type: "拆除", place: "蚀的外壳", time: "01:12", threat: 5, par: 320, start: [0, -200, 3.14], foes: ["pylon", "crab", "limu", "jelly", "wing", "urchin"],
     text: ["蚀把战舰的脊骨拼成了一座壳，扣在六号灯的线路上。四座缚潮塔给它供着护盾。", "把塔拆了，壳自己会塌。"],
     goals: ["摧毁四座缚潮塔"],
     stages: [
@@ -337,7 +337,7 @@ const RAW = [
     after: [["zhi", "老灯，你每次都说别听。"], ["deng", "因为我听了四十年。"]],
   },
   {
-    title: "归队", en: "ROLL CALL", type: "护送", place: "舰队中轴", time: "02:44", threat: 5, par: 330, start: [-60, -230, 0.2], foes: ["crab", "urchin", "ray", "wing", "limu", "rival"],
+    title: "归队", en: "ROLL CALL", type: "护送", place: "舰队中轴", time: "02:44", threat: 5, par: 380, start: [-60, -230, 0.2], foes: ["crab", "urchin", "ray", "wing", "limu", "rival"],
     text: ["六块铭牌都装上了运输艇，要送回舰队中间，立在六号灯底下。", "蚀影在附近。它也认得这条路。"],
     goals: ["护送铭牌", "击退蚀影"],
     stages: [
@@ -348,7 +348,7 @@ const RAW = [
     after: [["deng", "舰队都到齐了。灯可以亮了。"]],
   },
   {
-    title: "六号灯", en: "LAMP SIX", type: "灯站", boss: 1, place: "六号灯站", time: "04:01", threat: 5, par: 420, start: [30, 190, 0.34], foes: ["jelly", "crab", "limu", "urchin", "boss", "rival.sui", "rival.ting"],
+    title: "六号灯", en: "LAMP SIX", type: "灯站", boss: 1, place: "六号灯站", time: "04:01", threat: 5, par: 440, start: [30, 190, 0.34], foes: ["jelly", "crab", "limu", "urchin", "boss", "rival.sui", "rival.ting"],
     text: ["六号灯立在四百一十三个名字中间。", "阿汐说，熔原那台掘星者的信号又出现了。它用舰队的钢，把自己重新长了出来。"],
     goals: ["重启六号灯", "击退两台蚀影", "击毁掘星者 · 复"],
     stages: [
@@ -361,7 +361,7 @@ const RAW = [
   },
   // ———————————————— 七 · 归墟 ————————————————
   {
-    title: "黑日", en: "BLACK SUN", type: "扫荡", place: "归墟外缘", time: "——", threat: 5, par: 270, maw: 1, start: [0, -62, 0], foes: ["jelly", "urchin", "ray", "crab", "limu", "wing", "maw"],
+    title: "黑日", en: "BLACK SUN", type: "扫荡", place: "归墟外缘", time: "——", threat: 5, par: 220, maw: 1, start: [0, -62, 0], foes: ["jelly", "urchin", "ray", "crab", "limu", "wing", "maw"],
     text: ["归墟没有白天黑夜。太阳是黑的，星球是碎的。", "地上有几个看不见底的漩涡，会把你往里拖。远处那个巨大的影子，还没有醒。"],
     goals: ["在漩涡之间打开一条路"],
     stages: [
@@ -370,7 +370,7 @@ const RAW = [
     after: [["xi", "七号灯站的门上刻着一句话：「这里不留人。」没有署名。"]],
   },
   {
-    title: "巢心", en: "HEART OF THE NEST", type: "拆巢", place: "归墟内环", time: "——", threat: 5, par: 340, maw: 1, start: [0, -62, 0], foes: ["jelly", "urchin", "crab", "limu", "ray", "pylon", "maw"],
+    title: "巢心", en: "HEART OF THE NEST", type: "拆巢", place: "归墟内环", time: "——", threat: 5, par: 430, maw: 1, start: [0, -62, 0], foes: ["jelly", "urchin", "crab", "limu", "ray", "pylon", "maw"],
     text: ["从六颗星球运来的零件，都送到了这里。蚀在拼一个大东西。", "拆掉它的巢，抢下中间的吊装台。"],
     goals: ["拆掉蚀巢", "夺下吊装台"],
     stages: [
@@ -380,7 +380,7 @@ const RAW = [
     after: [["deng", "知潮，回来以后，来机库找我一趟。"]],
   },
   {
-    title: "三个影子", en: "THREE SHADOWS", type: "决斗", place: "黑日之下", time: "——", threat: 5, par: 360, maw: 1, music: "boss", start: [0, -62, 0], foes: ["rival", "rival.sui", "rival.ting", "urchin", "maw"],
+    title: "三个影子", en: "THREE SHADOWS", type: "决斗", place: "黑日之下", time: "——", threat: 5, par: 320, maw: 1, music: "boss", start: [0, -62, 0], foes: ["rival", "rival.sui", "rival.ting", "urchin", "maw"],
     text: ["通往灯站的路上站着三台机体。一台像「澜」，一台像「燧」，一台像「霆」。", "它们一台一台地上来，像是商量好的。"],
     goals: ["击败蚀影 · 澜", "击败蚀影 · 燧", "击败蚀影 · 霆"],
     stages: [
@@ -391,18 +391,18 @@ const RAW = [
     after: [["zhi", "老灯。「澜」的核心上有七道缺口。"], ["deng", "嗯。"], ["zhi", "七盏灯，是从它身上凿下来的。"], ["deng", "嗯。"]],
   },
   {
-    title: "送灯", en: "CARRYING THE LIGHT", type: "护送", place: "七号灯前路", time: "——", threat: 5, par: 360, maw: 1, start: [0, -120, 0], foes: ["crab", "limu", "urchin", "ray", "wing", "jelly", "maw"],
+    title: "送灯", en: "CARRYING THE LIGHT", type: "护送", place: "七号灯前路", time: "——", threat: 5, par: 410, maw: 1, start: [0, -120, 0], foes: ["crab", "limu", "urchin", "ray", "wing", "jelly", "maw"],
     text: ["七号灯的灯芯早就被取走了。长明号把自己的一片拆下来，装上运输艇。", "拆掉它，长明号就回不了头了。舰长说：那就不回头。"],
     goals: ["护送灯芯", "守住灯座"],
     stages: [
-      function* (K) { K.wells([[-150, 60], [170, 40]]); K.heat(11, 0.7); K.say("xi", "这一片，是长明号四十年没灭过的那盏甲板灯。"); yield* K.escort("灯芯艇", [[0, -60], [120, -20], [130, 130], [-20, 170], [LX, LZ - 60]], { label: "护送灯芯", to: "七号灯", hp: 10500, sp: 17, at: [
+      function* (K) { K.wells([[-150, 60], [170, 40]]); K.heat(11, 0.7); K.say("xi", "这一片，是长明号四十年没灭过的那盏甲板灯。"); yield* K.escort("灯芯艇", [[0, -60], [120, -20], [130, 130], [-20, 170], [LX, LZ - 60]], { label: "护送灯芯", to: "七号灯", hp: 14000, sp: 17, at: [
         [0.08, (S) => { K.spawn("urchin", 6, { at: [S.p.x - 100, S.p.z + 30], r: 30, goal: S }); K.spawn("ray", 2, {}); }], [0.26, (S) => { K.spawn("crab", 2, { at: [S.p.x + 110, S.p.z], r: 30, goal: S }); K.heat(12, 0.8); }], [0.45, (S) => { K.spawn("limu", 1, { at: [S.p.x, S.p.z + 110], goal: S }); K.spawn("wing", 2, { a: 0.5 }); K.support(mate(K.G), 4); }], [0.65, (S) => { K.spawn("jelly", 4, { at: [S.p.x - 90, S.p.z + 60], r: 40, goal: S }); K.spawn("urchin", 6, { at: [S.p.x + 90, S.p.z + 40], r: 30, goal: S }); }], [0.84, (S) => { K.spawn("crab", 1, { at: [S.p.x - 100, S.p.z + 20], goal: S, elite: true }); K.spawn("ray", 3, {}); }]] }); K.calm(); K.heal(0.4); },
       function* (K) { K.heat(13, 0.9); K.say("deng", "灯座给我九十秒。我亲自装。"); yield* K.survive("守住灯座", 90, [() => K.spawn("crab", 2, { w: 2 }), () => K.spawn("ray", 3, {}), () => { K.spawn("limu", 1, { d: 100 }); K.spawn("urchin", 6, { a: 2.6, d: 100 }); }, () => { K.heal(0.25); K.spawn("wing", 3, {}); }, () => { K.spawn("crab", 2, { elite: true, w: 2 }); K.support(mate(K.G), 5); }, () => K.pack(12, "back")], { every: 14 }); yield* K.clear(2, 40); K.cool(); yield* K.talk([["deng", "装好了。还差最后一根线，通到长明号。"], ["xi", "长明号的电只够亮一样东西：它自己，或者这盏灯。"]]); },
     ],
     after: [["zhi", "你还没告诉我，那天归灯号带回来的到底是什么。"], ["deng", "明天。灯亮了，我什么都说。"]],
   },
   {
-    title: "七号灯", en: "THE LAST LIGHT", type: "终局", boss: 1, final: true, place: "归墟中心", time: "——", threat: 5, par: 480, music: "final", start: [0, -235, 3.14], foes: ["urchin", "jelly", "ray", "maw", "wing", "rival", "rival.sui", "rival.ting"],
+    title: "七号灯", en: "THE LAST LIGHT", type: "终局", boss: 1, final: true, place: "归墟中心", time: "——", threat: 5, par: 530, music: "final", start: [0, -235, 3.14], foes: ["urchin", "jelly", "ray", "maw", "wing", "rival", "rival.sui", "rival.ting"],
     text: ["长明号的甲板灯四十年没有灭过。今天，舰长下令全部关掉，把电全部给七号灯。", "灯能钉住归墟一会儿。但是要先把它逼到绝路，让它没有余力。", "剩下的，交给灯。"],
     goals: ["杀出一条路", "击败归墟", "等灯亮起来"],
     stages: [

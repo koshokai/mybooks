@@ -53,3 +53,5 @@ body:has(#shop) #toast { background: rgba(20, 30, 40, .96); box-shadow: 0 6px 24
 .touch #hud #mag { right: calc(var(--r) + 88px); bottom: calc(var(--b) + 71px); width: 40px; text-align: center; pointer-events: none; } .touch #hud #mag b { font-size: 13px; } .touch #hud #mag i { display: none; }
 .touch #stick { width: 108px; height: 108px; margin: -54px; } .touch #knob { inset: 31px; }
 .port.touch #hud #mag { right: calc(var(--r) + 88px); bottom: calc(var(--b) + 71px); }
+/* 矮屏手机：筛选和底部按钮各占一行，可以左右滑，把高度留给格子 */
+@media (max-height: 400px) and (orientation: landscape) { #shop header { min-height: 40px; margin-bottom: 4px; } .ft, .bb { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; } .ft::-webkit-scrollbar, .bb::-webkit-scrollbar { display: none; } .ft button, .bb button, .bb span { flex: none; } .ft button { min-height: 36px; } .grid { grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); margin: 6px 0; } .bb { padding: 5px 0 0; } }
