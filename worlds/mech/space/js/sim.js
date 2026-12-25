@@ -7,7 +7,7 @@
  * - 热量管一切：开火、导弹、推进、挥刀都积热。烧满就停火三秒；在热区里主动散热会立刻冷却，还有几秒加成。敌人守同样的规矩。
  */
 import { ACT } from "./acts.js";
-import { gunOf, podOf, modOf, gearOf, roll } from "./loot.js";
+import { gunOf, podOf, modOf, gearOf, roll, bounty } from "./loot.js";
 import { Vector3 as V } from "three";
 import { createWorld, SITES, rng } from "./world.js";
 
@@ -108,10 +108,11 @@ export function createSim(opt = {}) {
   }
 
   // ———————————————— 敌人：生成、命中、伤害 ————————————————
-  let uid = 0;
+  let uid = 0; const goldDone = {};
   function spawn(kind, p, x = {}) {
     const T = FOES[kind], f = { ...ax(), id: ++uid, kind, T, p: p.clone(), v: new V(), yaw: 0, pitch: 0, hp: T.hp, max: T.hp, r: T.r, heat: 0, idle: 9, open: 0, stag: 0, st: "in", t: 0, cd: rr(1, 2), born: S.t, goal: p.clone(), gT: 0, jam: 0, warn: 0, flareCd: 0, flash: 0, los: false, losT: rr(0, 0.15), seed: rr(0, 100), aim: new V(0, 0, 1), look: P.p.clone(), dash: 0, react: 0, front: 0, ...x };
     f.parts = (T.parts || []).map((q) => ({ ...q, max: q.hp, off: false })); for (const q of f.parts) f[q.id] = q; { const k = D.hp * (f.T.small ? 1 + 0.12 * (ACT - 1) : kind === "rift" || kind === "tower" || kind === "heart" ? 1 : (kind === "ace" ? 1.5 : 1.25) + 0.12 * (ACT - 1)); f.hp *= k; f.max *= k; for (const q of f.parts) if (q.hp < 1e8) { q.hp *= k; q.max *= k; } f.skCd = rr(3.5, 6); }
+    if (LT && o.want && SK[kind] && !f.T.fix && !goldDone[S.stage] && !S.foes.some((q) => q.gold)) { f.gold = 1; if (kind !== "ace") { f.hp *= 1.3; f.max *= 1.3; } f.skCd *= 0.7; ev("gold", { f }); }
     a1.copy(P.p).sub(p); f.yaw = Math.atan2(a1.x, a1.z); axes(f); S.foes.push(f); ev("spawn", { f }); return f;
   }
   /** 装甲是不是敞着：散热、失衡、开火后 */
@@ -144,7 +145,7 @@ export function createSim(opt = {}) {
   function breakPart(f, q) {
     q.off = true; q.hp = 0; f.stag = Math.max(f.stag, f.kind === "ace" ? 2.4 : 2.0); f.st = "hit"; f.t = 0; f.front = 0; S.tok.delete(f); S.stat.parts++; if (P.tgt === f && P.part === q.id) P.part = "auto"; ev("break", { f, q, p: local(f, ...q.at, new V()) }); S.slow = Math.max(S.slow, 0.22); S.fresh["break:" + f.kind + ":" + q.id] = 1;
   }
-  function kill(f, how) { f.hp = 0; f.dead = true; const i = S.foes.indexOf(f); if (i >= 0) S.foes.splice(i, 1); S.tok.delete(f); S.stat.kills++; if (how !== "fled" && how !== "siege" && !(P.ultT > 0)) { const u0 = P.ult || 0; P.ult = Math.min(100, u0 + (f.T.small ? 6 : 24) * Y.ult); if (u0 < 100 && P.ult >= 100) ev("ultReady", {}); } if (P.tgt === f) { P.tgt = null; P.lock = 0; } P.marks = P.marks.filter((m) => m !== f); ev("kill", { f, how }); if (f.kind === "rift") { S.slow = Math.max(S.slow, 0.6); P.heat = Math.max(0, P.heat - 40); for (const q of [...S.foes]) if (q.T.small && !q.flee && q.p.distanceTo(f.p) < 170) damage(q, 60, null, null, { kind: "bomb" }); ev("riftEnd", { p: f.p.clone() }); } else if (elite(f)) { S.wrecks.push({ p: f.p.clone(), v: f.v.clone().multiplyScalar(0.15), kind: f.kind, t: 0, k: 0 }); if (LT && how !== "fled" && (f.kind === "ace" || !LT.n || LR() < 0.75)) { const it = roll(LR, G.id, (f.kind === "ace" ? 3 : 1) * (o.diff === "hard" ? 1.5 : o.diff === "easy" ? 0.7 : 1), LT, f.kind); S.drops.push({ p: f.p.clone(), v: f.v.clone().multiplyScalar(0.1).addScaledVector(UP, 14), it, t: 0 }); ev("drop", { it, p: f.p.clone() }); } P.heat = Math.max(0, P.heat - 25); S.slow = Math.max(S.slow, 0.5); } }
+  function kill(f, how) { f.hp = 0; f.dead = true; const i = S.foes.indexOf(f); if (i >= 0) S.foes.splice(i, 1); S.tok.delete(f); S.stat.kills++; if (how !== "fled" && how !== "siege" && !(P.ultT > 0)) { const u0 = P.ult || 0; P.ult = Math.min(100, u0 + (f.T.small ? 6 : 24) * Y.ult); if (u0 < 100 && P.ult >= 100) ev("ultReady", {}); } if (P.tgt === f) { P.tgt = null; P.lock = 0; } P.marks = P.marks.filter((m) => m !== f); ev("kill", { f, how }); if (f.kind === "rift") { S.slow = Math.max(S.slow, 0.6); P.heat = Math.max(0, P.heat - 40); for (const q of [...S.foes]) if (q.T.small && !q.flee && q.p.distanceTo(f.p) < 170) damage(q, 60, null, null, { kind: "bomb" }); ev("riftEnd", { p: f.p.clone() }); } else if (elite(f)) { S.wrecks.push({ p: f.p.clone(), v: f.v.clone().multiplyScalar(0.15), kind: f.kind, t: 0, k: 0 }); if (LT && how !== "fled" && (f.gold || f.kind === "ace" || !LT.n || LR() < 0.75)) { const lk = (f.kind === "ace" ? 3 : 1) * (o.diff === "hard" ? 1.5 : o.diff === "easy" ? 0.7 : 1), it = f.gold ? (goldDone[S.stage] = 1, bounty(LR, o.want, G.id, lk, LT)) : roll(LR, G.id, lk, LT, f.kind); S.drops.push({ p: f.p.clone(), v: f.v.clone().multiplyScalar(0.1).addScaledVector(UP, 14), it, t: 0 }); ev("drop", { it, p: f.p.clone() }); } P.heat = Math.max(0, P.heat - 25); S.slow = Math.max(S.slow, 0.5); } }
   function stagger(f, t) { if (f.T.fix) return; if (f.T.small) { damage(f, 60, null, null); return; } f.stag = Math.max(f.stag, t); f.st = "hit"; f.t = 0; f.front = 0; f.charge = 0; S.tok.delete(f); ev("stagger", { f }); }
   function foeHeat(f, h) { if (f.T.fix) return; f.heat += h; f.idle = 0; if (f.heat >= 100 && f.open <= 0) { f.heat = 100; f.open = f.kind === "ace" ? 3.1 : 3.0; f.st = "vent"; f.t = 0; S.tok.delete(f); ev("foeOver", { f }); } }
   function phase2(f) { f.phase = 2; f.st = "hit"; f.t = 0; f.stag = 0; f.open = 0; f.heat = 0; f.quiet = 2.6; f.inv = 2.6; S.tok.delete(f); ev("phase2", { f }); }
@@ -393,17 +394,18 @@ export function createSim(opt = {}) {
   function calm(dt) { for (let i = S.calm.length - 1; i >= 0; i--) { const f = S.calm[i]; f.calmT += dt; if (f.calmT > 14) { S.calm.splice(i, 1); continue; } f.flash = 0; f.open = f.stag = 0; a4.set(Math.sin(f.seed || 1) * 0.5, 0.25, 1).multiplyScalar(900).add(f.p); turnTo(f, a4, 1.2, dt); f.v.lerp(a2.copy(f.F).multiplyScalar(20 + f.calmT * 12), 1 - Math.exp(-1.5 * dt)); f.p.addScaledVector(f.v, dt); W.push(f.p, f.r); } }
   // ———————————————— 高端技能：一串看颜色出招的拍子 ————————————————
   /** dash 红·闪；parry 金·弹；cut 蓝·斩（近战打中，或三发导弹）；far 紫·离开圈子。全对 = 破招，敌人瘫痪五秒 */
-  const SK = {
-    bi: { name: "崩岳", dmg: 170, b: () => ["far", "parry"] }, yuan: { name: "三连点名", dmg: 150, b: () => ["dash", "dash", "dash"] }, jing: { name: "超频", dmg: 120, b: () => ["cut"] },
-    ace: { name: "零号追命", dmg: 150, b: (f) => Array.from({ length: f.phase === 2 ? 4 : 3 }, () => (R() < 0.5 ? "dash" : "parry")) }, heart: { name: "吞光", dmg: 150, b: () => ["dash", "parry", "dash", "parry"] },
+  // 每种强敌两套招：第一套从头用到尾，第二套从第三幕起穿插进来
+  const LATE = ACT > 2, SK = {
+    bi: { dmg: 170, b: (f) => (LATE && f.skN % 2 === 0 ? ["连环撞", ["parry", "dash", "parry"]] : ["崩岳", ["far", "parry"]]) }, yuan: { dmg: 150, b: (f) => (LATE && f.skN % 2 === 0 ? ["变线狙击", ["dash", "parry", "dash"]] : ["三连点名", ["dash", "dash", "dash"]]) }, jing: { dmg: 120, b: (f) => (LATE && f.skN % 2 === 0 ? ["回声", ["parry", "cut"]] : ["超频", ["cut"]]) },
+    ace: { dmg: 150, b: (f) => ["零号追命", Array.from({ length: f.phase === 2 ? 4 : 3 }, () => (R() < 0.5 ? "dash" : "parry"))] }, heart: { dmg: 150, b: () => ["吞光", ["dash", "parry", "dash", "parry"]] },
   }, FREE = { walk: 1, move: 1, fly: 1 }, ez = o.touch ? 1.25 : 1; S.lastDash = S.lastGuard = -9; S.skGap = 5; S.cast = null;
   const beatT = (k, i) => ({ far: 2.7, cut: 5, dash: i ? 1.05 : 1.5, parry: i ? 1.05 : 1.5 }[k] * ez * (0.55 + 0.45 * D.react) * (ACT > 3 && k !== "far" && k !== "cut" ? 0.92 : 1));
   function castTry(f, dt) {
     if (S.cast) return false; f.skCd -= dt; const d = f.p.distanceTo(P.p); if (f.skCd > 0 || S.skGap > 0 || f.quiet > 0 || !f.los || tg(f) !== P || d > 460 || f.sealed || !(FREE[f.st] || f.kind === "heart" && f.t < 3) || P.over > 0 || P.ultT > 0 || (f.kind === "jing" && f.gun.off)) return false;
-    const L = SK[f.kind].b(f); if (f.kind === "bi" && d > 220) return false; S.cast = { f, name: SK[f.kind].name, L, i: -1, ok: [], t: 0, T: 0, k: "", cut: 0 }; S.tok.delete(f); f.front = 0; ev("cast", { f, name: S.cast.name }); S.stat.casts = (S.stat.casts || 0) + 1; next(); return true;
+    if (f.kind === "bi" && d > 220) return false; f.skN = (f.skN || 0) + 1; const [name, L] = SK[f.kind].b(f); S.cast = { f, name, L, i: -1, ok: [], perf: 0, t: 0, T: 0, k: "", cut: 0 }; S.tok.delete(f); f.front = 0; ev("cast", { f, name: S.cast.name }); S.stat.casts = (S.stat.casts || 0) + 1; next(); return true;
   }
   function next() { const c = S.cast; c.i++; if (c.i >= c.L.length) return castEnd(c.ok.every(Boolean)); let k = c.L[c.i]; if (P.jet && k !== "far") k = "dash"; c.k = c.L[c.i] = k; c.t = c.i ? 0 : -0.35; c.T = beatT(k, c.i); c.cut = 0; if (k === "far") { c.r = 165; S.haz.push({ p: c.f.p.clone(), T: c.T, t: 0, r: c.r, dmg: 0 }); ev("haz", { h: S.haz[S.haz.length - 1] }); c.p = c.f.p.clone(); } ev("beat", { k, i: c.i }); }
-  function castEnd(win) { const c = S.cast; if (!c) return; const f = c.f; S.cast = null; S.skGap = rr(3.5, 5) / D.fire; f.skCd = rr(8, 11) / D.fire; f.cd = Math.max(f.cd, 0.8); if (win) { f.open = Math.max(f.open, 5); f.brk = 5; f.heat = 100; f.st = "hit"; f.t = 0; f.front = 0; S.tok.delete(f); P.heat = Math.max(0, P.heat - 40); P.ult = Math.min(100, (P.ult || 0) + 20); S.stat.brk = (S.stat.brk || 0) + 1; S.slow = Math.max(S.slow, 0.45); ev("castWin", { f, p: f.p.clone() }); } else ev("castEnd", { f }); }
+  function castEnd(win) { const c = S.cast; if (!c) return; const f = c.f; S.cast = null; S.skGap = rr(3.5, 5) / D.fire; f.skCd = rr(8, 11) / D.fire; f.cd = Math.max(f.cd, 0.8); if (win) { const nT = c.L.filter((k) => k === "dash" || k === "parry").length, full = nT > 1 && c.perf >= nT && c.ok.length === c.L.length, W5 = full ? 7 : 5; f.open = Math.max(f.open, W5); f.brk = W5; f.heat = 100; f.st = "hit"; f.t = 0; f.front = 0; S.tok.delete(f); P.heat = Math.max(0, P.heat - 40); P.ult = Math.min(100, (P.ult || 0) + (full ? 45 : 20)); S.stat.brk = (S.stat.brk || 0) + 1; S.slow = Math.max(S.slow, 0.45); ev("castWin", { f, p: f.p.clone(), full }); } else ev("castEnd", { f }); }
   function castStep(f, dt) {
     const c = S.cast; c.t += dt; const k = c.k, d = f.p.distanceTo(P.p), left = c.T - c.t; f.front = 0; turnTo(f, P.p, 5, dt);
     if (P.dead) { S.cast = null; return; }
@@ -412,9 +414,10 @@ export function createSim(opt = {}) {
     hitBeat(k === "dash" ? S.t - S.lastDash < win : k === "parry" ? S.t - S.lastGuard < win && S.lastGuard > S.lastDash : k === "far" ? P.p.distanceTo(c.p) > c.r : 0);
   }
   function hitBeat(ok) {
-    const c = S.cast, f = c.f, k = c.k; c.ok.push(!!ok); if (k === "dash" || (k === "parry" && f.kind !== "ace")) { local(f, 0, 3, f.r + 4, b3); a4.copy(P.p).sub(b3).normalize(); if (ok && k === "dash") a4.addScaledVector(P.X, 0.05).normalize(); ev("snipe", { a: b3.clone(), b: b3.clone().addScaledVector(a4, ok && k === "parry" ? b3.distanceTo(P.p) : 1200), rock: false }); }
-    if (ok) { if (k === "dash" || k === "parry") { P.inv = Math.max(P.inv, 0.3); P.dashN = M.dash || 1; P.parryCd = 0; } if (k === "parry") { P.heat = Math.max(0, P.heat - 12); S.stat.parry++; ev("parry", { p: P.p.clone().addScaledVector(a5.copy(f.p).sub(P.p).normalize(), 8), kind: "melee" }); } else if (k === "dash") S.stat.dodge++; ev("beatOk", { k }); }
-    else { P.dashT = 0; P.inv = 0; const r = hurt(SK[f.kind].dmg * (k === "cut" ? 1.3 : 1), f.p, k === "parry" ? "melee" : "burn", f); if (k === "cut") addHeat(40); if (r === "hit") P.v.addScaledVector(a5.copy(P.p).sub(f.p).normalize(), 120); ev("beatBad", { k }); } if (S.cast === c && !P.dead) next();
+    const c = S.cast, f = c.f, k = c.k, sD = S.t - S.lastDash, sG = S.t - S.lastGuard, perf = ok && (k === "dash" ? sD : k === "parry" ? sG : 9) < 0.2 * ez; c.ok.push(!!ok); if (perf) { c.perf++; S.stat.perf = (S.stat.perf || 0) + 1; P.heat = Math.max(0, P.heat - 8); P.ult = Math.min(100, (P.ult || 0) + 4); }
+    const why = ok ? "" : k === "far" ? "没飞出圈" : k === "cut" ? "没打断" : P.over > 0 ? "过热，按不动" : k === "dash" ? (sD < c.t ? "闪早了" : sG < 0.7 ? "这一下要闪，不是弹" : "没来得及闪") : sD < sG && sD < 0.7 ? "这一下要弹，不是闪" : sG < c.t ? "弹早了" : "没来得及弹"; if (k === "dash" || (k === "parry" && f.kind !== "ace")) { local(f, 0, 3, f.r + 4, b3); a4.copy(P.p).sub(b3).normalize(); if (ok && k === "dash") a4.addScaledVector(P.X, 0.05).normalize(); ev("snipe", { a: b3.clone(), b: b3.clone().addScaledVector(a4, ok && k === "parry" ? b3.distanceTo(P.p) : 1200), rock: false }); }
+    if (ok) { if (k === "dash" || k === "parry") { P.inv = Math.max(P.inv, 0.3); P.dashN = M.dash || 1; P.parryCd = 0; } if (k === "parry") { P.heat = Math.max(0, P.heat - 12); S.stat.parry++; ev("parry", { p: P.p.clone().addScaledVector(a5.copy(f.p).sub(P.p).normalize(), 8), kind: "melee" }); } else if (k === "dash") S.stat.dodge++; ev("beatOk", { k, perf }); }
+    else { P.dashT = 0; P.inv = 0; const r = hurt(SK[f.kind].dmg * (k === "cut" ? 1.3 : 1), f.p, k === "parry" ? "melee" : "burn", f); if (k === "cut") addHeat(40); if (r === "hit") P.v.addScaledVector(a5.copy(P.p).sub(f.p).normalize(), 120); ev("beatBad", { k, why }); } if (S.cast === c && !P.dead) next();
   }
   function foes(dt) {
     S.skGap = Math.max(0, S.skGap - dt); if (S.cast && (S.cast.f.dead || !S.foes.includes(S.cast.f) || S.travel)) S.cast = null;

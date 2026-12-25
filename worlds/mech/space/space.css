@@ -157,3 +157,5 @@ body:not([data-cue=""])[data-cue] :is(#tut, #big, #goal) { opacity: 0 !important
 .mini .keys span:not(.hit) { display: none; } .kl { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin: 12px 0; font-size: 12.5px; color: var(--dim); } .kl kbd { margin-left: 0; } .touch .kl, .pad .kl { display: none; }
 .paused :is(.pads, #tut, #toast, #big, #say, #goal, .keys) { visibility: hidden !important; } .paused .pads * { visibility: hidden !important; }
 @media (min-width: 1500px) and (min-height: 850px) { #end > div { zoom: 1.35; } }
+.paused #hc { opacity: 0 !important; }
+#dex .sk { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 5px; } #dex .sk em { font-style: normal; color: #fff; margin-right: 4px; } #dex .sk q ~ em { margin-left: 12px; } #dex .sk q { quotes: none; width: 21px; height: 21px; display: grid; place-items: center; border-radius: 50%; font-size: 12px; font-weight: 700; color: #0b1118; background: #c08aff; } #dex .sk [data-c="闪"] { background: #ff6a5a; } #dex .sk [data-c="弹"] { background: #ffb84a; } #dex .sk [data-c="斩"] { background: #63dcff; }

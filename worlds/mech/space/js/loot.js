@@ -28,6 +28,8 @@ export function roll(R, gun, luck, st, from) {
   const r = R(), g = 0.07 * luck, p = 0.3 * luck; let q = r < g ? 3 : r < g + p ? 2 : 1; if (!st.n) q = Math.max(q, 2); if (st.pity >= 11) q = 3; st.n = (st.n || 0) + 1; st.pity = q === 3 ? 0 : (st.pity || 0) + 1;
   const kind = R() < 0.5 && FROM[from] ? FROM[from] : any(R, ["gun", "armor", "thr", "core"]); return make(R, kind, q, st.mk || 1, R() > 0.7 ? any(R, GL) : gun);
 }
+/** 赏金目标：种类由玩家挑，最低稀有 */
+export function bounty(R, kind, gun, luck, st) { const q = st.pity >= 11 || R() < 0.12 * luck ? 3 : 2; st.n = (st.n || 0) + 1; st.pity = q === 3 ? 0 : (st.pity || 0) + 1; return make(R, kind, q, st.mk || 1, gun); }
 export const forge3 = (R, L) => { const k = kindOf(L[0]), same = L.every((q) => kindOf(q) === k); return make(R, same ? k : any(R, Object.keys(KIND)), L[0].q + 1, Math.max(...L.map((q) => q.mk || 1)), any(R, GL)); };
 export const order = (R, kind, q, mk) => make(R, kind, q, mk, any(R, GL));
 /** 战力：一眼看出哪件强 */
