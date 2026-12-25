@@ -27,7 +27,7 @@ const SURF = { // 金属度 / 粗糙度 / 磨损亮边 / 清漆
 };
 const FIXED = { F: 0x4c5058, S: 0xb4b6ba, K: 0x15181c, V: 0x0b1016 };
 
-const cache = {};
+const cache = {}, VER = { xjluan: "?v=2" }; /* 贴图改过的机体加版本号，免得手机还用旧缓存 */
 /** 载入一台机体：name = lan（澜）| jelly（哨母）| crab（锈蟹）| boss（掘海者） */
 export async function loadModel(name, base = "assets/lan/", onProgress) {
   if (cache[name]) return cache[name];
@@ -37,7 +37,7 @@ export async function loadModel(name, base = "assets/lan/", onProgress) {
   const [meta, buf, mask, decal, tN, tM] = await Promise.all([
     fetch(base + name + ".json").then((r) => r.json()),
     fetch(base + name + ".bin").then((r) => r.arrayBuffer()).then((b) => { onProgress && onProgress("bin"); return b; }),
-    tex(name + (sculpt ? "_a.webp" : "_mask.webp"), sculpt), name === "lan" ? tex("decal.webp", true) : null, sculpt ? tex(name + "_n.webp", false) : null, sculpt ? tex(name + "_m.webp", false) : null,
+    tex(name + (sculpt ? "_a.webp" : "_mask.webp") + (VER[name] || ""), sculpt), name === "lan" ? tex("decal.webp", true) : null, sculpt ? tex(name + "_n.webp", false) : null, sculpt ? tex(name + "_m.webp", false) : null,
   ]);
   const c = (cache[name] = { name, meta, buf, mask, decal, tN, tM, geo: null });
   buildGeometry(c);

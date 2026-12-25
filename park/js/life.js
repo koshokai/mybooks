@@ -388,14 +388,15 @@ export function createLife(scene, mats, ctx, opts) {
     nightUpd.push((n) => { beamMat.opacity = Math.max(0, n - 0.3) * 0.13; beam.visible = n > 0.3; });
     updaters.push((dt) => { beam.rotation.y += dt * 0.6; });
   }
-  if (ctx.mech) { // 机甲机库：门里的实机画面 + 门口的「澜」立像（6600 面，64 KB）
+  if (ctx.mech) { // 机甲机库：门里的实机画面 + 门口的「澜」立像（9000 面，109 KB）
     const at = ctx.mech, tl = new THREE.TextureLoader();
-    tl.load("worlds/mech/assets/door.webp", (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(10.2, 8.4), new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(1.15, 1.15, 1.15), fog: false })); m.position.copy(at.door); m.rotation.y = at.ry; scene.add(m); });
-    fetch("park/assets/lan_statue.bin").then((r) => r.arrayBuffer()).then((buf) => {
-      const n = new Uint32Array(buf, 0, 1)[0], h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))); let o = 4 + n; const P = new Int16Array(buf, o, h.nv * 3); o += h.nv * 6; o += (4 - (o % 4)) % 4; const I = new Uint16Array(buf, o, h.ni), k = h.m / 32767;
-      const pos = new Float32Array(h.ni * 3), col = new Float32Array(h.ni * 3); for (let i = 0; i < h.ni; i++) for (let j = 0; j < 3; j++) pos[i * 3 + j] = P[I[i] * 3 + j] * k;
+    tl.load("worlds/mech/assets/door2.webp", (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(10.2, 8.4), new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(1.15, 1.15, 1.15), fog: false })); m.position.copy(at.door); m.rotation.y = at.ry; scene.add(m); });
+    fetch("park/assets/luan_statue.bin").then((r) => r.arrayBuffer()).then((buf) => {
+      const n = new Uint32Array(buf, 0, 1)[0], h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))); let o = 4 + n; const P = new Int16Array(buf, o, h.nv * 3); o += h.nv * 6; o += (4 - (o % 4)) % 4; const I = new Uint16Array(buf, o, h.nf * 3), K = new Uint8Array(buf, o + h.nf * 6, h.nf * 3), k = h.m / 32767;
+      const pos = new Float32Array(h.nf * 9), col = new Float32Array(h.nf * 9); for (let i = 0; i < h.nf * 3; i++) for (let j = 0; j < 3; j++) pos[i * 3 + j] = P[I[i] * 3 + j] * k;
+      for (let f = 0; f < h.nf; f++) { _c.setRGB(K[f * 3] / 255, K[f * 3 + 1] / 255, K[f * 3 + 2] / 255, THREE.SRGBColorSpace); for (let j = 0; j < 3; j++) _c.toArray(col, f * 9 + j * 3); }
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.BufferAttribute(col, 3)); const mats2 = [new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.42 }), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.7, 2.4, 3.2) })];
-      let solid = 0; for (const [c, glow, s, cnt] of h.g) { _c.set(c); for (let i = s; i < s + cnt; i++) _c.toArray(col, i * 3); if (glow) g.addGroup(s, cnt, 1); else solid = Math.max(solid, s + cnt); } g.addGroup(0, solid, 0); g.computeVertexNormals();
+      g.addGroup(0, h.ns * 3, 0); g.addGroup(h.ns * 3, (h.nf - h.ns) * 3, 1); g.computeVertexNormals();
       const m = new THREE.Mesh(g, mats2); m.scale.setScalar(0.86); m.position.copy(at.statue); m.rotation.y = at.ry - 0.35; m.castShadow = m.receiveShadow = true; m.updateMatrixWorld(); scene.add(m); 
     }).catch(() => {});
   }
