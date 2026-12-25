@@ -63,7 +63,7 @@ export const PLANETS = {
   },
 };
 /** 机库门外：长明号停在轨道上，只有星空和一颗带环的行星 */
-const SPACE = { sun: [52, 13], sky: { z0: [0.030, 0.050, 0.072], z1: [0.016, 0.026, 0.042], z2: [0.008, 0.012, 0.022], k: 0.5, glow: [0.1, 0.09, 0.08], cloud: [0, 0, 0], shade: [0, 0, 0], cov: 0, cs: 0.5, neb: [0.06, 0.26, 0.34], neb2: [0.26, 0.10, 0.34], stars: 1.3, disc: [10, 9, 8], dr: 0.7 }, big: { d: [92, 6], r: 24, c: [[0.55, 0.72, 0.86], [0.28, 0.42, 0.58], [0.86, 0.93, 0.98]], ring: [1.32, 2.1, 0.22, 0.35], rc: [0.7, 0.8, 0.9], k: 1 }, ridge: [[-1, 0, 1, 0, 0], [-1, 0, 1, 0, 0]], rid: [0, 0, 0] };
+const SPACE = { sun: [52, 13], sky: { z0: [0.030, 0.050, 0.072], z1: [0.016, 0.026, 0.042], z2: [0.008, 0.012, 0.022], k: 0.5, glow: [0.1, 0.09, 0.08], cloud: [0, 0, 0], shade: [0, 0, 0], cov: 0, cs: 0.5, neb: [0.06, 0.26, 0.34], neb2: [0.26, 0.10, 0.34], stars: 1.3, disc: [10, 9, 8], dr: 0.7 }, big: { d: [-10, 14], r: 9, c: [[0.55, 0.72, 0.86], [0.28, 0.42, 0.58], [0.86, 0.93, 0.98]], ring: [1.32, 2.1, 0.22, 0.35], rc: [0.7, 0.8, 0.9], k: 1 }, ridge: [[-1, 0, 1, 0, 0], [-1, 0, 1, 0, 0]], rid: [0, 0, 0] };
 
 const dir = ([a, e]) => { a *= PI / 180; e *= PI / 180; return new V(Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a)); }; // 方位角 0 = +Z，90 = +X
 
@@ -202,6 +202,16 @@ function hull(B, b, R) {
   } else for (const q of [-1, 1]) slabAt(L * -0.3, L * 0.35, q * W * 0.9, W * 0.18, H * 0.3, H * 0.4, 0, 0.6);
 }
 
+/** 给 far.js 用：在别处摆岩柱、石拱、战舰残骸。先 at(x, z, 种子) 定原点，cols 是收集到的碰撞盒 */
+export function rockKit() {
+  const B = new Bag(), cols = []; let X = 0, Z = 0, R = rng(7); const push = (b, st) => cols.push(...colsOf(b, st));
+  return { cols, build: () => B.build(), at(x, z, s) { X = x; Z = z; R = rng(Math.abs(Math.round(s)) * 131 + 17); },
+    stack(x, z, hx, hz, h, rot = 0) { const b = { x: x + X, z: z + Z, hx, hz, h, rot }; boulder(B, b, { n: 24, m: Math.round(clamp(h / 7, 8, 20)), p: 3.4, notch: 0.13, strat: 0.4, taper: 0.34, rough: 0.22, tone: R(), skirt: 0.10 }); cols.push([b.x, b.z, hx * 0.95, hz * 0.95, rot, h * 0.5], [b.x, b.z, hx * 0.72, hz * 0.72, rot, h]); },
+    arch(x, z, d, w, h, rot = 0) { const c = Math.cos(rot), s = Math.sin(rot), tone = R(); for (const q of [-1, 1]) { const b = { x: x + X + q * d * c, z: z + Z - q * d * s, hx: w * 1.25, hz: w * 1.2, h: h * (q > 0 ? 1.04 : 1.22), rot }; boulder(B, b, { n: 26, m: 14, p: 3.6, notch: 0.13, strat: 1, taper: 0.2, rough: 0.2, tone, skirt: 0.12 }); push(b, "stack"); } const b = { x: x + X, z: z + Z, hx: d + w * 0.3, hz: w * 0.8, h: h * 0.97, lo: h * 0.97 - 13, rot }; archSpan(B, b, { tone }); push(b, "stack"); },
+    hull(x, z, hx, hz, h, rot = 0, kind = 1) { const b = { x: x + X, z: z + Z, hx, hz, h, rot, hull: kind }; hull(B, b, R); push(b, "hull"); },
+    slab(x, z, hx, hz, h, rot = 0) { const b = { x: x + X, z: z + Z, hx, hz, h, rot }; slab(B, b, R, { n: 8, m: 3, p: 2.6, lean: 0.2, tone: R(), cut: 0.22, tip: 0.42, slope: 0.9 }); push(b, "shard"); } };
+}
+
 // ———————————————— 布局 ————————————————
 /** 每章用得到的点：这些圆里不放石头 [x, z, 半径] */
 const CLEAR = [[0, -62, 46], [70, 300, 34], [15, 25, 92]], CL = {
@@ -237,7 +247,7 @@ function rockMaterial(W, X, low) {
         if (near > 0.01) { q = vP / 6.5; a = texture2D(tR, q.zy).rgb; b = texture2D(tR, q.xz).rgb; c0 = texture2D(tR, q.xy).rgb; det += ((a.b * w.x + b.b * w.y + c0.b * w.z) - 0.5) * 0.7 * near; nt += (vec3(0.0, a.g - 0.5, a.r - 0.5) * w.x + vec3(b.r - 0.5, 0.0, b.g - 0.5) * w.y + vec3(c0.r - 0.5, c0.g - 0.5, 0.0) * w.z) * 0.6 * near; }
       #endif
       float big = ns(vP.xz * 0.021 + vA.y * 9.0), sh = getShadowMask() * sunVis(vP, G), nl, sp = 0.0, gl = 22.0; vec3 al, em = vec3(0.0); float ao = vA.z * mix(0.42, 1.0, smoothstep(-1.0, 17.0, vP.y));
-      if (kd > 0.5 && kd < 1.5) { /* 舰体装甲板 */ vec2 g = vU / vec2(7.0, 4.2), id = floor(g), f = fract(g); float r = h2(id + vA.y * 31.0), ln = max(smoothstep(0.035, 0.0, min(f.x, 1.0 - f.x) * 1.0), smoothstep(0.05, 0.0, min(f.y, 1.0 - f.y))); al = mix(vec3(0.085, 0.092, 0.108), vec3(0.19, 0.195, 0.205), r * 0.8 + vA.y * 0.2); float rs = smoothstep(0.52, 0.80, ns(vU * 0.16 + vA.y * 7.0) + (det - 0.5) * 0.8); al = mix(al, vec3(0.20, 0.085, 0.045), rs * 0.75); al *= mix(1.0, 0.30, ln * near) * (0.62 + det * 0.76); al = mix(al, vec3(0.020), step(0.93, r) * 0.8); N = normalize(N + nt * 0.55); sp = (1.0 - rs) * 0.55; gl = 34.0; }
+      if (kd > 0.5 && kd < 1.5) { /* 舰体装甲板 */ vec2 g = vU / vec2(7.0, 4.2), id = floor(g), f = fract(g); float r = h2(id + vA.y * 31.0), ln = max(smoothstep(0.035, 0.0, min(f.x, 1.0 - f.x) * 1.0), smoothstep(0.05, 0.0, min(f.y, 1.0 - f.y))); al = mix(vec3(0.085, 0.092, 0.108), vec3(0.19, 0.195, 0.205), r * 0.42 + vA.y * 0.25 + 0.12); float rs = smoothstep(0.58, 0.86, ns(vU * 0.09 + vA.y * 7.0) * 0.8 + ns(vU * 0.55) * 0.25 + (det - 0.5) * 0.35); al = mix(al, vec3(0.135, 0.062, 0.036), rs * 0.7); al *= mix(1.0, 0.30, ln * near) * (0.62 + det * 0.76); al = mix(al, vec3(0.020), step(0.965, r) * 0.7); N = normalize(N + nt * 0.4); sp = (1.0 - rs) * 0.55; gl = 34.0; }
       else if (kd > 2.5) { al = vec3(0.02); em = mix(vec3(0.35, 1.5, 1.9), vec3(3.4, 1.3, 0.35), vA.y) * (vA.y > 0.5 ? 0.55 + 0.45 * step(0.35, fract(uTime * 0.7 + vP.x)) : 1.0); }
       else if (kd > 1.5) { /* 水晶：越往上越透亮 */ float h = vU.y, e = smoothstep(0.10, 0.0, min(vU.x, 1.0 - vU.x)); vec3 k = mix(uCry, uCry2, smoothstep(0.55, 0.95, vA.y)); float st = ns(vec2(vU.x * 7.0, vU.y * 1.6 + vA.y * 8.0)), fr = pow(1.0 - max(dot(N, V), 0.0), 3.0); al = k * (0.16 + st * 0.14); N = normalize(N + nt * 0.25); em = k * (0.05 + pow(h, 2.2) * 0.85 + st * st * 0.18 + e * 0.35 * h) * (0.86 + 0.14 * sin(uTime * 0.8 + vA.y * 20.0)) + skyLod(reflect(-V, N) * vec3(1.0, sign(reflect(-V, N).y + 0.0001), 1.0), 3.0) * (0.10 + fr * 0.7); sp = 1.4; gl = 60.0; ao = mix(0.35, 1.0, h); }
       else { float y = vP.y + (big - 0.5) * 9.0, bd = uStrat > 0.0 ? smoothstep(0.30, 0.70, ns(vec2(y * 0.24, vA.y * 5.0 + 1.0))) : big * 0.6 + vA.y * 0.4; al = mix(uC2, uC1, bd); al *= 0.86 + 0.28 * vA.y; al *= 0.34 + det * 1.32; N = normalize(N + nt * 1.15);

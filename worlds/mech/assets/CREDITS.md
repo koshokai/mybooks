@@ -5,9 +5,10 @@
 
 - 机甲「澜」「燧」「霆」，敌人哨母、锈蟹、刺胆、剪鳐、盾鲎、缚潮塔，首领掘海者、潜蛟、归墟：造型、模型、磨损遮罩、贴花
 - 七章剧情、台词（中文 / 日文）、角色设定
-- 第七机库与水上旧城：模型、立面、招牌、光照烘焙
+- 「长明号」机库甲板（`js/deck.js`）、七颗星球的地貌与残骸（`js/planet.js`、`js/far.js`）：全部由代码生成，光照逐顶点烘焙
 - 天空、水面波纹、藤叶贴图
 - 全部音乐与音效：`audio.py` 用数学波形合成，没有采样任何录音
+- 战斗、首领、终局三首金属乐（`battle / boss / final.mp3`，`audio_metal.py`）和金属撞击、低频声音层（`hit.mp3`，`sfx_metal.py`）：同样是数学波形合成，乐句为原创，没有采样任何录音
 - 星际样板关的六首配乐（`s_*.mp3`）：`audio_space.py` 用数学波形合成，旋律为原创，没有采样任何录音
 - 所有特效、动画、界面
 
@@ -38,9 +39,17 @@
 - [Cliff Side](https://polyhaven.com/a/cliff_side)（`space/cliff*.webp`，星球碎片断面）
 - [Rock Face 03](https://polyhaven.com/a/rock_face_03)（`space/crust*.webp`，星球碎片地表）
 
+`planet/` 里的 6 种岩石与地表（每种两档大小）由下列材质的颜色贴图和法线贴图合成：红、绿通道是法线，蓝通道是去掉大面积明暗后的灰度细节：
+
+- [Cliff Side](https://polyhaven.com/a/cliff_side)（`planet/strata*.webp`）
+- [Dark Rock 02](https://polyhaven.com/a/dark_rock_02)（`planet/basalt*.webp`）
+- [Marble Cliff 03](https://polyhaven.com/a/marble_cliff_03)（`planet/block*.webp`）
+- [Aerial Sand](https://polyhaven.com/a/aerial_sand)（`planet/sand*.webp`）
+- [Mud Cracked Dry 03](https://polyhaven.com/a/mud_cracked_dry_03)（`planet/crack*.webp`）
+- [Gravelly Sand](https://polyhaven.com/a/gravelly_sand)（`planet/grit*.webp`）
+
 ## 代码与字体
 - [three.js](https://threejs.org/) r160（MIT）
 - 界面字体 Chakra Petch、Noto Sans SC、Noto Sans JP（SIL OFL 1.1），由 Google Fonts 提供
-- 标题字体「Tide Serif」「Tide Serif JP」：Noto Serif SC 900 与 Noto Serif JP 900 的字形子集（SIL OFL 1.1，见 `font/LICENSE.txt`）
 
 - 启动大门与灯塔徽章（assets/gate）：本站自制，`src/gate.py`（Blender）渲染。

@@ -7,9 +7,9 @@
 import * as THREE from "three";
 
 /** 离镜头多近开始变透明（0 = 关；只在第三人称战斗里开） */
-export const NEAR = { value: 0 };
+export const NEAR = { value: 0 }, HOT = { value: 0 }; /* HOT：地面版的受击闪光 —— 装甲被打热，不是整台变白 */
 export const PAINTS = [
-  { id: "yuebai", name: "月白", sub: "初始涂装", A: 0xdfe4ea, A2: 0x2f3f66, B: 0x23283a, C: 0xf08a1e, G: 0x66dcff, cost: 0, fac: "xluan" },
+  { id: "yuebai", name: "月白", sub: "初始涂装", A: 0xdfe4ea, A2: 0x2f3f66, B: 0x23283a, C: 0xf08a1e, G: 0x66dcff, cost: 0, fac: "xluan2" },
   { id: "xuanchi", name: "玄朱", sub: "玄色 × 朱砂", A: 0x1c1e24, A2: 0x343841, B: 0x08090b, C: 0xe2261a, G: 0xff5a2a, cost: 0 },
   { id: "tianqing", name: "天青", sub: "天青 × 象牙", A: 0x4d8fa8, A2: 0xe6e0cf, B: 0x15222c, C: 0xf4c33a, G: 0x9affea, cost: 0 },
   { id: "ouhe", name: "藕荷", sub: "藕荷 × 绛紫", A: 0xdcc3cf, A2: 0xa98a9f, B: 0x2a1530, C: 0xff5d8a, G: 0xff9be8, cost: 120 },
@@ -19,7 +19,7 @@ export const PAINTS = [
 /** 被蚀占住的采掘机械：黑铁、暗红、血橙的光（和星际篇的敌人同一族） */
 export const RUST = { A: 0x24262c, A2: 0x561c14, B: 0x101115, C: 0x8f3a1a, G: 0xff3e18 };
 /** 雕刻机体贴图里的原厂颜色（sRGB）：主装甲 / 副装甲 / 点缀。换涂装时按这三个颜色找到对应的甲片再改色，磨损和拼缝都留着 */
-const REF = { xluan: [0xc3c8cd, 0x2f3f60, 0xe8912c], xsui2: [0x5f4c3a, 0x3f4042, 0xb8443a], xting: [0xaab8c2, 0x7c93b0, 0xc9d6de] }; REF.xjluan = REF.xluan;
+const REF = { xluan2: [0xc3c8cd, 0x2f3f60, 0xe8912c], xsui2: [0x5f4c3a, 0x3f4042, 0xb8443a], xye: [0x76776b, 0x5e5f54, 0xcba230] }; REF.xjluan = REF.xluan2;
 
 const SURF = { // 金属度 / 粗糙度 / 磨损亮边 / 清漆
   A: [0.12, 0.40, 0.5, 0.7], A2: [0.22, 0.42, 0.5, 0.5], B: [0.35, 0.40, 0.55, 0.6], C: [0.12, 0.38, 0.45, 0.7],
@@ -115,7 +115,7 @@ export function stylize(mat, shared, { mask, wear = 0.4, rim = 1, dirt = 0.35 } 
       .replace("#include <fog_vertex>", "#include <fog_vertex>\nvMk = uv; vWp = (modelMatrix * vec4(transformed, 1.0)).xyz;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
       varying vec2 vMk; varying vec3 vWp;
-      uniform sampler2D tMask; uniform float uWear, uRim, uDirt, uFlash, uScan, uSunVis, uNear; uniform vec3 uRimCol, uRimDir, uFlashCol, uScanCol;`)
+      uniform float uHotF; uniform sampler2D tMask; uniform float uWear, uRim, uDirt, uFlash, uScan, uSunVis, uNear; uniform vec3 uRimCol, uRimDir, uFlashCol, uScanCol;`)
       .replace("#include <color_fragment>", `#include <color_fragment>
       ${mask ? "vec3 mk = texture2D(tMask, vMk).rgb;" : "vec3 mk = vec3(1.0, 0.0, 0.5);"}
       if (uScan < 900.0 && vWp.y > uScan) discard;
@@ -136,7 +136,7 @@ export function stylize(mat, shared, { mask, wear = 0.4, rim = 1, dirt = 0.35 } 
       { vec3 V_ = normalize(vViewPosition); float f = 1.0 - clamp(dot(normal, V_), 0.0, 1.0);
         float side = clamp(dot(normal, uRimDir) * 0.6 + 0.4, 0.0, 1.0);
         outgoingLight += uRimCol * uRim * f * f * f * side * smoothstep(0.2, 0.9, cav);
-        outgoingLight = mix(outgoingLight, uFlashCol, uFlash);
+        outgoingLight = mix(mix(outgoingLight, uFlashCol, uFlash), outgoingLight * (1.0 + 2.2 * uFlash) + vec3(1.0, 0.52, 0.22) * uFlash * (0.42 + 3.0 * f * f), uHotF);
         if (uScan < 900.0) outgoingLight += uScanCol * smoothstep(0.55, 0.0, uScan - vWp.y);
       }
       #include <opaque_fragment>`);
@@ -145,23 +145,36 @@ export function stylize(mat, shared, { mask, wear = 0.4, rim = 1, dirt = 0.35 } 
   return mat;
 }
 
+/** 漆下面是钢：金属度比贴图里写的再高一档 */
+const heavy = (c) => Math.max(0.44, (c.meta.metal ?? 0.3) + 0.14);
 /** 雕刻机体的材质：贴图里已经有颜色、凹凸、遮蔽和裂缝里的光；沿用同一套轮廓光 / 闪白 / 近处网点 */
 function sculptMat(c, shared, uGlow, uTint, re) {
-  const m = new THREE.MeshStandardMaterial({ map: c.mask, normalMap: c.tN, metalness: c.meta.metal ?? 0.3, roughness: 1 });
+  const m = new THREE.MeshStandardMaterial({ map: c.mask, normalMap: c.tN, metalness: heavy(c), roughness: 1 });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, shared, { tMask: { value: c.tM }, uGlow, uTint }, re || {});
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vMk;").replace("#include <fog_vertex>", "#include <fog_vertex>\nvMk = uv;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
-      varying vec2 vMk; uniform sampler2D tMask; uniform float uFlash, uNear; uniform vec3 uRimCol, uRimDir, uFlashCol, uGlow, uTint;${re ? "uniform float uRe; uniform vec3 uRf[3], uTo[3];" : ""}`)
+      uniform float uHotF; varying vec2 vMk; uniform sampler2D tMask; uniform float uFlash, uNear; uniform vec3 uRimCol, uRimDir, uFlashCol, uGlow, uTint;${re ? "uniform float uRe; uniform vec3 uRf[3], uTo[3];" : ""}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
       { float nz_ = length(vViewPosition); if (nz_ < uNear && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(uNear * 0.45, uNear, nz_) + 0.04) discard; }
       vec3 mk = texture2D(tMask, vMk).rgb;${re ? `
-      if (uRe > 0.5) { vec3 c0 = diffuseColor.rgb, q0 = sqrt(c0), t0 = vec3(1.0); float ws = 1e-3; vec3 acc = vec3(0.0); for (int i = 0; i < 3; i++) { vec3 d0 = q0 - sqrt(uRf[i]); float w0 = exp(-dot(d0, d0) * (i == 2 ? 26.0 : 38.0)); acc += w0 * uTo[i] / uRf[i]; ws += w0; } diffuseColor.rgb = mix(c0, min(c0 * acc / ws, vec3(0.95)), smoothstep(0.10, 0.42, ws)); }` : ""} diffuseColor.rgb *= uTint * mix(0.35, 1.0, mk.r);`)
-      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(mk.g, 0.06, 1.0);")
-      .replace("#include <aomap_fragment>", "#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= mix(0.2, 1.0, mk.r); reflectedLight.indirectSpecular *= smoothstep(0.05, 0.95, mk.r);")
+      if (uRe > 0.5) { vec3 c0 = diffuseColor.rgb, q0 = sqrt(c0), t0 = vec3(1.0); float ws = 1e-3, lc = dot(c0, vec3(0.2126, 0.7152, 0.0722)); vec3 acc = vec3(0.0); for (int i = 0; i < 3; i++) { vec3 d0 = q0 - sqrt(uRf[i]); float w0 = exp(-dot(d0, d0) * (i == 2 ? 26.0 : 38.0)); acc += w0 * uTo[i] * min(pow(lc / dot(uRf[i], vec3(0.2126, 0.7152, 0.0722)), 0.8), 1.45); ws += w0; } diffuseColor.rgb = mix(c0, min(acc / ws, vec3(0.95)), max(smoothstep(0.24, 0.62, ws), smoothstep(0.26, 0.42, max(q0.r, max(q0.g, q0.b))))); }` : ""} { float l0 = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)); diffuseColor.rgb *= uTint * mix(0.10, 1.0, smoothstep(0.10, 0.92, mk.r)) * mix(0.66, 1.06, smoothstep(0.01, 0.30, l0)); }`)
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(mk.g * 0.86, 0.10, 1.0);")
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+      { /* 倒角、拼缝两侧和铆钉头：漆磨掉了，露出底下的钢。坡度直接用法线贴图的，不多采样 */
+        float sl = length(mapN.xy), ed = smoothstep(0.24, 0.58, sl) * smoothstep(0.42, 0.86, mk.r) * (1.0 - smoothstep(0.05, 0.3, mk.b)); vec3 st = vec3(0.50, 0.52, 0.545);
+        diffuseColor.rgb = mix(diffuseColor.rgb, max(st, diffuseColor.rgb), ed * 0.72); metalnessFactor = mix(metalnessFactor, 1.0, ed * 0.85); roughnessFactor = mix(roughnessFactor, 0.26, ed * 0.8); }`)
+      .replace("#include <lights_fragment_maps>", `#include <lights_fragment_maps>
+      #if defined(RE_IndirectDiffuse)
+        iblIrradiance = mix(iblIrradiance, vec3(dot(iblIrradiance, vec3(0.2126, 0.7152, 0.0722))), 0.62); /* 天光压掉一半多的颜色：白甲在蓝天下还是白的 */
+      #endif
+      #if defined(RE_IndirectSpecular)
+        radiance = mix(radiance, vec3(dot(radiance, vec3(0.2126, 0.7152, 0.0722))), 0.45);
+      #endif`)
+      .replace("#include <aomap_fragment>", "#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= mix(0.08, 1.0, mk.r); reflectedLight.indirectSpecular *= smoothstep(0.05, 0.95, mk.r);")
       .replace("#include <opaque_fragment>", `
       { vec3 V_ = normalize(vViewPosition); float f = 1.0 - clamp(dot(normal, V_), 0.0, 1.0); float side = clamp(dot(normal, uRimDir) * 0.6 + 0.4, 0.0, 1.0);
-        outgoingLight += uRimCol * f * f * f * side * smoothstep(0.15, 0.8, mk.r); outgoingLight += ${c.meta.amber ? 'mix(uGlow, vec3(0.6, 0.2, 0.02) * max(uGlow.r, max(uGlow.g, uGlow.b)), smoothstep(0.25, 0.6, diffuseColor.r - diffuseColor.b))' : 'uGlow'} * mk.b * mk.b; outgoingLight = mix(outgoingLight, uFlashCol, uFlash); }
+        outgoingLight += uRimCol * f * f * f * side * smoothstep(0.15, 0.8, mk.r); outgoingLight += ${c.meta.amber ? 'mix(uGlow, vec3(0.6, 0.2, 0.02) * max(uGlow.r, max(uGlow.g, uGlow.b)), smoothstep(0.25, 0.6, diffuseColor.r - diffuseColor.b))' : 'uGlow'} * mk.b * mk.b; if (uHotF > 0.5) { float up_ = dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)) * 0.5 + 0.5, lm = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722)); outgoingLight += (diffuseColor.rgb * 0.95 + 0.010) * vec3(0.66, 0.76, 0.92) * (0.25 + 0.75 * up_) * mk.r * 0.62 * (1.0 - smoothstep(0.04, 0.30, lm)); } /* 夜里的星球：只托一下最暗的地方，缝还是黑的 */ vec3 hf = outgoingLight * (1.0 + 2.2 * uFlash) + vec3(1.0, 0.52, 0.22) * uFlash * (0.42 + 3.0 * f * f); outgoingLight = mix(mix(outgoingLight, uFlashCol, uFlash), hf, uHotF); }
       #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => "wx-sculpt" + (c.meta.amber ? "-am" : "") + (re ? "-re" : "");
@@ -169,7 +182,7 @@ function sculptMat(c, shared, uGlow, uTint, re) {
 }
 
 export const makeShared = () => ({
-  uNear: NEAR, uFlash: { value: 0 }, uFlashCol: { value: new THREE.Color(3, 3, 3) }, uScan: { value: 999 }, uScanCol: { value: new THREE.Color(0.6, 2.4, 3.2) }, uSunVis: { value: 1 },
+  uNear: NEAR, uHotF: HOT, uFlash: { value: 0 }, uFlashCol: { value: new THREE.Color(3, 3, 3) }, uScan: { value: 999 }, uScanCol: { value: new THREE.Color(0.6, 2.4, 3.2) }, uSunVis: { value: 1 },
   uRimCol: { value: new THREE.Color(0.5, 0.7, 1.0) }, uRimDir: { value: new THREE.Vector3(0, 0.4, 0) },
 });
 
@@ -221,7 +234,7 @@ export function createRig(c, { physical = true, glow = 6, dirt = 0.35, wearK = 1
         mats[s].metalness = p.metal && s !== "B" ? p.metal : SURF[s][0]; mats[s].roughness = p.metal && s !== "B" ? 0.24 : SURF[s][1];
       }
       if (mats.D) mats.D.color.setHex(p.A === 0x1c1e24 ? 0xb8bcc4 : 0xffffff);
-      if (re) { re.uRe.value = p.A != null && p.fac !== c.name.replace("xj", "x") ? 1 : 0; if (p.A != null) { re.uTo.value[0].setHex(p.A); re.uTo.value[1].setHex(p.A2); re.uTo.value[2].setHex(p.C); } if (mats.X) mats.X.metalness = p.metal || (c.meta.metal ?? 0.3); }
+      if (re) { re.uRe.value = p.A != null && p.fac !== (c.name === "xjluan" ? "xluan2" : c.name) ? 1 : 0; if (p.A != null) { re.uTo.value[0].setHex(p.A); re.uTo.value[1].setHex(p.A2); re.uTo.value[2].setHex(p.C); } if (mats.X) mats.X.metalness = p.metal || heavy(c); }
       uTint.value.setRGB(1, 1, 1); if (p.T != null) uTint.value.setHex(p.T).multiplyScalar(p.Tk || 1);
       api.glowColor.setHex(p.G); api.setGlow(1);
       shared.uScanCol.value.copy(api.glowColor).multiplyScalar(3);

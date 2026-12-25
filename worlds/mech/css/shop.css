@@ -30,11 +30,8 @@
  
 @media (max-height: 460px) { .lt { grid-template-columns: 34px auto; } .lt img { width: 34px; height: 34px; } .lt b, .lt.r2 b, .lt.r3 b { font-size: 14px; } }
 
-#bShop { position: relative; display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; margin-top: 10px; padding: 8px 16px; text-align: left; background: rgba(255, 255, 255, .14); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%); } #bShop b { font-size: 17px; } #bShop span { font-size: 13px; opacity: .9; } #bShop i { font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; } #bShop .nb { display: none; position: absolute; left: 74px; top: 9px; width: 8px; height: 8px; border-radius: 50%; background: #ff5136; } #bShop.nw .nb { display: block; }
 #ms { display: flex; gap: 3px; height: 9px; } #ms u { flex: 1; background: linear-gradient(90deg, #ffb25c calc(var(--k, 0) * 100%), rgba(6, 12, 18, .55) 0); transform: skewX(-20deg); }
 #marks div { position: absolute; left: 0; top: 0; font-size: 12px; text-align: center; white-space: nowrap; opacity: 0; will-change: transform; } #marks div > span { display: block; transform: translate(-50%, -50%); } #marks div b { display: block; font-size: 13px; } #marks div::before { content: ""; position: absolute; left: -5px; top: 20px; width: 9px; height: 9px; border: 2px solid #ffb25c; transform: rotate(45deg); } #marks .dn { color: #9fe8c8; } #marks .dn::before { border-color: #7dffc8; } #marks .hot::before { background: #ff5136; border-color: #ff5136; }
-@media (max-height: 520px) and (min-aspect-ratio: 1/1) { #bShop { min-height: 38px; margin-top: 6px; padding: 4px 14px; } #bShop b { font-size: 15px; } #bShop .nb { left: 64px; top: 6px; } }
-html[lang="ja"] #bShop .nb { left: 88px; }
 
 .touch #goal { top: calc(var(--t) + 92px); } .port.touch #goal { top: calc(var(--t) + 124px); }
 html[lang="ja"] .row span { white-space: nowrap; font-size: 10px; letter-spacing: -.02em; }

@@ -14,7 +14,7 @@ const PAINT = { // 蚀的涂装：同族的暗红，三台各有侧重
   ace: { id: "e1", A: 0x1b1c22, A2: 0x4a1210, B: 0x0b0b0e, C: 0xa3281a, G: 0xff3a1e, metal: 0 }, bi: { id: "e2", A: 0x4a4038, A2: 0x1d1c20, B: 0x0d0c0e, C: 0xb0893c, G: 0xff8a2a, metal: 0 },
   yuan: { id: "e3", A: 0x2a2f3a, A2: 0x6a6660, B: 0x0d0e14, C: 0x8c1230, G: 0xff2a5c, metal: 0 }, cour: { id: "e5", A: 0xb9c2c8, A2: 0x3a4650, B: 0x15181c, C: 0x7fd0e0, G: 0x8fe8ff, metal: 0 }, small: { id: "e4", A: 0x3a322e, A2: 0x6b241a, B: 0x141216, C: 0xc06a2c, G: 0xff5a1e, metal: 0 },
   // 雕刻机体的颜色画在贴图里，这里只管发光色；T 是整体染色
-  xbi: { id: "x1", G: 0xff4a1c }, xbi2: { id: "x1", G: 0xff4a1c }, xyuan: { id: "x2", G: 0xff2a16 }, xace: { id: "x3", G: 0xff2414 }, xjing: { id: "x4", G: 0xff4a3c }, xmote: { id: "x5", G: 0xff5a1e }, xwing: { id: "x6", G: 0xff4a1c }, xcour: { id: "x7", G: 0x8fe8ff, T: 0xdff2ff, Tk: 3 }, xsui: { id: "x8", G: 0xffb347 }, xting3: { id: "x9", G: 0xffc83a }, xjet: { id: "x10", G: 0x66dcff }, xdrone: { id: "x11", G: 0xff3a1e, T: 0x5a4a4c, Tk: 1 },
+  xbi: { id: "x1", G: 0xff4a1c }, xbi2: { id: "x1", G: 0xff4a1c }, xyuan: { id: "x2", G: 0xff2a16 }, xace: { id: "x3", G: 0xff2414 }, xjing: { id: "x4", G: 0xff4a3c }, xmote: { id: "x5", G: 0xff5a1e }, xwing: { id: "x6", G: 0xff4a1c }, xcour: { id: "x7", G: 0x8fe8ff, T: 0xdff2ff, Tk: 3 }, xsui: { id: "x8", G: 0xffb347 }, xye: { id: "x9", G: 0xffb43a }, xjet: { id: "x10", G: 0x66dcff }, xdrone: { id: "x11", G: 0xff3a1e, T: 0x5a4a4c, Tk: 1 },
 };
 const HIP = 10.5;
 MOVES.smash = { dur: 0.95, hit: [0.3, 0.6], cancel: 0.8, keys: [ // 燧的重锤：举过头顶 → 砸到正前方 → 压住 → 收
@@ -93,7 +93,7 @@ export function createView({ scene, camera, tier, models, sun, fin, unit = "lan"
   const JM = models.xjet || models.jlan, jr = createRig(JM, { physical: false, glow: 3.6 }); jr.setPaint(models.xjet ? PAINT.xjet : GUARD); const jets = new THREE.InstancedMesh(JM.geo, jr.mesh.material, 8); jets.frustumCulled = false; jets.count = 0; root.add(jets);
   /** 队友的喷口也从喷口表里换算，和玩家开它时喷在同一个地方 */
   const JW = { chest: 1.1, wing: 0.5, calf: 0.7, skirtS: 0.4 }, jetsOf = (o) => { const E = o.rig.ext; if (E && E.noz) o.jets = E.noz.filter((q) => JW[q[0]]).map(([b, p]) => { const r = o.rig.rest[b === "chest" ? b : b + ".L"]; return [b, [p[0] - r.x, p[1] - r.y, p[2] - r.z], JW[b]]; }); return o; };
-  const mkAlly = (k) => { if (k === "ting") { const o = mk(models.xting3 || models.ting, models.xting3 ? PAINT.xting3 : GUARD, 3.6); if (!models.xting3) return o; o.rig.group.scale.set(...VIS.ting.k); return jetsOf(o); } if (k === "sui") return mk(models.xsui2 || models.sui, models.xsui2 ? PAINT.xsui : RAN, 3.6);
+  const mkAlly = (k) => { if (k === "ting") { const o = mk(models.xye || models.ting, models.xye ? PAINT.xye : GUARD, 3.6); if (!models.xye) return o; o.rig.group.scale.set(...VIS.ting.k); return jetsOf(o); } if (k === "sui") return mk(models.xsui2 || models.sui, models.xsui2 ? PAINT.xsui : RAN, 3.6);
     const o = mk(models.xluan2 || models.luan, VIS.lan.paint, 3.6); o.fold = !!models.xluan2; if (o.fold) o.rig.group.scale.set(...VIS.lan.k); jetsOf(o); if (o.fold) wield(o.rig, { s: "blade", r: 1, v: 0 }, { s: "gun", r: 1, v: 0 }); /* 模型本身不带枪和刀，给队友配一套 */ return o; };
   function drawAlly(a, dt, t) {
     const sp = a.v.length();

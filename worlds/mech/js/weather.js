@@ -1,15 +1,15 @@
 /* 天气：每颗星球的曝光、太阳强度、雾、飘在空中的沙雪灰烬、闪电；还有灯站的光束。 */
 import * as THREE from "three";
 const V = THREE.Vector3, ex = (dt, k) => 1 - Math.exp(-dt * k);
-// 天空本身由 planet.js 画；这里管曝光、太阳强度、雾、飘在空中的东西。sc = 太阳颜色；wx = 飘的东西（见 FALL）
+// 天空本身由 planet.js 画；这里管曝光、太阳强度、雾、飘在空中的东西。sc = 太阳颜色；wh = 背光有多白（冰原、晶雾上白甲不能发蓝）；wx = 飘的东西（见 FALL）
 export const GRADES = {
-  sea: { exp: 0.95, cool: 0.9, tint: [1, 1, 1], duo: 0, sc: [7.4, 3.7, 1.6], sky: 1, sun: 1, amb: 1.15, fog: 0.00088, disc: 1, rain: 0, bolt: 0 },
-  dunes: { exp: 0.88, cool: 0.35, tint: [1.02, 1, 0.96], duo: 0, sc: [8.2, 5.9, 3.9], sky: 1, sun: 1, amb: 1.0, fog: 0.00125, disc: 1, rain: 0.8, bolt: 0 },
-  lava: { exp: 1.10, cool: 0.5, tint: [1, 1, 1], duo: 0, sc: [5.2, 1.9, 0.75], sky: 1, sun: 1, amb: 1.5, fog: 0.0015, disc: 1, rain: 1, bolt: 0.12 },
-  crystal: { exp: 0.98, cool: 0.8, tint: [0.92, 1.03, 1.06], duo: 0.05, sc: [3.0, 4.4, 4.2], sky: 1, sun: 1, amb: 1.35, fog: 0.0027, disc: 0.7, rain: 0.8, bolt: 0 },
-  ice: { exp: 1.06, cool: 0.7, tint: [0.97, 1.0, 1.04], duo: 0.03, sc: [4.4, 4.5, 4.6], sky: 1, sun: 1, amb: 1.3, fog: 0.0019, disc: 0.5, rain: 1, bolt: 0.35 },
-  wreck: { exp: 1.22, cool: 0.9, tint: [0.96, 0.95, 1.08], duo: 0.04, sc: [4.4, 4.2, 5.6], sky: 1, sun: 1, amb: 1.75, fog: 0.00125, disc: 1, rain: 0.5, bolt: 0.08 },
-  rift: { exp: 1.18, cool: 0.6, tint: [1.03, 0.97, 0.97], duo: 0, sc: [4.8, 2.9, 2.5], sky: 1, sun: 1, amb: 1.7, fog: 0.00135, disc: 1, rain: 0.9, bolt: 0.2 },
+  sea: { wh: 0, exp: 0.95, cool: 0.9, tint: [1, 1, 1], duo: 0, sc: [7.4, 3.7, 1.6], sky: 1, sun: 1, amb: 1.15, fog: 0.00088, disc: 1, rain: 0, bolt: 0 },
+  dunes: { wh: 0, exp: 0.88, cool: 0.35, tint: [1.02, 1, 0.96], duo: 0, sc: [8.2, 5.9, 3.9], sky: 1, sun: 1, amb: 1.0, fog: 0.00125, disc: 1, rain: 0.8, bolt: 0 },
+  lava: { wh: 0, exp: 1.10, cool: 0.5, tint: [1, 1, 1], duo: 0, sc: [5.2, 1.9, 0.75], sky: 1, sun: 1, amb: 1.5, fog: 0.0015, disc: 1, rain: 1, bolt: 0.12 },
+  crystal: { wh: 0.45, exp: 0.98, cool: 0.8, tint: [0.92, 1.03, 1.06], duo: 0.05, sc: [3.0, 4.4, 4.2], sky: 1, sun: 1, amb: 1.35, fog: 0.0027, disc: 0.7, rain: 0.8, bolt: 0 },
+  ice: { wh: 1, exp: 1.06, cool: 0.4, tint: [1.0, 1.0, 1.01], duo: 0.02, sc: [4.8, 4.6, 4.3], sky: 1, sun: 1, amb: 1.55, fog: 0.0019, disc: 0.5, rain: 1, bolt: 0.35 },
+  wreck: { wh: 0, exp: 1.22, cool: 0.9, tint: [0.96, 0.95, 1.08], duo: 0.04, sc: [4.4, 4.2, 5.6], sky: 1, sun: 1, amb: 1.75, fog: 0.00125, disc: 1, rain: 0.5, bolt: 0.08 },
+  rift: { wh: 0, exp: 1.18, cool: 0.6, tint: [1.03, 0.97, 0.97], duo: 0, sc: [4.8, 2.9, 2.5], sky: 1, sun: 1, amb: 1.7, fog: 0.00135, disc: 1, rain: 0.9, bolt: 0.2 },
 };
 /** 空中飘的东西：v 速度，s 拖尾（米），c 颜色，p 颗粒大小（0 = 画成线），a 是否发光 */
 const FALL = {
@@ -42,7 +42,7 @@ export function createWeather({ scene, W, fin, sky, sunL, rimL, audio, tier, env
       const e = k > 100 ? 1 : ex(dt, k); for (const key in g) if (Array.isArray(g[key])) for (let i = 0; i < 3; i++) g[key][i] += (to[key][i] - g[key][i]) * e; else g[key] += (to[key] - g[key]) * e; if (!on) return;
       fl = Math.max(0, fl - dt * 3.4); if (g.bolt > 0.05 && (boltT -= dt) < 0) { boltT = (5 + Math.random() * 9) / g.bolt; fl = 1; setTimeout(() => audio.play("boom2", 0.35 * g.bolt, Math.random() - 0.5, 0.5), 500 + Math.random() * 900); } const b = fl > 0.72 || (fl < 0.55 && fl > 0.3) ? fl * 1.5 : fl * 0.3;
       W.uSkyV.value.z = g.sky * (1 + b * 1.6); W.uAmb.value = g.amb * (1 + b * 1.2); W.uFog.value.set(g.fog, 0.006, 1, g.disc * g.sun); W.uSunCol.value.setRGB(g.sc[0] * g.sun, g.sc[1] * g.sun, g.sc[2] * g.sun); sky.material.uniforms.uDisc.value = g.disc; fin.uExp.value = g.exp; fin.uCool.value = g.cool; fin.uTint.value.setRGB(...g.tint); fin.uDuo.value = g.duo;
-      const m = Math.max(...g.sc), pw = Math.max(0.42, (m * g.sun) / 7.2); sunL.color.setRGB(g.sc[0] / m, (g.sc[1] / m) * 1.29, Math.min(1, (g.sc[2] / m) * 1.9)); sunL.intensity = 6.2 * (0.14 + 0.86 * sunVis) * pw; rimL.intensity = 1.3 + (1 - pw) * 2.2 + b * 3; scene.environment = envs.city; scene.environmentIntensity = g.amb * (1 + b);
+      const m = Math.max(...g.sc), pw = Math.max(0.42, (m * g.sun) / 7.2); sunL.color.setRGB(g.sc[0] / m, (g.sc[1] / m) * 1.29, Math.min(1, (g.sc[2] / m) * 1.9)); sunL.intensity = 6.2 * (0.14 + 0.86 * sunVis) * pw; rimL.intensity = 1.3 + (1 - pw) * 2.2 + b * 3; rimL.color.setRGB(0.42 + 0.44 * g.wh, 0.60 + 0.32 * g.wh, 1); scene.environment = envs.city; scene.environmentIntensity = g.amb * (1 + b);
       const ra = !!fall && g.rain > 0.04; rain.visible = ra && !fall.p; dots.visible = ra && !!fall.p; if (ra) { rm.uniforms.uC.value.copy(cam.position); rm.uniforms.uK.value = g.rain * (1 + b); rm.uniforms.uH.value = cv.height; }
       if (beacon.visible) { if (pinOn) { pin = Math.min(1, pin + dt / 1.6); q.copy(target).sub(beacon.position); beacon.rotation.set(0, Math.atan2(-q.z, q.x), 0); beacon.rotation.order = "YXZ"; arms[0].rotation.z = Math.asin(q.y / q.length()); bm.uniforms.uK.value = 3.2 * pin; bm.uniforms.uE.value = 0.5; pool.visible = true; pool.position.set(target.x, 0.6, target.z); pool.material.opacity = 0.75 * pin; halo.visible = true; halo.position.copy(target); halo.material.opacity = 0.5 * pin; } else { beacon.rotation.set(0, W.uTime.value * 0.5, 0); arms[0].rotation.z = 0; bm.uniforms.uK.value = 1; bm.uniforms.uE.value = 1.6; pool.visible = halo.visible = false; } } else pool.visible = halo.visible = false;
     },

@@ -388,7 +388,6 @@ const P = [ // 带变量的句子
   [/^(.+)外壳破了一半，快回去！$/, (m, a) => `${t(a)}の外殻が半壊、急いで戻って！`], [/^(.+)没了！剩下的一定要守住！$/, (m, a) => `${t(a)}がやられた！残りは絶対に守って！`], [/^(.+?)「(.+)」加入$/, (m, a, b) => `${t(a)}「${t(b)}」合流`], [/^(.+)　驾驶员 (.+)$/, (m, a, b) => `${t(a)}　パイロット ${t(b)}`], [/^(\S+)「(.+)」(，出击！)?$/, (m, a, b, c) => `${t(a)}「${t(b)}」${c ? "、出撃！" : ""}`], [/^「(.+)」，出击！$/, (m, a) => `「${t(a)}」、出撃！`], [/^(第.+章|终章)「(.+)」$/, (m, a, b) => `${t(a)}「${t(b)}」`], [/^(\d+) 岁( · .)?$/, (m, a, b) => `${a} 歳${b || ""}`], [/^(.+) · (TD-\d+|.+)$/, (m, a, b) => (D[a] || D[b] ? `${t(a)} · ${t(b)}` : null)],
 ];
 /** 日文标题字体子集里有的字：由 src/font_ja.py 从短词条（≤ 12 字）生成，规则和这里一致 */
-export const SERIF = new Set([...Object.values(D).filter((v) => [...v].length <= 12).join("") + "あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをんがぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽっゃゅょABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 　·四十年前海街呑灯台地下潮心動力生夜一度点今朝未明港底何目覚球狙三機体人最後防衛線守エネルギーコアパイロット・「」—-:./…、，。！？ー"]);
 const HAN = /[\u4e00-\u9fff]/, OUT = new Set(Object.values(D)), cache = new Map(); if (typeof window !== "undefined") window.__miss = new Set();
 export function t(s) {
   if (!JA || typeof s !== "string" || !HAN.test(s)) return s; let r = cache.get(s); if (r !== undefined) return r; const m = s.match(/^(\s*)([\s\S]*?)(\s*)$/), k = m[2]; r = D[k];

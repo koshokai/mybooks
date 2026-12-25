@@ -118,11 +118,11 @@ class Rival extends Foe {
   fxBlade() { const r = this.q.r, bl = r.bones.blade, e = (r.ext && r.ext.blade && r.ext.blade[1]) || -6.2; bl.localToWorld(t1.set(0, 0, 0)); bl.localToWorld(t2.set(0, e, 0)); this.G.fx.line(t1, t2, 1.1, 0.8, 4.6, 1.2, 0.5); if (this.lb) { this.G.fx.line(this.lb, t2, 1.6, 2.6, 2.6, 0.6, 0.25); } this.lb = (this.lb || new V()).copy(t2); }
   pose(dt) {
     this.jk = clamp(this.jk + (this.jet ? dt : -dt * 1.4) / 0.5, 0, 1); const r = this.q.r.group, b = this.q.b, k = this.jk; if (k < 0.55) { r.visible = true; const u = sm(k / 0.55), s = lerp(1, 0.6, u); Q2.setFromAxisAngle(UP, this.body).multiply(Q1.setFromAxisAngle(X1, u * 1.45)); r.quaternion.copy(Q2); r.scale.setScalar(s); t2.set(0, 9 * s, 0).applyQuaternion(Q2); r.position.set(0, 9, 0).sub(t2); this.g.updateMatrixWorld(true); this.an.update(dt, this.S); this.g.updateMatrixWorld(true); } else r.visible = false;
-    b.g.visible = k > 0.3; if (b.g.visible) { const e = clamp((k - 0.3) / 0.7, 0, 1); b.fold(sm(e)); b.g.scale.setScalar(lerp(0.45, 1, sm(e * 1.4))); b.g.position.set(this.p.x, this.p.y + 9, this.p.z); face(b.g.quaternion, this.dir, this.roll); b.g.updateMatrixWorld(true); b.flame(this.G.fx, 1.2, [1.6, 0.45, 0.15]); b.tips(tp); this.tr.push(dt, tp); this.tr.draw(this.G.fx, tp, [0.6, 0.26, 0.2], 0.5); }
+    b.g.visible = k > 0.3; if (b.g.visible) { const e = clamp((k - 0.3) / 0.7, 0, 1); b.g.scale.setScalar(lerp(0.45, 1, sm(e * 1.4))); b.g.position.set(this.p.x, this.p.y + 9, this.p.z); face(b.g.quaternion, this.dir, this.roll); b.g.updateMatrixWorld(true); b.flame(this.G.fx, 1.2, [1.6, 0.45, 0.15]); b.tips(tp); this.tr.push(dt, tp); this.tr.draw(this.G.fx, tp, [0.6, 0.26, 0.2], 0.5); }
   }
   die() { const G = this.G, c = this.w[0].clone(); G.onKill(this); G.fx.boom(c, 2.4); G.fx.debris(c, 26, 46); G.fx.ball(c, 4, 60, 0.6, [2, 0.9, 0.4], 0.9, 0.05); G.sfx("boom2", c, 1.2); G.sfx("break", c, 0.9); G.shake(1.2, c); G.slow(0.18, 0.8); if (this.gr) G.fx.splash(this.p, 3); if (G.rival === this) G.rival = null; this.gone(); }
   gone() { super.gone(); if (this.q) this.q.b.g.visible = false; if (this.G.rival === this) this.G.rival = null; }
 }
 const hudOf = (G) => G.hud;
-register("rival", { C: Rival, model: "xace", free: true, name: "蚀影", hp: 1250, r: 6, kb: 0.12, score: 1800, tide: 30, body: [3, 17], spheres: [{ o: [0, 10, 0], r: 5 }, { o: [0, 15.6, 0], r: 3.2, mult: 1.3 }, { o: [0, 4.5, 0], r: 4 }] });
+register("rival", { C: Rival, model: "xace", free: true, name: "蚀影", hp: 2875, r: 6, kb: 0.12, score: 1800, tide: 30, body: [3, 17], spheres: [{ o: [0, 10, 0], r: 5 }, { o: [0, 15.6, 0], r: 3.2, mult: 1.3 }, { o: [0, 4.5, 0], r: 4 }] });
 export const RIVAL_JET = KIT;

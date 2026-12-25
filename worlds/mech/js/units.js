@@ -4,14 +4,14 @@
  */
 export const UNITS = [
   {
-    id: "lan", model: "xluan", jet: "xjluan", code: "TD-03", no: "叁号机", name: "澜", latin: "LAN", role: "均衡 · 剑与枪", accent: "#f0700e",
+    id: "lan", model: "xluan2", jet: "xjluan", code: "TD-03", no: "叁号机", name: "澜", latin: "LAN", role: "均衡 · 剑与枪", accent: "#f0700e",
     paint: null, // 用涂装系统
     hp: 1000, armor: 1, speed: 1, dash: 78, dashCd: 0.54, jump: 23, melee: 1, rate: 1, tideK: 1, kb: 1,
     gun: { name: "光束步枪「汐」", dmg: 15, cd: 0.125, mag: 32, reload: 1.3, sp: 330, spread: 0.004, sfx: "shot", vol: 0.5, w: 1, recoil: 1, len: 7.5, home: 14 },
     skill: { id: "missiles", name: "鱼群", desc: "八枚追踪导弹，自动分配目标", cd: 9, key: "E" },
     ult: { id: "lances", name: "潮汐枪阵", desc: "二十六道光枪齐射，最后落下一道巨枪" },
     finisher: { id: "wave", name: "潮切", desc: "连斩第四击 · 飞出一道剑气" },
-    pilot: { id: "zhi", name: "沈知潮", age: 17, sex: "女", blurb: "灯塔街长大的孩子。话不多，从不迟到。", quote: "「灯会亮的。我说的。」" },
+    pilot: { id: "zhi", name: "沈知潮", age: 17, sex: "女", blurb: "灯台港长大的孩子。话不多，从不迟到。", quote: "「灯会亮的。我说的。」" },
     stats: { hp: 3, armor: 3, speed: 3, fire: 3, melee: 4, energy: 3 }, weapons: ["光束步枪「汐」", "潮刃"],
   },
   {
@@ -26,25 +26,25 @@ export const UNITS = [
     stats: { hp: 5, armor: 5, speed: 2, fire: 5, melee: 4, energy: 2 }, weapons: ["重炮「震」", "热斧"],
   },
   {
-    id: "ting", model: "xting", jet: "xjluan", jetK: [0.84, 0.86, 1.02], code: "TD-02", no: "贰号机", name: "霆", latin: "TING", role: "高机动 · 一击脱离", accent: "#f4d43a",
-    paint: { id: "ting", name: "霆", A: 0xaab8c2, A2: 0x5f82b0, B: 0x17202c, C: 0xdfe9f0, G: 0x58c4ff, metal: 0, fac: "xting" },
-    hp: 720, armor: 1.12, speed: 1.2, dash: 94, dashCd: 0.36, jump: 26, melee: 0.82, rate: 1.32, tideK: 1.2, kb: 1.2,
-    gun: { name: "双联速射铳", dmg: 8.5, cd: 0.062, mag: 60, reload: 1.0, sp: 360, spread: 0.014, sfx: "smg", sfx2: "shot", vol: 0.34, w: 0.7, recoil: 0.45, len: 5.5, chain: 6, home: 14 },
+    id: "ting", model: "xye", jet: "xjluan", jetK: [1.06, 1.08, 0.98], code: "TD-02", no: "贰号机", name: "霆", latin: "TING", role: "强袭 · 机炮与导弹", accent: "#e3b63a",
+    paint: { id: "ting", name: "霆", A: 0x76776b, A2: 0x5e5f54, B: 0x191a18, C: 0xcba230, G: 0xffb43a, metal: 0, fac: "xye" },
+    hp: 1080, armor: 0.98, speed: 1.08, dash: 90, dashCd: 0.46, jump: 25, melee: 0.86, rate: 1.24, tideK: 1.2, kb: 0.9,
+    gun: { name: "弹链机炮「掣」", dmg: 8.5, cd: 0.062, mag: 60, reload: 1.0, sp: 360, spread: 0.014, sfx: "smg", sfx2: "shot", vol: 0.34, w: 0.7, recoil: 0.45, len: 5.5, chain: 6, home: 14 },
     skill: { id: "blink", name: "瞬步", desc: "闪到目标身后斩一刀，可连用两次", cd: 5, charges: 2, key: "E" },
     ult: { id: "storm", name: "千雷", desc: "在所有敌人之间闪现连斩，最后引雷" },
     finisher: { id: "fan", name: "雷扇", desc: "连斩第四击 · 扇形落雷" },
-    pilot: { id: "ji", name: "白霁", age: 16, sex: "男", blurb: "天才，怕水，偏偏分到了海上。", quote: "「太慢了。」" },
-    stats: { hp: 2, armor: 2, speed: 5, fire: 3, melee: 5, energy: 5 }, weapons: ["双联速射铳", "长刃「掣」"],
+    pilot: { id: "ji", name: "白霁", age: 16, sex: "男", blurb: "天才。枪准，话少，飞行记录全队第一，从来不提。", quote: "「太慢了。」" },
+    stats: { hp: 4, armor: 3, speed: 4, fire: 4, melee: 3, energy: 4 }, weapons: ["弹链机炮「掣」", "盾下重刃"],
   },
 ];
 export const unit = (id) => UNITS.find((u) => u.id === id) || UNITS[0];
 
-/** 随剧情解除的限制器：在第几章开始前解锁 */
+/** 随剧情解除的限制器：在第几关（1–35）开始前解锁 */
 export const UNLOCKS = [
-  { k: "charge", ch: 2, name: "一闪", desc: "蓄力后放开，贯穿一条直线上的所有敌人", how: ["按住「潮刃」蓄力，放开出刀", "按住右键 / F 蓄力，放开出刀"] },
-  { k: "skill", ch: 3, name: "专属技能", desc: "每台机体独有的技能，冷却后可再次使用", how: ["点「技能」", "按 E"] },
-  { k: "guard", ch: 4, name: "镜潮", desc: "举盾减伤；在被击中的前一瞬举盾 = 弹反", how: ["按住「护盾」；看准时机再按是弹反", "按住 C 或鼠标侧键；看准时机再按是弹反"] },
-  { k: "finisher", ch: 5, name: "第四击", desc: "三连斩之后再按一次，放出机体的终结技", how: ["连点四下「潮刃」", "连按四下右键 / F"] },
-  { k: "awaken", ch: 6, name: "满潮", desc: "必杀之后十秒：伤害、射速与刀速提高，瞬闪更快", how: ["放出「潮涌」后自动进入", "放出潮涌（Q）后自动进入"] },
+  { k: "charge", ch: 3, name: "一闪", desc: "蓄力后放开，贯穿一条直线上的所有敌人", how: ["按住「潮刃」蓄力，放开出刀", "按住右键 / F 蓄力，放开出刀"] },
+  { k: "skill", ch: 4, name: "专属技能", desc: "每台机体独有的技能，冷却后可再次使用", how: ["点「技能」", "按 E"] },
+  { k: "guard", ch: 7, name: "镜潮", desc: "举盾减伤；在被击中的前一瞬举盾 = 弹反", how: ["按住「护盾」；看准时机再按是弹反", "按住 C 或鼠标侧键；看准时机再按是弹反"] },
+  { k: "finisher", ch: 8, name: "第四击", desc: "三连斩之后再按一次，放出机体的终结技", how: ["连点四下「潮刃」", "连按四下右键 / F"] },
+  { k: "awaken", ch: 11, name: "满潮", desc: "必杀之后十秒：伤害、射速与刀速提高，瞬闪更快", how: ["放出「潮涌」后自动进入", "放出潮涌（Q）后自动进入"] },
 ];
 export const CAST = { zhi: "沈知潮", ran: "岳燃", ji: "白霁", xi: "阿汐", deng: "老灯", shi: "蚀" };

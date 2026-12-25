@@ -4,20 +4,21 @@
   <meta charset="utf-8" />
   <script src="../../shared/gl-safe.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
-  <meta name="theme-color" content="#0a0f16" />
+  <meta name="theme-color" content="#04070c" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <script>/* 手机：套上横屏外壳（land.html），竖着拿也是横屏画面 */(function () { try { if (parent !== window && parent.__mechShell) return; } catch (e) {} if (/[?&]test/.test(location.search) && !/[?&]gate/.test(location.search)) return; if (matchMedia("(pointer: coarse)").matches || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) location.replace("land.html" + location.search + location.hash); })();</script>
-  <title>潮心防线 · 机甲战役</title>
-  <meta name="description" content="三台原创机甲，七章主线。守住沉没之城最后的能量核心，把熄灭四十年的灯塔重新点亮。" />
-  <meta property="og:title" content="潮心防线 · 机甲战役" />
-  <meta property="og:description" content="三台原创机甲，七章主线。守住沉没之城最后的能量核心，把熄灭四十年的灯塔重新点亮。" />
+  <title>潮心防线 · 灯站篇</title>
+  <meta name="description" content="四十年前，归灯号在回家的路上留下七座灯站。现在灯一盏一盏地灭了。选一台机甲，去七颗星球，把它们点回来。三十五关，七个首领，灯亮之后接着打星际篇。" />
+  <meta property="og:title" content="潮心防线 · 灯站篇" />
+  <meta property="og:description" content="四十年前，归灯号在回家的路上留下七座灯站。现在灯一盏一盏地灭了。选一台机甲，去七颗星球，把它们点回来。三十五关，七个首领，灯亮之后接着打星际篇。" />
   <meta property="og:image" content="https://koshokai.github.io/mybooks/worlds/mech/assets/poster.jpg" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%23101a26%22/%3E%3Cpath d=%22M32 10 50 26 44 50H20L14 26z%22 fill=%22%23d3dcde%22/%3E%3Cpath d=%22M20 30h24l-3 6H23z%22 fill=%22%234fd8ff%22/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Noto+Sans+SC:wght@400;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
   <link rel="stylesheet" href="css/mech.css" />
+  <link rel="stylesheet" href="css/hub.css" />
   <link rel="modulepreload" href="../../shared/vendor/three/three.module.min.js" />
   <script type="importmap">{"imports":{"three":"../../shared/vendor/three/three.module.min.js","three/addons/":"../../shared/vendor/three/addons/"}}</script>
   <script src="../../shared/arcade.js"></script>
@@ -28,7 +29,7 @@
   <div id="load"><i class="gt-l"></i><i class="gt-r"></i><i class="gt-seam"></i>
     <div class="gt-em" aria-hidden="true"><i class="gt-glow"></i><img class="gt-ring" src="assets/gate/ring.webp" alt=""><img class="gt-gear" src="assets/gate/gear.webp" alt=""><img class="gt-core" src="assets/gate/core.webp" alt=""><img class="gt-lit" src="assets/gate/lit.webp" alt=""><i class="gt-flash"></i></div>
     <div id="gtSay" aria-live="polite"></div>
-    <div class="gt-ft"><div class="gt-ld"><span id="ldT">正在接入潮心</span><b id="ldN">0%</b></div><button id="gtGo" tabindex="-1"><b>点击启动</b></button></div>
+    <div class="gt-ft"><div class="gt-ld"><span id="ldT">正在连接长明号</span><b id="ldN">0%</b></div><button id="gtGo" tabindex="-1"><b>点击启动</b></button></div>
   </div>
 
   <script>/* 日语版：载入画面先换好字，正文由 js/i18n.js 接手 */(function () { var q = /[?&]lang=(ja|zh)/.exec(location.search), l = null; try { l = localStorage.getItem("wx.mech.lang"); } catch (e) {} l = q ? q[1] : l || (/^ja/i.test(navigator.language || "") ? "ja" : "zh"); if (l !== "ja") return; document.documentElement.lang = "ja"; var k = document.createElement("link"); k.rel = "stylesheet"; k.href = "https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap"; document.head.append(k); })();</script>
@@ -43,18 +44,17 @@
 
     <!-- 机库 -->
     <section id="hangar">
-      <header class="top"><a class="back" href="../../index.html"><svg viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7"/></svg>返回乐园</a><button class="back lang" id="bLang" lang="ja">日本語</button></header>
-      <div class="panel">
-        <div class="name"><h2 id="uName">澜</h2><div><b id="uCode">TD-01</b><span id="uRole"></span></div><button id="bUnit"><b>换机体</b><span id="uPilot"></span></button></div>
-        <dl class="spec" id="uSpec"></dl>
-        <p class="arms" id="uArms"></p>
-        <div class="views" id="views" role="group" aria-label="查看部位"><button data-v="all">全身</button><button data-v="head">头部</button><button data-v="arm">步枪</button><button data-v="wing">背翼</button><button data-v="leg">腿部</button></div>
-        <h3>涂装 <span class="dust">✦ <i id="dustN">0</i></span></h3>
-        <div class="paints" id="paints"></div>
-        <div class="go"><button id="bGo"><b>出击</b><span id="goSub"></span></button><button id="bChap"><b>章节</b><span id="chSub"></span></button></div>
-        <button id="bShop"><b>改装厂</b><span><svg class="ic g" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 9.5q4-3 8 0M8 13q4-3 8 0M8 16.5q4-3 8 0"/></svg><i id="shG">0</i>　战力 <i id="shP">0</i></span><u class="nb"></u></button>
-        <div class="go2"><button id="bEnd">夜巡<span id="best"></span></button><button id="bFree">远海漫游<span>随便飞</span></button><button id="bDiff">难度 <span id="diff"></span></button></div>
+      <header class="top"><a class="back" href="../../index.html"><svg viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7"/></svg>返回乐园</a><a class="back" id="aSpace" href="space/">星际篇</a><button class="back lang" id="bLang" lang="ja">日本語</button></header>
+      <button id="comm" aria-label="队友通讯，点一下换一句"><i></i><span><b></b><em></em></span></button>
+      <div class="ttl"><div class="an"><button id="wPrev" aria-label="上一颗星球"><svg viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7"/></svg></button><small id="wN"></small><button id="wNext" aria-label="下一颗星球"><svg viewBox="0 0 24 24"><path d="M10 5l7 7-7 7"/></svg></button></div><h1 id="lvT"></h1><p id="lvP"></p><ol id="track"></ol></div>
+      <div class="side">
+        <div id="tabs"><button id="bUnit"><i id="crewF"></i><em>驾驶员</em><span id="uPilot"></span></button><button id="bShop"><em>机库</em><span>战力 <i id="shP">0</i></span><u class="nb"></u></button><button id="bChap"><em>星图</em><span id="chSub"></span></button><button id="bDiff"><em>难度</em><span id="diff"></span></button><button id="bMore"><em>更多</em><span>涂装 · 巡灯 · 漫游</span></button></div>
+        <button id="bGo"><b>出击</b><span id="goSub"></span></button>
       </div>
+      <aside id="more" hidden><header><b>更多</b><button id="moX" aria-label="收起"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
+        <h3>涂装<span class="dust">✦ <i id="dustN">0</i></span></h3><div class="paints" id="paints"></div>
+        <h3>看一看</h3><div class="views" id="views" role="group" aria-label="查看部位"><button data-v="all">全身</button><button data-v="head">头部</button><button data-v="arm">武器</button><button data-v="wing">背部</button><button data-v="leg">腿部</button></div>
+        <h3>其他出击</h3><div class="mo2"><button id="bEnd"><b>巡灯</b><span id="best"></span></button><button id="bFree"><b>自由漫游</b><span>到点亮过的星球上随便飞</span></button></div></aside>
     </section>
 
     <!-- 驾驶界面 -->
@@ -67,7 +67,7 @@
         <div id="gold" aria-label="金币"><svg class="ic g" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 9.5q4-3 8 0M8 13q4-3 8 0M8 16.5q4-3 8 0"/></svg><b>0</b></div>
       </div>
       <div class="rd"><canvas id="radar" width="132" height="132"></canvas><span>高度 <b id="alt">000</b></span></div>
-      <div id="boss"><b>掘海者</b><div class="bar"><i></i><u></u></div></div>
+      <div id="boss"><b></b><div class="bar"><i></i><u></u></div></div>
       <div id="goal"></div>
       <div id="scope"><b></b></div><div id="locks"></div><div id="marks"></div><div id="posts"></div><div id="inc">导弹来袭</div><div id="loots"></div>
       <div id="combo"></div><div id="streak"></div>
@@ -95,12 +95,12 @@
     <div id="say"><b></b><span></span></div>
     <div id="boot"></div>
     <div id="toast" role="status" aria-live="polite"></div>
-    <div id="wait">正在载入战区…</div>
+    <div id="wait">正在接近星球…</div>
     <button id="bSkip">跳过</button>
     <div class="sys"><button id="bMute" aria-label="声音开关"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="m" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button><button id="bPause" aria-label="暂停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
   </div>
 
-  <section id="pause" class="sheet"><div><h2>暂停</h2><p>机体已自动悬停。</p><button id="pGo" class="pri">继续</button><button id="pRe">从本阶段重来</button><button id="pQuit">返回机库</button><a class="back" href="../../index.html">返回乐园</a></div></section>
+  <section id="pause" class="sheet"><div><h2>暂停</h2><p>机体自动悬停中。</p><button id="pGo" class="pri">继续</button><button id="pRe">从本阶段重来</button><button id="pQuit">返回机库</button><a class="back" href="../../index.html">返回乐园</a></div></section>
 
   <script>
     // 先让加载画面出来，再去下载三维部分

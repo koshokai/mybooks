@@ -128,7 +128,7 @@ export function createHeat(G, { fx, hud, low }) {
       if (H.on) { warT -= dt; if (warT <= 0) { warT = rr(0.35, 1.3) / (0.6 + guns); const a = R() * 6.28, d = rr(120, 260), x = P.p.x + Math.sin(a) * d, z = P.p.z + Math.cos(a) * d; if (Math.hypot(x, z) < G.R + 60) { t1.set(x, 1, z); if (R() < 0.6) { fx.boom(t1, rr(1.2, 2)); H.snd("boom", t1, 0.8); } else fx.line(t2.set(x, 4, z), t3.set(x + rr(-60, 60), 150, z + rr(-60, 60)), 0.4, 1.6, 3.4, 1.1, 0.3); } } } // 远处的战火
     },
   };
-  const GOLD = [4.4, 2.9, 0.7], gain = (hp, g) => { const P = G.pl; if (g) { G.loot.coin(g); H.snd("tick", null, 0.4); } if (P.dead || !hp) return; P.hp = Math.min(P.max, P.hp + P.max * hp); };
+  const GOLD = [4.4, 2.9, 0.7], gain = (hp, g) => { const P = G.pl; if (g) { G.loot.coin(g); H.snd("tick", null, 0.4); } if (P.dead || !hp) return; P.hp = Math.min(P.max, P.hp + P.max * hp * (G.mods.has("drought") ? 0.35 : 1)); };
   const dive = (K, gap = 0.07) => { K.st = "dive"; K.t = 1.0 + K.L.length * gap; K.L.forEach((f, j) => { f.set("dive"); f.did = 0; f.lock = 0; f.wait = 0.1 + j * gap; }); H.snd("whoosh", K.L[0].p, 0.9); };
   const shell = ([x, z], T, r, dmg) => { const l = Math.hypot(x, z); if (l > G.R + 10) return; const a = Math.atan2(x, z + 400), o = new V(x * 0.35 + rr(-60, 60), 70, z - 260 + rr(-30, 30)); G.mortar(o, new V(x, 0.8, z), T, r, dmg, true); H.snd("mortar", null, 0.3); };
   return H;

@@ -16,13 +16,13 @@ const U = Object.fromEntries(UNITS.map((u) => [u.id, u])), FACT = { id: "luan", 
 export const SP = {
   lan: { hp: 1, res: 1, spd: 1, acc: 1, jet: 1, trn: 1, cool: 1, hot: 1, dc: 1, r: 7.5, cam: 1, mel: { dmg: 1, dur: 1, cd: 1, at: 0.16, heat: 1, reach: 0, anim: ["slash1", "slash2", "slash3"], rate: 1.15 }, bars: [3, 3, 3, 3], line: "攻守平衡，什么仗都能打" },
   sui: { hp: 1.22, res: 0.94, spd: 0.88, acc: 0.82, jet: 0.94, trn: 0.85, cool: 0.8, hot: 1, dc: 1.2, r: 8.4, cam: 1.08, mel: { dmg: 1.7, dur: 1.55, cd: 1.6, at: 0.29, heat: 1.3, reach: 2, anim: ["smash", "smash", "smash"], rate: 1.15 }, bars: [5, 2, 5, 2], line: "装甲最厚，一锤最重；飞得慢，散热也慢" },
-  ting: { hp: 0.82, res: 1, spd: 1.14, acc: 1.3, jet: 1.07, trn: 1.3, cool: 1.35, hot: 1.12, dc: 0.75, r: 6.8, cam: 0.96, mel: { dmg: 0.72, dur: 0.72, cd: 0.62, at: 0.11, heat: 0.7, reach: 0, anim: ["slash1", "slash2", "slash3"], rate: 1.6 }, bars: [2, 5, 3, 5], line: "飞得最快，刀最快；装甲薄，也更容易过热" },
+  ting: { hp: 0.98, res: 1, spd: 1.1, acc: 1.12, jet: 1.05, trn: 1.15, cool: 1.25, hot: 1.12, dc: 0.85, r: 7.8, cam: 1.03, mel: { dmg: 0.72, dur: 0.72, cd: 0.62, at: 0.11, heat: 0.7, reach: 0, anim: ["slash1", "slash2", "slash3"], rate: 1.6 }, bars: [3, 4, 3, 4], line: "推力最大，射速最快；打得猛，热得也快" },
 };
 export const BARS = ["装甲", "速度", "近战", "散热"];
 export const VIS = {
   lan: { models: ["xluan2", "luan"], paint: FACT, k: [1.13, 1, 1.12], wing: [4.4, 17.4, -0.8], pods: [[6.8, 16.2, -1.6, 1], [4.3, 19.0, -3.0, 0.92], [7.8, 12.6, -2.4, 0.85]], jetK: [1, 1, 1], jetPaint: FACT },
   sui: { models: ["xsui2", "sui"], paint: { id: "x8", G: 0xffb347 }, k: [1, 1, 1], wing: [5.4, 18.2, -1.6], pods: [[8.6, 17.4, -2.2, 1.05], [5.2, 19.8, -3.4, 1], [9.4, 13.2, -2.8, 0.9]], jetK: U.sui.jetK || [1, 1, 1], jetPaint: U.sui.paint },
-  ting: { models: ["xting3", "ting"], paint: { id: "x9", G: 0xffc83a }, k: [1.09, 1, 1.07], wing: [4.6, 17.5, -0.5], pods: [[6.9, 16.2, -1.6, 0.94], [5.6, 19.1, -1.8, 0.88], [7.8, 12.7, -2.4, 0.82]], jetK: U.ting.jetK || [1, 1, 1], jetPaint: { ...U.ting.paint, id: "tingj", C: 0xe0a424 } },
+  ting: { models: ["xye", "ting"], paint: { id: "x9", G: 0xffb43a }, k: [1.02, 1, 1.02], wing: [5.4, 18.4, -2.2], pods: [[8.2, 16.4, -2.2, 0.98], [5.4, 20.2, -2.6, 0.92], [8.8, 12.6, -2.6, 0.86]], jetK: U.ting.jetK || [1, 1, 1], jetPaint: { ...U.ting.paint, id: "tingj" } },
 };
 export const valid = (id) => (SP[id] ? id : "lan");
 export const CREW = UNITS.filter((u) => SP[u.id]).map((u) => ({ id: u.id, pilot: u.pilot.name, face: u.pilot.id, mech: u.name, code: u.code, accent: u.accent, bars: SP[u.id].bars, line: SP[u.id].line }));

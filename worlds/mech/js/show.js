@@ -1,12 +1,10 @@
-// 潮汐机关 · 演出层：标题卡、机体选择、任务简报、无线电、章节、结算、片尾。
+// 演出层：标题卡、机体选择、任务简报、无线电、结算、片尾。版式和星际篇一致：黑底、冷白大字、琥珀色主按钮。
 // 纯 DOM / CSS / SVG；自己挂 <link> 和 #show 根节点，不碰现有 HUD。
-import { t as tr, html, deep, JA, SERIF } from "./i18n.js";
+import { t as tr, html, deep, JA } from "./i18n.js";
 import { portrait as makePortrait, hasPortrait } from "./portraits.js";
 
-// 标题字体（Tide Serif = Noto Serif SC 900 子集）里有的字；标题里出现别的字时整行退回黑体，避免一行里混两种字
-const COVER = new Set("一七三上下不与东中之九了二云五亮人他们件价任低住体作你侵光入全八六关再决出击利到制前剧务励北十单南卫去叁号名后员和器四回在地城堤塔墟声壹外夜大天失奖女她威守完家少尾山岳岸工已年序库归录影心感愿成我战技报择指按挥掘援操收救斗新日旧明星是暗最月有望未机条来果标核案档桥梦次武死水汐江沈沉没河海深港游湖潜潮澜火灯燃燧玩球生男白的目知破确章竣第简约纪线终继续老者胁胜能节落蚀蛟街装西解誓认讯记评试诺谢败贰起路跳过近返远选通道醒里重量锁长门队防阿限除雨雪零雷雾霁霆风驶驾高黎黑ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ·「」—-:./…、，。！？");
 export const CAST = deep({
-  zhi: { name: "沈知潮", role: "TD-01 PILOT", ac: "#f0700e" }, ran: { name: "岳燃", role: "TD-02 PILOT", ac: "#e2261a" }, ji: { name: "白霁", role: "TD-03 PILOT", ac: "#f4d43a" },
+  zhi: { name: "沈知潮", role: "TD-03 PILOT", ac: "#7fb8ff" }, ran: { name: "岳燃", role: "TD-01 PILOT", ac: "#ff8a5c" }, ji: { name: "白霁", role: "TD-02 PILOT", ac: "#e3c35a" },
   xi: { name: "阿汐", role: "OPERATOR", ac: "#4fd8ff" }, deng: { name: "老灯", role: "COMMAND", ac: "#d7a23c" }, shi: { name: "「蚀」", role: "UNKNOWN SIGNAL", ac: "#ff4a1c" },
 });
 /** 没指定表情时按台词猜：喊话张嘴，轻松的几句带笑 */
@@ -22,7 +20,7 @@ const ICO = {
 };
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const el = (h) => { const t = document.createElement("template"); t.innerHTML = html(h.trim()); return t.content.firstElementChild; };
-const sf = (t) => "sw-s" + ([...String(t || "")].every((c) => (JA ? SERIF : COVER).has(c)) ? "" : " sw-nf");
+const sf = () => "sw-s";
 const len = (t) => Math.max(1, [...String(t || "")].length);
 const RM = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const isTouch = () => document.body.classList.contains("touch") || matchMedia("(hover: none) and (pointer: coarse)").matches;
@@ -36,7 +34,7 @@ export function createShow({ sfx = () => {} } = {}) {
     if (link) return ok();
     link = document.createElement("link"); link.rel = "stylesheet"; link.dataset.show = "1"; link.href = new URL("../css/show.css", import.meta.url).href;
     link.onload = link.onerror = () => ok(); document.head.append(link); setTimeout(ok, 2500);
-  }).then(() => document.fonts && document.fonts.load ? Promise.race([document.fonts.load(`900 40px "${JA ? "Tide Serif JP" : "Tide Serif"}"`, "潮"), new Promise((r) => setTimeout(r, 1200))]).catch(() => {}) : 0);
+  });
   const root = document.createElement("div"); root.id = "show"; document.body.append(root);
 
   // ── 阻塞屏的栈：键盘 / 手柄都只发给最上面那一屏 ──
@@ -61,15 +59,14 @@ export function createShow({ sfx = () => {} } = {}) {
 
   // ── 标题卡 ──
   function cardNode(o, inner) {
-    return el(`<div class="sw-scr sw-card" style="--ac:${esc(o.accent || "#f0700e")};--n:${o.n || len(o.title)}"><div class="cd-bg"><i></i><i></i></div>${inner}</div>`);
+    return el(`<div class="sw-scr sw-card" style="--ac:${esc(o.accent || "#ffb84a")};--n:${o.n || len(o.title)}${o.img ? `;--bg:url(${new URL(`../assets/planet/${o.img}.webp`, import.meta.url).href})` : ""}"><div class="cd-bg"><i></i><i></i></div>${inner}</div>`);
   }
-  const cardBody = (o) => `<div class="cd-rip"></div><div class="cd-gauge"></div>
-    <div class="cd-top">${EMB}<b>潮汐机关</b><span class="sw-m">Tide Organ</span><span class="sw-sp"></span><span class="sw-m">Operation Log</span></div>
+  const cardBody = (o) => `<div class="cd-top">${EMB}<b>长明号</b><span class="sw-m">Ever Bright</span><span class="sw-sp"></span><span class="sw-m">Seven Lamps</span></div>
     ${o.no ? `<div class="cd-no ${sf(o.no)}">${esc(o.no)}</div>` : ""}
     <div class="cd-ttl ${sf(o.title)}">${o.seal ? `<span class="lg-seal">${esc(o.seal)}</span>` : ""}<h1>${esc(o.title)}</h1></div>
-    <div class="cd-line"></div><div class="cd-ref ${sf(o.title)}" aria-hidden="true"><span>${o.seal ? `<span class="lg-seal">${esc(o.seal)}</span>` : ""}<i>${esc(o.title)}</i></span></div>
+    <div class="cd-line"></div>
     <div class="cd-en">${o.en ? `<span class="sw-m">${esc(o.en)}</span>` : ""}${o.sub ? `<p>${esc(o.sub)}</p>` : ""}</div>
-    <div class="cd-haz sw-haz"></div><div class="cd-tag sw-m">${esc(o.tag || "Tide Heart")}<br>${esc(o.tag2 || "Record / Sealed")}</div>`;
+    <div class="cd-haz sw-haz"></div><div class="cd-tag sw-m">${esc(o.tag || "Tide Heart")}</div>`;
   function runCard(node, dur) {
     return ready.then(() => new Promise((res) => {
       let tm = 0; const ctl = { any: () => { if (performance.now() - ctl.t0 > 380) fin(); } };
@@ -79,8 +76,8 @@ export function createShow({ sfx = () => {} } = {}) {
   }
   const card = (o = {}) => runCard(cardNode(o, cardBody(o)), o.dur || 3.4);
   const logo = (o = {}) => {
-    const t = { title: tr(o.title || "潮心防线"), seal: tr(o.seal || "澜"), en: o.en || "Tide Heart", sub: tr(o.sub || "潮汐机关 · 作战记录"), no: tr(o.no || ""), accent: o.accent, n: 5 };
-    return runCard(cardNode(t, `<div class="lg-a">${EMB}<b class="sw-s">潮汐机关</b><span class="sw-m">Tide Organ</span></div><div class="lg-b"><div class="lg-beam"></div>${cardBody(t)}</div>`), o.dur || 4.6);
+    const t = { title: tr(o.title || "潮心防线"), seal: tr(o.seal || ""), en: o.en || "Tide Heart", sub: tr(o.sub || "七座灯站，一条回家的路"), no: tr(o.no || ""), accent: o.accent, n: 5 };
+    return runCard(cardNode(t, `<div class="lg-a">${EMB}<b class="sw-s">灯站篇</b><span class="sw-m">Seven Lamps</span></div><div class="lg-b"><div class="lg-beam"></div>${cardBody(t)}</div>`), o.dur || 4.6);
   };
 
   // ── 机体 / 驾驶员选择 ──
@@ -94,10 +91,10 @@ export function createShow({ sfx = () => {} } = {}) {
         <div class="sl-right"><div class="sl-code"><span class="sw-m"></span><b class="sw-s"></b></div><div class="sl-name"><h2></h2><div><span class="sw-m"></span><span></span></div></div>
           <div class="sl-stats">${STATS.map(([k, n]) => `<div class="sl-st" data-k="${k}"><span>${n}</span><div class="sl-seg"><i></i><i></i><i></i><i></i><i></i></div><b></b></div>`).join("")}</div>
           <div class="sl-arms"><div class="sw-cap">武装<span class="sw-m">Arms</span></div><p></p></div><div><div class="sw-cap">技能<span class="sw-m">Skills</span></div><div class="sl-sk"></div></div></div>
-        <div class="sl-bot"><button class="sw-btn" data-a="back">返回</button><div class="sl-tabs" role="tablist">${units.map((u, j) => `<button class="sl-tab" role="tab" data-i="${j}" style="--tc:${esc(u.accent || "#f0700e")}"><span class="sw-m">${esc(num(u, j))}</span><span><b class="${sf(u.name)}">${esc(u.name)}</b><small>${esc(u.no || u.code || "")}</small></span>${u.locked ? ICO.lock : ""}</button>`).join("")}</div><button class="sw-btn sw-pri" data-a="go">确认机体</button></div></div>`);
+        <div class="sl-bot"><button class="sw-btn" data-a="back">返回</button><div class="sl-tabs" role="tablist">${units.map((u, j) => `<button class="sl-tab" role="tab" data-i="${j}" style="--tc:${esc(u.accent || "#ffb84a")}"><span class="sw-m">${esc(num(u, j))}</span><span><b class="${sf(u.name)}">${esc(u.name)}</b><small>${esc(u.no || u.code || "")}</small></span>${u.locked ? ICO.lock : ""}</button>`).join("")}</div><button class="sw-btn sw-pri" data-a="go">确认机体</button></div></div>`);
       const $ = (s) => node.querySelector(s), L = $(".sl-left"), R = $(".sl-right"), go = $('[data-a="go"]'), tabs = [...node.querySelectorAll(".sl-tab")], pts = {};
       const render = (dir) => {
-        const u = units[i], p = u.pilot || {}; node.style.setProperty("--ac", u.accent || "#f0700e"); node.classList.toggle("lk", !!u.locked);
+        const u = units[i], p = u.pilot || {}; node.style.setProperty("--ac", u.accent || "#ffb84a"); node.classList.toggle("lk", !!u.locked);
         $(".sl-num").textContent = num(u, i); const box = $(".sl-ptin"); pts[p.id] = pts[p.id] || (hasPortrait(p.id) ? makePortrait(p.id, { size: "100%" }) : document.createElement("i")); box.replaceChildren(pts[p.id]);
         $(".sl-lk span").textContent = tr(u.lockHint || ""); const h3 = $(".sl-nm h3"); h3.className = sf(p.name); h3.textContent = p.name || ""; $(".sl-nm span").textContent = [p.age && tr(p.age + " 岁"), tr(p.sex)].filter(Boolean).join(" · ");
         $(".sl-bl").textContent = p.blurb || ""; $(".sl-qt").textContent = p.quote || ""; $(".sl-qt").style.display = p.quote ? "" : "none";
@@ -124,45 +121,27 @@ export function createShow({ sfx = () => {} } = {}) {
   }
   const num = (u, j) => (String(u.code || "").match(/(\d+)\s*$/) || [0, String(j + 1).padStart(2, "0")])[1];
 
-  // ── 任务简报 ──
+  // ── 任务简报：左边是这颗星球和故事，右边选难度、看目标 ──
   function brief(o = {}) {
     return ready.then(() => new Promise((res) => {
-      const u = o.unit && typeof o.unit === "object" ? o.unit : null, p = o.pilot && typeof o.pilot === "object" ? o.pilot : (u && u.pilot) || {}, pid = typeof o.pilot === "string" ? (CAST[o.pilot] ? o.pilot : BY_NAME[o.pilot]) : p.id;
-      const pname = p.name || (CAST[pid] || {}).name || (typeof o.pilot === "string" ? o.pilot : ""), uname = u ? [u.code, u.name].filter(Boolean).join(" ") : o.unit || "";
-      const thr = Math.max(0, Math.min(5, o.threat | 0)), ul = o.unlock;
-      const node = el(`<div class="sw-scr sw-brief" style="--ac:${esc(o.accent || (u && u.accent) || "#f0700e")}">
-        <div class="sw-top">${EMB}<b>任务简报</b><span class="sw-m">Mission Briefing</span><span class="sw-sp"></span><span class="sw-hint">${isTouch() ? "" : "Enter 出击　Esc 返回"}</span></div>
-        <div class="bf-body"><div class="bf-l">${o.no ? `<div class="bf-no ${sf(o.no)}">${esc(o.no)}</div>` : ""}<div class="bf-ttl"><h1 class="${sf(o.title)}">${esc(o.title)}</h1>${o.en ? `<span class="sw-m">${esc(o.en)}</span>` : ""}</div>
-            <div class="bf-meta">${o.place ? `<span>${ICO.pin}${esc(o.place)}</span>` : ""}${o.time ? `<span>${ICO.time}${esc(o.time)}</span>` : ""}</div><div class="bf-tx">${(o.text || []).map((t) => `<p>${esc(t)}</p>`).join("")}</div></div>
-          <div class="bf-r">${(o.goals || []).length ? `<div><div class="sw-cap">作战目标<span class="sw-m">Objectives</span></div><ol class="bf-goals">${o.goals.map((g) => `<li>${esc(g)}</li>`).join("")}</ol></div>` : ""}
-            <div class="bf-row"><div><div class="sw-cap">威胁等级<span class="sw-m">Threat</span></div><div class="bf-thr">${[1, 2, 3, 4, 5].map((k) => `<i${k <= thr ? ' class="f"' : ""}></i>`).join("")}<b>${thr}</b></div></div>
-              <div><div class="sw-cap">最佳战绩<span class="sw-m">Best</span></div><div class="bf-best">${o.best ? `<b>${esc(o.best.rank || "—")}</b><span>${esc(o.best.score == null ? "" : o.best.score)}</span>` : "<span>尚无记录</span>"}</div></div></div>
-            ${uname || pname ? `<div class="bf-sortie"><div class="sw-cap">出击<span class="sw-m">Sortie</span></div><div class="bf-unit"><div data-face></div><div><b>${esc(uname)}</b><span>${pname ? "驾驶员　" + esc(pname) : ""}</span></div></div></div>` : ""}
-            ${ul ? `<div class="bf-ul"><span class="sw-m">Limiter Release</span><b>限制器解除 · ${esc(ul.name)}</b><p>${esc(ul.desc || "")}</p>${ul.how ? `<p>${esc(pick(ul.how))}</p>` : ""}</div>` : ""}</div></div>
-        <div class="sw-bot"><button class="sw-btn" data-a="back">返回</button><span class="sw-m">Tide Organ · Sortie Order</span><button class="sw-btn sw-pri" data-a="go">出击</button></div></div>`);
-      const f = node.querySelector("[data-face]"); if (f) { if (hasPortrait(pid)) f.replaceWith(face(pid)); else f.remove(); }
-      const row = focusRow([...node.querySelectorAll(".sw-bot .sw-btn")], 1), sc = node.querySelector(".bf-l"), body = node.querySelector(".bf-body");
+      const u = o.unit && typeof o.unit === "object" ? o.unit : null, p = o.pilot && typeof o.pilot === "object" ? o.pilot : (u && u.pilot) || {}, pid = p.id, thr = Math.max(0, Math.min(5, o.threat | 0)), ul = o.unlock, T = o.tiers || [];
+      let tier = o.tier | 0;
+      const node = el(`<div class="sw-scr sw-brief" style="--ac:#ffb84a"><i class="bf-bg"></i>
+        <div class="bf-body"><div class="bf-l"><div class="bf-no">${esc(o.no || "")}</div><div class="bf-ttl"><h1>${esc(o.title)}</h1>${o.en ? `<span class="sw-m">${esc(o.en)}</span>` : ""}</div>
+            <div class="bf-meta">${o.type ? `<em>${esc(o.type)}</em>` : ""}${o.place ? `<span>${ICO.pin}${esc(o.place)}</span>` : ""}${o.time ? `<span>${ICO.time}${esc(o.time)}</span>` : ""}</div><div class="bf-tx">${(o.text || []).map((t) => `<p>${esc(t)}</p>`).join("")}</div></div>
+          <div class="bf-r">${T.length ? `<div><div class="sw-cap">难度</div><div class="bf-tier">${T.map((x, i) => `<button data-t="${i}" class="${x.locked ? "lk" : ""}"><b>${esc(x.name)}</b><span>${x.locked ? "先用标准点亮这里的灯" : x.rank ? `<i>${esc(x.rank)}</i>` : "未完成"}</span></button>`).join("")}</div><div class="bf-mods">${(o.mods || []).map((m) => `<p><b>${esc(m.name)}</b><span>${esc(m.desc)}</span></p>`).join("")}</div></div>` : ""}
+            ${(o.goals || []).length ? `<div><div class="sw-cap">作战目标</div><ol class="bf-goals">${o.goals.map((g) => `<li>${esc(g)}</li>`).join("")}</ol></div>` : ""}
+            ${ul ? `<div class="bf-ul"><b>限制器解除 · ${esc(ul.name)}</b><p>${esc(ul.desc || "")}</p>${ul.how ? `<p>${esc(pick(ul.how))}</p>` : ""}</div>` : ""}
+            <div class="bf-row"><div><div class="sw-cap">威胁</div><div class="bf-thr">${[1, 2, 3, 4, 5].map((k) => `<i${k <= thr ? ' class="f"' : ""}></i>`).join("")}</div></div>${o.haz ? `<div class="bf-hz"><div class="sw-cap">环境</div><b>${esc(o.haz)}</b><p>${esc(o.tip || "")}</p></div>` : ""}</div></div></div>
+        <div class="sw-bot"><button class="sw-btn" data-a="back">返回</button><button class="sw-btn" data-a="map">星图</button><div class="bf-unit"><div data-face></div><div><b>${esc(u ? u.name : "")}</b><span>${esc(p.name || "")}</span></div></div><button class="sw-btn sw-pri" data-a="go">出击</button></div></div>`);
+      if (o.planet) node.querySelector(".bf-bg").style.backgroundImage = `url("${new URL(`../assets/planet/${o.planet}.webp`, import.meta.url).href}")`;
+      const f = node.querySelector("[data-face]"); if (hasPortrait(pid)) f.replaceWith(face(pid)); else f.remove();
+      const tb = [...node.querySelectorAll(".bf-tier button")], setT = (i, quiet) => { if (!T[i]) return; if (T[i].locked) { tb[i].classList.remove("sw-shake"); void tb[i].offsetWidth; tb[i].classList.add("sw-shake"); return; } tier = i; tb.forEach((b, j) => { b.classList.toggle("on", j === i); b.setAttribute("aria-pressed", j === i); }); node.classList.toggle("deep", i === 2); if (!quiet && o.onTier) o.onTier(i); }; setT(tier, true);
+      const row = focusRow([...node.querySelectorAll(".sw-bot .sw-btn")], 2);
       const done = (v) => { if (ctl.dead) return; snd("ui"); pop(ctl).then(() => res(v)); };
-      const ctl = { nav: (d) => { if (d === "left") row.move(-1); else if (d === "right") row.move(1); else if (d === "up" || d === "down") { const k = d === "up" ? -70 : 70; sc.scrollTop += k; body.scrollTop += k; } else if (d === "ok") row.click(); else done("back"); } };
-      node.addEventListener("click", (e) => { const t = e.target.closest("button"); if (t) done(t.dataset.a); });
+      const ctl = { nav: (d) => { if (d === "left") row.move(-1); else if (d === "right") row.move(1); else if (d === "up" || d === "down") setT(Math.max(0, Math.min(2, tier + (d === "up" ? -1 : 1)))); else if (d === "ok") row.click(); else done("back"); } };
+      node.addEventListener("click", (e) => { const t = e.target.closest("button"); if (!t) return; if (t.dataset.t) setT(+t.dataset.t); else done(t.dataset.a); });
       push(node, ctl); snd("mission");
-    }));
-  }
-
-  // ── 章节选择 ──
-  function chapters({ list = [], current } = {}) {
-    return ready.then(() => new Promise((res) => {
-      let i = Math.max(0, list.findIndex((c) => c.id === current));
-      const node = el(`<div class="sw-scr sw-chap"><div class="sw-top">${EMB}<b>章节</b><span class="sw-m">Chapters</span><span class="sw-sp"></span><span class="sw-hint">${isTouch() ? "" : "← → 选择　Enter 确认　Esc 返回"}</span></div>
-        <div class="ch-list">${list.map((c, j) => `<button class="ch-it${c.locked ? " lk" : ""}" data-i="${j}" style="--i:${j}${c.accent ? ";--ac:" + esc(c.accent) : ""}"><span class="ch-no ${sf(c.no)}">${esc(c.no || "")}</span><span class="ch-t ${sf(c.title)}">${esc(c.locked && c.hide ? "？？" : c.title)}</span><span class="ch-en sw-m">${esc(c.en || "")}</span><span class="ch-pl">${esc(c.locked ? "" : c.place || "")}</span><span class="ch-st">${c.locked ? ICO.lock : c.done ? `<b>${esc(c.rank || "✓")}</b>` : "<u>未完成</u>"}</span></button>`).join("")}</div>
-        <div class="sw-bot"><button class="sw-btn" data-a="back">返回</button><span class="sw-m">Tide Organ · Operation Log</span><button class="sw-btn sw-pri" data-a="go">进入</button></div></div>`);
-      const box = node.querySelector(".ch-list"), its = [...node.querySelectorAll(".ch-it")], go = node.querySelector('[data-a="go"]');
-      const set = (j, quiet) => { i = Math.max(0, Math.min(list.length - 1, j)); its.forEach((b, k) => b.classList.toggle("sw-fc", k === i)); go.classList.toggle("sw-off", !list[i] || !!list[i].locked); const b = its[i]; if (b) { box.scrollLeft = b.offsetLeft - (box.clientWidth - b.offsetWidth) / 2; if (b.offsetTop < box.scrollTop) box.scrollTop = b.offsetTop - 8; else if (b.offsetTop + b.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = b.offsetTop + b.offsetHeight - box.clientHeight + 8; } if (!quiet) snd("ui"); };
-      const done = (v) => { if (ctl.dead) return; snd("ui"); pop(ctl).then(() => res(v)); };
-      const pickIt = () => { const c = list[i]; if (!c) return; if (c.locked) { const b = its[i]; b.classList.remove("sw-shake"); void b.offsetWidth; b.classList.add("sw-shake"); return; } done(c.id); };
-      const ctl = { nav: (d) => { if (d === "left" || d === "up") set(i - 1); else if (d === "right" || d === "down") set(i + 1); else if (d === "ok") pickIt(); else done(null); } };
-      node.addEventListener("click", (e) => { const t = e.target.closest("button"); if (!t) return; if (t.dataset.i) { const j = +t.dataset.i; if (j === i || isTouch()) { set(j, true); pickIt(); } else set(j); } else if (t.dataset.a === "go") pickIt(); else done(null); });
-      push(node, ctl); requestAnimationFrame(() => set(i, true));
     }));
   }
 
@@ -187,7 +166,7 @@ export function createShow({ sfx = () => {} } = {}) {
   // ── 限制器解除 ──
   function unlock(o = {}) {
     return ready.then(() => new Promise((res) => {
-      const node = el(`<div class="sw-unlock" style="--ac:${esc(o.accent || "#f0700e")}"><div class="ul-hz"></div><div class="ul-in"><div class="ul-a"><span class="sw-m">Limiter Release</span><b class="sw-s">限制器解除</b></div>
+      const node = el(`<div class="sw-unlock" style="--ac:${esc(o.accent || "#ffb84a")}"><div class="ul-hz"></div><div class="ul-in"><div class="ul-a"><span class="sw-m">Limiter Release</span><b class="sw-s">限制器解除</b></div>
         <div class="ul-b"><em>${esc(o.tag || "新技能")}</em><b>${esc(o.name || "")}</b><p>${esc(o.desc || "")}</p>${o.how ? `<p>${esc(pick(o.how))}</p>` : ""}</div></div><div class="ul-hz"></div></div>`);
       root.append(node); snd("unlock"); setTimeout(() => { node.remove(); res(); }, (o.dur || 2.6) * 1000);
     }));
@@ -196,9 +175,9 @@ export function createShow({ sfx = () => {} } = {}) {
   // ── 结算 ──
   function result(o = {}) {
     return ready.then(() => new Promise((res) => {
-      const win = !!o.win, bt = win ? (o.next ? [["next", "下一章", 1], ["retry", "再来一次"], ["hangar", "返回机库"]] : [["hangar", "返回机库", 1], ["retry", "再来一次"]]) : [["retry", "再次出击", 1], ["hangar", "返回机库"]];
+      const win = !!o.win, bt = win ? (o.next ? [["next", "下一关", 1], ["retry", "再来一次"], ["hangar", "返回机库"]] : [["hangar", "返回机库", 1], ["retry", "再来一次"]]) : [["retry", "再次出击", 1], ["hangar", "返回机库"]];
       const ttl = tr(o.heading || (win ? "任务完成" : "任务失败"));
-      const node = el(`<div class="sw-scr sw-res${win ? "" : " fail"}" style="--ac:${esc(win ? o.accent || "#f0700e" : "#ff4a1c")}"><div class="rs-in">
+      const node = el(`<div class="sw-scr sw-res${win ? "" : " fail"}" style="--ac:${esc(win ? o.accent || "#ffb84a" : "#ff4a1c")}"><div class="rs-in">
         <div class="rs-hd"><span class="sw-m">${win ? "Mission Complete" : "Mission Failed"}</span><div class="rs-ttl"><h1 class="${sf(ttl)}">${esc(ttl)}</h1></div><div class="rs-line"></div></div>
         <div class="rs-sub">${o.no ? `<b class="${sf(o.no)}">${esc(o.no)}</b>` : ""}${esc(o.title || "")}</div>
         ${o.rank ? `<div class="rs-rk"><b>${esc(o.rank)}</b><span class="sw-m">Rank</span></div>` : ""}
@@ -217,7 +196,7 @@ export function createShow({ sfx = () => {} } = {}) {
   // ── 片尾：尾声字幕 → 滚动名单 → 最后一张卡。按住 3 秒才能跳过 ──
   function ending({ lines = [], credits = [], final, accent } = {}) {
     return ready.then(() => new Promise((res) => {
-      const node = el(`<div class="sw-scr sw-end" style="--ac:${esc(accent || "#f0700e")}${final ? ";--n:" + len(final.title) : ""}"><div class="en-sh"></div><div class="en-ln"><b></b><p></p></div>
+      const node = el(`<div class="sw-scr sw-end" style="--ac:${esc(accent || "#ffb84a")}${final ? ";--n:" + len(final.title) : ""}"><div class="en-sh"></div><div class="en-ln"><b></b><p></p></div>
         <div class="en-roll"><div class="en-ri">${EMB}<h2 class="sw-s">潮心防线</h2><span class="sw-m">Tide Heart</span>${credits.map(([a, b]) => `<div class="en-cr"><span>${esc(a)}</span><b>${esc(b)}</b></div>`).join("")}</div></div>
         ${final ? `<div class="en-fin"><h1 class="${sf(final.title)}">${esc(final.title)}</h1><i></i><p>${esc(final.sub || "")}</p><small>${isTouch() ? "点击屏幕返回" : "按任意键返回"}</small></div>` : ""}
         <div class="en-skip"><span>按住跳过</span><i></i></div></div>`);
@@ -242,7 +221,7 @@ export function createShow({ sfx = () => {} } = {}) {
   }
 
   return {
-    el: root, ready, portrait: (id, o) => makePortrait(id, o), card, logo, select, brief, chapters, talk, clearTalk, unlock, result, ending, nav,
+    el: root, ready, portrait: (id, o) => makePortrait(id, o), card, logo, select, brief, talk, clearTalk, unlock, result, ending, nav,
     get busy() { return stack.length > 0; },
   };
 }

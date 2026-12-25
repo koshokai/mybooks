@@ -1,12 +1,11 @@
 /*
- * 场景底座：机库（Blender 建模 + 烘焙光照）、共用着色片段、水面、地面倒影。星球在 planet.js
- * 顶点里带颜色，贴图只负责细节；间接光来自烘焙贴图，太阳光 = 烘焙好的可见度 × 动态机甲阴影。
+ * 场景底座：共用着色片段、镜面、波纹、水面、地面倒影。机库在 deck.js，星球在 planet.js。
  */
 import * as THREE from "three";
+export { loadHangar } from "./deck.js";
 
 export const SUN = new THREE.Vector3(0.608, 0.156, 0.778).normalize();
 export const WATER_Y = 0.85;
-const BASE = "assets/level/";
 export const SKY_TOP = 0.5; // 天空贴图只存了地平线以上
 
 const tl = new THREE.TextureLoader();
@@ -39,110 +38,6 @@ export function createWorldUniforms() {
     tSky: { value: null }, uSkyV: { value: new THREE.Vector4(-0.06, 1, 1, 0) }, uSkyT: { value: new THREE.Vector4(1, 1, 1, 0) }, uFog: { value: new THREE.Vector4(0.00135, 0.006, 1, 1) }, uAmb: { value: 1 }, uCam: { value: new THREE.Vector3() }, uSun: { value: SUN.clone() },
     uSunCol: { value: new THREE.Color(7.2, 3.35, 1.25) }, uTime: { value: 0 }, uGlow: { value: 0 }, uGlowP: { value: new THREE.Vector4(0, 0, 0, 30) }, uGlowC: { value: new THREE.Color(1, 0.5, 0.2) },
   };
-}
-
-const LEVEL_VS = `
-#include <common>
-#include <shadowmap_pars_vertex>
-attribute vec2 lmuv; attribute vec4 tint; varying vec2 vUv0; varying vec2 vUv1; varying vec4 vTint; varying vec3 vN; varying vec3 vP;
-#include <fog_pars_vertex>
-void main(){
-  vec3 objectNormal = normal; vec3 transformedNormal = normalMatrix * normal; vec4 worldPosition = modelMatrix * vec4(position, 1.0);
-  vUv0 = uv; vUv1 = lmuv; vTint = tint; vN = normalize(mat3(modelMatrix) * normal); vP = worldPosition.xyz;
-  gl_Position = projectionMatrix * viewMatrix * worldPosition;
-  #include <shadowmap_vertex>
-}`;
-const LEVEL_FS = `
-#include <common>
-#include <packing>
-#include <lights_pars_begin>
-#include <shadowmap_pars_fragment>
-#include <shadowmask_pars_fragment>
-varying vec2 vUv0; varying vec2 vUv1; varying vec4 vTint; varying vec3 vN; varying vec3 vP;
-uniform sampler2D tMap, tNor, tLM, tSunV; uniform vec3 uGlowC; uniform vec4 uGlowP; uniform float uBase, uLMk, uSunK, uTime, uEmit, uRef, uWet, uNk, uAmb; uniform vec3 uEmitC;
-${SKY_GLSL}${FOG_GLSL}
-void main(){
-  vec4 tx = vec4(1.0);
-  #ifdef MAP
-    tx = texture2D(tMap, vUv0);
-    #if MAP == 2
-      if (tx.a < 0.45) discard;
-    #endif
-  #endif
-  vec3 alb = tx.rgb * vTint.rgb * uBase;
-  #ifdef EMIT
-    gl_FragColor = vec4(applyFog(mix(alb, tx.rgb, float(EMIT - 1)) * uEmitC * uEmit, vP), tx.a);
-    return;
-  #endif
-  vec3 N = normalize(vN), V = normalize(uCam - vP); float glass = 0.0, spec = 0.0;
-  #ifdef FACADE
-    vec3 nt = texture2D(tNor, vUv0).rgb; glass = nt.b; vec3 T = normalize(cross(vec3(0.0, 1.0, 0.0), N) + vec3(1e-4)); float rs = 1.0;
-    if (abs(N.y) < 0.7) N = normalize(N + (T * (nt.r - 0.5) + vec3(0.0, 1.0, 0.0) * (nt.g - 0.5)) * 1.6);
-    alb = abs(vN.y) > 0.7 ? vec3(0.16, 0.155, 0.15) * vTint.rgb : alb;
-    glass *= step(abs(vN.y), 0.7);
-  #endif
-  #ifdef NOR
-    vec3 nn = texture2D(tNor, vUv0).rgb - 0.5; vec3 T2 = normalize(cross(vec3(0.0, 1.0, 0.0), N) + vec3(1e-4, 0.0, 1e-4)); vec3 B2 = cross(N, T2); N = normalize(N + (T2 * nn.r + B2 * nn.g) * uNk);
-  #endif
-  float up = clamp(N.y, 0.0, 1.0);
-  #ifdef WETLINE
-    float wl = smoothstep(4.6, 0.6, vP.y + sin(vP.x * 1.7 + vP.z) * 0.35); alb *= mix(vec3(1.0), vec3(0.34, 0.38, 0.30), wl); // 水线以上的潮湿和青苔
-  #endif
-  vec3 ind; float sv;
-  #if LM == 1
-    vec3 e = texture2D(tLM, vUv1).rgb; ind = e * e * uLMk; sv = 0.0;
-    vec3 s2 = texture2D(tSunV, vUv1).rgb; ind += s2 * s2 * uLMk * uSunK;
-  #elif LM == 2
-    vec3 e = texture2D(tLM, vUv1).rgb; ind = e * e * uLMk * uAmb; ind = mix(ind, dot(ind, vec3(0.3, 0.6, 0.1)) * uSkyT.rgb, uSkyT.w * 0.85); sv = texture2D(tSunV, vUv1).r;
-  #else
-    ind = mix(vec3(0.30, 0.20, 0.26), vec3(0.34, 0.40, 0.62), N.y * 0.5 + 0.5) * 0.9 * uAmb; ind = mix(ind, dot(ind, vec3(0.3, 0.6, 0.1)) * uSkyT.rgb, uSkyT.w * 0.85); sv = vTint.a;
-  #endif
-  float dyn = getShadowMask();
-  #ifdef LEAF
-    float nl = 0.55 + 0.45 * dot(N, uSun); float tr = pow(max(dot(-V, uSun), 0.0), 4.0) * 0.9;
-    ind = mix(vec3(0.16, 0.13, 0.16), vec3(0.30, 0.34, 0.46), up) * uAmb; vec3 c = alb * (ind + uSunCol * 0.42 * vTint.a * dyn * (nl + tr));
-  #else
-    float nl = max(dot(N, uSun), 0.0);
-    #if LM == 1
-      vec3 c = alb * ind * mix(1.0, dyn, uSunK * 0.75) * mix(1.0, dyn, 0.45);
-    #else
-      vec3 c = alb * (ind * mix(1.0, dyn, 0.35 * up) + uSunCol * 0.318 * nl * sv * dyn);
-    #endif
-    vec3 R = reflect(-V, N); float fr = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);
-    #ifdef FACADE
-      vec3 wob = vec3(sin(floor(vUv0.x * 8.0) * 12.9 + floor(vUv0.y * 4.0) * 7.1), 0.0, cos(floor(vUv0.y * 4.0) * 5.3)) * 0.035;
-      vec3 rf = R.y > -0.25 ? skyLod(normalize(vec3(R.x, max(R.y, 0.015), R.z) + wob), 2.0) : vec3(0.05, 0.05, 0.07);
-      c = mix(c, c * 0.35 + rf * (0.16 + 0.84 * fr) * (0.55 + 0.45 * sv), glass);
-      c += uSunCol * glass * sv * dyn * pow(max(dot(R, uSun), 0.0), 220.0) * mix(5.0, 0.7, uSkyT.w);
-    #elif LM == 2
-      c += uSunCol * uRef * sv * dyn * pow(max(dot(R, uSun), 0.0), 26.0) * 0.6 + uRef * fr * skyLod(normalize(vec3(R.x, abs(R.y) + 0.02, R.z)), 4.0) * 0.5;
-    #endif
-  #endif
-  { vec3 q = uGlowP.xyz - vP; float d2 = dot(q, q); c += alb * uGlowC * max(dot(N, normalize(q)), 0.0) * exp(-d2 / (uGlowP.w * uGlowP.w)); } // 爆炸 / 枪口闪光
-  gl_FragColor = vec4(applyFog(c, vP), tx.a);
-}`;
-
-const cache = new Map();
-async function getBin(name) { const [m, b] = await Promise.all([fetch(BASE + name + ".json").then((r) => r.json()), fetch(BASE + name + ".bin").then((r) => r.arrayBuffer())]); return [m, b]; }
-export function levelGeometry(m, buf) {
-  const nv = m.nv, g = new THREE.BufferGeometry(), P = new Int16Array(buf, m.off.pos, nv * 3), pos = new Float32Array(nv * 3), k = m.scale / 32767;
-  for (let i = 0; i < pos.length; i++) pos[i] = P[i] * k;
-  g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.BufferAttribute(new Int8Array(buf, m.off.nor, nv * 3), 3, true));
-  g.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(buf, m.off.uv, nv * 2), 2)); g.setAttribute("lmuv", new THREE.BufferAttribute(new Uint16Array(buf, m.off.uv2, nv * 2), 2, true));
-  const C = new Uint8Array(buf, m.off.col, nv * 4), col = new Float32Array(nv * 4); for (let i = 0; i < col.length; i++) col[i] = (C[i] / 255) * 1.25;
-  g.setAttribute("tint", new THREE.BufferAttribute(col, 4));
-  g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf, m.off.idx, m.ni), 1)); return g;
-}
-
-export function levelMaterial(W, o = {}) {
-  const defines = { LM: o.lm ?? 2 }; if (o.map) defines.MAP = o.alphaTest ? 2 : 1; if (o.facade) defines.FACADE = 1; if (o.nor && !o.facade) defines.NOR = 1; if (o.leaf) defines.LEAF = 1; if (o.emit) defines.EMIT = o.emit; if (o.wetline) defines.WETLINE = 1;
-  const lights = THREE.UniformsUtils.clone(THREE.UniformsLib.lights);
-  const m = new THREE.ShaderMaterial({
-    vertexShader: LEVEL_VS, fragmentShader: LEVEL_FS, defines, lights: true, side: o.side ?? THREE.FrontSide, transparent: !!o.transparent, depthWrite: !o.transparent,
-    uniforms: { ...lights, ...W, tMap: { value: o.map || null }, tNor: { value: o.nor || null }, tLM: { value: o.tLM || null }, tSunV: { value: o.tSun || null }, uBase: { value: o.base ?? 1 }, uLMk: { value: o.lmk ?? 2 }, uSunK: o.sunK || { value: 0 }, uEmit: o.emitK || { value: 1 }, uEmitC: { value: new THREE.Color(...(o.emitC || [1, 1, 1])) }, uRef: { value: o.ref ?? 0.2 }, uWet: { value: 0 }, uNk: { value: o.nk ?? 1.2 } },
-  });
-  if (o.transparent) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2; }
-  return m;
 }
 
 /** 平面镜像：水面、机库地面共用 */
@@ -224,24 +119,6 @@ export function createWater(W, mirror, wave, rip) {
         gl_FragColor = vec4(applyFog(c, vP), 1.0); }`,
   });
   const w = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), m); w.position.y = WATER_Y; w.frustumCulled = false; w.renderOrder = 2; return w;
-}
-
-/** 机库 */
-export async function loadHangar(W, tier, T) {
-  const A = { repeat: true, aniso: tier.aniso, srgb: true };
-  const [[meta, buf], lm, sun, floor, panel, corr, sign, floorN, panelN] = await Promise.all([getBin("hangar"), tex(BASE + `hangar_lm${tier.lm}.webp`, {}, T), tex(BASE + `hangar_sun${tier.lm}.webp`, {}, T), tex(BASE + "floor.webp", A, T), tex(BASE + "panel.webp", A, T), tex(BASE + "corr.webp", A, T), tex(BASE + "hsigns.webp", { srgb: true, aniso: tier.aniso }, T), tex("assets/tex/damaged_concrete_floor_nor.jpg", { repeat: true, aniso: tier.aniso }, T), tex("assets/tex/metal_plate_02_nor.jpg", { repeat: true, aniso: tier.aniso }, T)]);
-  const uDoor = { value: 0 }, uLamp = { value: 1 }, c = { lm: 1, tLM: lm, tSun: sun, lmk: 2.9, sunK: uDoor }, geo = levelGeometry(meta, buf), H = { cols: [], uDoor, uLamp, parts: {}, floor: null };
-  const mats = {
-    FLOOR: levelMaterial(W, { ...c, map: floor, nor: floorN, base: 0.60, nk: 0.7 }), PANEL: levelMaterial(W, { ...c, map: panel, nor: panelN, base: 1.24, nk: 0.6 }), CORR: levelMaterial(W, { ...c, map: corr, base: 1.4 }), MET: levelMaterial(W, c), DARK: levelMaterial(W, c),
-    DEC: levelMaterial(W, { ...c, map: sign, transparent: true }), SCR: levelMaterial(W, { ...c, map: sign, emit: 2, emitC: [1.5, 1.9, 2.1], emitK: uLamp }), LIT: levelMaterial(W, { ...c, emit: 1, emitC: [2.7, 3.3, 3.8], emitK: uLamp }), LITO: levelMaterial(W, { ...c, emit: 1, emitC: [7, 2.4, 0.5], emitK: uLamp }),
-  };
-  const group = new THREE.Group(), by = {};
-  for (const [k, a, n] of meta.groups) { const [slot, part = "hall"] = k.split("@"); (by[part] ||= []).push([slot, a, n]); }
-  for (const p in by) {
-    const g = new THREE.BufferGeometry(); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(geo.index); const ms = by[p].map(([s, a, n], i) => (g.addGroup(a, n, i), mats[s]));
-    const me = new THREE.Mesh(g, ms); me.frustumCulled = false; me.receiveShadow = true; me.name = p; H.parts[p] = me; group.add(me);
-  }
-  return Object.assign(H, { group, mats });
 }
 
 /** 机库地面倒影：叠在地板上方，粗糙处糊、油亮处清楚 */
