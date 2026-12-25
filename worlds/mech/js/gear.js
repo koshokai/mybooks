@@ -39,7 +39,7 @@ export function buy(id) { const u = UPG.find((x) => x.id === id), c = upCost(u);
 export function roll(lv, luck = 1, min = 0) {
   const q = R() / luck; let r = q < RATE[3] ? 3 : q < RATE[3] + RATE[2] ? 2 : q < RATE[3] + RATE[2] + RATE[1] ? 1 : 0; r = Math.max(r, min); S.pl++; S.pe++; if (S.pe >= PITY[1]) r = 3; else if (S.pl >= PITY[0]) r = Math.max(r, 2); if (r >= 2) S.pl = 0; if (r === 3) S.pe = 0; return make(lv, r, SLOTS[Math.floor(R() * SLOTS.length)]);
 }
-export const RATE = [0.62, 0.28, 0.078, 0.022], PITY = [30, 90];
+export const RATE = [0.64, 0.28, 0.07, 0.01], PITY = [36, 130];
 function make(lv, r, s) {
   const aff = [], used = new Set(s.main), val = (k, m = 1) => +(AFF[k][1] * m * rr(0.8, 1.15) * (1 + 0.5 * r) * (1 + 0.07 * lv)).toFixed(k === "reg" ? 2 : 1);
   s.main.forEach((k, i) => aff.push([k, val(k, i ? 1.2 : 1.9)])); const pool = Object.keys(AFF).filter((k) => !used.has(k)); for (let i = 0; i < r; i++) aff.push(((k) => [k, val(k)])(pool.splice(Math.floor(R() * pool.length), 1)[0]));
