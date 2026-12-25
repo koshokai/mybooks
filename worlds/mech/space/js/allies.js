@@ -3,19 +3,21 @@
  * 雨燕：夜航队的战斗机，成对掠袭小型敌机，也会把蜂群从你身边引开。
  * 燧：岳燃的重装机。专门顶在盾卫正面，让它把背露给你；自己也会受伤，撑不住就退回长明号。
  * 长明号：远处的母舰，用舰炮替你清蜂群。
+ * role 是在队里干的活（sui 顶盾 / ting 突击），kind 是实际来的机体：玩家自己开着燧或霆时，那个位置由沈知潮的「澜」顶上。
  */
 import { Vector3 as V } from "three";
+import { standIn } from "./cast.js";
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-export const ALLY = { jet: { name: "雨燕", hp: 150, sp: 215, r: 6 }, sui: { name: "燧 · 岳燃", hp: 1500, sp: 105, r: 9 }, ting: { name: "霆 · 白霁", hp: 1000, sp: 150, r: 8 } };
+export const ALLY = { jet: { name: "雨燕", hp: 150, sp: 215, r: 6 }, sui: { name: "燧 · 岳燃", hp: 1500, sp: 105, r: 9 }, ting: { name: "霆 · 白霁", hp: 1000, sp: 150, r: 8 }, lan: { name: "澜 · 沈知潮", hp: 1250, sp: 125, r: 8 } };
 
 export function createAllies(S) {
   const { P, W } = S, rr = S.rr, e = S.emit, a1 = new V(), a2 = new V(), a3 = new V(), a4 = new V(); let uid = 0, assignT = 0, ship = null;
   const A = { list: S.allies, ship: null };
-  A.add = (kind, p, x = {}) => { const T = ALLY[kind], a = { ...S.ax(), id: ++uid, ally: 1, kind, T, p: p.clone(), v: new V(), yaw: 0, pitch: 0, hp: T.hp, max: T.hp, r: T.r, st: "in", t: 0, cd: rr(0.5, 1.5), goal: p.clone(), tgt: null, gone: false, out: false, seed: rr(0, 9), nb: 0, flash: 0, ...x }; S.axes(a); S.allies.push(a); e("ally", { a, k: "in" }); return a; };
+  A.add = (role, p, x = {}) => { const kind = standIn(S.unit, role), T = ALLY[kind], a = { ...S.ax(), id: ++uid, ally: 1, kind, role, T, p: p.clone(), v: new V(), yaw: 0, pitch: 0, hp: T.hp, max: T.hp, r: T.r, st: "in", t: 0, cd: rr(0.5, 1.5), goal: p.clone(), tgt: null, gone: false, out: false, seed: rr(0, 9), nb: 0, flash: 0, ...x }; S.axes(a); S.allies.push(a); e("ally", { a, k: "in" }); return a; };
   A.clear = () => { S.allies.length = 0; for (const f of S.foes) f.at = null; A.ship = null; A.strike.q.length = 0; A.strike.cd = Math.min(A.strike.cd, 8); };
   /** 母舰火力：p 是舰的位置，每隔几秒朝小型敌机打一轮 */
   A.carrier = (p, on = true) => { A.ship = on ? { p: p.clone(), cd: 2, n: 0 } : null; };
-  S.allyHurt = (a, d, src) => { if (a.gone || a.out) return; if (a.sos > 0) d *= 0.45; a.hp -= d * (a.kind === "sui" ? 0.6 : 1); a.flash = 1; if (a.hp <= 0) { a.hp = 0; a.out = true; a.st = "out"; a.t = 0; for (const f of S.foes) if (f.at === a) f.at = null; e("ally", { a, k: "down", src }); } else if (a.kind === "sui" && a.hp < a.max * 0.35 && !a.warned) { a.warned = 1; a.sos = 16; a.cov = 0; e("ally", { a, k: "low" }); e("sos", { a }); } };
+  S.allyHurt = (a, d, src) => { if (a.gone || a.out) return; if (a.sos > 0) d *= 0.45; a.hp -= d * (a.role === "sui" ? 0.6 : 1); a.flash = 1; if (a.hp <= 0) { a.hp = 0; a.out = true; a.st = "out"; a.t = 0; for (const f of S.foes) if (f.at === a) f.at = null; e("ally", { a, k: "down", src }); } else if (a.role === "sui" && a.hp < a.max * 0.35 && !a.warned) { a.warned = 1; a.sos = 16; a.cov = 0; e("ally", { a, k: "low" }); e("sos", { a }); } };
   const avoid = (a, dt, k = 9) => { const L = W.query(a.p.x - 45, a.p.y - 45, a.p.z - 45, a.p.x + 45, a.p.y + 45, a.p.z + 45); for (const q of L) { a3.copy(a.p).sub(q.c); const g = a3.length() - q.r; if (g < 48) a.v.addScaledVector(a3.normalize(), (48 - Math.max(0, g)) * k * dt); } };
   const move = (a, dt) => { a.p.addScaledVector(a.v, dt); if (a.kind !== "jet") S.bodyPush(a); if (W.push(a.p, a.r) > 0) { const vn = a.v.dot(W.outN); if (vn < 0) a.v.addScaledVector(W.outN, -vn * 1.3); } };
   // —— 长明号自己的本事：防护罩（挡四次撞击，九秒没再挨打就开始恢复）和六座近防机炮 ——
@@ -84,7 +86,7 @@ export function createAllies(S) {
   S.extra = (dt) => {
     for (let i = S.allies.length - 1; i >= 0; i--) { const a = S.allies[i]; a.flash = Math.max(0, a.flash - dt * 6);
       if (a.out) { a.t += dt; const b = A.home || a4.set(0, 0, -3000); a1.copy(b).sub(a.p).normalize(); S.turnTo(a, a2.copy(a.p).addScaledVector(a1, 100), 1.5, dt); a2.copy(a.F).multiplyScalar(a.kind === "jet" ? 150 : 120).sub(a.v); a.v.addScaledVector(a2, Math.min(1, dt)); a.p.addScaledVector(a.v, dt); W.push(a.p, a.r); if (a.t > 9 || a.p.distanceTo(P.p) > 1500) { a.gone = true; S.allies.splice(i, 1); } continue; }
-      (a.kind === "jet" ? jet : a.kind === "ting" ? ting : sui)(a, dt); }
+      (a.kind === "jet" ? jet : a.role === "ting" ? ting : sui)(a, dt); }
     // 求援：十六秒内赶到他身边掩护两秒，或者打掉他正在顶的那台
     for (const a of S.allies) { if (!(a.sos > 0) || a.out) continue; a.sos -= dt; if (a.p.distanceTo(P.p) < 150) a.cov = (a.cov || 0) + dt; if (a.cov > 2 || (a.sosT && a.sosT.dead && a.sosT.hp <= 0)) { a.sos = 0; a.hp = Math.min(a.max, a.hp + a.max * 0.5); a.warned = 0; S.stat.saves = (S.stat.saves || 0) + 1; const u0 = P.ult || 0; P.ult = Math.min(100, u0 + 35); if (u0 < 100 && P.ult >= 100) e("ultReady", {}); e("ally", { a, k: "saved" }); } else if (!a.sosT) a.sosT = a.tgt; if (a.sos <= 0) a.sosT = null; }
     // 引走一部分小型敌机：留给玩家的不少于三台

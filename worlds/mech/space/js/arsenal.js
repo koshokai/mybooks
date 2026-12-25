@@ -45,7 +45,7 @@ const GUNS = {
 /** 神级的悬浮晶片：四片，绕着枪管 */
 const shard = (k, i, z0) => { const a = i * 1.5708 + 0.7854, x = Math.cos(a) * 1.9, y = Math.sin(a) * 1.9; k.loft([[z0, 0.05, 0.05, x, y], [z0 + 1.6, 0.22, 0.6, x, y], [z0 + 4.4, 0.03, 0.04, x * 0.8, y * 0.8]], GD, { c: 0.12 }).loft([[z0 + 0.6, 0.27, 0.16, x, y], [z0 + 3.0, 0.14, 0.08, x * 0.9, y * 0.9]], ON, G1); };
 
-export function createArsenal({ me, root, fx, tier, camera, QC }) {
+export function createArsenal({ me, root, fx, tier, camera, QC, at }) { // at：这台机体的肩炮、发射巢装在哪（见 cast.js 的 VIS）
   const T = fx.T, low = tier.name === "low", a1 = new V(), a2 = new V(), a3 = new V(), a4 = new V(), u1 = new V(), u2 = new V(), q1 = new THREE.Quaternion(), M = new THREE.Matrix4(), ONE = new V(1, 1, 1);
   const B = me.rig.bones, C0 = [me.rig.glowColor.r, me.rig.glowColor.g, me.rig.glowColor.b];
   const lit = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.38, side: THREE.DoubleSide });
@@ -70,11 +70,11 @@ export function createArsenal({ me, root, fx, tier, camera, QC }) {
 
   // —— 肩炮：两侧各一门双管，按住射击时自动跟打 ——
   const wing = [], cb = B.chest, cr = me.rig.rest.chest, wg = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(C0[0] * 3, C0[1] * 3, C0[2] * 3), side: THREE.DoubleSide });
-  if (cb && cr) for (const s of [1, -1]) { const g = part((k) => { k.loft([[-2.6, 0.7, 0.8], [-1.2, 1.2, 1.2], [0.8, 1.1, 1.1], [1.4, 0.8, 0.9]], WH).loft([[-1.0, 0.5, 1.4, 0, -0.9], [0.2, 0.5, 1.2, 0, -0.8]], GM).loft([[-0.8, 1.26, 0.12, 0, 0.1], [0.9, 1.16, 0.12, 0, 0.1]], ON, G1); for (const x of [-0.27, 0.27]) k.loft([[1.2, 0.34, 0.34, x, 0], [4.2, 0.26, 0.26, x, 0]], DK, { c: 0.4 }).loft([[4.0, 0.36, 0.36, x, 0], [4.6, 0.36, 0.36, x, 0]], GM, { c: 0.4 }); k.loft([[-1.6, 0.5, 0.16, 0, 0.66], [0.6, 0.4, 0.12, 0, 0.62]], OR, { c: 0.1 }); }, wg); g.position.set(s * 4.4 - cr.x, 17.4 - cr.y, -0.8 - cr.z); cb.add(g); wing.push({ g, z: g.position.z, k: 0, s }); }
+  if (cb && cr) for (const s of [1, -1]) { const g = part((k) => { k.loft([[-2.6, 0.7, 0.8], [-1.2, 1.2, 1.2], [0.8, 1.1, 1.1], [1.4, 0.8, 0.9]], WH).loft([[-1.0, 0.5, 1.4, 0, -0.9], [0.2, 0.5, 1.2, 0, -0.8]], GM).loft([[-0.8, 1.26, 0.12, 0, 0.1], [0.9, 1.16, 0.12, 0, 0.1]], ON, G1); for (const x of [-0.27, 0.27]) k.loft([[1.2, 0.34, 0.34, x, 0], [4.2, 0.26, 0.26, x, 0]], DK, { c: 0.4 }).loft([[4.0, 0.36, 0.36, x, 0], [4.6, 0.36, 0.36, x, 0]], GM, { c: 0.4 }); k.loft([[-1.6, 0.5, 0.16, 0, 0.66], [0.6, 0.4, 0.12, 0, 0.62]], OR, { c: 0.1 }); }, wg); g.position.set(s * at.wing[0] - cr.x, at.wing[1] - cr.y, at.wing[2] - cr.z); cb.add(g); wing.push({ g, z: g.position.z, k: 0, s }); }
 
   // —— 发射巢：平时收着，齐射时翻出来。六联管，前盖掀起 ——
   const pods = [], pg = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(4, 1.9, 0.5), side: THREE.DoubleSide }); let podK = 0;
-  if (cb && cr) for (const s of [1, -1]) for (const [x, y, z, sc] of [[6.8, 16.2, -1.6, 1], [4.3, 19.0, -3.0, 0.92], [7.8, 12.6, -2.4, 0.85]]) { const g = part((k) => { k.loft([[-1.8, 1.7, 1.3], [-1.2, 2.3, 1.7], [1.3, 2.4, 1.8], [1.6, 2.2, 1.6]], [0.24, 0.255, 0.275], { c: 0.18 }).loft([[1.5, 2.0, 1.4], [1.68, 2.0, 1.4]], DK, { c: 0.1 }).loft([[-0.8, 2.46, 0.24, 0, 0], [0.9, 2.52, 0.24, 0, 0]], OR, { c: 0.1 }).loft([[1.5, 2.3, 0.12, 0, 1.25], [2.5, 2.1, 0.1, 0, 2.0]], [0.24, 0.255, 0.275], { c: 0.1 }); for (const a of [-0.62, 0, 0.62]) for (const b of [-0.34, 0.34]) k.loft([[1.62, 0.46, 0.46, a, b], [1.9, 0.46, 0.46, a, b]], GM, { c: 0.42 }).loft([[1.88, 0.3, 0.3, a, b], [1.94, 0.3, 0.3, a, b]], ON, { glow: true, c: 0.42 }); }, pg); g.position.set(s * x - cr.x, y - cr.y, z - cr.z); g.rotation.set(-0.5, s * 0.35, 0); g.visible = false; g.userData.k = sc; cb.add(g); pods.push(g); }
+  if (cb && cr) for (const s of [1, -1]) for (const [x, y, z, sc] of at.pods) { const g = part((k) => { k.loft([[-1.8, 1.7, 1.3], [-1.2, 2.3, 1.7], [1.3, 2.4, 1.8], [1.6, 2.2, 1.6]], [0.24, 0.255, 0.275], { c: 0.18 }).loft([[1.5, 2.0, 1.4], [1.68, 2.0, 1.4]], DK, { c: 0.1 }).loft([[-0.8, 2.46, 0.24, 0, 0], [0.9, 2.52, 0.24, 0, 0]], OR, { c: 0.1 }).loft([[1.5, 2.3, 0.12, 0, 1.25], [2.5, 2.1, 0.1, 0, 2.0]], [0.24, 0.255, 0.275], { c: 0.1 }); for (const a of [-0.62, 0, 0.62]) for (const b of [-0.34, 0.34]) k.loft([[1.62, 0.46, 0.46, a, b], [1.9, 0.46, 0.46, a, b]], GM, { c: 0.42 }).loft([[1.88, 0.3, 0.3, a, b], [1.94, 0.3, 0.3, a, b]], ON, { glow: true, c: 0.42 }); }, pg); g.position.set(s * x - cr.x, y - cr.y, z - cr.z); g.rotation.set(-0.5, s * 0.35, 0); g.visible = false; g.userData.k = sc; cb.add(g); pods.push(g); }
 
   // —— 导弹实体 ——
   const MN = 64, mk = new Kit3(); mk.loft([[-1.5, 0.34, 0.34], [-1.2, 0.5, 0.5], [0.9, 0.5, 0.5], [1.9, 0.06, 0.06]], WH, { c: 0.42 }).loft([[0.5, 0.54, 0.54], [0.72, 0.54, 0.54]], OR, { c: 0.42 }); for (let i = 0; i < 4; i++) mk.loft([[-1.6, 0.06, 0.5, 0, 0.42], [-0.6, 0.04, 0.1, 0, 0.28]], GM, { rot: i * 1.5708, c: 0.1 });
@@ -128,6 +128,8 @@ export function createArsenal({ me, root, fx, tier, camera, QC }) {
         fx.line(a3.copy(m.p).addScaledVector(a1, -5.5 * rr(0.8, 1.2)), a2.copy(m.p).addScaledVector(a1, -1.5), 0.25 * far, 1.1 * far, 6, 4.8, 3.4); if (Rn() < dt * 22) fx.emit(m.p.x, m.p.y, m.p.z, m.v.x - a1.x * 160 + rr(-14, 14), m.v.y - a1.y * 160 + rr(-14, 14), m.v.z - a1.z * 160 + rr(-14, 14), 0.3, 0.5, 3.2, T.MIST, 0.16, 0.2, 0.28); } // 真空里没有烟团：尾气往后喷，一散就没
       mis.count = n; mis.visible = n > 0; if (n) mis.instanceMatrix.needsUpdate = true;
     },
+    /** 换机体时收起自己的导弹实体（另一台会接着画） */
+    off() { rails.length = 0; mis.count = 0; mis.visible = false; },
     warm(on) { for (const g of pods) { g.visible = on; g.scale.setScalar(on ? 1 : 0.001); } mis.visible = on; if (on) mis.count = 1; },
   };
   return api;

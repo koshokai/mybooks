@@ -1,11 +1,12 @@
 /* 星际样板关 · 把内核里的东西画出来：机体、尾焰、弹道、爆炸、残骸、镜头 */
 import { ACT } from "./acts.js";
 import { foldWings } from "./wings.js";
+import { SP, VIS, valid } from "./cast.js";
 import * as THREE from "three";
 import { createRig, PAINTS } from "../../js/lan.js";
 import { createAnimator, MOVES } from "../../js/anim.js";
 import { createFX } from "../../js/fx.js";
-import { Kit3 } from "../../js/arms.js";
+import { Kit3, wield } from "../../js/arms.js";
 import { createArsenal } from "./arsenal.js";
 
 const V = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, ex = (dt, k) => 1 - Math.exp(-dt * k), Rn = Math.random, rr = (a, b) => a + (b - a) * Rn();
@@ -13,7 +14,7 @@ const PAINT = { // 蚀的涂装：同族的暗红，三台各有侧重
   ace: { id: "e1", A: 0x1b1c22, A2: 0x4a1210, B: 0x0b0b0e, C: 0xa3281a, G: 0xff3a1e, metal: 0 }, bi: { id: "e2", A: 0x4a4038, A2: 0x1d1c20, B: 0x0d0c0e, C: 0xb0893c, G: 0xff8a2a, metal: 0 },
   yuan: { id: "e3", A: 0x2a2f3a, A2: 0x6a6660, B: 0x0d0e14, C: 0x8c1230, G: 0xff2a5c, metal: 0 }, cour: { id: "e5", A: 0xb9c2c8, A2: 0x3a4650, B: 0x15181c, C: 0x7fd0e0, G: 0x8fe8ff, metal: 0 }, small: { id: "e4", A: 0x3a322e, A2: 0x6b241a, B: 0x141216, C: 0xc06a2c, G: 0xff5a1e, metal: 0 },
   // 雕刻机体的颜色画在贴图里，这里只管发光色；T 是整体染色
-  xbi: { id: "x1", G: 0xff4a1c }, xbi2: { id: "x1", G: 0xff4a1c }, xyuan: { id: "x2", G: 0xff2a16 }, xace: { id: "x3", G: 0xff2414 }, xjing: { id: "x4", G: 0xff4a3c }, xmote: { id: "x5", G: 0xff5a1e }, xwing: { id: "x6", G: 0xff4a1c }, xcour: { id: "x7", G: 0x8fe8ff, T: 0xdff2ff, Tk: 3 }, xsui: { id: "x8", G: 0xffb347 }, xting: { id: "x9", G: 0x58c4ff }, xjet: { id: "x10", G: 0x66dcff }, xdrone: { id: "x11", G: 0xff3a1e, T: 0x5a4a4c, Tk: 1 },
+  xbi: { id: "x1", G: 0xff4a1c }, xbi2: { id: "x1", G: 0xff4a1c }, xyuan: { id: "x2", G: 0xff2a16 }, xace: { id: "x3", G: 0xff2414 }, xjing: { id: "x4", G: 0xff4a3c }, xmote: { id: "x5", G: 0xff5a1e }, xwing: { id: "x6", G: 0xff4a1c }, xcour: { id: "x7", G: 0x8fe8ff, T: 0xdff2ff, Tk: 3 }, xsui: { id: "x8", G: 0xffb347 }, xting3: { id: "x9", G: 0xffc83a }, xjet: { id: "x10", G: 0x66dcff }, xdrone: { id: "x11", G: 0xff3a1e, T: 0x5a4a4c, Tk: 1 },
 };
 const HIP = 10.5;
 MOVES.smash = { dur: 0.95, hit: [0.3, 0.6], cancel: 0.8, keys: [ // 燧的重锤：举过头顶 → 砸到正前方 → 压住 → 收
@@ -24,7 +25,7 @@ MOVES.smash = { dur: 0.95, hit: [0.3, 0.6], cancel: 0.8, keys: [ // 燧的重锤
   { t: 0.95, e: "io", root: [0, 0.05, 0], b: { spine: [0.05, 0, 0], chest: [0.05, 0, 0], "upperarm.L": [-0.5, 0, 0.2], "forearm.L": [-0.3, 0, 0], "upperarm.R": [0.2, 0, -0.3], "forearm.R": [-0.4, 0, 0] } },
 ] };
 
-export function createView({ scene, camera, tier, models, sun, fin }) {
+export function createView({ scene, camera, tier, models, sun, fin, unit = "lan" }) {
   let S = null, P = null; const W = { uGlowP: { value: new THREE.Vector4() }, uGlowC: { value: new THREE.Color() } }, light = new THREE.PointLight(0xffffff, 0, 130, 1.5); scene.add(light);
   const fx = createFX(scene, W, tier.particles), T = fx.T, root = new THREE.Group(); scene.add(root); fx.light = light; fx.onWater = false; fx.water = -1e6; fx.uNear.value = 1;
   const a1 = new V(), a2 = new V(), a3 = new V(), a4 = new V(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), M = new THREE.Matrix4(), M2 = new THREE.Matrix4(), Z = new THREE.Matrix4().makeScale(0, 0, 0), ONE = new V(1, 1, 1);
@@ -32,8 +33,8 @@ export function createView({ scene, camera, tier, models, sun, fin }) {
   const setRim = (r) => { a1.set(-0.6, 0.35, -0.4).transformDirection(camera.matrixWorldInverse); r.shared.uRimDir.value.copy(a1); };
 
   // ———————————————— 机体 ————————————————
-  const LUAN = { id: "luan", A: 0xc6c5be, A2: 0x7d838b, B: 0x2c3037, C: 0xe08a1e, G: 0x66dcff, metal: 0 };
-  const me = mk(models.xluan || models.luan, LUAN, 3.2); const JS = !!models.xjluan, pj = createRig(models.xjluan || models.jlan, { physical: false, glow: 3.6 }); pj.setPaint(LUAN); pj.group.visible = false; root.add(pj.group); let wf = 1, jm = 0, jroll = 0, jbank = 0; me.rig.group.visible = true; me.rig.mesh.castShadow = true; fx.plumeCol.value.copy(me.rig.glowColor); fx.bladeCol.value.copy(me.rig.glowColor);
+  // 玩家的机体：选哪台才建哪台；换机体时 me.rig / me.anim / 武器 / 喷口整套换掉
+  const me = { rig: null, anim: null, roll: 0, dg: null, unit: "" }, JS = !!models.xjluan, pj = createRig(models.xjluan || models.jlan, { physical: false, glow: 3.6 }); pj.group.visible = false; root.add(pj.group); let wf = 1, jm = 0, jroll = 0, jbank = 0, arms = null, NZ = [], VU = VIS.lan, MU = SP.lan.mel, fold = false, bLen = -6.4, tc = [1.4, 4.0, 5.2]; const bodies = {};
   const QC = [null, [0.8, 2.4, 4.6], [2.8, 1.1, 4.6], [5.2, 2.9, 0.7]];
   // 蚀隙：一块始终朝着镜头的裂口。合拢是一道细缝，张开时露出里面的黑
   const rfM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor, uniforms: { uT: { value: 0 }, uO: { value: 0 }, uH: { value: 0 } }, vertexShader: "varying vec2 vU; void main(){ vU = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
@@ -58,8 +59,17 @@ export function createView({ scene, camera, tier, models, sun, fin }) {
   const shOff = new V(0, -22, 0);
   function drawShield(dt, t) { const b = S.base, on = b && b.ship && b.sh != null; shA = on && !b.down && b.sh > 0 ? 0.35 + 0.65 * b.sh / b.shMax : 0; shK += (shA - shK) * ex(dt, shA ? 1.6 : 7); shM.visible = !!on && shK > 0.01; if (!shM.visible) return; shM.position.copy(b.p).add(shOff); shM.rotation.y = b.yaw; shM.scale.copy(a1.set(132, 74, 228)); shU.uT.value = t; shU.uK.value = shK; shNow = t; } let shNow = 0;
   const trc = []; function drawCiws(dt) { for (let i = trc.length - 1; i >= 0; i--) { const q = trc[i]; q.t += dt; const h = q.t * 900; if (h - 34 > q.L) { trc.splice(i, 1); continue; } a1.copy(q.a).addScaledVector(q.d, Math.min(q.L, h)); a2.copy(q.a).addScaledVector(q.d, Math.max(0, h - 34)); fx.line(a1, a2, 0.75, 0.35, 5, 3.1, 1.1); } }
-  const arms = createArsenal({ me, root, fx, tier, camera, QC });
-  const NZ = []; for (const s of ["L", "R"]) { const x = s === "L" ? 1 : -1, E = me.rig.ext && me.rig.ext.noz; const add = (b, w) => { const e = E && E.find((q) => q[0] === b); if (!e) return; const n = b === "chest" ? b : b + "." + s, rs = me.rig.rest[n], d = new V(e[2][0] * x, e[2][1], e[2][2]).normalize(); NZ.push({ b: me.rig.bones[n], m: new THREE.Matrix4().compose(new V(e[1][0] * x - rs.x, e[1][1] - rs.y, e[1][2] - rs.z), new THREE.Quaternion().setFromUnitVectors(new V(0, 1, 0), d), ONE), r: e[3], l: e[4], w, k: 0, x }); }; add("chest", [1, 0.8]); add("wing", [1.2, 0.3]); add("calf", [0.9, 1.1]); add("skirtS", [0.5, 0.9]); add("pauldron", [0, 0]); }
+  const nozOf = (rig) => { const NZ = []; for (const s of ["L", "R"]) { const x = s === "L" ? 1 : -1, E = rig.ext && rig.ext.noz; const add = (b, w) => { const e = E && E.find((q) => q[0] === b); if (!e) return; const n = b === "chest" ? b : b + "." + s, rs = rig.rest[n], d = new V(e[2][0] * x, e[2][1], e[2][2]).normalize(); NZ.push({ b: rig.bones[n], m: new THREE.Matrix4().compose(new V(e[1][0] * x - rs.x, e[1][1] - rs.y, e[1][2] - rs.z), new THREE.Quaternion().setFromUnitVectors(new V(0, 1, 0), d), ONE), r: e[3], l: e[4], w, k: 0, x }); }; add("chest", [1, 0.8]); add("wing", [1.2, 0.3]); add("calf", [0.9, 1.1]); add("skirtS", [0.5, 0.9]); add("pauldron", [0, 0]); } return NZ; };
+  /** 建好一台玩家机体（只建一次，之后换来换去都用它） */
+  function body(id) {
+    if (bodies[id]) return bodies[id]; const v = VIS[id], own = !!models[v.models[0]], o = mk(models[v.models[0]] || models[v.models[1]] || models.xluan2 || models.luan, own ? v.paint : VIS.lan.paint, 3.2); o.rig.mesh.castShadow = true;
+    return (bodies[id] = { o, arms: createArsenal({ me: o, root, fx, tier, camera, QC, at: v }), nz: nozOf(o.rig), fold: own && id === "lan", len: Math.min(-5, ((o.rig.ext && o.rig.ext.blade) || [0, -6.2])[1] - 0.2) });
+  }
+  function setUnit(id) {
+    id = valid(id); if (id === me.unit) return; const old = bodies[me.unit]; if (old) { old.o.rig.group.visible = old.o.rig.group.matrixWorldAutoUpdate = false; old.arms.off(); }
+    const b = body(id); VU = VIS[id]; MU = SP[id].mel; Object.assign(me, { rig: b.o.rig, anim: b.o.anim, roll: 0, dg: null, unit: id }); arms = b.arms; NZ = b.nz; fold = b.fold; bLen = b.len; me.rig.group.visible = me.rig.group.matrixWorldAutoUpdate = true; me.anim.reset(); wf = 1; jm = 0;
+    const c = me.rig.glowColor; fx.plumeCol.value.copy(c).multiplyScalar(id === "lan" ? 1 : 0.62); /* 琥珀色容易糊成一片白，压一点 */ fx.bladeCol.value.copy(c); tc = id === "lan" ? [1.4, 4.0, 5.2] : [0.6 + c.r * 4.6, 0.6 + c.g * 4.4, 0.4 + c.b * 4.8]; pj.setPaint(VU.jetPaint); for (let i = 0; i < 14; i++) fx.setPlume(i, M, 0, 0, 0); fx.bladeClear(); if (S) arms.update(S, 0, 0, a1.set(0, 0, 1), false);
+  }
   let shR = null; const dress = {
     bi(o) { if (models.xshield2) { if (!shR) { shR = createRig(models.xshield2, { physical: false, glow: 3.4 }); shR.setPaint(PAINT.xbi); } const m = new THREE.Mesh(models.xshield2.geo, shR.mesh.material); m.frustumCulled = false; m.scale.setScalar(0.84); o.rig.group.add(m); o.shield = m; o.sx = -1.8; o.sy = -1.2; return; }
       const k = new Kit3(), DK = [0.03, 0.03, 0.04], GM = [0.035, 0.034, 0.04], BR = [0.12, 0.035, 0.03], ON = [1, 1, 1]; // 塔盾：中脊凸起、上宽下尖、四道发光槽
@@ -81,22 +91,25 @@ export function createView({ scene, camera, tier, models, sun, fin }) {
   // —— 援军：雨燕（战斗机，整队一次画完）和岳燃的「燧」 ——
   const GUARD = { id: "g1", A: 0xd9d6c8, A2: 0x1f6b55, B: 0x20262c, C: 0xc39a4e, G: 0x5ff2e0, metal: 0 }, RAN = { id: "g2", A: 0xa8351f, A2: 0xd8d2c2, B: 0x1d2026, C: 0xd9a03a, G: 0xffb347, metal: 0 };
   const JM = models.xjet || models.jlan, jr = createRig(JM, { physical: false, glow: 3.6 }); jr.setPaint(models.xjet ? PAINT.xjet : GUARD); const jets = new THREE.InstancedMesh(JM.geo, jr.mesh.material, 8); jets.frustumCulled = false; jets.count = 0; root.add(jets);
-  const mkAlly = (k) => (k === "ting" ? mk(models.xting || models.ting, models.xting ? PAINT.xting : GUARD, 3.6) : mk(models.xsui2 || models.sui, models.xsui2 ? PAINT.xsui : RAN, 3.6));
+  /** 队友的喷口也从喷口表里换算，和玩家开它时喷在同一个地方 */
+  const JW = { chest: 1.1, wing: 0.5, calf: 0.7, skirtS: 0.4 }, jetsOf = (o) => { const E = o.rig.ext; if (E && E.noz) o.jets = E.noz.filter((q) => JW[q[0]]).map(([b, p]) => { const r = o.rig.rest[b === "chest" ? b : b + ".L"]; return [b, [p[0] - r.x, p[1] - r.y, p[2] - r.z], JW[b]]; }); return o; };
+  const mkAlly = (k) => { if (k === "ting") { const o = mk(models.xting3 || models.ting, models.xting3 ? PAINT.xting3 : GUARD, 3.6); if (!models.xting3) return o; o.rig.group.scale.set(...VIS.ting.k); return jetsOf(o); } if (k === "sui") return mk(models.xsui2 || models.sui, models.xsui2 ? PAINT.xsui : RAN, 3.6);
+    const o = mk(models.xluan2 || models.luan, VIS.lan.paint, 3.6); o.fold = !!models.xluan2; if (o.fold) o.rig.group.scale.set(...VIS.lan.k); jetsOf(o); if (o.fold) wield(o.rig, { s: "blade", r: 1, v: 0 }, { s: "gun", r: 1, v: 0 }); /* 模型本身不带枪和刀，给队友配一套 */ return o; };
   function drawAlly(a, dt, t) {
     const sp = a.v.length();
     if (a.kind === "jet") { if (jets.count >= 8) return; a.bank = (a.bank || 0) + (clamp(-a.v.dot(a.X) * 0.012, -1.2, 1.2) - (a.bank || 0)) * ex(dt, 4); basis(a.F, a.X, a.U, q1); q1.multiply(q2.setFromAxisAngle(a1.set(0, 0, 1), a.bank)); jets.setMatrixAt(jets.count++, M.compose(a.p, q1, a2.set(0.8, 0.8, 0.8))); for (const s of [1, -1]) { a1.copy(a.p).addScaledVector(a.F, models.xjet ? -8 : -6.5).addScaledVector(a.X, s * 1.25); a2.copy(a1).addScaledVector(a.F, -(4 + sp * 0.05) * rr(0.8, 1.2)); fx.line(a1, a2, 1.1, 0.1, 0.5, 1.9, 2.4, 0); } if (a.out && Rn() < dt * 18) fx.emit(a.p.x, a.p.y, a.p.z, a.v.x * 0.4, a.v.y * 0.4, a.v.z * 0.4, 1.4, 1.4, 6, T.SMOKE, 0.16, 0.15, 0.15); return; }
     const o = a.vis || (a.vis = take(a.kind)); show(o, true); const tg = a.tgt && !a.tgt.dead ? a.tgt : null; const ad = (a.aimD = a.aimD || new V()); if (tg) ad.copy(tg.p).sub(a.p).normalize(); else ad.copy(a.F);
-    const sl = (a.kind === "ting" && a.sl > 0) || (a.kind === "sui" && !a.out && (a.ham || !tg)); pose(o, a, dt, { aim: tg && !a.out && !a.ham && a.kind !== "ting" ? 1 : 0, aimDir: ad, spread: a.out ? 1.2 : sp > 170 ? 1 : 0.5, dive: (((!tg || a.kind === "ting") && !sl) || (a.ham && !a.sw && !a.hit)) && sp > 120 ? 1 : 0, blade: sl ? 1 : 0, boost: sp > 200 || (a.ham && sp > 120) }); const th = clamp(sp / 110, 0.2, 1.5), c = o.rig.glowColor, col = [c.r * 3, c.g * 3, c.b * 3]; flames(o, th, col);
+    const fast = a.role === "ting", sl = (fast && a.sl > 0) || (!fast && !a.out && (a.ham || (a.kind === "sui" && !tg))); pose(o, a, dt, { aim: tg && !a.out && !a.ham && !fast ? 1 : 0, aimDir: ad, spread: a.out ? 1.2 : sp > 170 ? 1 : 0.5, dive: (((!tg || fast) && !sl) || (a.ham && !a.sw && !a.hit)) && sp > 120 ? 1 : 0, blade: sl ? 1 : 0, boost: sp > 200 || (a.ham && sp > 120) }); if (o.fold) { foldWings(o.rig, 1); o.rig.group.updateMatrixWorld(true); } const th = clamp(sp / 110, 0.2, 1.5), c = o.rig.glowColor, col = [c.r * 3, c.g * 3, c.b * 3]; flames(o, th, col);
     o.rig.shared.uFlash.value = a.flash > 0.6 ? 0.02 : 0; o.rig.setGlow(a.out ? 0.25 : 0.9); if (a.out && Rn() < dt * 14) { a1.copy(a.p).addScaledVector(a.F, -4); spark(a1, 3, 24, [4, 2, 0.8]); fx.emit(a1.x, a1.y, a1.z, a.v.x * 0.5, a.v.y * 0.5, a.v.z * 0.5, 1.3, 1.5, 6, T.SMOKE, 0.14, 0.13, 0.13); }
   }
   const FM = { bi: ["xbi2", "sui"], yuan: ["xyuan", "ting"], ace: ["xace", "lan"] };
   const mkFoe = (k) => { if (k === "jing") { const J = jammer(pool.jing[0] && pool.jing[0].jam); return { jam: J, rig: { group: J.G, setGlow(v) { J.bug && J.bug.setGlow(v); } }, anim: null, roll: 0 }; } const [n, old] = FM[k], own = !!models[n], o = mk(models[n] || models[old], PAINT[own ? n : k], 4.4); dress[k] && dress[k](o); return o; };
   /** 机体池：每台强敌、每个残骸、每个大型队友各用各的机体。同一种最多备三台，不够就先收走旧残骸；活着的绝不共用 */
-  const pool = { bi: [], yuan: [], ace: [], jing: [], sui: [], ting: [] }, allRigs = (fn) => { for (const k in pool) for (const o of pool[k]) fn(o); }, show = (o, on) => { o.rig.group.visible = o.rig.group.matrixWorldAutoUpdate = on; }; // 没出场的连骨骼矩阵也不算
+  const pool = { bi: [], yuan: [], ace: [], jing: [], sui: [], ting: [], lan: [] }, TEAM = { sui: 1, ting: 1, lan: 1 }, allRigs = (fn) => { for (const k in pool) for (const o of pool[k]) fn(o); }, show = (o, on) => { o.rig.group.visible = o.rig.group.matrixWorldAutoUpdate = on; }; // 没出场的连骨骼矩阵也不算
   function take(k) {
     const L = pool[k], used = (o) => S.foes.some((f) => f.vis === o) || S.calm.some((f) => f.vis === o) || (S.allies || []).some((a) => a.vis === o) || S.wrecks.some((w) => w.vis === o);
     let o = L.find((q) => !used(q)); if (!o && L.length >= 3) { const w = S.wrecks.filter((q) => q.vis && L.includes(q.vis)).sort((x, y) => (y.k ? 1 : 0) - (x.k ? 1 : 0) || y.t - x.t)[0]; if (w) { o = w.vis; w.vis = null; boom(w.p, 1.2); debris(w.p, 12, 40, 1.2, w.v); } }
-    if (!o) L.push((o = k === "sui" || k === "ting" ? mkAlly(k) : mkFoe(k))); o.roll = 0; o.dg = null; if (o.rig.mesh) o.rig.mesh.castShadow = true; if (o.anim) o.anim.reset(); return o;
+    if (!o) L.push((o = TEAM[k] ? mkAlly(k) : mkFoe(k))); o.roll = 0; o.dg = null; if (o.rig.mesh) o.rig.mesh.castShadow = true; if (o.anim) o.anim.reset(); return o;
   }
   function rigOf(f) { if (f.vis) return f.vis; if (f.T.small) return null; const o = take(f.kind); f.vis = o; if (o.jam) { o.jam.ant.visible = true; return o; }
     o.rig.setGlow(1); for (const s of ["L", "R"]) o.rig.bones["wing." + s].scale.setScalar(1); if (f.kind === "ace") o.rig.bones.rifle.scale.setScalar(1); if (o.shield) { o.shield.visible = true; o.shield.position.set(o.sx || 0, HIP + (o.sy || 0), 9); o.shield.rotation.set(0, 0, 0); } return o; }
@@ -120,7 +133,7 @@ export function createView({ scene, camera, tier, models, sun, fin }) {
   const jet = (o, b, x, y, z, k, col, w = 1) => { const n = o.rig.bones[b]; if (!n) return; n.localToWorld(a1.set(x, y, z)); a2.copy(a1); const g = o.rig.group; a3.set(0, -0.55, -1).applyQuaternion(g.quaternion).normalize(); const nr = clamp((camera.position.distanceTo(a1) - 14) / 60, 0.06, 1); a2.addScaledVector(a3, Math.min(17, 4 + 8 * k) * rr(0.85, 1.12)); fx.line(a1, a2, 0.85 * w * (0.45 + 0.5 * Math.min(k, 1.4)), 0.08, col[0] * k * 0.6 * nr, col[1] * k * 0.6 * nr, col[2] * k * 0.6 * nr, 0); };
 
   const JD = [["chest", [1.42, -0.7, -2.45], 1], ["calf", [0, -2.4, -0.4], 0.6]]; /** 机体自带喷口的位置就用它的，没有就用通用位置 */
-  const flames = (o, th, col) => { for (const [b, p, w] of (o.rig.ext && o.rig.ext.jets) || JD) for (const s of [1, -1]) jet(o, b === "chest" ? b : b + (s > 0 ? ".L" : ".R"), p[0] * s, p[1], p[2], th * w, col, 0.4 + 0.6 * w); };
+  const flames = (o, th, col) => { for (const [b, p, w] of o.jets || (o.rig.ext && o.rig.ext.jets) || JD) for (const s of [1, -1]) jet(o, b === "chest" ? b : b + (s > 0 ? ".L" : ".R"), p[0] * s, p[1], p[2], th * w, col, 0.4 + 0.6 * w); };
   const legQ = new THREE.Quaternion(), legA = new V(0, 0, 1), legB = new V(0, 1, 0); /** 巨蛛的腿：一对一对错开地划，被瘫痪时收紧 */
   function crawl(R, t, k, off) { for (let i = 0; i < 4; i++) for (const s of ["L", "R"]) { const x = s === "L" ? 1 : -1, p = t * 2.2 + i * 1.7 + (x > 0 ? 0 : Math.PI), a = R.bones["leg" + i + "." + s], b = R.bones["tib" + i + "." + s]; if (!a) return; a.quaternion.setFromAxisAngle(legA, x * (Math.sin(p) * 0.09 * k + off * 0.25)).multiply(legQ.setFromAxisAngle(legB, Math.cos(p) * 0.12 * k)); b.quaternion.setFromAxisAngle(legA, x * (Math.sin(p + 1.1) * 0.13 * k - off * 0.7)); } }
 
@@ -147,23 +160,23 @@ export function createView({ scene, camera, tier, models, sun, fin }) {
   }
 
   function drawJet(dt, t) {
-    jbank += (clamp(-P.v.dot(P.X) * 0.006, -0.9, 0.9) - jbank) * ex(dt, 5); jroll = P.rollT > 0 ? (1 - P.rollT / 0.5) * 6.283 * (P.rollS || 1) : 0; basis(P.F, P.X, P.U, q1); q1.multiply(q2.setFromAxisAngle(a1.set(0, 0, 1), jbank + jroll)); pj.group.quaternion.copy(q1); pj.group.position.copy(P.p); const k = clamp((jm - 0.5) * 2, 0.05, 1); pj.group.scale.setScalar((JS ? 1 : 1.25) * k);
-    const sp = P.v.length(), c = pj.glowColor, w = P.boost ? 2.2 : 1.3; for (const s of JS ? [1, -1, 2, -2] : [1, -1]) { if (JS) a1.set(Math.sign(s) * (Math.abs(s) > 1 ? 1.72 : 1.6), Math.abs(s) > 1 ? 1.32 : -1.14, Math.abs(s) > 1 ? -8.64 : -11); else a1.set(s * 2.2, 0.2, -10.5); a1.applyQuaternion(q1).add(P.p); a2.copy(a1).addScaledVector(P.F, -(7 + sp * (P.boost ? 0.12 : 0.06)) * rr(0.85, 1.15)); fx.line(a1, a2, w, 0.15, c.r * 2 + 0.6, c.g * 2 + 1.2, c.b * 2 + 1.4, 0); if (JS) a1.set(Math.sign(s) * 15.5, 0.42, -9.8); else a1.set(s * 11, 0, -4); a1.applyQuaternion(q1).add(P.p); if (sp > 200 && Math.abs(s) === 1) fx.line(a1, a2.copy(a1).addScaledVector(P.v, -0.07), 0.25, 0.02, 0.5, 0.8, 0.9, 0); }
+    jbank += (clamp(-P.v.dot(P.X) * 0.006, -0.9, 0.9) - jbank) * ex(dt, 5); jroll = P.rollT > 0 ? (1 - P.rollT / 0.5) * 6.283 * (P.rollS || 1) : 0; basis(P.F, P.X, P.U, q1); q1.multiply(q2.setFromAxisAngle(a1.set(0, 0, 1), jbank + jroll)); pj.group.quaternion.copy(q1); pj.group.position.copy(P.p); const k = clamp((jm - 0.5) * 2, 0.05, 1); { const n = (JS ? 1 : 1.25) * k, q = VU.jetK; pj.group.scale.set(n * q[0], n * q[1], n * q[2]); }
+    const jk = VU.jetK, sp = P.v.length(), c = pj.glowColor, w = (P.boost ? 2.2 : 1.3) * jk[0]; for (const s of JS ? [1, -1, 2, -2] : [1, -1]) { if (JS) a1.set(Math.sign(s) * (Math.abs(s) > 1 ? 1.72 : 1.6), Math.abs(s) > 1 ? 1.32 : -1.14, Math.abs(s) > 1 ? -8.64 : -11); else a1.set(s * 2.2, 0.2, -10.5); a1.set(a1.x * jk[0], a1.y * jk[1], a1.z * jk[2]).applyQuaternion(q1).add(P.p); a2.copy(a1).addScaledVector(P.F, -(7 + sp * (P.boost ? 0.12 : 0.06)) * rr(0.85, 1.15)); if (me.unit === "lan") fx.line(a1, a2, w, 0.15, c.r * 2 + 0.6, c.g * 2 + 1.2, c.b * 2 + 1.4, 0); else fx.line(a1, a2, w, 0.15, c.r * 2.8 + 0.3, c.g * 2.8 + 0.3, c.b * 2.8 + 0.3, 0); if (JS) a1.set(Math.sign(s) * 15.5 * jk[0], 0.42, -9.8 * jk[2]); else a1.set(s * 11, 0, -4); a1.applyQuaternion(q1).add(P.p); if (sp > 200 && Math.abs(s) === 1) fx.line(a1, a2.copy(a1).addScaledVector(P.v, -0.07), 0.25, 0.02, 0.5, 0.8, 0.9, 0); }
     for (let i = 0; i < 14; i++) fx.setPlume(i, M, 0, 0, 0); fx.bladeOn = false; pj.setGlow(P.over > 0 ? 0.2 : P.boost ? 1.6 : 1); near = 0;
   }
   function drawPlayer(dt, t) {
-    jm += ((P.jet ? 1 : 0) - jm) * ex(dt, 7); if (Math.abs(jm - (P.jet ? 1 : 0)) < 0.01) jm = P.jet ? 1 : 0; const isJ = jm >= 0.5; pj.group.visible = isJ; me.rig.group.visible = !isJ; if (isJ) { wf = 0; return drawJet(dt, t); } { const k = clamp(1.3 - jm * 1.5, 0.25, 1); me.rig.group.scale.set(k * 1.13, k, k * 1.12); }
+    jm += ((P.jet ? 1 : 0) - jm) * ex(dt, 7); if (Math.abs(jm - (P.jet ? 1 : 0)) < 0.01) jm = P.jet ? 1 : 0; const isJ = jm >= 0.5; pj.group.visible = isJ; me.rig.group.visible = !isJ; if (isJ) { wf = 0; return drawJet(dt, t); } { const k = clamp(1.3 - jm * 1.5, 0.25, 1); me.rig.group.scale.set(k * VU.k[0], k * VU.k[1], k * VU.k[2]); }
     const o = me, st = o.anim.st, E = P.exec, slash = P.mel || E, bo = P.boost && !P.mel; const aim = !slash && !P.guard && P.over <= 0 ? 1 : 0; const dir = (P.vd = P.vd || new V()); if (P.hasLead) dir.copy(P.lead).sub(P.p).normalize(); else dir.copy(P.F); // 自动跟枪时枪口指着目标
-    pose(o, P, dt, { aim: aim && (P.noise > 0 || P.charge > 0 || !bo) ? 1 : 0, aimDir: dir, blade: slash ? 1 : 0, guard: P.guard ? 1 : 0, spread: P.over > 0 || P.vent > 0 ? 1.3 : bo ? 0.9 : 0.35, dive: bo && P.noise <= 0 && !P.charge ? 1 : 0, moveRate: 1.15 }); if (models.xluan) { wf = P.jet ? Math.max(0, 1 - jm * 2) : wf + (1 - wf) * ex(dt, 5.5); foldWings(o.rig, wf); o.rig.group.updateMatrixWorld(true); }
-    if (P.dashT > 0 && P.dd) { const k = P.dashT / 0.26; for (const [x, y] of [[4.5, 5], [-4.5, 5], [2, -6], [-2, -6], [0, 0]]) { a1.copy(P.p).addScaledVector(P.X, x).addScaledVector(P.U, y).addScaledVector(P.dd, -4); a2.copy(a1).addScaledVector(P.dd, -(10 + 22 * k)); fx.line(a1, a2, 0.32, 0.03, 0.5 * k, 1.3 * k, 1.8 * k); } } // 闪避拖尾
+    pose(o, P, dt, { aim: aim && (P.noise > 0 || P.charge > 0 || !bo) ? 1 : 0, aimDir: dir, blade: slash ? 1 : 0, guard: P.guard ? 1 : 0, spread: P.over > 0 || P.vent > 0 ? 1.3 : bo ? 0.9 : 0.35, dive: bo && P.noise <= 0 && !P.charge ? 1 : 0, moveRate: P.mel ? MU.rate : 1.15 }); if (fold) { wf = P.jet ? Math.max(0, 1 - jm * 2) : wf + (1 - wf) * ex(dt, 5.5); foldWings(o.rig, wf); o.rig.group.updateMatrixWorld(true); }
+    if (P.dashT > 0 && P.dd) { const k = P.dashT / 0.26; for (const [x, y] of [[4.5, 5], [-4.5, 5], [2, -6], [-2, -6], [0, 0]]) { a1.copy(P.p).addScaledVector(P.X, x).addScaledVector(P.U, y).addScaledVector(P.dd, -4); a2.copy(a1).addScaledVector(P.dd, -(10 + 22 * k)); fx.line(a1, a2, 0.32, 0.03, tc[0] * 0.35 * k, tc[1] * 0.33 * k, tc[2] * 0.35 * k); } } // 闪避拖尾
     arms.update(S, dt, t, dir, true);
     let push = P.over > 0 ? 0.12 : P.dashT > 0 ? 2.0 : P.boost ? 1.6 : clamp(P.v.length() / 110, 0.18, 0.72); NZ.forEach((n, i) => { const k = n.w[0] ? push * n.w[0] : P.dashT > 0 && P.dd ? clamp(-n.x * P.dd.dot(P.X), 0, 1) * 1.3 : 0; if (!(n.k >= 0)) n.k = 0; n.k += (k - n.k) * ex(dt, k > n.k ? 26 : 9); if (n.k > 0.03 && i < 14) { M.multiplyMatrices(n.b.matrixWorld, n.m); fx.setPlume(i, M, n.r * (1.25 + 0.45 * Math.max(0, n.k - 0.7)), n.l * (0.5 + 1.1 * n.k), Math.min(1.3, n.k)); } else if (i < 14) fx.setPlume(i, M, 0, 0, 0); });
-    const B = o.rig.bones.blade; fx.bladeOn = !!slash; if (slash) { B.localToWorld(a1.set(0, -0.6, 0)); B.localToWorld(a2.set(0, -6.4, 0)); fx.bladePush(a1, a2, P.p); fx.line(a1, a2, 0.95, 0.6, 1.4, 4.0, 5.2); }
+    const B = o.rig.bones.blade; fx.bladeOn = !!slash; if (slash) { B.localToWorld(a1.set(0, -0.6, 0)); B.localToWorld(a2.set(0, bLen, 0)); fx.bladePush(a1, a2, P.p); if (me.unit === "sui") { a1.lerp(a2, 0.72); fx.line(a1, a2, 1.7, 1.7, tc[0] * 0.6, tc[1] * 0.6, tc[2] * 0.6); } else fx.line(a1, a2, 0.95, 0.6, tc[0], tc[1], tc[2]); }
     if (P.over > 0 || P.vent > 0) for (let i = 0; i < 2; i++) if (Rn() < dt * 50) { const s = Rn() < 0.5 ? 1 : -1; a1.copy(P.p).addScaledVector(P.X, 4 * s).addScaledVector(P.U, rr(1, 6)); fx.emit(a1.x, a1.y, a1.z, P.v.x * 0.7 + P.X.x * s * 32, P.v.y * 0.7 + rr(4, 14), P.v.z * 0.7 + P.X.z * s * 32, 0.6, 0.9, 5, T.MIST, 1.3, 1.25, 1.25); }
     if (P.guard) { const k = P.guardT < 0.24 ? 1 : 0.35; a1.copy(P.p).addScaledVector(P.F, 9); fx.line(a1, a2.copy(a1).addScaledVector(P.F, 0.4), 11, 11, 0.25 * k, 0.75 * k, 1.0 * k); if (Rn() < dt * 30) fx.emit(a1.x, a1.y, a1.z, P.v.x, P.v.y, P.v.z, 0.25, 8, 11, T.RING, 0.4, 1.2, 1.6); }
     o.rig.setGlow(P.over > 0 ? (Math.sin(t * 30) > 0 ? 0.6 : 0.05) : P.buff > 0 ? 1.9 : 0.8 + P.heat * 0.004); near = 0;
   }
-  const muzzle = arms.muzzle;
+  const muzzle = (out) => arms.muzzle(out);
 
   function drawOrd(dt) {
     const gc = me.rig.glowColor; for (const s of S.shots) { const L = s.rail ? 60 : s.own === "P" ? 15 : s.big ? 9 : 10; a1.copy(s.v).normalize(); a2.copy(s.p).addScaledVector(a1, -Math.min(L, s.t * s.v.length() + 1)); if (s.rail) continue; if (s.bomb) { fx.line(a2, s.p, 2.4, 1.2, 5, 3, 1, 0); fx.emit(s.p.x, s.p.y, s.p.z, 0, 0, 0, 0.5, 2.5, 7, T.SMOKE, 0.5, 0.4, 0.3); } else if (s.own === "A") fx.line(a2, s.p, s.big ? 0.8 : 0.4, s.big ? 1.4 : 0.8, s.big ? 4.5 : 1.2, s.big ? 2.6 : 3.4, s.big ? 1.0 : 3.0); else if (s.own === "P" && !s.refl) arms.bolt(s, a2, s.p, dt); else fx.line(a2, s.p, s.big ? 1.4 : 0.6, s.big ? 2.2 : 1.15, 5, s.refl ? 3 : 1.5, s.refl ? 1.4 : 0.35); }
@@ -195,11 +208,11 @@ export function createView({ scene, camera, tier, models, sun, fin }) {
     camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); me.rig.group.visible = E || camera.position.distanceTo(P.p) > 13;
   }
 
-  const api = { fx, peek: (v) => (arms.peek = v), riftMat: () => rfM.clone(),
+  const api = { fx, setUnit, get unit() { return me.unit; }, bodies, peek: (v) => (arms.peek = v), riftMat: () => rfM.clone(),
     bind(sim) { S = sim; P = sim.P; },
     fx, me, light, boom, spark, get shake() { return shake; }, addShake(k) { shake = Math.min(2.2, shake + k); }, muzzle, pool,
     /** 开场预热：把所有会出现的机体先建好、编译好着色器，免得第一次出场时卡一下 */
-    warm(renderer) { for (const k in pool) while (pool[k].length < (k === "ting" || k === "jing" ? 1 : 2)) pool[k].push(k === "sui" || k === "ting" ? mkAlly(k) : mkFoe(k)); const L = [pj]; allRigs((o) => L.push(o)); for (const o of L) (o.rig ? o.rig.group : o.group).visible = true; shM.visible = true; for (const m of rfs) m.visible = true; arms.warm(true); arms.update(S || { P: { heat: 0, charge: 0 }, G: { id: "pulse", q: 3 } }, 0, 0, a1.set(0, 0, 1), false); try { renderer.compile(scene, camera); } catch (e) { } arms.warm(false); for (const o of L) (o.rig ? o.rig.group : o.group).visible = false; },
+    warm(renderer) { for (const k in pool) { const n = TEAM[k] ? (k === me.unit || (k === "lan" && me.unit === "lan") ? 0 : k === "ting" || me.unit === "ting" && k === "lan" ? 1 : 2) : k === "jing" ? 1 : 2; while (pool[k].length < n) pool[k].push(TEAM[k] ? mkAlly(k) : mkFoe(k)); } const L = [pj]; allRigs((o) => L.push(o)); for (const o of L) (o.rig ? o.rig.group : o.group).visible = true; shM.visible = true; for (const m of rfs) m.visible = true; arms.warm(true); arms.update(S || { P: { heat: 0, charge: 0 }, G: { id: "pulse", q: 3 } }, 0, 0, a1.set(0, 0, 1), false); try { renderer.compile(scene, camera); for (const o of L) (o.rig || o).group.traverse((m) => { for (const q of [].concat(m.material || [])) for (const n in q) if (q[n] && q[n].isTexture) renderer.initTexture(q[n]); }); } catch (e) { } arms.warm(false); for (const o of L) (o.rig ? o.rig.group : o.group).visible = false; },
     reset() { arcs.length = 0; arms.reset(); trc.length = 0; shK = 0; for (const h of shH) h.w = -9; for (const m of rfs) m.visible = false; allRigs((o) => show(o, false)); for (const w of S.wrecks) w.vis = null; later.length = 0; beams.length = 0; camInit = 0; P.prevP = null; me.anim.reset(); fx.bladeClear(); for (const d of D) d.on = 0; for (let i = 0; i < DN; i++) deb.setMatrixAt(i, Z); },
     /** 内核事件 → 特效（声音和界面在 main.js） */
     on(e) {
@@ -224,7 +237,7 @@ export function createView({ scene, camera, tier, models, sun, fin }) {
         case "free": fx.flash(e.p || S.site.p, [5, 3.6, 1.8], 500, 1.6, 2.4); shake += 0.6; break;
         case "kill": { const f = e.f; if (f.kind === "rift") break; if (f.T.small) { boom(f.p, (f.kind === "wing" ? 1.0 : 0.75) * clamp(f.p.distanceTo(P.p) / 500, 1, 1.8), { fire: 0.7, v: f.v }); debris(f.p, 4, 40, 0.7, f.v); break; } boom(f.p, 1.9, { v: f.v }); debris(f.p, 26, 52, 1.6, f.v); shake += 1.1; fin.uRadial.value = 0.9; const w = f.wreck; if (w && f.vis) { w.vis = f.vis; f.vis.rig.setGlow(0.0); } for (let i = 1; i < 4; i++) later.push({ t: i * 0.22, fn: () => boom(a1.copy(f.p).add(a2.set(rr(-6, 6), rr(-7, 7), rr(-6, 6))).clone(), 0.9) }); break; }
         case "ahammer": { fx.flash(e.p, [3, 1.5, 0.5], 60, 0.25, 1.4); for (let i = 0; i < 2; i++) fx.emit(e.p.x, e.p.y, e.p.z, 0, 0, 0, 0.3 + i * 0.12, 2, 15 + i * 9, T.RING, 1.3, 0.75, 0.3); fx.emit(e.p.x, e.p.y, e.p.z, 0, 0, 0, 0.14, 7, 15, T.STAR, 6, 3.4, 1.4); spark(e.p, 34, 95, [5, 2.4, 0.8], e.a.F, 0.8); debris(e.p, 7, 34, 0.7, e.f.v); shake += clamp(0.6 - e.p.distanceTo(P.p) / 700, 0, 0.5); break; }
-        case "aslash": { if (e.ham) { const o = e.a.vis; if (o) o.anim.play("smash"); break; } const o = e.a.vis; if (o) o.anim.play(e.n % 2 ? "slash1" : "slash2"); fx.flash(e.p, [0.6, 2.2, 3], 26, 0.16, 0.5); spark(e.p, 8, 60, [1.2, 3.4, 4.5]); break; }
+        case "aslash": { if (e.ham) { const o = e.a.vis; if (o) o.anim.play(e.a.kind === "sui" ? "smash" : "slash3"); break; } const o = e.a.vis; if (o) o.anim.play(e.n % 2 ? "slash1" : "slash2"); fx.flash(e.p, [0.6, 2.2, 3], 26, 0.16, 0.5); spark(e.p, 8, 60, [1.2, 3.4, 4.5]); break; }
         case "ashot": fx.emit(e.p.x, e.p.y, e.p.z, 0, 0, 0, 0.07, e.big ? 4 : 2, 1, T.STAR, e.big ? 5 : 1.5, 3, e.big ? 1.2 : 3.4); break;
         case "flak": { a1.copy(e.from).sub(e.p); const L = a1.length(); a1.divideScalar(L || 1); const from = e.p.clone().addScaledVector(a1, Math.min(L, 1400)); beams.push({ a: from, b: e.p.clone(), t: 0, d: 0.22, w: e.big ? 3 : 1.3, c: [5, 3.4, 1.6] }); boom(e.p, e.big ? 1.25 : 0.6, { fire: 0.5 }); if (e.big) shake += clamp(0.5 - e.p.distanceTo(P.p) / 900, 0.05, 0.4); break; }
         case "strike": for (let i = 0; i < 4; i++) later.push({ t: i * 0.32, fn: () => fx.emit(e.p.x, e.p.y, e.p.z, 0, 0, 0, 0.5, 70 - i * 6, 16, T.RING, 0.5, 2.2, 1.6) }); break;
@@ -240,10 +253,10 @@ export function createView({ scene, camera, tier, models, sun, fin }) {
         case "block": fx.emit(e.p.x, e.p.y, e.p.z, 0, 0, 0, 0.2, 5, 9, T.RING, 0.8, 2, 2.6); break;
         case "dash": { me.dg = { t: 0, x: -e.d.dot(P.X), y: e.d.dot(P.U), z: e.d.dot(P.F) }; a1.copy(P.p); for (let i = 0; i < 6; i++) fx.emit(a1.x + rr(-3, 3), a1.y + rr(-5, 5), a1.z + rr(-3, 3), -e.d.x * rr(20, 60), -e.d.y * rr(20, 60), -e.d.z * rr(20, 60), 0.4, 1.2, 4, T.MIST, 0.7, 1.4, 1.9); shake += 0.14; break; }
         case "fdash": { const f = e.f; for (let i = 0; i < 5; i++) fx.emit(f.p.x + rr(-3, 3), f.p.y + rr(-5, 5), f.p.z + rr(-3, 3), 0, 0, 0, 0.45, 2, 6, T.MIST, 2, 0.6, 0.35); break; }
-        case "slash": me.anim.play(["slash1", "slash2", "slash3"][e.n]); break;
-        case "cut": { const c = [0.8 + g.r * 2, 0.8 + g.g * 3, 0.8 + g.b * 3]; fx.emit(e.p.x, e.p.y, e.p.z, 0, 0, 0, 0.22, 9, 18, T.STAR, ...c.map((x) => x * 1.6)); spark(e.p, 24, 90, [4.5, 2.6, 1], e.d, 0.6); shake += e.n === 2 ? 0.8 : 0.45; fin.uRadial.value = Math.max(fin.uRadial.value, 0.5); break; }
-        case "exec": me.anim.play("iai"); me.anim.st.mt = 0; shake += 0.3; break;
-        case "execHit": fin.uImpact.value = 1.2; shake += 1.4; me.anim.play("slash2"); me.anim.st.mt = 0.2; a1.copy(P.F); a2.crossVectors(a1, a3.set(0, 1, 0)).normalize().addScaledVector(P.U, 0.6).normalize(); beams.push({ a: e.p.clone().addScaledVector(a2, -90), b: e.p.clone().addScaledVector(a2, 90), t: 0, d: 0.5, w: 2.4, c: [2, 5, 6.4] }); spark(e.p, 40, 130, [2.4, 4.4, 5], null, 0.7); break;
+        case "slash": me.anim.play(MU.anim[e.n]); break;
+        case "cut": { const c = [0.8 + g.r * 2, 0.8 + g.g * 3, 0.8 + g.b * 3]; fx.emit(e.p.x, e.p.y, e.p.z, 0, 0, 0, 0.22, 9, 18, T.STAR, ...c.map((x) => x * 1.6)); spark(e.p, 24, 90, [4.5, 2.6, 1], e.d, 0.6); shake += e.n === 2 ? 0.8 : 0.45; if (me.unit === "sui") { fx.flash(e.p, [3, 1.5, 0.5], 60, 0.25, 1.4); for (let i = 0; i < 2; i++) fx.emit(e.p.x, e.p.y, e.p.z, 0, 0, 0, 0.3 + i * 0.12, 2, 16 + i * 9, T.RING, 1.5, 0.85, 0.3); debris(e.p, 5, 34, 0.7); shake += 0.35; } fin.uRadial.value = Math.max(fin.uRadial.value, 0.5); break; }
+        case "exec": me.anim.play(me.unit === "sui" ? "smash" : "iai"); me.anim.st.mt = 0; shake += 0.3; break;
+        case "execHit": fin.uImpact.value = 1.2; shake += 1.4; if (me.unit === "sui") { me.anim.play("smash"); me.anim.st.mt = 0.24; } else { me.anim.play("slash2"); me.anim.st.mt = 0.2; } a1.copy(P.F); a2.crossVectors(a1, a3.set(0, 1, 0)).normalize().addScaledVector(P.U, 0.6).normalize(); beams.push({ a: e.p.clone().addScaledVector(a2, -90), b: e.p.clone().addScaledVector(a2, 90), t: 0, d: 0.5, w: 2.4, c: [2, 5, 6.4] }); spark(e.p, 40, 130, [2.4, 4.4, 5], null, 0.7); break;
         case "pulse": fx.ball(e.p, 10, e.r, 0.6, [0.9, 0.3, 1.5], 0.8); fx.emit(e.p.x, e.p.y, e.p.z, 0, 0, 0, 0.6, 10, 60, T.STAR, 1.6, 0.5, 2.6); break;
         case "emp": fx.ball(e.p, 3, 34, 0.4, [0.8, 0.5, 2], 0.9); break;
         case "vent": if (e.good) { fx.emit(P.p.x, P.p.y + 2, P.p.z, P.v.x, P.v.y, P.v.z, 0.3, 4, 15, T.RING, 0.5, 1.7, 2.2); for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283; fx.emit(P.p.x, P.p.y + 3, P.p.z, P.v.x + Math.cos(a) * 50, P.v.y + rr(-8, 14), P.v.z + Math.sin(a) * 50, 0.6, 1.0, 4.4, T.MIST, 0.6, 1.0, 1.2); } } break;
@@ -259,5 +272,5 @@ export function createView({ scene, camera, tier, models, sun, fin }) {
       sun.target.position.copy(P.p); sun.position.copy(P.p).addScaledVector(api.sunDir, 90); fx.update(dt, t);
     }, sunDir: new V(0, 1, 0),
   };
-  return api;
+  setUnit(unit); return api;
 }

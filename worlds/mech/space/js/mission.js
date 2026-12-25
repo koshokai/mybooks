@@ -7,6 +7,7 @@ import { SITES, CARRIER } from "./world.js";
 import { createAllies } from "./allies.js";
 import { ACT } from "./acts.js";
 import { STORY, RECS, flows } from "./story.js";
+import { names, voice } from "./cast.js";
 
 const ST = STORY[ACT];
 export const STAGES = ST ? ST.stages : [
@@ -19,14 +20,15 @@ export const OPENING = ST ? ST.opening : [
   "四十年前，「归灯号」从潮门另一侧送回来一样东西：潮心。一块拳头大的晶体，够一座城亮一百年。",
   "船没有回来，三百一十二个人也没有。跟着晶体来的，是另一种东西。我们叫它「蚀」。",
   "蚀只追潮心。哪里有，哪里就会烧起来。人类把潮心装进机甲，打了四十年。",
-  "昨天夜里，归灯号的信标自己亮了。",
+  "归灯号返航的路上，在七颗星球留下七座灯站。夜航队把它们一座一座夺了回来。",
+  "第七盏灯亮起的那一夜，七盏灯连成一线。归灯号沉默了四十年的信标，自己亮了。",
   "长明号驶进潮门。打头阵的机体里，装着编号为零的那一块。",
 ];
 
 export function createMission(S) {
   const { P } = S, e = (t, d) => S.emit(t, d), tmp = new V(), M = { i: -1, state: "idle", beacon: null, wait: 0, done: false }, A = createAllies(S); M.allies = A; A.home = CARRIER.p;
   let co = null, wait = 0, cond = null, side = [], chat = 0;
-  const say = (who, text, d = 3.6) => e("say", { who, text, d });
+  const say = (who, text, d = 3.6) => { [who, text] = voice(S.unit, who, text); e("say", { who, text, d }); };
   /** 在玩家前方的扇面里找一块空地放敌人 */
   const at = (d, a = 0, y = 0) => { const s = SITES[M.i]; for (let k = 0; k < 24; k++) { const q = P.yaw + a + S.rr(-0.15, 0.15) * (1 + k * 0.3), p = new V(P.p.x + Math.sin(q) * d, P.p.y + y + S.rr(-12, 12) * (1 + k * 0.2), P.p.z + Math.cos(q) * d); if (p.distanceTo(s.p) < s.r && S.W.push(tmp.copy(p), 16) === 0) return p; } const p = s.p.clone(); S.W.push(p, 16); return p; };
   /** 有裂口开着，敌人就从裂口里出来；没有才从石头后面绕出来 */
@@ -47,7 +49,7 @@ export function createMission(S) {
   const ran = () => { const a = A.add("sui", behind(260, -70, 10)); a.v.copy(P.F).multiplyScalar(150); a.yaw = P.yaw; S.axes(a); return a; };
   const leave = () => { for (const a of S.allies) if (!a.out) { a.out = true; a.t = 0; } for (const f of S.foes) f.at = null; };
   // 友军的无线电：隔几秒才说一句，不抢主线台词
-  const radio = (ev) => { if (ev.k === "down") { chat = 5; if (ev.a.kind === "sui") say("ran", "推进器坏了……我退回长明号。剩下的拜托了！", 3.6); else if (ev.a.kind === "ting") say("ji", "中弹，脱离。别回头。", 2.6); else say("yan", "雨燕中弹，返航。", 2.4); return; } if (ev.k === "low" || ev.k === "saved") chat = 0; if (chat > 0 || ev.a.kind !== "sui") return; const L = { taunt: ["它盯着我呢！绕后，打喷口！", "我顶住它正面，你快去背后！"], loose: ["它转向你了，小心冲撞！"], low: ["装甲见底了！知潮，过来掩护我一下！"], saved: ["呼……欠你一次。齐射的能量分你一半！"], engage: ev.f && ev.f.kind === "yuan" ? ["那台打冷枪的交给我来追！"] : null }[ev.k]; if (!L) return; chat = 7; say("ran", L[Math.floor(S.R() * L.length)], 3); };
+  const radio = (ev) => { if (ev.k === "down") { chat = 5; if (ev.a.role === "sui") say("ran", "推进器坏了……我退回长明号。剩下的拜托了！", 3.6); else if (ev.a.role === "ting") say("ji", "中弹，脱离。别回头。", 2.6); else say("yan", "雨燕中弹，返航。", 2.4); return; } if (ev.k === "low" || ev.k === "saved") chat = 0; if (chat > 0 || ev.a.role !== "sui") return; const L = { taunt: ["它盯着我呢！绕后，打喷口！", "我顶住它正面，你快去背后！"], loose: ["它转向你了，小心冲撞！"], low: ["装甲见底了！知潮，过来掩护我一下！"], saved: ["呼……欠你一次。齐射的能量分你一半！"], engage: ev.f && ev.f.kind === "yuan" ? ["那台打冷枪的交给我来追！"] : null }[ev.k]; if (!L) return; chat = 7; say("ran", L[Math.floor(S.R() * L.length)], 3); };
   M.onAlly = radio;
 
   const FLOW = ST ? flows(ACT, { S, P, M, A, e, say, at, rift, pack, clear, siege, courier, later, watch, behind, jets, ran, leave }) : [
@@ -72,13 +74,13 @@ export function createMission(S) {
       e("music", { n: "battle" }); const j = S.spawn("jing", at(330, 0, 30)); j.quiet = 1.5; pack(8, 300, 0, 1.4); e("intro", { f: j }); e("goal", { h: "找出干扰源", s: "链路断了，没有人帮你算弹道。把准星压在天线环上自己打" }); e("tut", { k: "jam" });
       const t0 = S.t; yield () => j.dead || j.gun.off || S.t - t0 > 40;
       if (j.dead || j.gun.off) { e("link", { on: true }); say("xi", "——听得到吗？链路回来了！", 2.8); }
-      const b = S.spawn("bi", at(280, 0.5)), y = S.spawn("yuan", at(430, -0.5, 50)); y.cd = 3.5; b.quiet = y.quiet = 1.2; later(1.5, () => { ran(); jets(2); say("ran", "我回来了！盾归我，冷枪归你！", 3.2); }); e("goal", { h: "拆掉它们的配合", s: "壁会挡在远星前面。让岳燃牵住盾，你去追狙击手" }); later(9, () => { if (S.foes.length) { rift(360, 2.4, 40); pack(5, 340, 2.6, 0.9); say("yan", "背后开了一道口子！我们先咬住，你抽空来封！", 3.2); } }); yield clear(); yield 0.8; e("link", { on: true });
+      const b = S.spawn("bi", at(280, 0.5)), y = S.spawn("yuan", at(430, -0.5, 50)); y.cd = 3.5; b.quiet = y.quiet = 1.2; later(1.5, () => { ran(); jets(2); say("ran", "我回来了！盾归我，冷枪归你！", 3.2); }); e("goal", { h: "拆掉它们的配合", s: names(S.unit, "壁会挡在远星前面。让岳燃牵住盾，你去追狙击手") }); later(9, () => { if (S.foes.length) { rift(360, 2.4, 40); pack(5, 340, 2.6, 0.9); say("yan", "背后开了一道口子！我们先咬住，你抽空来封！", 3.2); } }); yield clear(); yield 0.8; e("link", { on: true });
       say("xi", "信号源找到了。是归灯号的黑匣子。", 3.2); S.poi = { p: tmp.copy(SITES[2].p).add(new V(20, 10, 60)).clone(), poi: 1, k: 0, name: "归灯号 · 黑匣子" }; S.W.push(S.poi.p, 14); e("poiOn", { p: S.poi.p }); e("goal", { h: "读取黑匣子", s: "靠近后按住扫描" }); e("music", { n: "calm" }); e("tut", { k: "scan" }); yield () => S.poi.k;
       e("log", {}); say("wan", "这里是归灯号，舰长陆沉舟。三百一十二个人登舰的时候，都以为是去探路。", 5.6); yield 5.8; say("wan", "命令是去取一样东西。我们取到了。代价，是一颗太阳。", 4.6); yield 4.8; say("wan", "听到这段话的人，把潮心停下来。你每点亮一块，它们就多一个来的理由。", 5); yield 5.2; say("zhi", "……他们告诉我，潮心是挖出来的。", 3); yield 3.2; say("xi", "知潮，那信标不是求救，是诱饵。它在等你机体里的那一块。", 3.8); yield 1.6;
     },
     function* () {
       leave(); e("music", { n: null }); yield 1.2; const f = S.spawn("ace", at(300, 0, 20)); f.quiet = 5.5; f.inv = 5; e("aceIn", { f }); say("shi", "零……号……", 3); yield 3; say("zhi", "它在叫我的机体。它认得这块潮心。", 3.4); yield 2.4; say("ran", "知潮！等我们——", 1.8); yield 1.4; e("music", { n: "boss" }); e("intro", { f, big: 1 }); e("goal", { h: "击败蚀影", s: "别对着正面一直打。等它突进时弹反，或逼它过热" }); e("tut", { k: "ace" });
-      watch(() => f.phase === 2, () => { say("shi", "那是……我们的……", 3.4); later(3.2, () => say("zhi", "是你们先烧了我们的城。想要，就自己来拿！", 4)); e("music", { n: "final" });
+      watch(() => f.phase === 2, () => { say("shi", "那是……我们的……", 3.4); later(3.2, () => say("zhi", "七座灯站，全是你们先占的。想要，就自己来拿！", 4)); e("music", { n: "final" });
         later(7, () => { if (f.dead) return; say("shi", "都……拿回来。", 2.6); rift(380, 2.6, 60); pack(11, 330, 3.1, 2.4); pack(3, 360, 1.6, 1.2, "wing"); });
         later(10, () => { if (f.dead) return; A.carrier(tmp.copy(SITES[3].p).add(CARRIER.far)); e("carrier", { p: tmp.clone() }); say("cap", "这里是长明号。全舰火力，覆盖蜂群。给夜航一号开一条路。", 4); S.base = { p: tmp.clone().add(new V(0, 30, 0)), hp: 100, max: 100, name: "长明号", ship: 1 }; later(5, () => { if (!f.dead) { siege(6, 330, 1.4); say("cap", "它们冲着舰来了！夜航一号，舰体撑得住——你专心对付那一台。", 4); } }); later(2.6, () => { jets(4); ran(); say("ran", "小的归我们！那一台，交给你！", 3.2); }); later(6.5, () => { const a = A.add("ting", behind(300, 90, 40)); a.v.copy(P.F).multiplyScalar(200); a.yaw = P.yaw; S.axes(a); say("ji", "霆，入列。侧翼我来清。", 2.8); }); }); });
       yield () => f.dead; e("music", { n: null }); yield 2.2;
@@ -107,7 +109,7 @@ export function createMission(S) {
     { const h = M.hold; if (h && !P.dead && S.base) { h.on = P.p.distanceTo(S.base.p) < h.r; if (h.on) h.k = Math.min(1, h.k + dt / h.d); } }
     for (const v of S.ev) if (v.t === "poi" && v.T.rec && !v.T.got) { v.T.got = 1; S.recN++; e("rec", { r: v.T.rec }); }
     chat -= dt; for (const q of [...side]) if (q.c ? q.c() : (q.t -= dt) <= 0) { side.splice(side.indexOf(q), 1); q.fn(); }
-    for (const v of S.ev) { if (v.t === "ally" && !v.seen) { v.seen = 1; radio(v); if (v.k === "down" && M.state === "fight" && M.linked) { const i0 = M.i; if (v.a.kind === "sui") later(24, () => { if (M.i === i0 && S.foes.length && !S.allies.some((q) => q.kind === "sui" && !q.out)) { ran(); say("ran", "推进器换好了，我回来了！", 2.6); } }); else if (v.a.kind === "jet") later(18, () => { if (M.i === i0 && S.foes.length && S.allies.filter((q) => q.kind === "jet" && !q.out).length < 3) jets(1); }); } } if (v.t === "link") M.linked = v.on; }
+    for (const v of S.ev) { if (v.t === "ally" && !v.seen) { v.seen = 1; radio(v); if (v.k === "down" && M.state === "fight" && M.linked) { const i0 = M.i; if (v.a.role === "sui") later(24, () => { if (M.i === i0 && S.foes.length && !S.allies.some((q) => q.role === "sui" && !q.out)) { ran(); say("ran", "推进器换好了，我回来了！", 2.6); } }); else if (v.a.kind === "jet") later(18, () => { if (M.i === i0 && S.foes.length && S.allies.filter((q) => q.kind === "jet" && !q.out).length < 3) jets(1); }); } } if (v.t === "link") M.linked = v.on; }
     if (M.state === "travel") { const b = M.beacon; if (P.p.distanceTo(b) < 70) { const hp = Math.max(P.hp, P.max * 0.7); P.hp = hp; M.fails = 0; S.aid = 1; run(M.i + 1); } return; }
     if (I && I.call) call(); if (M.state !== "fight") return; if (wait > 0) { wait -= dt; return; } if (cond) { if (!cond()) return; cond = null; }
     const r = co.next(); if (r.done) { grade(); if (M.i >= FLOW.length - 1) { M.state = "end"; M.done = true; e("end", {}); return; } M.state = "travel"; S.travel = true; const n = SITES[M.i + 1]; M.beacon = n.p.clone().add(new V(0, 0, -n.r * 0.62)); e("travel", { p: M.beacon, next: STAGES[M.i + 1] }); e("goal", { h: "前往" + STAGES[M.i + 1].title, s: "跟着信标走。路上可以拆残骸修理" }); e("music", { n: "calm" }); return; }

@@ -6,6 +6,7 @@
 import { Vector3 as V } from "three";
 import { SITES, CARRIER } from "./world.js";
 import { REC_NEED } from "./acts.js";
+import { names } from "./cast.js";
 
 export const STORY = {
   2: { par: [170, 200, 130], stages: [{ title: "黑匣子的航线", sub: "归灯号最后一次开着灯走过的路" }, { title: "归灯号", sub: "四百三十米长，一盏灯都没有" }, { title: "看门的人", sub: "它们守了这艘船的货舱四十年" }], opening: ["黑匣子里，存着归灯号最后一段航线，和一份货单。", "货单上写着：潮心，四十一块。送回地球的，只有一块。", "剩下的四十块，还在船上。船没有坏，是自己停的炉。", "长明号放出三艘救援艇。舱单上写着毯子。每一艘的货舱，都是空的。"] },
@@ -28,7 +29,7 @@ export const RECS = [
 
 export function flows(act, c) {
   const { S, P, M, A, e, say, at, rift, pack, clear, siege, courier, later, watch, jets, ran, leave } = c, tmp = new V();
-  const site = (x = 0, y = 0, z = 0) => new V(x, y, z).add(SITES[M.i].p), goal = (h, s) => e("goal", { h, s }), music = (n) => e("music", { n }), tut = (k) => e("tut", { k });
+  const site = (x = 0, y = 0, z = 0) => new V(x, y, z).add(SITES[M.i].p), goal = (h, s) => e("goal", { h, s: names(S.unit, s) }), music = (n) => e("music", { n }), tut = (k) => e("tut", { k });
   const foe = (k, d, a = 0, y = 0, x = {}) => { const f = S.spawn(k, at(d, a, y), x); f.quiet = Math.max(f.quiet || 0, 1.4); return f; };
   const towers = (L) => L.map((q) => { const p = site(...q); S.W.push(p, 16); const f = S.spawn("tower", p); f.quiet = 1.5; return f; });
   const ji = () => { const a = A.add("ting", c.behind(280, 90, 40)); a.v.copy(P.F).multiplyScalar(200); a.yaw = P.yaw; S.axes(a); return a; };
@@ -88,7 +89,7 @@ export function flows(act, c) {
     function* () {
       A.carrier(CARRIER.p); music("calm"); e("cat", {}); yield 3.2; say("xi", "前面那颗……是太阳吗？", 2.8); yield 3; say("deng", "以前是。归灯号来过以后，就不是了。", 1.8); yield 2.4; say("zhi", "舰长。出航令是谁签的？", 3); yield 3; say("ji", "先打仗。前面那几台是看门的。", 3.2); ji(); yield 2.4;
       music("battle"); towers([[90, 40, 60], [-110, 20, 110]]); pack(7, 320, 0, 1.2); goal("穿过收光塔", "塔亮起一道光就横着闪。等它散热时再打"); tut("tower"); yield clear(3); foe("yuan", 420, 0.4, 60); foe("yuan", 430, -0.6, 40); pack(3, 330, 1, 1.2, "wing"); say("xi", "两台远星，互相盯着对方的背后。", 2.8); yield clear(1); yield 0.6;
-      rift(370, 0.2, 40); foe("jing", 340, -0.5, 30); pack(5, 310, 0.4, 1.2); say("cap", "是我签的。那年海水上来，电网只剩六个月。六个月以后，死的就是八十亿人。", 3.2); later(8, () => jets(2)); goal("封住蚀隙", "先拆静噪的天线环，再打裂口"); yield clear(); yield 1; say("zhi", "所以，换成了别人死。", 3); yield 2;
+      rift(370, 0.2, 40); foe("jing", 340, -0.5, 30); pack(5, 310, 0.4, 1.2); say("cap", "是我签的。那年地球的电网只剩六个月。六个月以后，死的就是八十亿人。", 3.2); later(8, () => jets(2)); goal("封住蚀隙", "先拆静噪的天线环，再打裂口"); yield clear(); yield 1; say("zhi", "所以，换成了别人死。", 3); yield 2;
     },
     function* () {
       leave(); music("calm"); yield 1.4; say("xi", "这些石头……断面是一层一层的。这里本来有一颗星球，有人住。", 3.4); yield 3.8; say("ji", "战舰都断了，可是没有弹孔。它们没打过仗。是在撤离的路上，跟星球一起碎的。", 4); yield 4; say("deng", "中间那艘旗舰，还有一点电。", 2.4); goal("去旗舰残骸", "穿过碎片，靠近后按住扫描"); yield poi(site(0, 30, 0), "旗舰残骸 · 发信机"); e("log", {}); say("chao", "……零……一……二……三……", 3.4); yield 3.8; say("xi", "这就是蚀每次进攻前发的脉冲。它在点名。零号到四十号，一块一块地叫。", 4.2); yield 3.6;
