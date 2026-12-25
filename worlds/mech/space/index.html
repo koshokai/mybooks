@@ -25,14 +25,13 @@
       <button id="comm" aria-label="队友通讯，点一下换一句"><i></i><span><b></b><em></em></span></button>
       <div class="ttl"><div class="an"><button id="aPrev" aria-label="上一幕"><svg viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7"/></svg></button><small id="aN">第一幕</small><button id="aNext" aria-label="下一幕"><svg viewBox="0 0 24 24"><path d="M10 5l7 7-7 7"/></svg></button></div><h1>碎环</h1><p>长明号 · 夜航队。潮门另一侧，归灯号的信标亮了。</p><ol id="track"></ol></div>
       <div class="side">
-        <div id="tabs"><button class="on" data-t="t1"><em>武装</em><span></span></button><button data-t="t5"><em>战役</em><span></span></button><button data-t="t4"><em>缴获</em><span></span></button><button data-t="t2"><em>难度<i>与操作</i></em><span></span></button><button data-t="t3"><em>图鉴</em><span></span></button></div><div id="dw"><div id="sub"></div><button id="dwX" aria-label="收起"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-        <div class="tab" id="t1"><h3>主武器 <small id="gunN"></small></h3><div class="pk" id="sGun"></div><h3>导弹舱</h3><div class="pk" id="sPod"></div><h3>导弹改装</h3><div class="pk" id="sMis"></div><h3>机体模块</h3><div class="pk" id="sMod"></div><h3>弹药库 <small id="partN"></small></h3><div class="pk" id="sBay"></div></div>
-        <div class="tab" id="t4" hidden><h3>缴获武器 <small id="armN"></small></h3><div id="sArm"></div></div>
-        <div class="tab" id="t5" hidden><h3>章节</h3><div class="pk" id="sAct"></div><h3>航行记录 <small id="recN"></small></h3><div id="recs"></div></div>
+        <div id="tabs"><button id="bArm" data-t="arm"><em>机库</em><span></span></button><button data-t="t5"><em>战役</em><span></span></button><button data-t="t2"><em>难度<i>与操作</i></em><span></span></button><button data-t="t3"><em>图鉴</em><span></span></button></div><div id="dw"><div id="sub"></div><button id="dwX" aria-label="收起"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+        <div class="tab" id="t5"><h3>章节</h3><div class="pk" id="sAct"></div><h3>航行记录 <small id="recN"></small></h3><div id="recs"></div></div>
         <div class="tab" id="t2" hidden><h3>难度</h3><div class="pk" id="sDiff"></div><h3>瞄准</h3><div class="pk" id="sAuto"></div></div>
         <div class="tab" id="t3" hidden><div id="dex"></div></div>
         <div class="go"><button id="bGo"><b>出击</b><span></span></button></div>
       </div>
+      <div id="arm"></div>
     </section>
     <section id="hud">
       <div id="goal"></div><div id="tut"></div><button id="bPause" aria-label="暂停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>

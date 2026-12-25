@@ -85,7 +85,7 @@ export function createArsenal({ me, root, fx, tier, camera, QC }) {
   function zap(a, b, w, c, amp, n = 6) { a3.copy(a); u2.copy(b).sub(a); const L = u2.length(); for (let i = 1; i <= n; i++) { a4.copy(a).addScaledVector(u2, i / n); if (i < n) { const j = L * amp; a4.x += rr(-j, j); a4.y += rr(-j, j); a4.z += rr(-j, j); } fx.line(a3, a4, w, w, c[0], c[1], c[2], 0); a3.copy(a4); } }
   const side = (d) => { u1.set(0, 1, 0); if (Math.abs(d.y) > 0.9) u1.set(1, 0, 0); u1.cross(d).normalize(); u2.crossVectors(d, u1); };
   const api = {
-    zap, get podK() { return podK; }, get col() { return col; },
+    peek: false, zap, get podK() { return podK; }, get col() { return col; },
     muzzle: (out) => (B.rifle && cur ? B.rifle.localToWorld(out.set(...cur.D.mz)) : out.copy(me.rig.group.position)),
     reset() { rails.length = 0; rec = chg = 0; mis.count = 0; },
     /** 每帧：换枪、机件运动、充能电弧、轨道炮余光 */
@@ -96,7 +96,7 @@ export function createArsenal({ me, root, fx, tier, camera, QC }) {
       cur.g.position.z = -rec * (G.id === "pulse" ? 0.3 : 1.5); if (m.slide) m.slide.position.z = -rec * 1.3; if (m.up) { const o = 0.42 * chg + 0.25 * rec; m.up.position.y = o; m.dn.position.y = -o; m.coil.position.z = -0.4 * rec; } if (m.drum) { spin += dt * (shotT < 0.6 ? 16 : 0.4); m.drum.rotation.z = spin; jaw += ((shotT < 0.16 ? 1 : 0) - jaw) * ex(dt, shotT < 0.16 ? 40 : 9); m.jawU.position.y = 0.4 + jaw * 0.6; m.jawD.position.y = 0.4 - jaw * 0.6; }
       if (cur.orb.visible) { orbA += dt * (0.7 + 7 * rec + 9 * chg); orbR += (0.22 * rec + 0.3 * chg - orbR) * ex(dt, 12); cur.orb.rotation.z = orbA; cur.orb.scale.set(1 + orbR, 1 + orbR, 1); }
       for (const w of wing) { w.k *= Math.exp(-dt * 20); w.g.position.z = w.z - w.k * 0.8; }
-      const tk = P.ultT > 0 ? 1 : 0; podK += (tk - podK) * ex(dt, tk ? 14 : 7); for (const g of pods) { g.visible = podK > 0.02; if (g.visible) g.scale.setScalar(Math.max(0.001, podK * g.userData.k * (1 + 0.25 * Math.sin(Math.min(1, podK) * 3.14)))); }
+      const tk = P.ultT > 0 || api.peek ? 1 : 0; podK += (tk - podK) * ex(dt, tk ? 14 : 7); for (const g of pods) { g.visible = podK > 0.02; if (g.visible) g.scale.setScalar(Math.max(0.001, podK * g.userData.k * (1 + 0.25 * Math.sin(Math.min(1, podK) * 3.14)))); }
       if (shown && P.charge > 0) { const c = col, q = P.charge; api.muzzle(a1); u1.copy(dir); fx.line(a1, a2.copy(a1).addScaledVector(dir, 0.5), 0.5 + 1.5 * q, 0.5 + 1.5 * q, c[0] * q, c[1] * q, c[2] * q);
         if (B.rifle) for (let i = 0; i < 1 + q * 3; i++) { const z = rr(6, 15); zap(B.rifle.localToWorld(a2.set(0, 1.0 + 0.4 * q, z)).clone(), B.rifle.localToWorld(a4.set(0, -0.15 - 0.4 * q, z + rr(-1.5, 1.5))).clone(), 0.09, c, 0.18, 4); }
         if (Rn() < dt * 70 * q) { a3.set(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize().multiplyScalar(rr(5, 11)); fx.emit(a1.x + a3.x, a1.y + a3.y, a1.z + a3.z, P.v.x - a3.x * 3.2, P.v.y - a3.y * 3.2, P.v.z - a3.z * 3.2, 0.3, 0.5, 0.1, T.SPARK, c[0], c[1], c[2]); }

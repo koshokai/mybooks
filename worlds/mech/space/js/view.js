@@ -186,7 +186,7 @@ export function createView({ scene, camera, tier, models, sun, fin }) {
     camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); me.rig.group.visible = E || camera.position.distanceTo(P.p) > 13;
   }
 
-  const api = { fx, riftMat: () => rfM.clone(),
+  const api = { fx, peek: (v) => (arms.peek = v), riftMat: () => rfM.clone(),
     bind(sim) { S = sim; P = sim.P; },
     fx, me, light, boom, spark, get shake() { return shake; }, addShake(k) { shake = Math.min(2.2, shake + k); }, muzzle, jam, foeRig,
     /** 开场预热：把所有会出现的机体先建好、编译好着色器，免得第一次出场时卡一下 */
