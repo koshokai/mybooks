@@ -93,7 +93,7 @@ export function derive(u) {
   const { t, uq } = sum(), p = (k, cap = 999) => 1 + Math.min(cap, t[k]) / 100, as = p("as", 90), all = p("dmg"), sp = p("spd", 45);
   const D = S.eq.gun && look(S.eq.gun);
   return { ...u, base: u, hp: Math.round(u.hp * p("hp")), armor: u.armor * (1 - Math.min(0.6, (t.def / 100) * 0.9)), speed: u.speed * sp, dash: u.dash * (1 + (sp - 1) * 0.6), melee: u.melee * p("blade"), rate: u.rate * as, asK: as, tideK: u.tideK * p("tide"), gun: shape({ ...u.gun, dmg: u.gun.dmg * p("gun"), cd: u.gun.cd / as, reload: u.gun.reload / as, pierce: uq.has("gun") }, u.gun, D), arms: { blade: S.eq.blade, gun: S.eq.gun }, gunK: p("gun"), skill: { ...u.skill, cd: u.skill.cd / as },
-    all, reg: t.reg, crit: 0.04 + t.crit / 100, goldK: p("gold"), uq, blade: S.eq.blade ? S.eq.blade.r : 0, god: setOn(SETS[3]), jetK: 1 + upLv("jet") * 0.06, ms: { n: 4 + upLv("mN"), turn: 1.7 * p("mT"), range: 300 * p("mR"), dmg: 70 * p("mD"), cd: 2.4 / (1 + upLv("mC") * 0.15) } };
+    all, reg: t.reg, crit: 0.04 + t.crit / 100, goldK: p("gold"), uq, blade: S.eq.blade ? S.eq.blade.r : 0, god: setOn(SETS[3]), jetK: 1 + upLv("jet") * 0.06, ms: { n: 4 + upLv("mN"), turn: 1.7 * p("mT"), range: 2000 * p("mR"), dmg: 70 * p("mD"), cd: 2.4 / (1 + upLv("mC") * 0.15) } };
 }
 /** 敌人跟着变结实的幅度：只跟上一小部分，装备越好打得越痛快 */
 export const foeScale = () => 1 + (Math.max(1, sum().t.dmg / 100 + 1 + (sum().t.gun + sum().t.blade) / 200) - 1) * 0.35;

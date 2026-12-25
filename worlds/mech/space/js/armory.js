@@ -15,7 +15,7 @@ export function createArmory(c) {
   const slotOf = () => (path[0] === "bag" && path[1] ? kindOf(bagOf(path[1])) : path[0]);
   // —— 每个部位：有哪些装备、数值、强化 ——
   const gunRows = (id, it, lv) => { const g = gunOf(GUNS, id, it, lv), r = 1 / (g.cd + (g.charge || 0)), d = g.dmg * g.n; return [["单次伤害", d, 200], ["每秒伤害", d * r, 260], ["射速（发/秒）", r, 11], ["每秒积热", g.heat * r, 40, 1], ["破甲", g.pen * 100, 100, 0, "%"]]; };
-  const podRows = (id, m) => { const k = podOf(PODS, id, m); return [["同时锁定", k.max, 12], ["单发伤害", k.dmg, 250], ["装填（秒）", k.cd, 9, 1], ["波及范围", k.splash, 34], ["转向", k.turn, 4.4], ["被诱饵骗走", k.fool * 100, 100, 1, "%"]]; };
+  const podRows = (id, m) => { const k = podOf(PODS, id, m); return [["射程（公里）", k.range / 1000, 5.6], ["同时锁定", k.max, 12], ["单发伤害", k.dmg, 250], ["装填（秒）", k.cd, 9, 1], ["波及范围", k.splash, 34], ["转向", k.turn, 4.4], ["被诱饵骗走", k.fool * 100, 100, 1, "%"]]; };
   const modRows = (id, lv) => { const m = modOf(MODS, id, lv); return id === "mirror" ? [["弹反时机", m.parry * 100 - 100, 100, 0, "%"], ["弹回伤害", m.refl * 100 - 100, 150, 0, "%"]] : id === "fin" ? [["冷却加快", m.cool * 100 - 100, 80, 0, "%"], ["装甲", m.hp * 100, 100, 0, "%"]] : [["连续闪避", m.dash, 3], ["闪避积热", m.dashHeat * 100, 100, 1, "%"], ["护盾强度", m.block * 100, 100, 0, "%"]]; };
   const wingRows = (l) => { const n = l >= 5 ? 2 : 1, r = 1 / (l >= 3 ? 0.085 : 0.1); return [["炮口", n * 2, 4], ["每发伤害", 3 + l, 8], ["每秒伤害", n * (3 + l) * r, 190]]; };
   const jetRows = (k, l) => (k === "bay" ? [["带弹数", 2 + l, 5]] : [["机炮伤害", 15 * (1 + 0.15 * l), 22]]);

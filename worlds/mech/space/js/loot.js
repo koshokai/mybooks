@@ -70,10 +70,10 @@ export function gunOf(GUNS, id, it, lv = 0) {
 }
 /** 导弹三条升级线：n 挂架、d 战斗部、g 导引头。导引头再高也会被诱饵骗走一部分 */
 export function podOf(PODS, id, m = {}) {
-  const k = { ...PODS[id] }, n = m.n || 0, d = m.d || 0, g = m.g || 0; k.max += id === "swarm" ? n : n >> 1; k.cd *= 1 - 0.05 * n; k.dmg *= 1 + 0.12 * d; k.splash = d >= 3 ? (d >= 5 ? 34 : 24) : 0; k.turn *= 1 + 0.1 * g; k.step *= 1 - 0.1 * g; k.fool = 0.85 - 0.11 * g; k.gd = 1 + 0.1 * g; k.dd = 1 + 0.12 * d; return k;
+  const k = { ...PODS[id] }, n = m.n || 0, d = m.d || 0, g = m.g || 0; k.max += id === "swarm" ? n : n >> 1; k.cd *= 1 - 0.05 * n; k.dmg *= 1 + 0.12 * d; k.splash = d >= 3 ? (d >= 5 ? 34 : 24) : 0; k.turn *= 1 + 0.1 * g; k.step *= 1 - 0.1 * g; k.fool = 0.85 - 0.11 * g; k.range *= 1 + 0.1 * g; k.gd = 1 + 0.1 * g; k.dd = 1 + 0.12 * d; return k;
 }
 export const MIS = {
   n: { name: "挂架扩容", mx: 4, d: (l, pod) => `${pod === "swarm" ? "每级多锁一个目标" : "每两级多锁一发"}，装填快 5%` },
   d: { name: "战斗部", mx: 5, d: (l) => (l < 2 ? "伤害 +12%；3 级起爆炸会波及旁边的敌人" : l === 2 ? "伤害 +12%，爆炸开始波及旁边的敌人" : l === 4 ? "伤害 +12%，波及范围更大" : "伤害 +12%") },
-  g: { name: "导引头", mx: 4, d: () => "转弯更急、锁得更快，被诱饵骗走的更少" },
+  g: { name: "导引头", mx: 4, d: () => "射程 +10%，转弯更急、锁得更快，被诱饵骗走的更少" },
 };
