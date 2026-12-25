@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { createPipeline, MOBILE } from "./render.js";
 import * as L from "./level.js";
+import { foldWings } from "../space/js/wings.js";
 import { NEAR, loadModel, createRig, PAINTS } from "./lan.js";
 import { createAnimator } from "./anim.js";
 import { createFX } from "./fx.js";
@@ -22,6 +23,7 @@ import * as gear from "./gear.js";
 import { wield, warmThumbs, sample as armSample } from "./arms.js";
 import { createShop } from "./shop.js";
 import { createFar, FAR_COLS } from "./far.js";
+import { createPlanets, createSky, PLANETS } from "./planet.js";
 import { autoQuality } from "../../../shared/perf.js";
 
 const $ = (s) => document.querySelector(s), V = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, out = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3), ex = (dt, k) => 1 - Math.exp(-dt * k);
@@ -36,10 +38,10 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.5
 const sun = new THREE.DirectionalLight(0xffa866, 4.5), rimL = new THREE.DirectionalLight(0x7fb0ff, 1.2), flash = new THREE.PointLight(0xffffff, 0, 90, 1.6); sun.castShadow = true; sun.shadow.mapSize.set(tier.shadow, tier.shadow); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06; Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 220 }); scene.add(sun, sun.target, rimL, rimL.target, flash);
 const mirror = L.createMirror(renderer, tier.mirror), hangarG = new THREE.Group(), cityG = new THREE.Group(); scene.add(hangarG, cityG); cityG.visible = false;
 const show = createShow({ sfx: (n) => audio.play({ card: "card", type: "type", ui: "ui", unlock: "unlock", mission: "mission" }[n] || n, n === "type" ? 0.35 : 0.8, 0, 1) }); hud.talk = (w, t, d) => show.talk(w, t, { dur: d }); hud.talkClear = () => show.clearTalk();
-let H, city, water, floorGloss, ripples, rig, anim, fx, G, sky, envs = {}, wx, U = UNITS[0], K, far = null, shop, run = { ch: null, sea: false, stage: 0, tries: 0 }, mode = "load", time = 0, cine = null, sceneName = "hangar", paint = PAINTS[0], quality, prScale = 1, paused = false;
+let H, planets, water, floorGloss, ripples, rig, anim, fx, G, sky, envs = {}, wx, U = UNITS[0], K, far = null, shop, run = { ch: null, sea: false, stage: 0, tries: 0 }, mode = "load", time = 0, cine = null, sceneName = "hangar", paint = PAINTS[0], quality, prScale = 1, paused = false;
 
 // ———————————————— 载入 ————————————————
-const BOOT = 14, gate = window.__gate, shell = (() => { try { return parent !== window && parent.__mechShell; } catch { return null; } })(); let done = 0, gated = 0; const tick = () => { done++; gate.p(Math.min(0.99, done / BOOT)); };
+const BOOT = 13, gate = window.__gate, shell = (() => { try { return parent !== window && parent.__mechShell; } catch { return null; } })(); let done = 0, gated = 0; const tick = () => { done++; gate.p(Math.min(0.99, done / BOOT)); };
 /** 载入完：门后先画几帧把着色器编好，然后停下等玩家点启动；点火、开门，镜头从远处推进机库 */
 async function openGate() {
   if (TEST && !/[?&]gate/.test(location.search)) return gate.skip(); gated = 1; document.body.classList.add("gated");
@@ -48,25 +50,29 @@ async function openGate() {
 }
 async function boot() {
   audio.preload(); const pm = (n) => loadModel(n, "assets/lan/", tick);
-  const [skyT, wave, h, lan] = await Promise.all([L.tex(`assets/level/sky${tier.name === "low" ? "_s" : ""}.webp`, { aniso: 1 }, tick), L.tex("assets/level/wave.webp", { repeat: true, aniso: tier.aniso }, tick), L.loadHangar(W, tier, tick), pm("lan")]);
-  skyT.wrapS = THREE.RepeatWrapping; W.tSky.value = skyT; sky = L.createSky(W); scene.add(sky); H = h; hangarG.add(H.group); floorGloss = L.createFloorGloss(W, mirror, H.mats.FLOOR.uniforms.tMap.value); hangarG.add(floorGloss);
-  models.lan = lan; rigs.lan = mkRig(lan); ({ rig, anim } = rigs.lan); rig.group.visible = true; ripples = L.createRipples(renderer);
-  fx = createFX(scene, W, tier.particles); fx.light = flash; fx.ripples = ripples; water = L.createWater(W, mirror, wave, ripples); cityG.add(water);
+  const [wave, h, lan] = await Promise.all([L.tex("assets/level/wave.webp", { repeat: true, aniso: tier.aniso }, tick), L.loadHangar(W, tier, tick), pm(U.model)]);
+  sky = createSky(W); scene.add(sky); H = h; hangarG.add(H.group); floorGloss = L.createFloorGloss(W, mirror, H.mats.FLOOR.uniforms.tMap.value); hangarG.add(floorGloss);
+  models[U.model] = lan; rigs.lan = mkRig(lan); ({ rig, anim } = rigs.lan); rig.group.visible = true; ripples = L.createRipples(renderer);
+  fx = createFX(scene, W, tier.particles); fx.light = flash; fx.ripples = ripples; water = L.createWater(W, mirror, wave, ripples); cityG.add(water); planets = createPlanets({ renderer, W, sky, water, tier, POI, low: tier.name === "low" || MOBILE }); cityG.add(planets.group); planets.space();
   applyPaint(savedPaint(U)); makeEnv(); wx = createWeather({ scene, W, fin, sky, sunL: sun, rimL, audio, tier, envs }); cockpit = createCockpit(envs.city); resize(); quality = autoQuality({ id: "mech", maxPR: Math.min(devicePixelRatio || 1, tier.pr), setPR: (p) => { prScale = p; resize(); }, setBloom: (b) => { P.bloomOn = b; fin.uBloom.value = b ? 0.5 : 0; } });
   G = createGame({ scene, camera, fx, rig, anim, unit: U, hud, audio, input, ripples, models, fin, sun, W, haptic: MOBILE, low: tier.name === "low" || MOBILE, finisher, onFail, onPhase });
   Object.assign(G, { I: input, bossIntro, music: (n) => audio.music(n), big: (a, b, s) => hud.big(a, b, s) }); K = makeKit(G, hud); G.onGear = gearUp; G.rivalIntro = rivalIntro; hud.thumb = (it) => shop.thumb(it); shop = createShop({ renderer, sfx: (n) => audio.play(n, 0.7), onChange: () => { G.regear(); refreshUI(); }, toast: (s) => hud.toast(s) }); G.regear(); useJet(); enterHangar(true); buildHangarUI(); openGate(); requestAnimationFrame(loop);
-  cityP = (async () => { city = await L.loadCity(W, tier, tick); cityG.add(city); far = createFar(W, tier.name === "low" || MOBILE); cityWorld = createWorld([...city.userData.cols, ...FAR_COLS]); far.group.visible = false; cityG.add(far.group); if (sceneName === "city") G.world = cityWorld; cityReady = true; const n = nextCh(); await needModels(n.foes); audio.preloadBattle(); })(); cityP.catch((e) => { console.error(e); });
+  far = createFar(W, tier.name === "low" || MOBILE); far.group.visible = false; cityG.add(far.group);
+  cityP = (async () => { const n = nextCh(); await usePlanet(n.planet); cityReady = true; await needModels(n.foes); audio.preloadBattle(); })(); cityP.catch((e) => { console.error(e); });
   const want = store.get("unit", "lan"); if (want !== "lan" && unitOpen(want)) setUnit(want).catch(() => {});
 }
 const models = {}, rigs = {};
-const mkRig = (m) => { const r = createRig(m, { physical: tier.physical, glow: 3.4 }); r.group.visible = false; scene.add(r.group); return { rig: r, anim: createAnimator(r) }; };
+const mkRig = (m) => { const r = createRig(m, { physical: tier.physical, glow: 3.4 }); r.group.visible = false; scene.add(r.group); const a = createAnimator(r); if (m.name === "xluan") { let wf = 1; const up = a.update; a.update = (dt, S) => { up(dt, S); wf += ((a.st.spread > 0.95 ? 0 : 1) - wf) * (1 - Math.exp(-dt * 5.5)); foldWings(r, wf); }; } return { rig: r, anim: a }; };
+/** 换星球：生成地形和碰撞；同一时间只留一颗。seed 换了，石头的摆法就换 */
+let planetJob = Promise.resolve(); const usePlanet = (id, seed = 0) => (planetJob = planetJob.catch(() => {}).then(() => swapPlanet(id, seed)));
+async function swapPlanet(id, seed) { const q = await planets.load(id, seed); if (q !== planetNow) { planetNow = q; cityWorld = createWorld(id === "sea" ? [...q.cols, ...FAR_COLS] : q.cols); planetEnv(); } if (sceneName === "city") { G.world = cityWorld; planets.enter(); } return q; } let planetNow = null;
 /** 飞行形态的模型：后台下载，没到之前先用简模顶着 */
 const jetJob = {}; const needJet = (n) => models[n] || (jetJob[n] ||= loadModel(n, "assets/lan/").then((m) => (models[n] = m)).catch((e) => { delete jetJob[n]; console.warn(n, e); return null; }));
-function useJet() { const id = U.id, n = "j" + U.model; G.J.use(id, models[n] || null, savedPaint(U), tier.physical); if (!models[n]) needJet(n).then((m) => m && U.id === id && !G.J.on && G.J.use(id, m, savedPaint(U), tier.physical)); }
+function useJet() { const id = U.id, n = U.jet, k = U.jetK; G.J.use(id, models[n] || null, savedPaint(U), tier.physical, k); if (!models[n]) needJet(n).then((m) => m && U.id === id && !G.J.on && G.J.use(id, m, savedPaint(U), tier.physical, k)); }
 /** 手上的光剑和枪换成身上装备的样子 */
 function gearUp() { const g = G.U.arms; if (!g || !rig) return; const a = wield(rig, g.blade, g.gun); if (a.blade) fx.bladeCol.value.setRGB(...a.blade.col); else fx.bladeCol.value.copy(rig.glowColor); }
-const RIV = { rival: ["lan", "jlan"], "rival.sui": ["sui", "jsui"], "rival.ting": ["ting", "jting"] };
-async function needModels(types = []) { const names = [...new Set(types.flatMap((t) => RIV[t] || (SPECS[t] ? [SPECS[t].model || t] : [])))].filter((n) => !models[n]); await Promise.all(names.map(async (n) => { if (n[0] === "j" && n !== "jelly") return needJet(n); models[n] = await loadModel(n, "assets/lan/"); })); }
+const RIV = { rival: ["xace", "xjet"], "rival.sui": ["xbi2", "xjet"], "rival.ting": ["xyuan", "xjet"] };
+async function needModels(types = []) { const names = [...new Set(types.flatMap((t) => RIV[t] || (SPECS[t] ? [SPECS[t].model || t] : [])))].filter((n) => !models[n]); await Promise.all(names.map(async (n) => { models[n] = await loadModel(n, "assets/lan/"); })); }
 /** 换机体：模型第一次用到时才下载 */
 let unitJob = 0; async function setUnit(id) { const u = unit(id), job = ++unitJob; if (!rigs[id]) { const m = (models[u.model] ||= await loadModel(u.model, "assets/lan/")); rigs[id] ||= mkRig(m); } if (job !== unitJob) return; if (rig) rig.group.visible = false; U = u; ({ rig, anim } = rigs[id]); rig.group.visible = true; paintNext = null; paintK = 9; anim.reset(); G.setUnit(u, rig, anim); useJet(); applyPaint(savedPaint(u)); gearUp(); lights(sceneName); if (mode === "hangar") { G.pl.p.set(0, 0.18, 0); anim.st.power = 0.6; rig.setGlow(0.75); flare(); } refreshUI(); }
 /** 机库亮相：翅膀展开，停一拍，收拢 */
@@ -74,8 +80,10 @@ let flT = 0; function flare() { clearTimeout(flT); G.S.spreadO = 1.1; flT = setT
 const hallWorld = createWorld([]); hallWorld.floor = () => 0.18; let cityWorld = null, cityP, cityReady = false; const warmed = new Set();
 function makeEnv() { // 环境反射：直接拍一张机库 / 天空
   const pg = new THREE.PMREMGenerator(renderer); const s = new THREE.Scene(); renderer.autoClear = true; s.add(H.group); H.group.position.y = -9; W.uCam.value.set(0, 0, 0); W.uFog.value.z = 0; H.uDoor.value = 0; envs.hangar = pg.fromScene(s, 0, 0.1, 200).texture; H.uDoor.value = 1; H.parts.doorL.visible = H.parts.doorR.visible = false; s.add(sky); envs.door = pg.fromScene(s, 0, 0.1, 200).texture; H.parts.doorL.visible = H.parts.doorR.visible = true; H.uDoor.value = 0; H.group.position.y = 0; hangarG.add(H.group);
-  const s2 = new THREE.Scene(); s2.add(sky); sky.material.uniforms.uDisc.value = 0.25; envs.city = pg.fromScene(s2, 0, 0.1, 200).texture; W.uSkyT.value.set(0.66, 0.98, 1.28, 0.95); envs.cool = pg.fromScene(s2, 0, 0.1, 200).texture; W.uSkyT.value.w = 0; sky.material.uniforms.uDisc.value = 1; scene.add(sky); renderer.autoClear = false; pg.dispose();
+  envs.city = envs.hangar; scene.add(sky); renderer.autoClear = false; pg.dispose();
 }
+/** 机体上的反光：换星球时重新拍一张那里的天空 */
+let envRT = null; function planetEnv() { const pg = new THREE.PMREMGenerator(renderer), s2 = new THREE.Scene(), vis = sky.visible, c = sky.material.uniforms, d0 = c.uDisc.value, z0 = W.uSkyV.value.z; planets.enter(); renderer.autoClear = true; sky.visible = true; s2.add(sky); c.uDisc.value = 0.25; W.uSkyV.value.z = 1; const rt = pg.fromScene(s2, 0, 0.1, 200); envs.city = rt.texture; if (envRT) envRT.dispose(); envRT = rt; c.uDisc.value = d0; W.uSkyV.value.z = z0; sky.visible = vis; scene.add(sky); renderer.autoClear = false; pg.dispose(); if (sceneName !== "city") planets.space(); }
 function resize() { const w = innerWidth, h = innerHeight; P.setSize(w, h, prScale); mirror.setSize(P.w, P.h); camera.aspect = w / h; camera.updateProjectionMatrix(); document.body.classList.toggle("port", w < h); if (cockpit) { cockpit.camera.aspect = w / h; cockpit.camera.fov = w < h ? 82 : 62; cockpit.camera.updateProjectionMatrix(); } }
 addEventListener("resize", () => { if (rig) resize(); });
 
@@ -84,7 +92,7 @@ function lights(name, k = 0) {
   if (name === "hangar") { sun.position.set(9, 34, 26); sun.target.position.set(0, 7, 0); sun.color.setRGB(0.92, 0.97, 1.0); sun.intensity = 2.6; rimL.position.set(-22, 16, -18); rimL.target.position.set(0, 9, 0); rimL.color.setRGB(1.0, 0.52, 0.22); rimL.intensity = 3.4; rig.shared.uRimCol.value.setRGB(0.55, 0.85, 1.3); fin.uExp.value = 0.92; fin.uCool.value = 0.8; }
   else { sun.color.setRGB(1.0, 0.60, 0.33); rimL.position.set(-0.5, 0.6, -0.8).multiplyScalar(60); rimL.color.setRGB(0.42, 0.60, 1.0); rimL.intensity = 1.3; rig.shared.uRimCol.value.setRGB(1.5, 0.82, 0.48); }
 }
-function useScene(n) { sceneName = n; hangarG.visible = n === "hangar"; cityG.visible = n === "city"; sky.visible = n === "city"; W.uSun.value.copy(L.SUN); W.uFog.value.z = n === "city" ? 1 : 0; scene.environment = envs[n]; G.world = n === "city" ? cityWorld : hallWorld; fx.onWater = n === "city"; fx.water = n === "city" ? L.WATER_Y : 0.05; lights(n); renderer.shadowMap.needsUpdate = true; W.uSunCol.value.setRGB(7.2, 3.35, 1.25); if (wx) { wx.on(n === "city"); if (n !== "city") { wx.off(); wx.lamp("off"); } } }
+function useScene(n) { sceneName = n; if (n === "city") L.SUN.copy(planets.live.sunDir); hangarG.visible = n === "hangar"; cityG.visible = n === "city"; sky.visible = n === "city"; W.uSun.value.copy(L.SUN); W.uFog.value.z = n === "city" ? 1 : 0; scene.environment = envs[n]; G.world = n === "city" ? cityWorld : hallWorld; if (n === "city") planets.enter(); else planets.space(); fx.land = n === "city" ? planets.land : null; fx.onWater = n === "city"; fx.water = n === "city" && !fx.land ? L.WATER_Y : 0.05; lights(n); renderer.shadowMap.needsUpdate = true; W.uSunCol.value.setRGB(7.2, 3.35, 1.25); if (wx) { wx.on(n === "city"); if (n !== "city") { wx.off(); wx.lamp("off"); } } }
 
 // ———————————————— 机库 ————————————————
 const orbit = { yaw: 0.52, pitch: 0.06, dist: 34, tx: 0, ty: 9.6, tz: 0, ox: 0, gy: 0.52, gp: 0.06, gd: 34, g: [0, 9.6, 0], drag: null, spin: 0, ang: 0 };
@@ -166,19 +174,21 @@ async function launch(o) {
 }
 let P0 = 0, plumeK = 0, cockpit = null, cockK = 1;
 const wait = (b) => $("#wait").classList.toggle("on", b), ENDLESS = ["jelly", "crab", "urchin", "ray", "limu", "boss", "wing", "rival"], SEA = ["jelly", "crab", "urchin", "ray", "limu", "pylon", "wing", "rival", "rival.sui", "rival.ting"];
-async function needCity(types = []) { try { if (!cityReady) { wait(true); await cityP; } wait(true); await needModels(types); wait(false); return true; } catch (e) { console.error(e); wait(false); hud.toast("网络不太顺，战区没有载入成功，请重试"); return false; } }
+async function needCity(types = [], planet = "sea", seed = 0) { try { wait(true); if (!cityReady) await cityP.catch(() => {}); await usePlanet(planet, seed); cityReady = true; await needModels(types); wait(false); return true; } catch (e) { console.error(e); wait(false); hud.toast("网络不太顺，战区没有载入成功，请重试"); return false; } }
 const cineIn = () => { G.J.off(); hud.clear(); mode = "cine"; document.body.dataset.mode = "cine"; G.mode = "cine"; hud.show(false); bars(1); input.release(); input.enabled = false; G.cam.fp = false; hud.view(false); setCockpit(false); G.pl.boost = false; };
 const cineOut = () => { bars(0); $("#bSkip").classList.remove("on"); G.cineSpeed = 0; plumeK = 0; G.S.dive = 0; mode = "play"; document.body.dataset.mode = "play"; G.mode = "play"; hud.show(true); input.enabled = true; input.release(); };
 const near = (T, d) => { const p = G.pl.p, l = Math.hypot(T.x - p.x, T.z - p.z) || 1; return [(T.x - p.x) / l, (T.z - p.z) / l, l, d]; };
 
 /** 水冠：一圈向外张开的水墙，慢动作里悬在半空，然后落成雨 */
 function crown(p, r, k, open) { const n = Math.round(130 * tier.particles); for (let i = 0; i < n; i++) { const a = open + 0.85 + Math.random() * (6.283 - 1.7), u = Math.random(), s = 0.75 + Math.random() * 0.5, h = (16 + u * 34) * k, o = (9 + (1 - u) * 15) * k * s; fx.emit(p.x + Math.cos(a) * r * s, 1 + u * 2, p.z + Math.sin(a) * r * s, Math.cos(a) * o, h * s, Math.sin(a) * o, 1.5 + u * 0.9, 0.9 + (1 - u) * 1.2, 1.8 + (1 - u) * 2.8, 3, 1, 1, 1, { grav: 34, drag: 0.35 }); } }
+/** 巡灯：每次换一颗去过的星球 */
+function pickPlanet() { const L = CHAPTERS.filter((c) => chDone(c.id)).map((c) => c.planet), q = L.filter((p) => p !== lastPlanet); return (lastPlanet = (q.length ? q : L.length ? L : ["sea"])[Math.floor(Math.random() * (q.length || L.length || 1))]); } let lastPlanet = "";
 /** 空降：头朝下俯冲 → 翻身收势 → 双脚踩水滑行 → 起身举枪。o = {ch, stage} | {sea} | {endless} */
 async function drop(o) {
   mode = "wait"; const me = (run = { stage: 0, tries: 0, ...o }), c = me.ch, first = !!c && !me.stage; line(0, null); $("#bSkip").classList.remove("on"); fin.uFlash.value.set(1, 0.95, 0.86, 1); wo = 0; hud.sayClear();
   const types = c ? c.foes : me.endless ? ENDLESS : SEA, card = first && !me.tries ? show.card({ no: c.no, title: c.title, en: c.en, sub: `${c.place} · ${c.time}`, accent: U.accent, dur: 3.4 }) : null;
-  const ok = await needCity(types); if (run !== me) return; if (!ok) { toHangar(); return; }
-  setCockpit(false); G.clear(); useScene("city"); wx.set(c ? c.grade : me.endless ? "night" : "dusk"); wx.lamp(allDone() && !(c && c.final) ? "spin" : "off"); anim.reset(); anim.st.power = 1; Object.assign(G.S, { power: 1, boostO: 0, spreadO: 0, crouch: 0, dive: 1 }); plumeK = 0; rig.setGlow(1); H.uLamp.value = 1; armK = doorK = 0; parts(); audio.duck(1); audio.music(c ? c.music : "battle");
+  const pid = (me.planet ||= c ? c.planet : me.sea ? "sea" : pickPlanet()), ok = await needCity(types, pid, (me.seed ??= me.endless ? 1 + Math.floor(Math.random() * 60) : 0)); if (run !== me) return; if (!ok) { toHangar(); return; }
+  setCockpit(false); G.clear(); useScene("city"); wx.set(pid); wx.lamp(allDone() && !(c && c.final) ? "spin" : "off"); anim.reset(); anim.st.power = 1; Object.assign(G.S, { power: 1, boostO: 0, spreadO: 0, crouch: 0, dive: 1 }); plumeK = 0; rig.setGlow(1); H.uLamp.value = 1; armK = doorK = 0; parts(); audio.duck(1); audio.music(c ? c.music : "battle");
   const [sx, sz, yaw] = c ? c.start : [0, -62, 0], O = new V(sx, 0, sz); G.world.push(O, 7, 2); const fw = new V(Math.sin(yaw), 0, Math.cos(yaw)), sd = new V(Math.cos(yaw), 0, -Math.sin(yaw)), at = (a, s, y) => [O.x + fw.x * a + sd.x * s, y, O.z + fw.z * a + sd.z * s], p = G.pl;
   Object.assign(p, { grounded: false, body: yaw, dead: 0, hp: G.U.hp, aimT: 0 }); const put = (a, y, vf, vy) => { p.p.set(...at(a, 0, y)); p.v.set(fw.x * vf, vy, fw.z * vf); p.grounded = false; }; put(-50, 175, 22, -60); G.cam.yaw = yaw; G.cam.pitch = -0.05; G.cam.tp = null; G.cam.d2 = undefined; G.sunVis = 1;
   const cold = types.filter((t) => !warmed.has(t)); if (cold.length) { cold.forEach((t) => warmed.add(t)); G.warm(types); render(0.016); G.clear(); }
@@ -299,12 +309,12 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) { if 
 function setCockpit(b) { document.body.classList.toggle("cockpit", b); if (cockpit) P.overlay = b ? cockpit : null; if (rig) { cockOn = b; } } let cockOn = false;
 
 // ———————————————— 每帧 ————————————————
-const c3 = new THREE.Color();
+const CLOUD = { sea: 1, dunes: 0.45, lava: 0.9, ice: 0.8, rift: 0.35 };
 function render(dt) {
   W.uCam.value.copy(camera.position); W.uTime.value = time; camera.updateMatrixWorld();
-  const p = G.pl.p; if (sceneName === "city") { const q = wx.g; rig.shared.uRimCol.value.setRGB(0.15 + q.sc[0] * 0.19, 0.12 + q.sc[1] * 0.21, 0.1 + q.sc[2] * 0.3); sun.target.position.set(p.x, p.y + 9, p.z); sun.position.copy(sun.target.position).addScaledVector(L.SUN, 110); rimL.target.position.copy(sun.target.position); rimL.position.set(p.x - 30, p.y + 40, p.z - 50); rig.shared.uSunVis.value = G.sunVis; ripples.update(dt, p.x, p.z); wx.update(dt, camera, G.sunVis); const y = Math.max(0, camera.position.y - 14); W.uFog.value.x /= 1 + y / 95; water.position.x = Math.round(camera.position.x / 60) * 60; water.position.z = Math.round(camera.position.z / 60) * 60; if (far) { far.group.visible = true; far.clouds.material.uniforms.uK.value = wx.g.fog > 0.004 ? 0 : 1; } }
+  const p = G.pl.p; if (sceneName === "city") { const q = wx.g; rig.shared.uRimCol.value.setRGB(0.15 + q.sc[0] * 0.19, 0.12 + q.sc[1] * 0.21, 0.1 + q.sc[2] * 0.3); sun.target.position.set(p.x, p.y + 9, p.z); sun.position.copy(sun.target.position).addScaledVector(L.SUN, 110); rimL.target.position.copy(sun.target.position); rimL.position.set(p.x - 30, p.y + 40, p.z - 50); rig.shared.uSunVis.value = G.sunVis; ripples.update(dt, p.x, p.z); wx.update(dt, camera, G.sunVis); const y = Math.max(0, camera.position.y - 14); W.uFog.value.x /= 1 + y / 95; water.position.x = Math.round(camera.position.x / 60) * 60; water.position.z = Math.round(camera.position.z / 60) * 60; if (far) { far.group.visible = true; const S = planets.live.S; far.body.visible = far.glow.visible = planets.live.id === "sea"; far.clouds.visible = !!CLOUD[planets.live.id]; far.clouds.material.uniforms.uK.value = CLOUD[planets.live.id] || 0; } }
   rig.shared.uRimDir.value.copy(sceneName === "city" ? L.SUN : c3v.set(-0.6, 0.5, -0.6).normalize()).transformDirection(camera.matrixWorldInverse); if (G) for (const f of G.foes) if (f.on && f.rig.shared.uRimDir) { f.rig.shared.uRimDir.value.copy(rig.shared.uRimDir.value); f.rig.shared.uRimCol.value.copy(rig.shared.uRimCol.value); const b = f.q && f.q.b && f.q.b.rig; if (b) { b.shared.uRimDir.value.copy(rig.shared.uRimDir.value); b.shared.uRimCol.value.copy(rig.shared.uRimCol.value); } } const jb = G && G.J.body && G.J.body.rig; if (jb) { jb.shared.uRimDir.value.copy(rig.shared.uRimDir.value); jb.shared.uRimCol.value.copy(rig.shared.uRimCol.value); jb.shared.uSunVis.value = rig.shared.uSunVis.value; }
-  renderer.shadowMap.needsUpdate = true; mirror.render(scene, camera, sceneName === "city" ? L.WATER_Y : 0.0, [water, floorGloss, ...(far ? [far.clouds] : []), ...(tier.name === "low" ? fx.hide : [])]); renderer.shadowMap.needsUpdate = false;
+  renderer.shadowMap.needsUpdate = true; if (sceneName !== "city" || water.visible) mirror.render(scene, camera, sceneName === "city" ? L.WATER_Y : 0.0, [water, floorGloss, ...(far ? [far.clouds] : []), ...(tier.name === "low" ? fx.hide : [])]); renderer.shadowMap.needsUpdate = false;
   P.raysK = sceneName === "city" ? 0.42 : 0.35 * H.uDoor.value; P.render(scene, camera, sceneName === "city" ? sp.copy(L.SUN).multiplyScalar(1500).add(camera.position) : sp.set(0, 14, 200));
 }
 const sp = new V(), c3v = new V();
@@ -324,4 +334,4 @@ function step(raw) {
 let padO = 0; function padNav() { const g = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean); if (!g) return; const b = (i) => g.buttons[i] && g.buttons[i].pressed, L = [["left", b(14) || g.axes[0] < -0.6], ["right", b(15) || g.axes[0] > 0.6], ["up", b(12) || g.axes[1] < -0.6], ["down", b(13) || g.axes[1] > 0.6], ["ok", b(0)], ["back", b(1)]]; let m = 0; L.forEach(([n, v], i) => { if (v) { m |= 1 << i; if (!(padO & (1 << i))) show.nav(n); } }); padO = m; }
 let lastT = 0; function loop(t) { requestAnimationFrame(loop); if ((TEST && window.__hold) || (gated && ++gated > 6)) { lastT = t; return; } const raw = Math.min(0.1, (t - lastT) / 1000 || 0.016); const real = (t - lastT) / 1000; lastT = t; step(Math.min(raw, 0.05)); if (!paused) render(raw); quality && mode !== "load" && quality.tick(real); }
 boot().catch((e) => { console.error(e); $("#ldT").textContent = tr("载入失败，请检查网络后刷新"); });
-if (TEST) window.__m = { orbit, get G() { return G; }, setDiff(d) { diff = d; }, fxLn: () => fx.ln(), get mode() { return mode; }, get city() { return cityReady; }, launch, drop, begin, toHangar, enterHangar, setView, P, input, hud, camera, rig: () => rig, anim: () => anim, applyPaint, PAINTS, result, finisher: () => finisher(G.boss), bossIntro, sortie, setUnit, show, wx: () => wx, CH: CHAPTERS, runs: () => run, K: () => K, models, gear, shop: () => shop, far: () => far, openShop, gearUp, onPhase, outro, finale, store, pickUnit, pickChapter, run(n, dt = 1 / 30, r = true) { for (let i = 0; i < n; i++) step(dt); if (r) render(dt); }, get cine() { return cine; }, tier: P.tierName, setCockpit, needCity, W, fin };
+if (TEST) window.__m = { orbit, get G() { return G; }, setDiff(d) { diff = d; }, fxLn: () => fx.ln(), get mode() { return mode; }, get city() { return cityReady; }, get planets() { return planets; }, usePlanet, PLANETS, launch, drop, begin, toHangar, enterHangar, setView, P, input, hud, camera, rig: () => rig, anim: () => anim, applyPaint, PAINTS, result, finisher: () => finisher(G.boss), bossIntro, sortie, setUnit, show, wx: () => wx, CH: CHAPTERS, runs: () => run, K: () => K, models, gear, shop: () => shop, far: () => far, openShop, gearUp, onPhase, outro, finale, store, pickUnit, pickChapter, run(n, dt = 1 / 30, r = true) { for (let i = 0; i < n; i++) step(dt); if (r) render(dt); }, get cine() { return cine; }, tier: P.tierName, setCockpit, needCity, W, fin };

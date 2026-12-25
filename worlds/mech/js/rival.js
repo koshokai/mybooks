@@ -14,8 +14,10 @@ const V = THREE.Vector3, PI = Math.PI, R = Math.random, rr = (a, b) => a + (b - 
 const wrap = (a) => ((((a + PI) % (2 * PI)) + 2 * PI) % (2 * PI)) - PI;
 const t1 = new V(), t2 = new V(), t3 = new V(), t4 = new V(), UP = new V(0, 1, 0), X1 = new V(1, 0, 0), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), tp = [new V(), new V()];
 /** 蚀化涂装：黑甲、暗红骨、血橙光 */
-export const ECLIPSE = [{ id: "ec1", A: 0x17181d, A2: 0x3a0d0c, B: 0x0b0b0e, C: 0x7a1c12, G: 0xff3a1e, metal: 0 }, { id: "ec2", A: 0x3c1210, A2: 0x15161b, B: 0x0a0a0d, C: 0xb0893c, G: 0xff7a1e, metal: 0 }, { id: "ec3", A: 0x24202c, A2: 0x55504c, B: 0x0d0c12, C: 0x8c1230, G: 0xff2a5c, metal: 0 }];
-const HOT = [4.8, 0.9, 0.4];
+/** 蚀影用哪套模型：王牌机、重盾机、狙击机（和星际篇是同一批） */
+export const SHADE = { lan: "xace", sui: "xbi2", ting: "xyuan" };
+export const ECLIPSE = [{ id: "ec1", A: 0x17181d, A2: 0x3a0d0c, B: 0x0b0b0e, C: 0x7a1c12, G: 0xff2414, metal: 0 }, { id: "ec2", A: 0x3c1210, A2: 0x15161b, B: 0x0a0a0d, C: 0xb0893c, G: 0xff4a1c, metal: 0 }, { id: "ec3", A: 0x24202c, A2: 0x55504c, B: 0x0d0c12, C: 0x8c1230, G: 0xff2a16, metal: 0 }];
+const HOT = [4.8, 0.9, 0.4], DRONE = { id: "x11", G: 0xff3a1e, T: 0x5a4a4c };
 
 /** 共用的飞行：朝 want 方向转，受转弯率限制 */
 function fly(f, want, sp, turn, dt) { const a = f.dir.angleTo(want); if (a > 1e-3) { t4.crossVectors(f.dir, want); if (t4.lengthSq() < 1e-8) t4.copy(UP); f.dir.applyAxisAngle(t4.normalize(), Math.min(a, turn * dt)); } const l = f.dir.x * want.z - f.dir.z * want.x; f.roll += (clamp(-l * 3.4 - 0, -1.35, 1.35) * (a > 0.05 ? 1 : 0.2) - f.roll) * ex(dt, 4); f.sp += (sp - f.sp) * ex(dt, 1.8); f.v.copy(f.dir).multiplyScalar(f.sp); }
@@ -39,8 +41,8 @@ function flare(f, dt, p) { f.flT = (f.flT || 0) - dt; if (f.inc && f.G.time - f.
 
 // ———————————————— 蚀翼 ————————————————
 class Wing extends Foe {
-  constructor(G, type, model, o) { const b = new JetBody(G.scene, model, null, { dirt: 1, wear: 1.4, kind: "jshi" }); super(G, type, null, o, { shared: b.rig ? b.rig.shared : { uFlash: { value: 0 }, uScan: { value: 0 } }, group: b.g, mesh: {}, bones: b.B, setGlow: (k) => b.rig && b.rig.setGlow(k) }); this.b = b; this.dir = new V(0, 0, 1); this.want = new V(0, 0, 1); this.brk = new V(0, 0, 1); this.tr = new Trail(16); }
-  init() { this.sp = 90; this.roll = 0; this.mode = "hunt"; this.air = 0; this.burst = 0; this.gt = 0; this.dir.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); this.cd = rr(0.6, 2); this.mt = rr(3, 8); this.tr.clear(); this.st = "fly"; this.spin = 0; this.b.fold(1); this.b.g.scale.setScalar(this.elite ? 1.15 : 0.92); }
+  constructor(G, type, model, o) { const b = new JetBody(G.scene, model, { id: "x6", G: 0xff4a1c }, { noz: [[1.5, 0, -7.6, 0.4, 6]] }); super(G, type, null, o, { shared: b.rig ? b.rig.shared : { uFlash: { value: 0 }, uScan: { value: 0 } }, group: b.g, mesh: {}, bones: b.B, setGlow: (k) => b.rig && b.rig.setGlow(k) }); this.b = b; this.dir = new V(0, 0, 1); this.want = new V(0, 0, 1); this.brk = new V(0, 0, 1); this.tr = new Trail(16); }
+  init() { this.sp = 90; this.roll = 0; this.mode = "hunt"; this.air = 0; this.burst = 0; this.gt = 0; this.dir.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); this.cd = rr(0.6, 2); this.mt = rr(3, 8); this.tr.clear(); this.st = "fly"; this.spin = 0; this.b.g.scale.setScalar(this.elite ? 1.15 : 0.92); }
   update(dt) {
     this.t += dt; this.stT += dt; this.fl = Math.max(0, this.fl - dt * 5); this.rig.shared.uFlash.value = Math.min(0.42, this.fl); const G = this.G, P = G.pl;
     if (this.st === "fall") { this.v.y -= 38 * dt; this.p.addScaledVector(this.v, dt); this.spin += dt * 7; t1.copy(this.v).normalize(); face(this.g.quaternion, t1, this.spin); G.fx.emit(this.p.x, this.p.y, this.p.z, rr(-3, 3), 3, rr(-3, 3), 1.6, 2.4, 8, 7, 0.16, 0.14, 0.14); if (R() < 0.5) G.fx.emit(this.p.x, this.p.y, this.p.z, 0, 0, 0, 0.4, 3, 5, 1, 1.4, 0.5, 0.14); this.upd(); if (this.p.y < 1.5 || this.stT > 3.4 || G.world.push(this.p, 3, this.p.y)) this.pop(); return; }
@@ -55,18 +57,18 @@ class Wing extends Foe {
   die() { const G = this.G; G.fx.boom(this.w[0], 1.1); G.fx.debris(this.w[0], 6, 30); G.sfx("boom", this.w[0], 0.9); G.onKill(this); if (G.mode === "play" && R() < 0.6) { this.st = "fall"; this.stT = 0; this.v.multiplyScalar(0.8); } else this.gone(); }
   pop() { const G = this.G; G.fx.boom(this.p, 1.4); G.fx.debris(this.p, 8, 34); if (this.p.y < 4) G.fx.splash(this.p, 2.2); G.sfx("boom2", this.p, 0.6); this.gone(); }
 }
-register("wing", { C: Wing, model: "jshi", free: true, name: "蚀翼", hp: 170, r: 7, kb: 0, score: 260, tide: 5, noPush: true, spheres: [{ o: [0, 0, 0], r: 6 }, { o: [0, 0, 7], r: 3.4 }, { o: [6, 0, -3], r: 3.6 }, { o: [-6, 0, -3], r: 3.6 }] });
+register("wing", { C: Wing, model: "xwing", free: true, name: "蚀翼", hp: 170, r: 7, kb: 0, score: 260, tide: 5, noPush: true, spheres: [{ o: [0, 0, 0], r: 6 }, { o: [0, 0, 7], r: 3.4 }, { o: [6, 0, -3], r: 3.6 }, { o: [-6, 0, -3], r: 3.6 }] });
 
 // ———————————————— 蚀影 ————————————————
 const KIT = {
-  lan: { name: "蚀影 · 澜", pt: 0, cd: 0.15, n: 6, dmg: 24, sp: 170, r: 1.0, col: HOT, keep: [34, 62], speed: 1, jet: "jlan" },
-  sui: { name: "蚀影 · 燧", pt: 1, cd: 0.5, n: 3, dmg: 52, sp: 130, r: 2.0, col: [5, 1.8, 0.4], keep: [48, 80], speed: 0.86, jet: "jsui", hp: 1.35 },
-  ting: { name: "蚀影 · 霆", pt: 2, cd: 0.075, n: 11, dmg: 14, sp: 200, r: 0.75, col: [4.8, 0.5, 1.2], keep: [26, 50], speed: 1.22, jet: "jting", hp: 0.8 },
+  lan: { m: "xace", name: "蚀影 · 澜", pt: 0, cd: 0.15, n: 6, dmg: 24, sp: 170, r: 1.0, col: HOT, keep: [34, 62], speed: 1, jet: "xjet" },
+  sui: { m: "xbi2", name: "蚀影 · 燧", pt: 1, cd: 0.5, n: 3, dmg: 52, sp: 130, r: 2.0, col: [5, 1.8, 0.4], keep: [48, 80], speed: 0.86, jet: "xjet", hp: 1.35 },
+  ting: { m: "xyuan", name: "蚀影 · 霆", pt: 2, cd: 0.075, n: 11, dmg: 14, sp: 200, r: 0.75, col: [4.8, 0.5, 1.2], keep: [26, 50], speed: 1.22, jet: "xjet", hp: 0.8 },
 };
 class Rival extends Foe {
   constructor(G, type, models, o) { super(G, type, null, o, { shared: { uFlash: { value: 0 }, uScan: { value: 0 }, uRimDir: { value: new V() }, uRimCol: { value: new THREE.Color() } }, group: new THREE.Group(), mesh: {}, bones: {}, setGlow() {} }); G.scene.add(this.g); this.kits = {}; this.dir = new V(0, 0, 1); this.want = new V(); this.brk = new V(0, 0, 1); this.tr = new Trail(18); this.rank = 2; this.S = { vx: 0, vz: 0, vy: 0, grounded: true, boost: false, aim: false, aimDir: new V(0, 0, 1), twist: 0, pitch: 0, power: 1, moveRate: 1 }; this.air0 = 0; }
   /** 换上某台机体的外形 */
-  wear(id) { const G = this.G, M = G.models; if (!M[id]) id = M.lan ? "lan" : Object.keys(KIT).find((k) => M[k]); let q = this.kits[id]; if (!q) { const r = createRig(M[id], { physical: false, dirt: 0.9, wearK: 1.3, glow: 3.6 }); r.setPaint(ECLIPSE[KIT[id].pt]); this.g.add(r.group); const jm = M[KIT[id].jet], b = new JetBody(G.scene, jm || M.jshi || null, ECLIPSE[KIT[id].pt], { dirt: 0.9, kind: jm ? KIT[id].jet : "jshi" }); q = this.kits[id] = { r, a: createAnimator(r), b }; r.group.visible = false; } if (this.q && this.q !== q) { this.q.r.group.visible = false; this.q.b.g.visible = false; } this.q = q; this.K = KIT[id]; this.id = id; this.an = q.a; this.rig.bones = q.r.bones; this.rig.shared = q.r.shared; q.r.group.visible = true; q.a.reset(); q.a.st.power = 1; }
+  wear(id) { const G = this.G, M = G.models; if (!M[KIT[id].m]) id = Object.keys(KIT).find((k) => M[KIT[k].m]) || "lan"; let q = this.kits[id]; if (!q) { const r = createRig(M[KIT[id].m], { physical: false, dirt: 0.9, wearK: 1.3, glow: 3.6 }); r.setPaint(ECLIPSE[KIT[id].pt]); this.g.add(r.group); const jm = M[KIT[id].jet], b = new JetBody(G.scene, jm || null, DRONE, { noz: [[1.7, -0.3, -8.2, 0.5, 7]] }); q = this.kits[id] = { r, a: createAnimator(r), b }; r.group.visible = false; } if (this.q && this.q !== q) { this.q.r.group.visible = false; this.q.b.g.visible = false; } this.q = q; this.K = KIT[id]; this.id = id; this.an = q.a; this.rig.bones = q.r.bones; this.rig.shared = q.r.shared; q.r.group.visible = true; q.a.reset(); q.a.st.power = 1; }
   spawn(x, y, z, yaw, opt = {}) { this.wear(opt.kit || "lan"); super.spawn(x, y, z, yaw, { ...opt, hpK: (opt.hpK || 1) * (this.K.hp || 1) }); this.name = opt.name || this.K.name; return this; }
   init() { this.st = "hunt"; this.jet = false; this.jk = 0; this.gr = this.p.y < 1; this.side = R() < 0.5 ? 1 : -1; this.dash = 0; this.dc = 1.5; this.cd = 1.6; this.mt = rr(4, 7); this.sc = 2; this.bal = 0; this.roll = 0; this.sp = 90; this.mode = "hunt"; this.air = 0; this.body = this.yaw; this.did = 0; this.jt = 0; this.combo = 0; this.arc = 0; this.q.b.g.visible = false; this.g.rotation.set(0, 0, 0); this.inc = 0; }
   upd() { this.w[0].set(this.p.x, this.p.y + 10, this.p.z); this.w[1].set(this.p.x, this.p.y + (this.jet ? 9 : 15.6), this.p.z); this.w[2].set(this.p.x, this.p.y + (this.jet ? 9 : 4.5), this.p.z); if (this.jet) { this.w[1].addScaledVector(this.dir, 6); this.w[2].addScaledVector(this.dir, -6); } }
@@ -122,5 +124,5 @@ class Rival extends Foe {
   gone() { super.gone(); if (this.q) this.q.b.g.visible = false; if (this.G.rival === this) this.G.rival = null; }
 }
 const hudOf = (G) => G.hud;
-register("rival", { C: Rival, model: "lan", free: true, name: "蚀影", hp: 1250, r: 6, kb: 0.12, score: 1800, tide: 30, body: [3, 17], spheres: [{ o: [0, 10, 0], r: 5 }, { o: [0, 15.6, 0], r: 3.2, mult: 1.3 }, { o: [0, 4.5, 0], r: 4 }] });
+register("rival", { C: Rival, model: "xace", free: true, name: "蚀影", hp: 1250, r: 6, kb: 0.12, score: 1800, tide: 30, body: [3, 17], spheres: [{ o: [0, 10, 0], r: 5 }, { o: [0, 15.6, 0], r: 3.2, mult: 1.3 }, { o: [0, 4.5, 0], r: 4 }] });
 export const RIVAL_JET = KIT;

@@ -1,5 +1,5 @@
 /*
- * 场景：城市 / 机库（Blender 建模 + 烘焙光照）、天空、水面、地面倒影
+ * 场景底座：机库（Blender 建模 + 烘焙光照）、共用着色片段、水面、地面倒影。星球在 planet.js
  * 顶点里带颜色，贴图只负责细节；间接光来自烘焙贴图，太阳光 = 烘焙好的可见度 × 动态机甲阴影。
  */
 import * as THREE from "three";
@@ -24,13 +24,13 @@ vec2 skyUV(vec3 d){ return vec2(atan(d.z, d.x) * 0.15915494 + 0.5, clamp((asin(c
 vec3 skyLod(vec3 d, float lod){ return dec(textureLod(tSky, skyUV(d), lod).rgb) * uSkyV.z; }
 `;
 export const FOG_GLSL = `
-uniform vec4 uFog; uniform vec3 uCam; uniform vec3 uSun; // uFog: 密度, 高度衰减, 强度, 太阳光晕
+uniform vec4 uFog; uniform vec3 uCam; uniform vec3 uSun, uSunCol; // uFog: 密度, 高度衰减, 强度, 太阳光晕
 vec3 applyFog(vec3 c, vec3 wp){
   if (uFog.z < 0.001) return c;
   vec3 v = wp - uCam; float d = length(v); vec3 dir = v / max(d, 0.001);
   float f = 1.0 - exp(-pow(d * uFog.x, 1.35)); f *= mix(1.0, exp(-max(wp.y, 0.0) * uFog.y), 0.6);
   vec3 fc = skyLod(normalize(vec3(dir.x, 0.055, dir.z)), 5.0);
-  float s = max(dot(dir, uSun), 0.0); fc += mix(vec3(1.0, 0.52, 0.20), uSkyT.rgb * 0.5, uSkyT.w) * pow(s, 12.0) * 0.30 * uFog.w;
+  float s = max(dot(dir, uSun), 0.0); fc += uSunCol * 0.14 * pow(s, 12.0) * 0.30 * uFog.w;
   return mix(c, fc, clamp(f, 0.0, 1.0) * uFog.z);
 }`;
 
@@ -59,7 +59,7 @@ const LEVEL_FS = `
 #include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
 varying vec2 vUv0; varying vec2 vUv1; varying vec4 vTint; varying vec3 vN; varying vec3 vP;
-uniform sampler2D tMap, tNor, tLM, tSunV; uniform vec3 uSunCol, uGlowC; uniform vec4 uGlowP; uniform float uBase, uLMk, uSunK, uTime, uEmit, uRef, uWet, uNk, uAmb; uniform vec3 uEmitC;
+uniform sampler2D tMap, tNor, tLM, tSunV; uniform vec3 uGlowC; uniform vec4 uGlowP; uniform float uBase, uLMk, uSunK, uTime, uEmit, uRef, uWet, uNk, uAmb; uniform vec3 uEmitC;
 ${SKY_GLSL}${FOG_GLSL}
 void main(){
   vec4 tx = vec4(1.0);
@@ -145,21 +145,6 @@ export function levelMaterial(W, o = {}) {
   return m;
 }
 
-/** 天空球 + 太阳 */
-export function createSky(W) {
-  const m = new THREE.ShaderMaterial({
-    side: THREE.BackSide, depthWrite: false, uniforms: { ...W, uDisc: { value: 1 } },
-    vertexShader: "varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }",
-    fragmentShader: `varying vec3 vD; uniform vec3 uSun; uniform float uDisc, uTime; ${SKY_GLSL}
-      void main(){ vec3 d = normalize(vD); vec3 c; vec2 u = skyUV(d); c = dec(texture2D(tSky, u, abs(u.x - 0.5) > 0.495 ? -8.0 : 0.0).rgb) * uSkyV.z;
-        float s = dot(d, uSun), a = acos(clamp(s, -1.0, 1.0)); float occ = smoothstep(0.75, 0.35, 0.0);
-        c += vec3(1.0, 0.62, 0.30) * (smoothstep(0.030, 0.022, a) * 26.0 + exp(-a * 26.0) * 2.4 + exp(-a * 7.0) * 0.45) * uDisc;
-        c = mix(c, skyLod(vec3(d.x, 0.01, d.z), 4.0) * vec3(0.55, 0.6, 0.7), smoothstep(0.0, -0.06, d.y));
-        gl_FragColor = vec4(c, 1.0); }`,
-  });
-  const s = new THREE.Mesh(new THREE.BoxGeometry(100, 100, 100), m); s.frustumCulled = false; s.renderOrder = -10; return s;
-}
-
 /** 平面镜像：水面、机库地面共用 */
 export function createMirror(renderer, scale) {
   const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: true }), cam = new THREE.PerspectiveCamera(), mtx = new THREE.Matrix4();
@@ -211,9 +196,9 @@ export function createRipples(renderer, size = 256, span = 170) {
 
 export function createWater(W, mirror, wave, rip) {
   const m = new THREE.ShaderMaterial({
-    uniforms: { ...W, tM: { value: mirror.rt.texture }, uM: { value: mirror.mtx }, tW: { value: wave }, uRip: rip.uRip, uRipC: rip.uRipC, uFl: { value: 0 } },
+    uniforms: { ...W, tM: { value: mirror.rt.texture }, uM: { value: mirror.mtx }, tW: { value: wave }, uRip: rip.uRip, uRipC: rip.uRipC, uDp1: { value: new THREE.Vector3(0.010, 0.040, 0.052) }, uDp2: { value: new THREE.Vector3(0.020, 0.085, 0.088) }, uFloe: { value: 0 } },
     vertexShader: "varying vec3 vP; varying vec4 vM; uniform mat4 uM; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vM = uM * w; gl_Position = projectionMatrix * viewMatrix * w; }",
-    fragmentShader: `varying vec3 vP; varying vec4 vM; uniform sampler2D tM, tW, uRip; uniform vec3 uRipC, uSunCol, uGlowC; uniform vec4 uGlowP; uniform float uTime; ${SKY_GLSL}${FOG_GLSL}
+    fragmentShader: `varying vec3 vP; varying vec4 vM; uniform sampler2D tM, tW, uRip; uniform vec3 uRipC, uGlowC, uDp1, uDp2; uniform float uFloe; uniform vec4 uGlowP; uniform float uTime; vec2 fh2(vec2 p){ p = vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3))); return fract(sin(p) * 43758.5453); } ${SKY_GLSL}${FOG_GLSL}
       void main(){
         vec3 V = uCam - vP; float d = length(V); V /= d; vec2 p = vP.xz; float fade = 1.0 / (1.0 + d * 0.012);
         vec2 n = (texture2D(tW, p * 0.021 + uTime * vec2(0.010, 0.006)).rg - 0.5) * 0.55 + (texture2D(tW, p.yx * 0.057 - uTime * vec2(0.012, 0.017)).rg - 0.5) * 0.40 + (texture2D(tW, p * 0.17 + uTime * vec2(-0.03, 0.022)).rg - 0.5) * 0.22 * fade;
@@ -227,48 +212,18 @@ export function createWater(W, mirror, wave, rip) {
         float fr = 0.03 + 0.97 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 4.2); fr = clamp(fr, 0.0, 1.0);
         vec2 mu = vM.xy / vM.w; vec2 ds = vec2(n.x, abs(n.y) + n.y * 0.4) * (0.05 + 0.32 * fade) * 0.55; mu = clamp(mu + ds, 0.002, 0.998);
         vec3 rf = texture2D(tM, mu).rgb * 0.6 + texture2D(tM, clamp(mu + ds * 0.6, 0.002, 0.998)).rgb * 0.4; if (!(rf.r + rf.g + rf.b < 1e4)) rf = vec3(0.0); rf = min(rf, vec3(14.0));
-        vec3 deep = mix(vec3(0.010, 0.040, 0.052), vec3(0.020, 0.085, 0.088), clamp(0.5 + n.x + n.y, 0.0, 1.0));
+        vec3 deep = mix(uDp1, uDp2, clamp(0.5 + n.x + n.y, 0.0, 1.0));
         vec3 c = deep + rf * mix(0.10, 1.0, fr) ;
         float lum = dot(rf, vec3(0.3, 0.6, 0.1)); vec3 R = reflect(-V, N); c += uSunCol * pow(max(dot(R, uSun), 0.0), 380.0) * 3.0 * smoothstep(0.35, 1.2, lum);
         float ft = texture2D(tW, p * 0.23 + n * 0.1).b * 0.6 + texture2D(tW, p * 0.61 - uTime * 0.02).b * 0.4; foam = smoothstep(0.42, 0.80, min(foam, 1.15) * (0.12 + ft * 1.15)); // 泡沫要碎成一片一片，不能是一整块白板
 
         c = mix(c, mix(vec3(0.62, 0.52, 0.52), vec3(0.55), uSkyT.w) * (0.22 + 0.78 * min(uSkyV.z, 1.0)) + uSunCol * 0.03, foam * 0.62);
+        if (uFloe > 0.5) { /* 浮冰：一块一块，被踩过、炸过的地方碎开露出海水 */ vec2 g = p / 34.0 + (texture2D(tW, p * 0.004).rg - 0.5) * 0.9 + uTime * vec2(0.0016, 0.0009), ip = floor(g), fp = fract(g), id = ip; float f1 = 9.0, f2 = 9.0; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o = vec2(float(i), float(j)), r = o + fh2(ip + o) * 0.9 - fp; float q = dot(r, r); if (q < f1) { f2 = f1; f1 = q; id = ip + o; } else if (q < f2) f2 = q; }
+          float e = sqrt(f2) - sqrt(f1), on = step(0.34, fh2(id + 7.0).x), far = clamp(d * 0.0007, 0.0, 0.3), m = smoothstep(0.07 + far * 0.2, 0.10 + far, e) * on * (1.0 - smoothstep(0.10, 0.45, foam)), tx = texture2D(tW, p * 0.045).b * 0.6 + texture2D(tW, p * 0.19).b * 0.4; vec3 ic = mix(vec3(0.36, 0.50, 0.60), vec3(0.80, 0.86, 0.92), smoothstep(0.25, 0.7, tx + fh2(id).y * 0.3)); ic *= skyLod(vec3(0.0, 1.0, 0.0), 6.0) * 1.5 + skyLod(vec3(uSun.x, 0.2, uSun.z), 6.0) * 0.5 + uSunCol * max(uSun.y, 0.0) * 0.35; ic += rf * (0.04 + 0.35 * fr) * (1.0 - tx); ic = mix(ic * vec3(0.55, 0.8, 0.95), ic, smoothstep(0.10, 0.2, e)); c = mix(c * (1.0 - 0.4 * on * smoothstep(0.0, 0.08, e)), ic, m); }
         { vec3 q = uGlowP.xyz - vP; float dd = length(q); vec3 H = normalize(q / max(dd, 0.01) + V); c += uGlowC * (pow(max(dot(N, H), 0.0), 40.0) * 0.5 + 0.02) * exp(-dd * dd / (uGlowP.w * uGlowP.w * 2.0)); }
         gl_FragColor = vec4(applyFog(c, vP), 1.0); }`,
   });
   const w = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), m); w.position.y = WATER_Y; w.frustumCulled = false; w.renderOrder = 2; return w;
-}
-
-const FAC = { F1: "F1", F2: "F2", F3: "F3", F4: "F4" };
-/** 废墟城市 */
-export async function loadCity(W, tier, T) {
-  const A = { repeat: true, aniso: tier.aniso, srgb: true }, N = { repeat: true, aniso: tier.aniso };
-  const [near, far, meta, lm, sun, conc, asph, corr, cont, concN, corrN, contN, sign, leaf, ...f] = await Promise.all([
-    fetch(BASE + "city_near.bin").then((r) => r.arrayBuffer()).then((b) => (T && T(), b)), fetch(BASE + "city_far.bin").then((r) => r.arrayBuffer()), fetch(BASE + "city.json").then((r) => r.json()),
-    tex(BASE + `city_lm${tier.lm}.webp`, {}, T), tex(BASE + `city_sun${tier.lm}.webp`, {}, T),
-    tex(BASE + "conc.webp", A, T), tex(BASE + "asph.webp", A, T), tex(BASE + "corr.webp", A, T), tex(BASE + "cont.webp", A, T), tex("assets/tex/concrete_wall_008_nor.jpg", N, T), tex("assets/tex/corrugated_iron_nor.jpg", N, T), tex("assets/tex/container_side_nor.jpg", N, T),
-    tex(BASE + "signs.webp", { srgb: true, aniso: tier.aniso }, T), tex(BASE + "leaf.webp", { srgb: true }, T),
-    ...["F1", "F2", "F3", "F4"].flatMap((k) => [tex(BASE + k + "_c.webp", A, T), tex(BASE + k + "_n.webp", N, T)]),
-  ]);
-  const fx = {}; ["F1", "F2", "F3", "F4"].forEach((k, i) => (fx[k] = [f[i * 2], f[i * 2 + 1]]));
-  const c = { tLM: lm, tSun: sun, lmk: 2, wetline: true };
-  const mk = (s, farM) => {
-    const o = farM ? { lm: 0 } : c;
-    if (FAC[s]) return levelMaterial(W, { ...o, map: fx[s][0], nor: fx[s][1], facade: true });
-    if (s === "CONC") return levelMaterial(W, { ...o, map: conc, nor: concN, base: 0.86, ref: 0.05 });
-    if (s === "ASPH") return levelMaterial(W, { ...o, map: asph, base: 0.34, ref: 0.15 });
-    if (s === "CORR") return levelMaterial(W, { ...o, map: corr, nor: corrN, base: 1.1, ref: 0.15 });
-    if (s === "CONT") return levelMaterial(W, { ...o, map: cont, nor: contN, base: 2.0, ref: 0.2 });
-    if (s === "SIGN") return levelMaterial(W, { ...o, map: sign, ref: 0.1 });
-    if (s === "LEAF") return levelMaterial(W, { ...o, map: leaf, alphaTest: true, leaf: true, side: THREE.DoubleSide, base: 1.0 });
-    return levelMaterial(W, { ...o, ref: 0.28, base: 1.0 });
-  };
-  const g = new THREE.Group();
-  for (const [m, buf, fr] of [[meta.near, near, false], [meta.far, far, true]]) {
-    const geo = levelGeometry(m, buf); const mats = m.groups.map(([s]) => mk(s, fr)); m.groups.forEach(([, a, n], i) => geo.addGroup(a, n, i));
-    const me = new THREE.Mesh(geo, mats); me.frustumCulled = false; me.receiveShadow = !fr; g.add(me);
-  }
-  g.userData.cols = meta.cols; return g;
 }
 
 /** 机库 */

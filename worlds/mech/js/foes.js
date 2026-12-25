@@ -12,7 +12,7 @@ const t1 = new V(), t2 = new V(), t3 = new V();
 
 export class Foe {
   constructor(G, type, model, o, rig) {
-    this.G = G; this.type = type; this.rig = rig || createRig(model, { physical: false, dirt: 1.0, wearK: 1.5, glow: 3.2 }); this.o = o; this.g = this.rig.group; this.g.visible = false; this.p = this.g.position; this.v = new V(); this.on = false; this.spheres = o.spheres; if (!rig) G.scene.add(this.g); this.rig.mesh.receiveShadow = false;
+    this.G = G; this.type = type; this.rig = rig || createRig(model, { physical: false, dirt: 0.6, wearK: 0.8, glow: 3.4 }); this.o = o; this.g = this.rig.group; this.g.visible = false; this.p = this.g.position; this.v = new V(); this.on = false; this.spheres = o.spheres; if (!rig) G.scene.add(this.g); this.rig.mesh.receiveShadow = false;
     this.w = o.spheres.map(() => new V()); this.name = o.name; this.r = o.r; this.aim = new V(); this.big = !!o.big;
   }
   spawn(x, y, z, yaw = 0, opt = {}) { this.on = true; this.dead = false; this.opt = opt; this.elite = !!opt.elite; this.hp = this.max = this.o.hp * (this.G.hard || 1) * (this.G.foeK || 1) * (opt.hpK || 1) * (this.elite ? 1.8 : 1); this.p.set(x, y, z); this.v.set(0, 0, 0); this.yaw = yaw; this.g.rotation.set(0, yaw, 0); this.g.visible = true; this.t = 0; this.st = "in"; this.stT = 0; this.cd = rr(1.5, 3.5); this.fl = 0; this.kx = 0; this.kz = 0; this.poise = 0; this.rig.shared.uFlash.value = 0; this.rig.shared.uScan.value = 999; this.init && this.init(); return this; }

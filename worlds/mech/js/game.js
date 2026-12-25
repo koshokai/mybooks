@@ -6,6 +6,7 @@ import { eyesURL } from "./portraits.js";
 import { WATER_Y, SUN } from "./level.js";
 import { MOVES } from "./anim.js";
 import { makeFoe, SPECS } from "./foes.js";
+import { SHADE } from "./rival.js";
 import { NEAR } from "./lan.js";
 import { EYE, createHeat } from "./heat.js";
 import { createJet } from "./jet.js";
@@ -19,16 +20,16 @@ const wrap = (a) => ((((a + PI) % (2 * PI)) + 2 * PI) % (2 * PI)) - PI;
 const a1 = new V(), a2 = new V(), a3 = new V(), a4 = new V(), a5 = new V(), sx = new V(), UP = new V(0, 1, 0), qa = new THREE.Quaternion(), M = new THREE.Matrix4();
 export const ARENA = 470;
 
-/** 碰撞世界：一堆带朝向的盒子（可以悬空：塔吊的臂、高架桥、歪楼的上半截）+ 一段高架路。按 48 米的格子分区，只查身边的 */
+/** 碰撞世界：一堆带朝向的盒子（可以悬空：天然石拱、悬空的地壳）。按 48 米的格子分区，只查身边的 */
 export function createWorld(cols) {
   const C = cols.map(([x, z, hx, hz, rot, h, lo]) => ({ x, z, hx, hz, c: Math.cos(rot), s: Math.sin(rot), h: h - 0.7, lo: lo === undefined || lo < 3 ? -50 : lo, r: Math.hypot(hx, hz), k: 0 }));
-  const DECK = [[-330, -34], [38, 330]], loc = (b, x, z) => { const dx = x - b.x, dz = z - b.z; return [dx * b.c - dz * b.s, dx * b.s + dz * b.c]; };
+  const loc = (b, x, z) => { const dx = x - b.x, dz = z - b.z; return [dx * b.c - dz * b.s, dx * b.s + dz * b.c]; };
   const S = 48, N = 94, O = (N * S) / 2, cells = Array.from({ length: N * N }, () => null), NONE = [], ci = (v) => clamp(Math.floor((v + O) / S), 0, N - 1); let stamp = 0;
   for (const b of C) { const ex = Math.abs(b.hx * b.c) + Math.abs(b.hz * b.s), ez = Math.abs(b.hx * b.s) + Math.abs(b.hz * b.c); for (let i = ci(b.x - ex); i <= ci(b.x + ex); i++) for (let j = ci(b.z - ez); j <= ci(b.z + ez); j++) (cells[i * N + j] ||= []).push(b); }
   const near = []; const around = (x, z, r) => { near.length = 0; stamp++; const i1 = ci(x + r), j1 = ci(z + r); for (let i = ci(x - r); i <= i1; i++) for (let j = ci(z - r); j <= j1; j++) for (const b of cells[i * N + j] || NONE) if (b.k !== stamp) { b.k = stamp; near.push(b); } return near; };
   const api = {
     C, ceil: 0,
-    floor(x, z, y, m = 0) { let f = 0; for (const b of around(x, z, m)) { const dx = x - b.x, dz = z - b.z; if (dx * dx + dz * dz > (b.r + m) ** 2 || b.h > y + 1.6 || b.h < f) continue; const [lx, lz] = loc(b, x, z); if (Math.abs(lx) < b.hx + m && Math.abs(lz) < b.hz + m) f = b.h; } if (y > 23.5 && Math.abs(z - 130) < 10.5) for (const [p, q] of DECK) if (x > p && x < q) f = Math.max(f, 25.75); return f; },
+    floor(x, z, y, m = 0) { let f = 0; for (const b of around(x, z, m)) { const dx = x - b.x, dz = z - b.z; if (dx * dx + dz * dz > (b.r + m) ** 2 || b.h > y + 1.6 || b.h < f) continue; const [lx, lz] = loc(b, x, z); if (Math.abs(lx) < b.hx + m && Math.abs(lz) < b.hz + m) f = b.h; } return f; },
     /** H：身高。头顶刚碰到悬空的东西时不往旁边挤，只在 api.ceil 里记一笔 */
     push(p, r, y = p.y, H = 12) { let hit = false; api.ceil = 0; for (const b of around(p.x, p.z, r)) { if (y > b.h - 1.2 || y + H < b.lo) continue; const dx = p.x - b.x, dz = p.z - b.z; if (dx * dx + dz * dz > (b.r + r) ** 2) continue; let [lx, lz] = loc(b, p.x, p.z); const cx = clamp(lx, -b.hx, b.hx), cz = clamp(lz, -b.hz, b.hz); let ox = lx - cx, oz = lz - cz, d = Math.hypot(ox, oz); if (d >= r) continue; if (b.lo > 0 && H > 8 && y + H - b.lo < 4) { api.ceil = b.lo; continue; } if (d < 1e-4) { const px = b.hx - Math.abs(lx), pz = b.hz - Math.abs(lz); if (px < pz) { ox = Math.sign(lx) || 1; oz = 0; lx += ox * px; } else { ox = 0; oz = Math.sign(lz) || 1; lz += oz * pz; } d = 0; } else { ox /= d; oz /= d; } lx += ox * (r - d); lz += oz * (r - d); p.x = b.x + lx * b.c + lz * b.s; p.z = b.z - lx * b.s + lz * b.c; hit = true; } return hit; },
     ray(o, d, L) { // 沿着射线一格一格走，只查路过的格子
@@ -36,7 +37,7 @@ export function createWorld(cols) {
       let i = Math.floor((o.x + O) / S), j = Math.floor((o.z + O) / S); const si = d.x > 0 ? 1 : -1, sj = d.z > 0 ? 1 : -1, di = Math.abs(d.x) > 1e-6 ? S / Math.abs(d.x) : 1e9, dj = Math.abs(d.z) > 1e-6 ? S / Math.abs(d.z) : 1e9; let ti = di > 1e8 ? 1e9 : ((i + (si > 0 ? 1 : 0)) * S - O - o.x) / d.x, tj = dj > 1e8 ? 1e9 : ((j + (sj > 0 ? 1 : 0)) * S - O - o.z) / d.z;
       for (let n = 0; n < 200; n++) { if (i >= 0 && j >= 0 && i < N && j < N) for (const b of cells[i * N + j] || NONE) if (b.k !== stamp) { b.k = stamp; test(b); } const t = Math.min(ti, tj); if (t > best) break; if (ti < tj) { i += si; ti += di; } else { j += sj; tj += dj; } } return best;
     },
-    under(x, z) { if (Math.abs(z - 130) < 11) for (const [p, q] of DECK) if (x > p && x < q) return true; return false; },
+    under() { return false; },
   }; return api;
 }
 
@@ -92,7 +93,7 @@ export function createGame(E) { // E: scene, camera, fx, rig, anim, hud, audio, 
   G.onBossDown = (b) => E.finisher(b);
 
   G.spawn = (type, x, y, z, yaw, opt) => { if (!SPECS[type] || (!SPECS[type].free && !E.models[SPECS[type].model || type])) type = { ray: "jelly", urchin: "jelly", limu: "crab", pylon: "crab", eel: "boss", maw: "boss" }[type] || "jelly"; const L = pool[type] || (pool[type] = []); let f = L.find((q) => !q.on); if (!f) { f = makeFoe(G, type, E.models[SPECS[type].model || type]); L.push(f); G.foes.push(f); } f.goal = null; f.agg = 0; f.passive = false; f.stun = f.bal = 0; f.prio = 0; f.inc = 0; f.spawn(x, y, z, yaw, opt); f.hpO = f.hp; return f; };
-  G.warm = () => { for (const t in SPECS) if (!(pool[t] && pool[t].length)) { if (!SPECS[t].free && !E.models[SPECS[t].model || t]) continue; const f = G.spawn(t, 0, -200, 0); f.upd(); } };
+  G.warm = () => { for (const t in SPECS) if (!(pool[t] && pool[t].length)) { if (t === "rival" ? !Object.values(SHADE).some((k) => E.models[k]) : !SPECS[t].free && !E.models[SPECS[t].model || t]) continue; const f = G.spawn(t, 0, -200, 0); f.upd(); } };
   G.clear = () => { for (const f of G.foes) f.gone(); for (const l of [shots, eshots, mortars, missiles, lances, waves, timers, pp, bolts, G.assets, G.zones]) l.length = 0; heat.clear(); J.off(); salvo.reset(); loot.list.length = 0; G.rival = null; G.way = null; G.marks = null; G.alT = 0; pl.ult = 0; pl.chg = 0; pl.awake = 0; pl.guard = 0; G.target = null; G.boss = null; script = null; slow.t = 0; hud.boss(null); };
 
   const alive = () => G.foes.filter((f) => f.on && !f.dead && !f.passive);
@@ -191,7 +192,7 @@ export function createGame(E) { // E: scene, camera, fx, rig, anim, hud, audio, 
   // ———— 机体切换 ————
   let nz = [];
   G.setUnit = (u, r, an) => { document.getElementById("cutEye").src = eyesURL(u.pilot.id); document.body.style.setProperty("--uc", u.accent); U = derive(u.base || u); u = U; G.U = u; G.dmgK = U.all; G.crit = U.crit; if (r) { rig = r; anim = an; E.rig = r; E.anim = an; } pl.max = u.hp; pl.hp = Math.min(pl.hp, u.hp); pl.mag = u.gun.mag; J.ref = rig; pl.skN = u.skill.charges || 1; pl.skCd = 0;
-    const X = rig.ext; nz = (X && X.noz ? NOZ.map((n) => { const [b, sd] = n[0].split("."), e = X.noz.find((q) => q[0] === b), x = sd === "R" || (!sd && n[1][0] < 0) ? -1 : 1; return e ? [n[0], [e[1][0] * x, e[1][1], e[1][2]], [e[2][0] * x, e[2][1], e[2][2]], e[3], e[4], n[5]] : n; }) : NOZ).filter(([b]) => rig.bones[b]).map(([b, p, d, r0, l, w]) => { const rs = rig.rest[b]; const q = new THREE.Quaternion().setFromUnitVectors(UP, new V(...d).normalize()); return { b: rig.bones[b], m: new THREE.Matrix4().compose(new V(p[0] - rs.x, p[1] - rs.y, p[2] - rs.z), q, new V(1, 1, 1)), r: r0, l, w, k: 0, side: b.startsWith("pauldron") ? (p[0] > 0 ? 1 : -1) : 0 }; });
+    const X = rig.ext; nz = (X && X.noz ? NOZ.map((n) => { const [b, sd] = n[0].split("."), e = X.noz.find((q) => q[0] === b), x = sd === "R" || (!sd && n[1][0] < 0) ? -1 : 1; return e ? [n[0], [e[1][0] * x, e[1][1], e[1][2]], [e[2][0] * x, e[2][1], e[2][2]], e[3], e[4], n[5]] : rig.name[0] === "x" ? null : n; }).filter(Boolean) : NOZ).filter(([b]) => rig.bones[b]).map(([b, p, d, r0, l, w]) => { const rs = rig.rest[b]; const q = new THREE.Quaternion().setFromUnitVectors(UP, new V(...d).normalize()); return { b: rig.bones[b], m: new THREE.Matrix4().compose(new V(p[0] - rs.x, p[1] - rs.y, p[2] - rs.z), q, new V(1, 1, 1)), r: r0, l, w, k: 0, side: b.startsWith("pauldron") ? (p[0] > 0 ? 1 : -1) : 0 }; });
     anim.cb.step = (s, w) => { rig.bones["foot." + s].getWorldPosition(a1); G.sfx("step", null, 0.55 * w * (u.hp > 1200 ? 1.35 : 1)); cam.shake = Math.max(cam.shake, 0.16 * w); if (pl.p.y < 0.5 && fx.onWater) { fx.splash(a1, 0.42); } else fx.dust(a1, 0.4); }; };
   // ———— 新招式 ————
   const muzzle = (o) => { const D = rig.arm && rig.arm.gun; return rig.bones.rifle.localToWorld(o.set(...(D ? D.mz[(pl.mz || 0) % D.mz.length] : (rig.ext && rig.ext.muzzle) || [0, 0.28, 6.2]))); };

@@ -1,6 +1,6 @@
 /*
  * 飞行形态：0.5 秒变形成飞机，朝镜头方向飞，没有能量限制
- * JetBody：一架飞机的外形（主角、蚀影、蚀翼共用），fold 0 = 收拢 1 = 展开；createJet：主角的飞行手感与镜头
+ * JetBody：一架飞机的外形（主角、蚀影、蚀翼共用）；createJet：主角的飞行手感与镜头
  */
 import * as THREE from "three";
 import { createRig } from "./lan.js";
@@ -10,13 +10,6 @@ import { WATER_Y } from "./level.js";
 const V = THREE.Vector3, PI = Math.PI, R = Math.random, rr = (a, b) => a + (b - a) * R(), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, ex = (dt, k) => 1 - Math.exp(-dt * k);
 const wrap = (a) => ((((a + PI) % (2 * PI)) + 2 * PI) % (2 * PI)) - PI;
 const a1 = new V(), a2 = new V(), a3 = new V(), a4 = new V(), UP = new V(0, 1, 0), X1 = new V(1, 0, 0), Z1 = new V(0, 0, 1), O0 = new V(), M = new THREE.Matrix4(), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion();
-/** 收拢时各骨骼的角度（度，左侧；右侧自动镜像），展开 = 0；nose = [后缩, 纵向缩放] */
-export const FOLD = {
-  jlan: { "wing.L": [0, 50, 0], "tip.L": [0, 0, 168], "fin.L": [0, 0, 60], "canard.L": [0, 55, 0], nose: [-3.4, 0.55] },
-  jsui: { "wing.L": [0, 38, 0], "tip.L": [0, 0, 168], "fin.L": [0, 0, 82], "canard.L": [0, 50, 0], nose: [-2.4, 0.6] },
-  jting: { "wing.L": [0, 122, 0], "fin.L": [0, 0, 48], "canard.L": [0, 60, 0], nose: [-3.6, 0.5] },
-  jshi: { "wing.L": [0, 55, 0], "tip.L": [0, 0, 140], "fin.L": [0, 0, 50], "canard.L": [0, 45, 0], nose: [-2, 0.75] },
-};
 export const FAR = 2200, CEIL = 620;
 
 /** 朝向：前方 d，侧倾 roll */
@@ -24,14 +17,12 @@ export const face = (q, d, roll) => { M.lookAt(d, O0, UP); q.setFromRotationMatr
 
 export class JetBody {
   constructor(scene, model, paint, opt = {}) {
-    this.g = new THREE.Group(); this.g.visible = false; scene.add(this.g); this.k = 1; this.noz = [];
+    this.g = new THREE.Group(); this.g.visible = false; scene.add(this.g); this.k = 1; this.noz = []; this.K = opt.K || [1, 1, 1];
     if (model) { this.rig = createRig(model, { physical: !!opt.physical, glow: 3.2, dirt: opt.dirt ?? 0.35, wearK: opt.wear ?? 1 }); if (paint) this.rig.setPaint(paint); this.g.add(this.rig.group); this.B = this.rig.bones; this.glow = this.rig.glowColor; }
     else { const s = 4.2, b = new THREE.Mesh(bodyGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.4, roughness: 0.5 })), l = new THREE.Mesh(glowGeo(), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.4, 0.5), fog: false })); b.scale.setScalar(s); l.scale.setScalar(s); b.castShadow = true; this.g.add(b, l); this.B = {}; this.glow = new THREE.Color(1, 0.5, 0.2); }
-    const F = FOLD[opt.kind] || FOLD.jlan, D = PI / 180; this.fb = []; for (const n in F) if (n !== "nose") for (const s of ["L", "R"]) { const b = this.B[n.slice(0, -1) + s]; if (b) this.fb.push([b, F[n].map((x) => x * D), s === "R" ? -1 : 1]); }
-    if (this.B.nose) this.nf = [this.B.nose, this.B.nose.position.z, ...F.nose]; const X = (this.rig && this.rig.ext) || {}; for (const [, p, , r, L] of X.noz || []) for (const s of p[0] ? [1, -1] : [1]) this.noz.push([new V(p[0] * s, p[1], p[2]), r, L]); this.muz = X.muzzle || [1.7, 0, 12];
+    const X = (this.rig && this.rig.ext) || {}; for (const [x, y, z, r, L] of opt.noz || []) for (const s of [1, -1]) this.noz.push([new V(x * s, y, z), r, L]); for (const [, p, , r, L] of X.noz || []) for (const s of p[0] ? [1, -1] : [1]) this.noz.push([new V(p[0] * s, p[1], p[2]), r, L]); this.muz = X.muzzle || [1.7, 0, 12];
   }
   setPaint(p) { this.rig && this.rig.setPaint(p); }
-  fold(k) { if (this.k === k) return; this.k = k; const u = 1 - k; for (const [b, r, s] of this.fb) b.rotation.set(r[0] * u, r[1] * u * s, r[2] * u * s); if (this.nf) { const [b, z, d, k] = this.nf; b.position.z = z + d * u; b.scale.z = 1 + (k - 1) * u; } }
   /** 尾焰：每个喷口一道 */
   flame(fx, k, col) { if (this.noz.length) { a2.set(0, 0, -1).transformDirection(this.g.matrixWorld); for (const [p, r, L] of this.noz) { this.g.localToWorld(a1.copy(p)); const l = (L * 0.9 + rr(0, 2)) * k; a3.copy(a1).addScaledVector(a2, l); fx.line(a1, a3, r * 1.7, 0.1, col[0] * 1.9 + 0.3, col[1] * 1.9 + 0.3, col[2] * 1.9 + 0.3); a3.copy(a1).addScaledVector(a2, l * 1.7); fx.line(a1, a3, r * 3.2, 0.2, col[0] * 0.4, col[1] * 0.4, col[2] * 0.4); } return; } const b = this.B["noz.L"] ? ["noz.L", "noz.R"] : null; for (let i = 0; i < 2; i++) { if (b) this.B[b[i]].getWorldPosition(a1); else this.g.localToWorld(a1.set(i ? 2 : -2, 0, -10)); a2.set(0, 0, -1).transformDirection(this.g.matrixWorld); const L = (9 + rr(0, 3)) * k; a3.copy(a1).addScaledVector(a2, L); fx.line(a1, a3, 1.5, 0.1, col[0] * 2.4, col[1] * 2.4, col[2] * 2.4); a3.copy(a1).addScaledVector(a2, L * 1.9); fx.line(a1, a3, 3.4, 0.2, col[0] * 0.5, col[1] * 0.5, col[2] * 0.5); } }
   /** 翼尖拉烟 */
@@ -47,7 +38,7 @@ export function createJet(G, { fx, hud, input, fin, snd }) {
     on: false, k: 0, sp: 95, roll: 0, spin: 0, spinT: 0, spinCd: 0, dir: new V(0, 0, 1), ref: null, gunT: 0, side: 1, dive: null, diveT: 0, hitCd: 0, flights: 0, far: 0,
     get body() { return body; },
     /** 换机体或换涂装时调用 */
-    use(id, model, paint, physical) { const kind = "j" + id; if (body) body.g.visible = false; body = bodies[id]; if (!body || (model && !body.rig)) { if (body) body.g.parent.remove(body.g); body = bodies[id] = new JetBody(G.scene, model, paint, { physical, kind }); } else if (paint) body.setPaint(paint); },
+    use(id, model, paint, physical, K) { if (body) body.g.visible = false; body = bodies[id]; if (!body || (model && !body.rig)) { if (body) body.g.parent.remove(body.g); body = bodies[id] = new JetBody(G.scene, model, paint, { physical, K, noz: [[1.55, -0.45, -11.2, 0.62, 9]] }); } else if (paint) body.setPaint(paint); },
     toggle() { J.on ? J.leave() : J.enter(); },
     enter() {
       if (J.on || pl.dead || !body || pl.ult > 0) return; const mv = G.animMove(); if (mv === "tide" || mv === "iai") return; J.on = true; pl.jet = true; J.flights++; pl.guard = pl.chg = 0; pl.boost = false; G.animStop(); J.dir.set(Math.sin(cam.yaw), Math.max(0.42, Math.sin(cam.pitch)), Math.cos(cam.yaw)).normalize(); J.sp = Math.max(70, Math.hypot(pl.v.x, pl.v.z)); J.roll = 0; J.dive = null; pl.grounded = false; pl.inv = Math.max(pl.inv, 0.6); cam.pitch = Math.max(cam.pitch, 0.3); tr.clear();
@@ -60,7 +51,7 @@ export function createJet(G, { fx, hud, input, fin, snd }) {
     pose(dt) {
       J.k = clamp(J.k + (J.on ? dt : -dt * 1.4) / D, 0, 1); const r = J.ref, k = J.k; if (!body || !r) return; if (k <= 0) { if (body.g.visible) { body.g.visible = false; r.group.scale.setScalar(1); r.group.visible = true; } return; }
       const c = a1.set(pl.p.x, pl.p.y + 9, pl.p.z), u = sm(k / 0.55), s = lerp(1, 0.6, u); r.group.visible = k < 0.55; if (r.group.visible) { Q2.setFromAxisAngle(UP, pl.body).multiply(Q1.setFromAxisAngle(X1, u * 1.45)); r.group.quaternion.copy(Q2); r.group.scale.setScalar(s); a2.set(0, 9 * s, 0).applyQuaternion(Q2); r.group.position.copy(c).sub(a2); r.group.updateMatrixWorld(true); }
-      body.g.visible = k > 0.3; const e = clamp((k - 0.3) / 0.7, 0, 1), o = 1 + Math.sin(e * PI) * 0.12; body.fold(sm(e)); body.g.scale.setScalar(lerp(0.45, 1, sm(e * 1.4)) * o); body.g.position.copy(c); face(body.g.quaternion, J.dir, J.roll + J.spin); body.g.updateMatrixWorld(true);
+      body.g.visible = k > 0.3; const e = clamp((k - 0.3) / 0.7, 0, 1), o = 1 + Math.sin(e * PI) * 0.12; { const q = lerp(0.45, 1, sm(e * 1.4)) * o, K = body.K; body.g.scale.set(K[0] * q, K[1] * q, K[2] * q); } body.g.position.copy(c); face(body.g.quaternion, J.dir, J.roll + J.spin); body.g.updateMatrixWorld(true);
       if (k < 1 && R() < 0.8) fx.spark(c, 2, 40, G.pc(3));
     },
     /** 飞行一帧；返回 true 表示已接管移动 */

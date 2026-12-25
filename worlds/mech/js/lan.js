@@ -9,15 +9,17 @@ import * as THREE from "three";
 /** 离镜头多近开始变透明（0 = 关；只在第三人称战斗里开） */
 export const NEAR = { value: 0 };
 export const PAINTS = [
-  { id: "yuebai", name: "月白", sub: "初始涂装", A: 0xe2e7ec, A2: 0x3f55c4, B: 0x23283a, C: 0xc98d5c, G: 0x3fc4ff, cost: 0 },
+  { id: "yuebai", name: "月白", sub: "初始涂装", A: 0xdfe4ea, A2: 0x2f3f66, B: 0x23283a, C: 0xf08a1e, G: 0x66dcff, cost: 0, fac: "xluan" },
   { id: "xuanchi", name: "玄朱", sub: "玄色 × 朱砂", A: 0x1c1e24, A2: 0x343841, B: 0x08090b, C: 0xe2261a, G: 0xff5a2a, cost: 0 },
   { id: "tianqing", name: "天青", sub: "天青 × 象牙", A: 0x4d8fa8, A2: 0xe6e0cf, B: 0x15222c, C: 0xf4c33a, G: 0x9affea, cost: 0 },
   { id: "ouhe", name: "藕荷", sub: "藕荷 × 绛紫", A: 0xdcc3cf, A2: 0xa98a9f, B: 0x2a1530, C: 0xff5d8a, G: 0xff9be8, cost: 120 },
   { id: "liujin", name: "鎏金", sub: "全机镀金", A: 0xd79a2c, A2: 0xb97a1c, B: 0x1a1410, C: 0xf5f0e6, G: 0xffd27a, cost: 300, metal: 0.95 },
 ];
 
-/** 失控旧机械的锈色 */
-export const RUST = { A: 0x7c3115, A2: 0x86602a, B: 0x26221f, C: 0xb3a084, G: 0xff4a1c };
+/** 被蚀占住的采掘机械：黑铁、暗红、血橙的光（和星际篇的敌人同一族） */
+export const RUST = { A: 0x24262c, A2: 0x561c14, B: 0x101115, C: 0x8f3a1a, G: 0xff3e18 };
+/** 雕刻机体贴图里的原厂颜色（sRGB）：主装甲 / 副装甲 / 点缀。换涂装时按这三个颜色找到对应的甲片再改色，磨损和拼缝都留着 */
+const REF = { xluan: [0xc3c8cd, 0x2f3f60, 0xe8912c], xsui2: [0x5f4c3a, 0x3f4042, 0xb8443a], xting: [0xaab8c2, 0x7c93b0, 0xc9d6de] }; REF.xjluan = REF.xluan;
 
 const SURF = { // 金属度 / 粗糙度 / 磨损亮边 / 清漆
   A: [0.12, 0.40, 0.5, 0.7], A2: [0.22, 0.42, 0.5, 0.5], B: [0.35, 0.40, 0.55, 0.6], C: [0.12, 0.38, 0.45, 0.7],
@@ -144,16 +146,17 @@ export function stylize(mat, shared, { mask, wear = 0.4, rim = 1, dirt = 0.35 } 
 }
 
 /** 雕刻机体的材质：贴图里已经有颜色、凹凸、遮蔽和裂缝里的光；沿用同一套轮廓光 / 闪白 / 近处网点 */
-function sculptMat(c, shared, uGlow, uTint) {
+function sculptMat(c, shared, uGlow, uTint, re) {
   const m = new THREE.MeshStandardMaterial({ map: c.mask, normalMap: c.tN, metalness: c.meta.metal ?? 0.3, roughness: 1 });
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, shared, { tMask: { value: c.tM }, uGlow, uTint });
+    Object.assign(sh.uniforms, shared, { tMask: { value: c.tM }, uGlow, uTint }, re || {});
     sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vMk;").replace("#include <fog_vertex>", "#include <fog_vertex>\nvMk = uv;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
-      varying vec2 vMk; uniform sampler2D tMask; uniform float uFlash, uNear; uniform vec3 uRimCol, uRimDir, uFlashCol, uGlow, uTint;`)
+      varying vec2 vMk; uniform sampler2D tMask; uniform float uFlash, uNear; uniform vec3 uRimCol, uRimDir, uFlashCol, uGlow, uTint;${re ? "uniform float uRe; uniform vec3 uRf[3], uTo[3];" : ""}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
       { float nz_ = length(vViewPosition); if (nz_ < uNear && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(uNear * 0.45, uNear, nz_) + 0.04) discard; }
-      vec3 mk = texture2D(tMask, vMk).rgb; diffuseColor.rgb *= uTint * mix(0.35, 1.0, mk.r);`)
+      vec3 mk = texture2D(tMask, vMk).rgb;${re ? `
+      if (uRe > 0.5) { vec3 c0 = diffuseColor.rgb, q0 = sqrt(c0), t0 = vec3(1.0); float ws = 1e-3; vec3 acc = vec3(0.0); for (int i = 0; i < 3; i++) { vec3 d0 = q0 - sqrt(uRf[i]); float w0 = exp(-dot(d0, d0) * (i == 2 ? 26.0 : 38.0)); acc += w0 * uTo[i] / uRf[i]; ws += w0; } diffuseColor.rgb = mix(c0, min(c0 * acc / ws, vec3(0.95)), smoothstep(0.10, 0.42, ws)); }` : ""} diffuseColor.rgb *= uTint * mix(0.35, 1.0, mk.r);`)
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(mk.g, 0.06, 1.0);")
       .replace("#include <aomap_fragment>", "#include <aomap_fragment>\nreflectedLight.indirectDiffuse *= mix(0.2, 1.0, mk.r); reflectedLight.indirectSpecular *= smoothstep(0.05, 0.95, mk.r);")
       .replace("#include <opaque_fragment>", `
@@ -161,7 +164,7 @@ function sculptMat(c, shared, uGlow, uTint) {
         outgoingLight += uRimCol * f * f * f * side * smoothstep(0.15, 0.8, mk.r); outgoingLight += ${c.meta.amber ? 'mix(uGlow, vec3(0.6, 0.2, 0.02) * max(uGlow.r, max(uGlow.g, uGlow.b)), smoothstep(0.25, 0.6, diffuseColor.r - diffuseColor.b))' : 'uGlow'} * mk.b * mk.b; outgoingLight = mix(outgoingLight, uFlashCol, uFlash); }
       #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => "wx-sculpt" + (c.meta.amber ? "-am" : "");
+  m.customProgramCacheKey = () => "wx-sculpt" + (c.meta.amber ? "-am" : "") + (re ? "-re" : "");
   return m;
 }
 
@@ -172,10 +175,10 @@ export const makeShared = () => ({
 
 export function createRig(c, { physical = true, glow = 6, dirt = 0.35, wearK = 1 } = {}) {
   const shared = makeShared();
-  const mats = {}, list = [], uGlow = { value: new THREE.Color() }, uTint = { value: new THREE.Color(1, 1, 1) };
+  const mats = {}, list = [], uGlow = { value: new THREE.Color() }, uTint = { value: new THREE.Color(1, 1, 1) }, rf = REF[c.name], re = rf && { uRe: { value: 0 }, uRf: { value: rf.map((h) => new THREE.Color(h)) }, uTo: { value: rf.map((h) => new THREE.Color(h)) } };
   for (const s of c.slots) {
     let m;
-    if (s === "X") m = sculptMat(c, shared, uGlow, uTint);
+    if (s === "X") m = sculptMat(c, shared, uGlow, uTint, re);
     else if (s === "G") m = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
     else if (s === "D") m = stylize(new THREE.MeshStandardMaterial({ map: c.decal, transparent: true, roughness: 0.55, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false }), shared, { mask: null, rim: 0.6 });
     else {
@@ -206,7 +209,7 @@ export function createRig(c, { physical = true, glow = 6, dirt = 0.35, wearK = 1
 
   const wa = c.meta.wingAxis;
   const api = {
-    group, mesh, bones: B, mats, shared,
+    name: c.name, group, mesh, bones: B, mats, shared,
     wingAxis: { L: new THREE.Vector3(...wa), R: new THREE.Vector3(wa[0], -wa[1], -wa[2]) }, // 镜像后的旋转轴（伪矢量）
     rest: Object.fromEntries(c.bones.map((b) => [b.name, new THREE.Vector3(...b.pos)])),
     glowColor: new THREE.Color(), glowPower: glow, paint: null, ext: c.meta.ext || null, // ext：枪口、刀尖、喷口（燧、霆各有自己的）
@@ -218,7 +221,8 @@ export function createRig(c, { physical = true, glow = 6, dirt = 0.35, wearK = 1
         mats[s].metalness = p.metal && s !== "B" ? p.metal : SURF[s][0]; mats[s].roughness = p.metal && s !== "B" ? 0.24 : SURF[s][1];
       }
       if (mats.D) mats.D.color.setHex(p.A === 0x1c1e24 ? 0xb8bcc4 : 0xffffff);
-      if (p.T != null) uTint.value.setHex(p.T).multiplyScalar(p.Tk || 1);
+      if (re) { re.uRe.value = p.A != null && p.fac !== c.name.replace("xj", "x") ? 1 : 0; if (p.A != null) { re.uTo.value[0].setHex(p.A); re.uTo.value[1].setHex(p.A2); re.uTo.value[2].setHex(p.C); } if (mats.X) mats.X.metalness = p.metal || (c.meta.metal ?? 0.3); }
+      uTint.value.setRGB(1, 1, 1); if (p.T != null) uTint.value.setHex(p.T).multiplyScalar(p.Tk || 1);
       api.glowColor.setHex(p.G); api.setGlow(1);
       shared.uScanCol.value.copy(api.glowColor).multiplyScalar(3);
     },

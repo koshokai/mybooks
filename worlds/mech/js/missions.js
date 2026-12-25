@@ -10,6 +10,7 @@
  * 每章 = 若干阶段（生成器）。失败后从当前阶段重来。K = 编排工具（见 makeKit）。
  */
 import * as THREE from "three";
+import { SHADE } from "./rival.js";
 import { t as tr } from "./i18n.js";
 import { SITES } from "./far.js";
 import * as gear from "./gear.js";
@@ -49,7 +50,7 @@ const mate = (G, i = 0) => ["zhi", "ran", "ji"].filter((p) => p !== G.U.pilot.id
 
 export const CHAPTERS = [
   {
-    id: 1, no: "第一章", title: "起潮", en: "RISING TIDE", place: "旧城 · 灯塔街外沿", time: "05:40", threat: 2, start: [0, -62, 0], grade: "dusk", music: "battle", par: 260, foes: ["jelly", "crab", "urchin", "ray", "wing"],
+    id: 1, no: "第一章", title: "起潮", en: "RISING TIDE", place: "旧城 · 灯塔街外沿", time: "05:40", threat: 2, start: [0, -62, 0], planet: "sea", music: "battle", par: 260, foes: ["jelly", "crab", "urchin", "ray", "wing"],
     text: ["海水漫上来四十年了。灯塔底下的「潮心」还在转，靠它，灯塔街的两千多人有电、有热水、有干的地板。", "今天凌晨，旧城里报废多年的清淤机自己站了起来，排着队往灯塔走。没有人在驾驶它们。", "你是潮汐机关的驾驶员。别让它们过街口。"],
     goals: ["拦住机群", "击退锈蟹", "追上逃跑的信使"],
     stages: [
@@ -69,7 +70,7 @@ export const CHAPTERS = [
     after: [["ran", "二号机的岳燃，报到！下回打架叫上我，光看着憋得慌。"], ["zhi", "下回就是明天。"]], unlockText: "贰号机「燧」加入",
   },
   {
-    id: 2, no: "第二章", title: "海堤", en: "THE SEAWALL", place: "东岸 · 三号泵站", time: "13:15", threat: 2, start: [235, 15, 1.57], grade: "noon", music: "battle", par: 400, foes: ["jelly", "crab", "urchin", "ray", "wing", "rival"], unlock: "charge",
+    id: 2, no: "第二章", title: "海堤", en: "THE SEAWALL", place: "东岸 · 三号泵站", time: "13:15", threat: 2, start: [235, 15, 1.57], planet: "dunes", music: "battle", par: 400, foes: ["jelly", "crab", "urchin", "ray", "wing", "rival"], unlock: "charge",
     text: ["它们换了路。海堤上的三座泵站一停，海水一夜之间就能把灯塔街再淹一遍。", "敌人会直接冲着泵站去。守住它们，至少保住两座。"],
     goals: ["保护三座泵站", "撑过三轮进攻", "击败来历不明的机体"],
     stages: [
@@ -91,7 +92,7 @@ export const CHAPTERS = [
     after: [["deng", "旧城东边有台填海机，比这条街岁数都大。它刚刚也醒了。"], ["xi", "掘海者……那台机器有二十七米高。"]],
   },
   {
-    id: 3, no: "第三章", title: "掘海者", en: "THE DREDGER", place: "旧城中心", time: "18:52", threat: 3, start: [0, -62, 0], grade: "dusk", music: "battle", par: 330, foes: ["jelly", "crab", "limu", "urchin", "boss", "wing"], unlock: "skill",
+    id: 3, no: "第三章", title: "掘海者", en: "THE DREDGER", place: "旧城中心", time: "18:52", threat: 3, start: [0, -62, 0], planet: "lava", music: "battle", par: 330, foes: ["jelly", "crab", "limu", "urchin", "boss", "wing"], unlock: "skill",
     text: ["掘海者。四十年前，就是它替这座城市填的海。现在它掉过头来，要把灯塔连地基一起挖走。", "它的装甲正面打不动。每次出完大招，两侧的冷却炉会亮——那是唯一的机会。"],
     goals: ["突破盾鲎的护卫", "击毁掘海者"],
     stages: [
@@ -105,7 +106,7 @@ export const CHAPTERS = [
     after: [["ji", "三号机，白霁。刚调来的。……海好讨厌。"], ["ran", "你一个开机甲的怕水？"], ["ji", "所以我飞得快。"]], unlockText: "叁号机「霆」加入",
   },
   {
-    id: 4, no: "第四章", title: "沉城", en: "SUNKEN CITY", place: "西区 · 沉没的闹市", time: "03:20", threat: 3, start: [-225, -240, -0.48], grade: "fog", music: "battle", par: 450, foes: ["jelly", "crab", "ray", "limu", "pylon", "wing", "rival.sui"], unlock: "guard",
+    id: 4, no: "第四章", title: "沉城", en: "SUNKEN CITY", place: "西区 · 沉没的闹市", time: "03:20", threat: 3, start: [-225, -240, -0.48], planet: "crystal", music: "battle", par: 450, foes: ["jelly", "crab", "ray", "limu", "pylon", "wing", "rival.sui"], unlock: "guard",
     text: ["它会说话。它叫自己「蚀」。阿汐想知道声音从哪里来，得重启西区三座旧中继塔来定位。", "西区已经长满了它的东西：缚潮塔会用光束锁定你。光束停下不动的那一刻，就是它要开火了。"],
     goals: ["重启三座中继塔", "拔掉缚潮塔", "击败第二台蚀影"],
     stages: [
@@ -127,7 +128,7 @@ export const CHAPTERS = [
     after: [["xi", "旧港那边的水面抬起来了。有什么东西，浮出来了。"], ["ji", "那就趁它还没站稳。"]],
   },
   {
-    id: 5, no: "第五章", title: "潜蛟", en: "THE SERPENT", place: "西南外海", time: "21:07", threat: 4, start: [-195, -225, 3.3], grade: "storm", music: "boss", par: 420, foes: ["ray", "urchin", "eel", "maw", "wing", "rival.ting"], unlock: "finisher", maw: true,
+    id: 5, no: "第五章", title: "潜蛟", en: "THE SERPENT", place: "西南外海", time: "21:07", threat: 4, start: [-195, -225, 3.3], planet: "ice", music: "boss", par: 420, foes: ["ray", "urchin", "eel", "maw", "wing", "rival.ting"], unlock: "finisher", maw: true,
     text: ["去旧港的水路上，一百米长的输泥管道活了过来，像一条蛟龙，在外海转圈。", "它潜下去的时候，看水面的泡沫；它张嘴的时候，打它的喉咙；身上鼓起来的冷却罐也能打爆。"],
     goals: ["赢下空战", "清出水路", "击沉潜蛟"],
     stages: [
@@ -138,7 +139,7 @@ export const CHAPTERS = [
     after: [["deng", "我把灯塔的旧线路翻出来了。灯芯还是好的，缺的是电。"], ["zhi", "要多少？"], ["deng", "全部。整个潮心。"]],
   },
   {
-    id: 6, no: "第六章", title: "旧港", en: "OLD HARBOUR", place: "旧港 · 蚀的外壳", time: "02:44", threat: 5, start: [0, -200, 3.14], grade: "night", music: "battle", par: 480, foes: ["jelly", "crab", "ray", "limu", "urchin", "pylon", "boss", "maw", "wing", "rival", "rival.sui", "rival.ting"], unlock: "awaken", maw: true,
+    id: 6, no: "第六章", title: "旧港", en: "OLD HARBOUR", place: "旧港 · 蚀的外壳", time: "02:44", threat: 5, start: [0, -200, 3.14], planet: "wreck", music: "battle", par: 480, foes: ["jelly", "crab", "ray", "limu", "urchin", "pylon", "boss", "maw", "wing", "rival", "rival.sui", "rival.ting"], unlock: "awaken", maw: true,
     text: ["那就是「蚀」的本体。四十年前落进港口的陨石，把沉在海底的整座挖泥平台长成了自己的骨头。", "四座缚潮塔供着它的护盾。它在充能，要用潮心的频率叫它的族群来。拔掉塔，把路打开。"],
     goals: ["摧毁四座缚潮塔", "击退它的守卫"],
     stages: [
@@ -153,7 +154,7 @@ export const CHAPTERS = [
     after: [["ji", "我以前觉得，大人的事跟我没关系。"], ["ran", "现在呢？"], ["ji", "现在想看看那盏灯。"]],
   },
   {
-    id: 7, no: "终章", title: "归墟", en: "THE LAST LIGHT", place: "旧港中心", time: "04:58", threat: 5, start: [0, -235, 3.14], grade: "night", music: "final", par: 480, foes: ["urchin", "jelly", "ray", "maw", "wing", "rival", "rival.sui", "rival.ting"], maw: true, final: true,
+    id: 7, no: "终章", title: "归墟", en: "THE LAST LIGHT", place: "旧港中心", time: "04:58", threat: 5, start: [0, -235, 3.14], planet: "rift", music: "final", par: 480, foes: ["urchin", "jelly", "ray", "maw", "wing", "rival", "rival.sui", "rival.ting"], maw: true, final: true,
     text: ["老灯把线路全部接回了灯塔。只要街上所有的电都让出来，灯就能亮。", "可是灯一亮，整条街的水泵、暖气、病房都会停。亮多久，就黑多久。", "先把它逼到绝路，让它没有余力。剩下的，交给灯。"],
     goals: ["击败「蚀」的母体", "等灯亮起来"],
     stages: [
@@ -170,7 +171,7 @@ export function* endless(K) {
   while (true) {
     w++; G.waveN = w; G.loot.lv = Math.max(G.loot.lv, 3 + Math.floor(w / 2)); gear.seen(G.loot.lv); G.hard = 1 + w * 0.05; hudBig(G, `第 ${w} 波`); K.heat(7 + w * 1.4, Math.min(2.4, 0.2 + w * 0.14)); K.pack(5 + Math.min(7, w), ["front", "back", "sky", "sea"][w % 4]);
     if (w % 5 === 0) { yield 3; K.cool(); G.music("boss"); yield* K.boss("boss", G.pl.p.x * 0.4, G.pl.p.z * 0.4 + 30, { hpK: 0.45 + w * 0.05, heat: [6 + w * 0.6, 0.3 + w * 0.04] }); G.music("battle"); }
-    else if (w % 5 === 4) { const L = ["lan", "sui", "ting"].filter((k) => G.models[k]); yield 2; yield* K.rival(w > 9 ? [L[w % L.length], L[(w + 1) % L.length]] : L[Math.floor(R() * L.length)], { hpK: 0.55 + w * 0.05, elite: w > 12, goal: ["击败蚀影", "掉落更好的装备"] }); K.goal("夜巡", "能撑几波算几波"); }
+    else if (w % 5 === 4) { const L = ["lan", "sui", "ting"].filter((k) => G.models[SHADE[k]]); yield 2; yield* K.rival(w > 9 ? [L[w % L.length], L[(w + 1) % L.length]] : L[Math.floor(R() * L.length)], { hpK: 0.55 + w * 0.05, elite: w > 12, goal: ["击败蚀影", "掉落更好的装备"] }); K.goal("夜巡", "能撑几波算几波"); }
     else if (w % 5 === 3) { K.goal("追上信使", "打下来有额外装甲"); const a = R() * 6.28, P = []; for (let i = 0; i < 8; i++) P.push([Math.sin(a + i * 0.8) * (210 + (i % 3) * 70), Math.cos(a + i * 0.8) * (210 + (i % 3) * 70)]); if (yield* K.chase("信使", P, { hpK: 1.2 + w * 0.08 })) K.heal(0.3); K.goal("夜巡", "能撑几波算几波"); }
     else { let p = 4 + w * 2, a = 0; const pool = [["jelly", 1], ["urchin", 0.6], ["wing", 1.5], ["ray", 1.6], ["crab", 2.2], ["limu", 3.4]].slice(0, Math.min(6, 2 + Math.floor(w / 1.6))), m = {}; while (p > 0.5) { const [t, c] = pool[Math.floor(R() * pool.length)]; if ((m[t] || 0) >= (t === "limu" ? 3 : 6)) { p -= 0.5; continue; } m[t] = (m[t] || 0) + 1; p -= c; } for (const t in m) K.spawn(t, m[t], { a: (a += 1.3), w: 1.4, elite: w > 5 && R() < 0.3 }); yield* K.clear(); }
     K.heal(0.22, "装甲修复 +22%"); yield 1.6;
@@ -187,7 +188,7 @@ export function* openSea(K) {
   const reward = (s) => { s.st = 2; s.t = 260; G.cleared++; dg += s.nest ? 2 : 0.7; const p = new V(pl.p.x, pl.p.y + 9, pl.p.z).addScaledVector(new V(Math.sin(pl.body), 0, Math.cos(pl.body)), 40); G.loot.lv = lv0 + Math.floor(dg); gear.seen(G.loot.lv); G.heat.coins(p, 8, 14 * (4 + G.loot.lv)); for (let i = 0; i < (s.nest ? 4 : 2); i++) G.loot.drop(p, gear.roll(G.loot.lv, 1.6, s.nest ? (i ? 1 : 2) : i ? 0 : 1)); hudBig2(G, "据点清空", `${G.cleared} / 8`); G.sfx("clear", null, 0.8); K.heal(0.35, "补给舱打开：装甲修复"); if (G.cleared === 8) { K.say("deng", "八处都亮了绿灯。……这片海，好久没这么安静了。"); G.loot.drop(p, gear.roll(G.loot.lv + 2, 1, 3)); } else if (G.cleared === 1) K.say("xi", "这里清干净了。过一阵子它们还会回来的，趁现在。"); };
   const EV = [
     () => { const n = 2 + Math.min(4, Math.floor(1 + dg * 0.6)); K.say(mate(G), "战机编队，冲着你来的！"); G.sfx("alarm", null, 0.4); K.spawn("wing", n, { a: R() * 6.28, w: 0.7, d: 800 }); },
-    () => { const k = ACES[an++ % ACES.length]; if (!G.models[k[1]]) return; const a = R() * 6.28, d = 420; ace = put("rival", pl.p.x + Math.sin(a) * d, Math.max(80, pl.p.y), pl.p.z + Math.cos(a) * d, { kit: k[1], name: k[0], hpK: 0.75 + dg * 0.08, elite: dg > 5 }); G.rival = ace; G.sfx("alien", null, 0.9); G.big(k[0], "悬赏王牌 · 正在猎杀你", 1); K.say("xi", "同级机体，高速接近。它是专门来找你的。"); },
+    () => { const k = ACES[an++ % ACES.length]; if (!G.models[SHADE[k[1]]]) return; const a = R() * 6.28, d = 420; ace = put("rival", pl.p.x + Math.sin(a) * d, Math.max(80, pl.p.y), pl.p.z + Math.cos(a) * d, { kit: k[1], name: k[0], hpK: 0.75 + dg * 0.08, elite: dg > 5 }); G.rival = ace; G.sfx("alien", null, 0.9); G.big(k[0], "悬赏王牌 · 正在猎杀你", 1); K.say("xi", "同级机体，高速接近。它是专门来找你的。"); },
     () => { const a = R() * 6.28, d = 420 + R() * 420; let x = pl.p.x + Math.sin(a) * d, z = pl.p.z + Math.cos(a) * d; const l = Math.hypot(x, z); if (l > 1900) { x *= 1900 / l; z *= 1900 / l; } const q = water(x, z, 16); P.push({ x: q.x, y: 420, z: q.z, t: 0, label: "补给箱", st: 0 }); G.marks = [...S, ...P]; hudToast(G, "补给箱坠落 —— 光柱的位置"); G.sfx("mission", null, 0.6); },
     () => { K.say("xi", "海面下有一大群东西，避不开了！"); K.pack(12, "sea"); K.pack(8, "back"); if (!pl.jet) K.spawn("crab", 2, { d: 110 }); },
   ];
