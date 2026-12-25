@@ -289,8 +289,9 @@ function groundMaterial(W, X, low, floor) {
 /** 灯站、供氧塔、中继塔这些人造物的材质（far.js 的远处遗迹也用它） */
 export function propMaterial(W) {
   return new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: W, vertexColors: true, vertexShader: "varying vec3 vP, vN, vC; void main(){ vP = position; vN = normal; vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `varying vec3 vP, vN, vC; uniform float uAmb; ${SKY_GLSL}${FOG_GLSL}${N2}
-      void main(){ vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; vec2 u = abs(n.y) > 0.7 ? vP.xz : vec2(vP.x + vP.z, vP.y); float d = length(uCam - vP), nr = smoothstep(900.0, 120.0, d);
+    fragmentShader: `varying vec3 vP, vN, vC; uniform float uAmb; uniform vec4 uMe; ${SKY_GLSL}${FOG_GLSL}${N2}
+      void main(){ if (uMe.w > 0.0) { /* 塔架挡在镜头和自己机体之间：挖开 */ vec3 m = uMe.xyz - uCam, e = vP - uCam; float L = length(m), z = dot(e, m / L); if (z < L - 2.0) { float R = 3.0 + uMe.w * max(z, 0.0) / L; if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > smoothstep(R * 0.75, R * 1.1, length(e - m / L * z)) + 0.02) discard; } }
+        vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n; vec2 u = abs(n.y) > 0.7 ? vP.xz : vec2(vP.x + vP.z, vP.y); float d = length(uCam - vP), nr = smoothstep(900.0, 120.0, d);
         float gr = ns(u * 0.045) * 0.6 + ns(vec2(u.x * 0.35, u.y * 0.03)) * 0.4; vec3 a = vC * (0.62 + gr * 0.75); vec2 w = abs(fract(u / vec2(6.0, 7.5)) - 0.5); float pn = smoothstep(0.47, 0.5, max(w.x, w.y)); a *= 1.0 - pn * 0.45 * nr; a *= mix(0.45, 1.0, smoothstep(0.0, 22.0, vP.y));
         vec3 V = normalize(uCam - vP), R = reflect(-V, n); vec3 c = a * (skyLod(normalize(n + vec3(0.0, 0.35, 0.0)), 6.0) * uAmb * 1.05 + uSunCol * max(dot(n, uSun), 0.0) * 0.42); c += uSunCol * 0.05 * pow(1.0 - abs(dot(n, V)), 3.0) + skyLod(vec3(R.x, abs(R.y) + 0.05, R.z), 4.0) * pow(1.0 - abs(dot(n, V)), 4.0) * 0.4; gl_FragColor = vec4(applyFog(c, vP), 1.0); }` });
 }

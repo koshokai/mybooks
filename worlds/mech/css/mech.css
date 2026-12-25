@@ -113,3 +113,7 @@ html[lang="ja"] { --f: "Chakra Petch", "Noto Sans JP", "Hiragino Sans", "Yu Goth
 .touch #big.sm { top: calc(var(--t) + 134px); } .touch #big.sm b { font-size: clamp(24px, 3.6vw, 34px); } .touch #big.sm span { margin-top: 4px; } /* 手机上通讯框在上面，突发提示放到它下边，不叠字 */
 .port.touch #big.sm { top: calc(var(--t) + 306px); }
 @media (max-height: 360px) and (orientation: landscape) { .touch #big.sm { top: calc(var(--t) + 146px); } .touch:not(.port) #tut { bottom: 19%; } }
+/* 手机横屏：连击数字让开上面的通讯框和右边的导弹键 */
+.touch:not(.port) #combo { top: max(30%, calc(var(--t) + 128px)); right: 26.5%; } .touch:not(.port) #combo b { font-size: 38px; }
+.touch:not(.port) #streak { top: calc(max(30%, calc(var(--t) + 128px)) + 48px); right: 26.5%; text-align: right; } .touch:not(.port) #streak b { font-size: 22px; } .touch:not(.port) #streak em { font-size: 15px; }
+@media (max-width: 760px) and (orientation: landscape) { .touch:not(.port) #combo, .touch:not(.port) #streak { right: 37%; } .touch:not(.port) #combo b { font-size: 30px; } .touch:not(.port) #combo { font-size: 14px; } .touch:not(.port) #streak { top: calc(max(30%, calc(var(--t) + 128px)) + 38px); } }

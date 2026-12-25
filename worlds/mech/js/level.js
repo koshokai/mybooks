@@ -35,7 +35,7 @@ vec3 applyFog(vec3 c, vec3 wp){
 
 export function createWorldUniforms() {
   return {
-    tSky: { value: null }, uSkyV: { value: new THREE.Vector4(-0.06, 1, 1, 0) }, uSkyT: { value: new THREE.Vector4(1, 1, 1, 0) }, uFog: { value: new THREE.Vector4(0.00135, 0.006, 1, 1) }, uAmb: { value: 1 }, uCam: { value: new THREE.Vector3() }, uSun: { value: SUN.clone() },
+    tSky: { value: null }, uSkyV: { value: new THREE.Vector4(-0.06, 1, 1, 0) }, uSkyT: { value: new THREE.Vector4(1, 1, 1, 0) }, uFog: { value: new THREE.Vector4(0.00135, 0.006, 1, 1) }, uAmb: { value: 1 }, uCam: { value: new THREE.Vector3() }, uMe: { value: new THREE.Vector4(0, 0, 0, 0) }, uSun: { value: SUN.clone() },
     uSunCol: { value: new THREE.Color(7.2, 3.35, 1.25) }, uTime: { value: 0 }, uGlow: { value: 0 }, uGlowP: { value: new THREE.Vector4(0, 0, 0, 30) }, uGlowC: { value: new THREE.Color(1, 0.5, 0.2) },
   };
 }

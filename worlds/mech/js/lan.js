@@ -27,7 +27,7 @@ const SURF = { // 金属度 / 粗糙度 / 磨损亮边 / 清漆
 };
 const FIXED = { F: 0x4c5058, S: 0xb4b6ba, K: 0x15181c, V: 0x0b1016 };
 
-const cache = {}, VER = { xjluan: "?v=2" }; /* 贴图改过的机体加版本号，免得手机还用旧缓存 */
+const cache = {}, VER = { xjluan: "?v=2", xluan2: "?v=2" }; /* 贴图改过的机体加版本号，免得手机还用旧缓存 */
 /** 载入一台机体：name = lan（澜）| jelly（哨母）| crab（锈蟹）| boss（掘海者） */
 export async function loadModel(name, base = "assets/lan/", onProgress) {
   if (cache[name]) return cache[name];
