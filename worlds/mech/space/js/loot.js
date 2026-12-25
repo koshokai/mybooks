@@ -34,7 +34,7 @@ export const order = (R, kind, q, mk) => make(R, kind, q, mk, any(R, GL));
 export const score = (it) => (it ? Math.round(Object.keys(it.s).reduce((a, k) => a + eff(it, k) / STAT[k][1] * (k === "acc" ? 0.4 : 1), 0) * 4 + (it.u ? 120 : 0) + (kindOf(it) === "gun" ? (it.lv || 0) * 14 : 0)) : 0);
 export const nameOf = (it, GUNS) => (it.u ? UNIQ[it.u].name : STAT[Object.keys(it.s).sort((a, b) => it.s[b] - it.s[a])[0]][2]) + " · " + (it.gun ? GUNS[it.gun].name : KIND[it.kind][0]) + (it.lv ? ` +${it.lv}` : "");
 export const statOf = (it) => Object.keys(it.s).map((k) => `${STAT[k][0]} +${Math.round(eff(it, k))}%`).join("　");
-/** 强化上限跟品质走；拆解退回一半花掉的零件，稀有以上还给灯芯 */
+/** 强化上限跟品质走；拆解退回一半花掉的零件，稀有以上还给潮晶 */
 export const GLV = 5, MLV = 3, CAP = [5, 3, 4, 6], gunCost = (lv) => 3 + 2 * lv;
 export const scrap = (it) => { let n = 0; for (let i = 0; i < (it.lv || 0); i++) n += gunCost(i); return { p: [0, 1, 3, 6][it.q] + (n >> 1), w: [0, 0, 1, 4][it.q] }; };
 /** 机体模块强化：最高 3 级 */

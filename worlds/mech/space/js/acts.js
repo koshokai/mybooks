@@ -3,16 +3,16 @@ import { Vector3 as V, Quaternion, Euler } from "three";
 const q = typeof location !== "undefined" ? new URLSearchParams(location.search).get("act") : null; let sv = null; try { sv = (JSON.parse(localStorage.getItem("wx.mech.space")) || {}).act; } catch {}
 export const ACT = Math.max(1, Math.min(5, Math.floor(+(globalThis.__ACT ?? q ?? sv ?? 1)) || 1));
 /** 第二种结局 */
-export const END2 = ["终幕 · 静夜", "没有敌人了。也没有人敢开灯。"];
-/** 回话结局要找到多少条航行记录 */
+export const END2 = ["终幕 · 赢家", "我们赢了。灯，全灭了。"];
+/** 归还结局要找到多少条航行记录 */
 export const REC_NEED = 5;
 
 export const ACTS = [null,
-  { name: "碎环", lead: "长明号 · 夜航队。潮门另一侧，归灯号的信标亮了。", end: ["第一幕 · 碎环", "有人回答了。"] },
-  { name: "熄灯的船", lead: "黑匣子里有一条航线。归灯号还在，只是关着灯。", end: ["第二幕 · 熄灯的船", "欢迎回家。"] },
-  { name: "四十架", lead: "飞出去四十架无人机。今天，它们一起回来了。", end: ["第三幕 · 四十架", "灯还开着。"] },
-  { name: "空巢", lead: "沿着蚀回家的路走，看见一颗熄掉的太阳。", end: ["第四幕 · 空巢", "没有人来接它们。"] },
-  { name: "回话", lead: "它们等了几万年，只等一句话。", end: ["终幕 · 万家灯火", "灯收到了。回家吧。"] },
+  { name: "碎环", lead: "潮门另一侧，失踪四十年的归灯号，信标自己亮了。", end: ["第一幕 · 碎环", "它们知道我们在哪了。"] },
+  { name: "熄灯的船", lead: "货单上写着四十一块潮心。送回地球的，只有一块。", end: ["第二幕 · 熄灯的船", "有人签过字。"] },
+  { name: "四十架", lead: "飞出去四十架无人机。今天，它们一起回来了。", end: ["第三幕 · 四十架", "门关上了。"] },
+  { name: "空巢", lead: "去归灯号动手的地方，看一颗熄掉的太阳。", end: ["第四幕 · 空巢", "是我们先动的手。"] },
+  { name: "还火", lead: "少了四十一块。它来要最后一块。", end: ["终幕 · 还火", "灯，是我们自己点的。"] },
 ];
 
 const s = (x, y, z, r) => ({ p: new V(x, y, z), r });

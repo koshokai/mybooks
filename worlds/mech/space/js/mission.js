@@ -16,11 +16,11 @@ export const STAGES = ST ? ST.stages : [
   { title: "蚀影", sub: "归灯号残骸" },
 ];
 export const OPENING = ST ? ST.opening : [
-  "四十年前，移民船「归灯号」穿过潮门，去看门后面有什么。船上三百一十二人，没有一个人回来。",
-  "从门里掉出来的东西，淹了我们的城。我们叫它「蚀」。",
+  "四十年前，「归灯号」从潮门另一侧送回来一样东西：潮心。一块拳头大的晶体，够一座城亮一百年。",
+  "船没有回来，三百一十二个人也没有。跟着晶体来的，是另一种东西。我们叫它「蚀」。",
+  "蚀只追潮心。哪里有，哪里就会烧起来。人类把潮心装进机甲，打了四十年。",
   "昨天夜里，归灯号的信标自己亮了。",
-  "守灯人唯一的航母「长明号」，第一次驶进潮门。",
-  "归灯号的领航员叫沈晚舟。沈知潮的外婆。",
+  "长明号驶进潮门。打头阵的机体里，装着编号为零的那一块。",
 ];
 
 export function createMission(S) {
@@ -53,7 +53,7 @@ export function createMission(S) {
   const FLOW = ST ? flows(ACT, { S, P, M, A, e, say, at, rift, pack, clear, siege, courier, later, watch, behind, jets, ran, leave }) : [
     function* () {
       A.carrier(CARRIER.p); e("music", { n: "calm" }); e("cat", {}); yield 3; say("xi", "夜航一号，弹射完成。链路正常，弹道我替你算。", 3.8); yield 3.4; jets(3); say("yan", "雨燕编队跟上了。小沈，前面交给我们开路。", 3.4); yield 3; say("deng", "先别往里冲。石头缝里有东西在动。", 3); yield 3;
-      S.base = { p: CARRIER.p.clone().add(new V(0, 30, 0)), hp: 100, max: 100, name: "长明号", ship: 1 }; say("cap", "舰桥呼叫夜航一号。蚀追着亮的东西走——这片环带里，现在只有长明号亮着。", 4.6); yield 4.4; say("cap", "灯一灭，潮门就关，舰上两千人谁也回不了家。把它们挡在外面。", 4.4); yield 2.2;
+      S.base = { p: CARRIER.p.clone().add(new V(0, 30, 0)), hp: 100, max: 100, name: "长明号", ship: 1 }; say("cap", "舰桥呼叫夜航一号。蚀只追潮心——这片环带里，最大的一块就在长明号的主炉里。", 4.6); yield 4.4; say("cap", "主炉一停，潮门就关，舰上两千人谁也走不了。把它们挡在外面。", 4.4); yield 2.2;
       pack(8, 330, 0, 0.7); e("goal", { h: "守住长明号", s: "清掉前哨。准星大致对着它们，自动跟枪" }); e("tut", { k: "fire" }); e("music", { n: "battle" }); yield clear(2);
       say("xi", "空间在裂开——它们是从那道口子里出来的！", 3); rift(380, 0.2, 40); pack(9, 310, 0.2, 1.5); later(3.2, () => { siege(6); say("cap", "有一股绕开你，直扑舰体！护罩只扛得住四下，近防炮扫不完，帮我们拦！", 3.8); e("goal", { h: "封住蚀隙", s: "敌人从裂口里出来。它张开的三秒最脆，那时集中火力；橙色的蜂会冲舰，先拦下" }); later(4.5, () => { say("cap", "夜航一号，我把一轮齐射留给你。报个位置，舰炮就到。", 3.6); e("tut", { k: "call" }); }); }); e("tut", { k: "mis" }); yield clear(3); yield 0.6;
       say("deng", "蚀翼。它俯冲的时候别站着不动。", 3.2); pack(3, 330, 0.3, 0.9, "wing"); pack(4, 300, -0.5, 0.6); later(4, () => { siege(7, 320, 1.2); say("cap", "又来一股！夜航一号，舰体交给你了。", 3); }); e("tut", { k: "dash" }); later(5, () => e("tut", { k: "guard" })); yield clear(); yield 0.8;
@@ -61,7 +61,7 @@ export function createMission(S) {
     },
     function* () {
       jets(2); say("xi", "望舒船坞……归灯号的护卫机当年就停在这儿。灯还亮着，吊臂也在动。", 4.4); yield 3.6; say("zhi", "有东西在替它们干活。", 2.6); yield 1.2;
-      S.base = { p: SITES[1].p.clone().add(new V(0, 20, 0)), hp: 100, max: 100, name: "望舒航标" }; say("cap", "长明号呼叫。船坞的航标里存着归灯号最后的航线——蚀正在拆它。", 4.4); yield 4.2; say("cap", "航标没了，我们就再也找不到那三百一十二个人。守住它。", 4); yield 2;
+      S.base = { p: SITES[1].p.clone().add(new V(0, 20, 0)), hp: 100, max: 100, name: "望舒航标" }; say("cap", "长明号呼叫。船坞的航标里存着归灯号最后的航线——蚀正在拆它。", 4.4); yield 4.2; say("cap", "航标没了，就再也没人知道归灯号去了哪里，做了什么。守住它。", 4); yield 2;
       e("music", { n: "battle" }); const b = S.spawn("bi", at(260)); b.quiet = 1.5; pack(7, 280, 0.5, 0.9); later(9, () => { rift(360, -0.9, 50, 2); siege(4, 320, 1.1); say("xi", "船坞边上也裂开了！橙色那几台去拆航标了！", 3.2); }); e("intro", { f: b }); e("goal", { h: "击破「壁」", s: "正面打不穿。绕到背后，或等它冲过来再躲开" }); e("tut", { k: "flank" });
       later(2.5, () => { ran(); say("ran", "挡在前面的，交给我！知潮，你绕它背后！", 3.6); }); later(7, () => e("tut", { k: "team" }));
       let t0 = S.t; yield () => b.dead || b.hp < b.max * 0.6 || S.t - t0 > 36; const y = S.spawn("yuan", at(400, 0.7, 60)); y.quiet = 1.5; y.cd = 2.5; e("intro", { f: y }); say("xi", "红线！有人在瞄你！躲到石头后面去！", 3.4); e("goal", { h: "击破「远星」", s: "红线停住就要开火：躲到石头后面，或侧向闪避" }); e("tut", { k: "cover" }); later(1, () => { pack(6, 300, -0.6, 0.8); pack(2, 340, 2.4, 0.6, "wing"); }); later(8, () => { siege(5, 330, 1.3); say("cap", "又一股冲着航标去了。夜航一号，别被狙击手拖住。", 3.6); }); yield clear(); yield 0.6; { say("xi", "又有两台信使！一左一右！", 2.8); const c1 = courier(34), c2 = courier(34); e("goal", { h: "截住信使", s: "飞机形态追击。重型弹可以一次炸掉一片" }); yield () => c1.dead && c2.dead; if (c1.fledOut || c2.fledOut) { pack(7, 320, 0, 1.6); const b2 = S.spawn("bi", at(300, 0.4)); b2.quiet = 1.2; say("deng", "漏了一台。增援到了。", 2.6); yield clear(); } } yield 0.8;
@@ -74,15 +74,15 @@ export function createMission(S) {
       if (j.dead || j.gun.off) { e("link", { on: true }); say("xi", "——听得到吗？链路回来了！", 2.8); }
       const b = S.spawn("bi", at(280, 0.5)), y = S.spawn("yuan", at(430, -0.5, 50)); y.cd = 3.5; b.quiet = y.quiet = 1.2; later(1.5, () => { ran(); jets(2); say("ran", "我回来了！盾归我，冷枪归你！", 3.2); }); e("goal", { h: "拆掉它们的配合", s: "壁会挡在远星前面。让岳燃牵住盾，你去追狙击手" }); later(9, () => { if (S.foes.length) { rift(360, 2.4, 40); pack(5, 340, 2.6, 0.9); say("yan", "背后开了一道口子！我们先咬住，你抽空来封！", 3.2); } }); yield clear(); yield 0.8; e("link", { on: true });
       say("xi", "信号源找到了。是归灯号的黑匣子。", 3.2); S.poi = { p: tmp.copy(SITES[2].p).add(new V(20, 10, 60)).clone(), poi: 1, k: 0, name: "归灯号 · 黑匣子" }; S.W.push(S.poi.p, 14); e("poiOn", { p: S.poi.p }); e("goal", { h: "读取黑匣子", s: "靠近后按住扫描" }); e("music", { n: "calm" }); e("tut", { k: "scan" }); yield () => S.poi.k;
-      e("log", {}); say("wan", "这里是归灯号，领航员沈晚舟。我们收到一段光，以为是邻居，就照着回了一遍。", 5.6); yield 5.8; say("wan", "那一次回应，就是地址。它们是来收灯的。", 4.6); yield 4.8; say("wan", "所以我们把灯全关了。听到这段话的人：不要回答。", 5); yield 5.2; say("zhi", "……外婆。", 2.2); yield 2.2; say("xi", "知潮，那信标不是求救，是诱饵。前面有一台……机体。", 3.8); yield 1.6;
+      e("log", {}); say("wan", "这里是归灯号，舰长陆沉舟。三百一十二个人登舰的时候，都以为是去探路。", 5.6); yield 5.8; say("wan", "命令是去取一样东西。我们取到了。代价，是一颗太阳。", 4.6); yield 4.8; say("wan", "听到这段话的人，把潮心停下来。你每点亮一块，它们就多一个来的理由。", 5); yield 5.2; say("zhi", "……他们告诉我，潮心是挖出来的。", 3); yield 3.2; say("xi", "知潮，那信标不是求救，是诱饵。它在等你机体里的那一块。", 3.8); yield 1.6;
     },
     function* () {
-      leave(); e("music", { n: null }); yield 1.2; const f = S.spawn("ace", at(300, 0, 20)); f.quiet = 5.5; f.inv = 5; e("aceIn", { f }); say("shi", "你……来晚了。", 3); yield 3; say("zhi", "这个起手式……是外婆训练录像里的。", 3.4); yield 2.4; say("ran", "知潮！等我们——", 1.8); yield 1.4; e("music", { n: "boss" }); e("intro", { f, big: 1 }); e("goal", { h: "击败蚀影", s: "别对着正面一直打。等它突进时弹反，或逼它过热" }); e("tut", { k: "ace" });
-      watch(() => f.phase === 2, () => { say("shi", "知潮。手，再低一点。", 3.4); later(3.2, () => say("zhi", "录像里，她每一遍都说这句话……你不配用她的声音！", 4)); e("music", { n: "final" });
-        later(7, () => { if (f.dead) return; say("shi", "灯……都过来。", 2.6); rift(380, 2.6, 60); pack(11, 330, 3.1, 2.4); pack(3, 360, 1.6, 1.2, "wing"); });
-        later(10, () => { if (f.dead) return; A.carrier(tmp.copy(SITES[3].p).add(CARRIER.far)); e("carrier", { p: tmp.clone() }); say("cap", "这里是长明号。全舰火力，覆盖蜂群。灯，我们自己带来了。", 4); S.base = { p: tmp.clone().add(new V(0, 30, 0)), hp: 100, max: 100, name: "长明号", ship: 1 }; later(5, () => { if (!f.dead) { siege(6, 330, 1.4); say("cap", "它们冲着舰来了！夜航一号，舰体撑得住——你专心对付那一台。", 4); } }); later(2.6, () => { jets(4); ran(); say("ran", "小的归我们！那一台，交给你！", 3.2); }); later(6.5, () => { const a = A.add("ting", behind(300, 90, 40)); a.v.copy(P.F).multiplyScalar(200); a.yaw = P.yaw; S.axes(a); say("ji", "霆，入列。侧翼我来清。", 2.8); }); }); });
+      leave(); e("music", { n: null }); yield 1.2; const f = S.spawn("ace", at(300, 0, 20)); f.quiet = 5.5; f.inv = 5; e("aceIn", { f }); say("shi", "零……号……", 3); yield 3; say("zhi", "它在叫我的机体。它认得这块潮心。", 3.4); yield 2.4; say("ran", "知潮！等我们——", 1.8); yield 1.4; e("music", { n: "boss" }); e("intro", { f, big: 1 }); e("goal", { h: "击败蚀影", s: "别对着正面一直打。等它突进时弹反，或逼它过热" }); e("tut", { k: "ace" });
+      watch(() => f.phase === 2, () => { say("shi", "那是……我们的……", 3.4); later(3.2, () => say("zhi", "是你们先烧了我们的城。想要，就自己来拿！", 4)); e("music", { n: "final" });
+        later(7, () => { if (f.dead) return; say("shi", "都……拿回来。", 2.6); rift(380, 2.6, 60); pack(11, 330, 3.1, 2.4); pack(3, 360, 1.6, 1.2, "wing"); });
+        later(10, () => { if (f.dead) return; A.carrier(tmp.copy(SITES[3].p).add(CARRIER.far)); e("carrier", { p: tmp.clone() }); say("cap", "这里是长明号。全舰火力，覆盖蜂群。给夜航一号开一条路。", 4); S.base = { p: tmp.clone().add(new V(0, 30, 0)), hp: 100, max: 100, name: "长明号", ship: 1 }; later(5, () => { if (!f.dead) { siege(6, 330, 1.4); say("cap", "它们冲着舰来了！夜航一号，舰体撑得住——你专心对付那一台。", 4); } }); later(2.6, () => { jets(4); ran(); say("ran", "小的归我们！那一台，交给你！", 3.2); }); later(6.5, () => { const a = A.add("ting", behind(300, 90, 40)); a.v.copy(P.F).multiplyScalar(200); a.yaw = P.yaw; S.axes(a); say("ji", "霆，入列。侧翼我来清。", 2.8); }); }); });
       yield () => f.dead; e("music", { n: null }); yield 2.2;
-      say("shi", "灯……看见了……它们……都看见了……", 4); yield 4.2; e("music", { n: "dawn" }); say("xi", "信标灭了。结束了……吗？", 3.2); yield 3.4; say("deng", "小沈。你抬头看看环。", 3); yield 1.6; e("answer", {}); yield 4.6; say("zhi", "……有人回答了。", 3.4); yield 3.8;
+      say("shi", "看见了……都在……你们那里……", 4); yield 4.2; e("music", { n: "dawn" }); say("xi", "信标灭了。结束了……吗？", 3.2); yield 3.4; say("deng", "小沈。你抬头看看环。", 3); yield 1.6; e("answer", {}); yield 4.6; say("zhi", "……它不是在求饶。它在报位置。", 3.4); yield 3.8;
     },
   ];
 
