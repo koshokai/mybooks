@@ -2,7 +2,7 @@
 import { GUNS, PODS, MODS, DEX } from "./sim.js";
 import { Q, UNIQ, MIS, KIND, STAT, MKN, CAP, gunOf, podOf, modOf, nameOf, score, scrap, gunCost, GLV, MLV, eff, kindOf, forge3, order } from "./loot.js";
 
-const SLOT = { gun: "主武器", pod: "导弹舱", mod: "机体模块", armor: "装甲", thr: "推进器", core: "反应炉", wing: "翼炮", jet: "飞机挂载" }, ICO = {
+const SLOT = { gun: "主武器", pod: "导弹舱", mod: "机体模块", armor: "装甲", thr: "推进器", core: "反应炉", wing: "翼炮", jet: "飞机挂载" }; export const ICO = {
   gun: "M2 10h13l2-2h5v4h-6l-2 3H9l-2 4H4l1-4H2z", pod: "M19 5c-5 0-9 3-12 9l3 3c6-3 9-7 9-12zM7 14l-3 1 1-4 3-2M10 17l-1 3 4-1 2-3", mod: "M12 3l7 4v10l-7 4-7-4V7zM12 8l3.5 2v4L12 16l-3.5-2v-4z", armor: "M12 3l8 3v5c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6zM12 7v10M8 10h8", thr: "M8 3h8l2 9H6zM9 15l-1 6M12 15v6M15 15l1 6", core: "M12 3a9 9 0 1 0 .01 0M12 8a4 4 0 1 0 .01 0M12 3v5M12 16v5M3 12h5M16 12h5", wing: "M12 4v16M12 8L3 14v3l9-3M12 8l9 6v3l-9-3", jet: "M12 3l2.2 7.5L22 14l-7.8 1.2L12 21l-2.2-5.8L2 14l7.8-3.5z",
 };
 const WING = ["两翼各一门速射炮，跟着主枪一起打", "单发伤害提高", "换上快速供弹，射速加快", "单发伤害提高", "加装外侧一对，四门齐射"], JET = { bay: ["重型弹舱", "变成飞机后投下的重型弹，每级多带一发"], bayGun: ["机炮供弹", "变成飞机后的机炮，每级伤害加 15%"] };
