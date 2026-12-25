@@ -5,7 +5,7 @@ import { NEAR, loadModel } from "../../js/lan.js";
 import { createSound } from "./sound.js";
 import { createQuality } from "./quality.js";
 import { createSim, GUNS, PODS, MODS, DEX, DIFF } from "./sim.js";
-import { Q, UNIQ, KIND, kindOf, roll, score, nameOf, statOf, scrap } from "./loot.js";
+import { Q, UNIQ, KIND, kindOf, roll, bounty, score, nameOf, statOf, scrap } from "./loot.js";
 import { createMission, STAGES, OPENING } from "./mission.js";
 import { createSky, createRocks, createDock, createDust, createPort, loadTextures, makeEnv, SUN, PLANET } from "./scene.js";
 import { CARRIER, PORT, GATE } from "./world.js";
@@ -67,7 +67,7 @@ const held = () => { const g = open(save.gun) ? save.gun : "pulse"; return [g, w
 /** 暂停菜单里的缴获武器列表：战斗中换枪；强化和拆解在机库里做 */
 function arms(id, after, play) {
   const el = $(id), cur = worn(); el.innerHTML = ""; if (!save.bag.some((q) => kindOf(q) === "gun")) { el.innerHTML = `<p class="dim">还没有。击破「壁」「远星」「静噪」这类精英机，有机会掉落归灯号的军械；王牌机必掉。</p>`; return; }
-  for (const it of save.bag.filter((q) => kindOf(q) === "gun").sort((a, b) => score(b) - score(a)).slice(0, 8)) { const on = it === cur, d = document.createElement("div"); d.className = "arm" + (on ? " on" : ""); d.style.setProperty("--q", Q[it.q].c); d.innerHTML = `<b>${nameOf(it, GUNS)}</b><i>${Q[it.q].n}</i><p>${statOf(it)}</p>${it.u ? `<p class="u">${UNIQ[it.u].d}</p>` : ""}`;
+  for (const it of save.bag.filter((q) => kindOf(q) === "gun").sort((a, b) => score(b) - score(a)).slice(0, 8)) { const on = it === cur, d = document.createElement("div"); d.className = "arm" + (on ? " on" : ""); d.style.setProperty("--q", Q[it.q].c); d.innerHTML = `<b>${nameOf(it, GUNS)}</b><i>${Q[it.q].n} · 战力 ${score(it)}</i><p>${statOf(it)}</p>${it.u ? `<p class="u">${UNIQ[it.u].d}</p>` : ""}`;
     const use = document.createElement("button"); use.textContent = on ? "卸下" : "装上"; use.onclick = () => { audio.play("ui", 0.8); save.eq = on ? null : it.id; keep(); if (play) S.setGun(...held()); after(); }; d.append(use);
     el.append(d); }
 }
@@ -75,11 +75,11 @@ function arms(id, after, play) {
 /** 这一趟拿到的东西，结算页要一件件亮出来 */
 const haul = { list: [], p: 0, w: 0 };
 function gain(it) {
-  const k = kindOf(it), gun = k === "gun", cur = gun ? worn() : save.bag.find((q) => q.id === save.gear[k]) || null, better = score(it) > score(cur) && (!gun || it.gun === S.G.id), sc = scrap(it), got = (g) => `零件 +${g.p}${g.w ? ` 潮晶 +${g.w}` : ""}`; if (it.u) save.book[it.u] = 1;
+  const k = kindOf(it), gun = k === "gun", cur = gun ? worn() : save.bag.find((q) => q.id === save.gear[k]) || null, better = score(it) > (cur ? score(cur) : score(null, gun ? held()[2] : 0)) && (!gun || it.gun === S.G.id), sc = scrap(it), got = (g) => `零件 +${g.p}${g.w ? ` 潮晶 +${g.w}` : ""}`; if (it.u) save.book[it.u] = 1;
   if (!better && it.q <= (save.junk || 0)) { save.parts += sc.p; save.wick += sc.w; haul.list.push({ it, how: "拆解" }); keep(); return "自动拆解 · " + got(sc); }
   haul.list.push({ it, how: better ? "已装上" : "进背包" }); save.bag.push(it); if (better) { if (gun) { save.eq = it.id; S.setGun(it.gun, it); } else { save.gear[k] = it.id; S.setGear(gearL()); } }
   if (save.bag.length > BAG) { const w = save.bag.filter((q) => !armory.used(q) && !q.lock).sort((a, b) => a.q - b.q || score(a) - score(b))[0] || it; if (!armory.used(w)) { const g = scrap(w); armory.melt(w); toast(`背包满了 · 拆掉 ${nameOf(w, GUNS)}，${got(g)}`); } }
-  keep(); return better ? "已经换上" : "收进背包 · 回机库处理";
+  keep(); return better ? "已经换上" : armory.isBest(it) ? "更强的 · 回机库一键换上" : "收进背包 · 回机库处理";
 }
 /** 一关打完：评级、理由、奖励 */
 const RW = { S: 5, A: 3, B: 2, C: 1 }, GTX = { S: "滴水不漏", A: "守得漂亮", B: "守住了", C: "勉强撑住" };
@@ -91,7 +91,7 @@ function graded(g) {
 }
 function shipHome() { if (ship) { ship.group.position.copy(CARRIER.p); ship.group.rotation.set(0, 0, 0); } }
 function hubUI() {
-  { const w = worn(), N = Object.keys(DEX), v = { arm: w ? nameOf(w, GUNS) : GUNS[held()[0]].name, t5: "第" + "一二三四五"[ACT - 1] + "幕 · 赏金 " + KIND[save.want][0], t2: DD[save.diff].name + " · " + AUTO[save.auto].name, t3: N.filter((k) => save.dex[k]).length + "/" + N.length }; document.querySelectorAll("#tabs button").forEach((b) => (b.querySelector("span").textContent = v[b.dataset.t])); }
+  { const w = worn(), N = Object.keys(DEX), v = { arm: armory.better() ? "有更强的装备" : w ? nameOf(w, GUNS) : GUNS[held()[0]].name, t5: "第" + "一二三四五"[ACT - 1] + "幕 · 赏金 " + KIND[save.want][0], t2: DD[save.diff].name + " · " + AUTO[save.auto].name, t3: N.filter((k) => save.dex[k]).length + "/" + N.length }; document.querySelectorAll("#tabs button").forEach((b) => (b.querySelector("span").textContent = v[b.dataset.t])); }
   pick("#sWant", WANT, save.want, (k) => (save.want = k)); pick("#sDiff", DD, save.diff, (k) => (save.diff = k)); pick("#sAuto", AUTO, String(save.auto), (k) => (save.auto = +k));
   const dx = $("#dex"); dx.innerHTML = ""; for (const k in DEX) { const d = DEX[k], on = save.dex[k], q = document.createElement("div"); q.className = on ? "" : "un"; q.innerHTML = on ? `<b>${d.name}</b><i>${d.role}</i><p>${d.tip}</p>${SKD[k] ? `<p class="sk">${SKD[k].map(([n, L]) => `<em>${n}</em>${[...L].map((c) => `<q data-c="${c}">${c}</q>`).join("")}`).join("")}</p>` : ""}` : `<b>？？？</b><i>未扫描</i><p>战斗中按住扫描，读出它的弱点。</p>`; dx.append(q); }
   trackUI();
@@ -218,9 +218,9 @@ function end() {
     if (pic) { save.fin = Object.assign(save.fin || {}, { [M.good ? "good" : "bad"]: 1 }); $("#end").style.background = `url("${art(M.good ? 6 : 7)}") 50% 50% / cover no-repeat #04070c`; $("#end").classList.add("pic"); }
     else { save.actMax = Math.max(save.actMax, ACT + 1); nx.textContent = "下一幕 · " + ACTS[ACT + 1].name; if (!LAY) $("#end").style.background = `linear-gradient(rgba(3, 6, 11, .78), rgba(3, 6, 11, .78)), url("${art(1)}") 50% 40% / cover no-repeat #04070c`; }
     for (const it of S.takeDrops()) gain(it); save.parts += 5;
-    const G = M.grades.filter(Boolean), all = G.length === STAGES.length && G.every((g) => g.r === "S"); let bonus = ""; if (all) { save.loot.pity = 99; const it = roll(Math.random, S.G.id, 1, save.loot); gain(it); bonus = "每一关都是 S · 额外神级一件"; }
+    const G = M.grades.filter(Boolean), all = G.length === STAGES.length && G.every((g) => g.r === "S"); let bonus = ""; if (all) { const first = !AR.god; AR.god = 1; if (first) save.loot.pity = 99; gain(first ? roll(Math.random, S.G.id, 1, save.loot) : bounty(Math.random, save.want, S.G.id, 0, { mk: save.loot.mk })); bonus = first ? "每一关都是 S · 额外神级一件" : "每一关都是 S · 额外稀有一件"; }
     const o = AR.best, whole = G.length === STAGES.length, best = whole && (!o || s.time < o.time); if (best) AR.best = { time: s.time, diff: save.diff }; keep();
-    for (const q of haul.list) q.how = !save.bag.includes(q.it) ? "拆解" : armory.used(q.it) ? "已装上" : "进背包";
+    for (const q of haul.list) q.how = !save.bag.includes(q.it) ? "拆解" : armory.used(q.it) ? "已装上" : armory.isBest(q.it) ? "更强，回机库换" : "进背包";
     const pct = (v) => Math.round(v) + "%";
     result.show({ rank: total(G.map((g) => g.r)), ranks: G.map((g) => ({ r: g.r, t: STAGES[g.i].title })), bonus, loot: haul.list, parts: save.parts - haul.p, wick: save.wick - haul.w, wait: pic ? 3.6 : 0,
       rows: [["用时", sec, mm, best && o ? "新纪录" : ""], ["受到伤害", s.dmg, null, s.dmg < 1 ? "无伤" : ""], ["命中率", s.shots ? Math.min(100, s.hits / s.shots * 100) : 0, pct], ["击破", s.kills], ["破招", s.brk || 0, null, s.perf ? `精准 ${s.perf}` : ""], ["弹反", s.parry], ["处决", s.exec], ["完美散热", s.vent], ["打坏部位", s.parts], ACT > 1 ? ["航行记录", Object.keys(save.rec).length, (v) => `${Math.round(v)}/${RECS.length}`] : ["过热", s.over]] });
