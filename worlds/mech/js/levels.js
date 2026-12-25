@@ -89,7 +89,7 @@ const RAW = [
     goals: ["重启一号灯", "击败巨锚"],
     stages: [
       function* (K) { K.heat(9, 0.3); yield* K.relight("一号灯", { T: 13, mid: () => { K.spawn("jelly", 3, { a: 1.4 }); K.spawn("urchin", 5, { a: 2.6, d: 100 }); K.pack(7, "back"); K.say("xi", "一半了。它们过来了，别离开圈子太久！"); } }); yield* K.talk([["deng", "……亮了。四十年了，还是这个颜色。"]]); yield* K.clear(1, 40); K.cool(); },
-      function* (K) { K.G.music("boss"); K.heal(1, ""); K.say("xi", "海面在抬。底下那台，比刚才的锈蟹大两圈。"); yield 2.4; yield* K.king("crab", "巨锚", { k: 2.1, hpK: 6, sub: "一号灯站的深水采矿机", goal: ["击败巨锚", "它趴低就是要冲，举钳就是要砸"], heat: [7, 0.4], on: (p) => { K.heal(0.2); if (p === 1) { K.spawn("crab", 1, { a: 1.6 }); K.spawn("urchin", 4, { w: 3, d: 90 }); K.say("xi", "它在叫别的机器来！"); } else { K.spawn("jelly", 4, { a: -1.4 }); K.pack(8, "sea"); K.support(mate(K.G), 3); } } }); K.G.music("calm"); yield* K.talk([["shi", "……没有……鱼……"], ["ran", "谁？谁在说话？"], ["xi", "不是无线电。所有频道，同时。"], ["deng", "那是老何的声音。"]]); },
+      function* (K) { K.G.music("boss"); K.heal(1, ""); K.say("xi", "海面在抬。底下那台，比刚才的锈蟹大两圈。"); yield 2.4; yield* K.king("crab", "巨锚", { k: 2.1, hpK: 10, sub: "一号灯站的深水采矿机", goal: ["击败巨锚", "它趴低就是要冲，举钳就是要砸"], heat: [7, 0.4], on: (p) => { K.heal(0.2); if (p === 1) { K.spawn("crab", 1, { a: 1.6 }); K.spawn("urchin", 4, { w: 3, d: 90 }); K.say("xi", "它在叫别的机器来！"); } else { K.spawn("jelly", 4, { a: -1.4 }); K.pack(8, "sea"); K.support(mate(K.G), 3); } } }); K.G.music("calm"); yield* K.talk([["shi", "……没有……鱼……"], ["ran", "谁？谁在说话？"], ["xi", "不是无线电。所有频道，同时。"], ["deng", "那是老何的声音。"]]); },
     ],
     after: [["xi", "它把日志里的字拆开，再拼起来说话。"], ["zhi", "它想说什么？"], ["xi", "不知道。它现在只会说：没有鱼。"]],
   },
@@ -145,7 +145,7 @@ const RAW = [
     goals: ["重启二号灯", "击败蚀影"],
     stages: [
       function* (K) { K.hazard("dust", 0.7); K.heat(10, 0.5); yield* K.relight("二号灯", { T: 14, mid: () => { K.spawn("limu", 1, { d: 90 }); K.spawn("urchin", 6, { a: 2.4, d: 100 }); K.pack(8, "front"); } }); yield* K.clear(1, 40); K.cool(); K.calm(); },
-      function* (K) { K.heal(1, ""); K.G.music("boss"); K.say("xi", "还有一个反应，很快。识别码是……「澜」？"); yield 3.2; yield* K.rival("lan", { hpK: 1.05, intro: ["蚀影", "照着「澜」拼出来的机体"], goal: ["击败蚀影", "它会冲刺、会连斩、会变成飞机，和你一样"] }); K.G.music("calm"); yield* K.talk([["ran", "它连出刀都一样。"], ["xi", "驾驶舱打开了。里面是空的，座椅上摆着一只供氧面罩。"], ["shi", "……万一……有人……来呢……"], ["zhi", "它在念苏黎的日志。"]]); },
+      function* (K) { K.heal(1, ""); K.G.music("boss"); K.say("xi", "还有一个反应，很快。识别码是……「澜」？"); yield 3.2; yield* K.rival("lan", { hpK: 2, intro: ["蚀影", "照着「澜」拼出来的机体"], goal: ["击败蚀影", "它会冲刺、会连斩、会变成飞机，和你一样"] }); K.G.music("calm"); yield* K.talk([["ran", "它连出刀都一样。"], ["xi", "驾驶舱打开了。里面是空的，座椅上摆着一只供氧面罩。"], ["shi", "……万一……有人……来呢……"], ["zhi", "它在念苏黎的日志。"]]); },
     ],
     after: [["xi", "两盏了。海图上那条线，开始像一条路。"], ["deng", "本来就是一条路。回家的路。"]],
   },
@@ -196,7 +196,7 @@ const RAW = [
     goals: ["重启三号灯", "击毁掘星者"],
     stages: [
       function* (K) { K.hazard("jets", 0.5); K.heat(10, 0.6); yield* K.relight("三号灯", { T: 14, mid: () => { K.spawn("limu", 1, { d: 95 }); K.spawn("crab", 1, { a: 2.2 }); K.pack(9, "back"); } }); yield* K.clear(1, 40); K.cool(); K.calm(); yield* K.talk([["deng", "脚底下在震。它看见灯了。"]]); },
-      function* (K) { K.G.music("boss"); K.heal(1, ""); yield* K.boss("boss", 20, 40, { heat: [9, 0.45], hpK: 1.5, name: "掘星者" }); },
+      function* (K) { K.G.music("boss"); K.heal(1, ""); yield* K.boss("boss", 20, 40, { heat: [9, 0.45], hpK: 2.2, name: "掘星者" }); },
       function* (K) { K.G.music("calm"); yield 0.8; yield* K.talk([["shi", "……天黑了……朝着……灯……"], ["ran", "它不是来打我们的。它是来找灯的。"], ["deng", "……回来。都先回来。"]]); },
     ],
     after: [["xi", "它的铲斗里有东西。一把椅子，焊死的，朝着灯站的方向。"], ["deng", "他晚年走不动了，就坐在它上面看灯。"]],
@@ -247,7 +247,7 @@ const RAW = [
     goals: ["重启四号灯", "击败蚀影 · 燧"],
     stages: [
       function* (K) { K.hazard("pulse", 0.7); K.heat(11, 0.6); yield* K.relight("四号灯", { T: 15, mid: () => { K.spawn("ray", 3, {}); K.spawn("limu", 1, { d: 95 }); K.pack(9, "back"); } }); yield* K.clear(1, 40); K.cool(); K.calm(); yield* K.talk([["xi", "你们听。整片林子在唱歌。"], ["deng", "她改过来的那两句。"]]); },
-      function* (K) { K.heal(1, ""); K.G.music("boss"); K.say("ran", "雾里那个大块头……那是我的机体！"); yield 2.4; yield* K.rival("sui", { hpK: 1.1, intro: ["蚀影 · 燧", "雾里走出来的重炮机"], goal: ["击败蚀影 · 燧", "炮火很重，贴上去打，或者从天上打"] }); K.G.music("calm"); yield 0.8; yield* K.talk([["ran", "它挨打的时候往前站。……我也这样。"], ["xi", "它学得越来越像了。每打一次，就更像人一点。"]]); },
+      function* (K) { K.heal(1, ""); K.G.music("boss"); K.say("ran", "雾里那个大块头……那是我的机体！"); yield 2.4; yield* K.rival("sui", { hpK: 1.75, intro: ["蚀影 · 燧", "雾里走出来的重炮机"], goal: ["击败蚀影 · 燧", "炮火很重，贴上去打，或者从天上打"] }); K.G.music("calm"); yield 0.8; yield* K.talk([["ran", "它挨打的时候往前站。……我也这样。"], ["xi", "它学得越来越像了。每打一次，就更像人一点。"]]); },
     ],
     after: [["xi", "四盏了。地球那边传来消息，灯台港的人在港口数星星，说今晚多了四颗。"]],
   },
@@ -292,7 +292,7 @@ const RAW = [
     goals: ["赢下空战", "击败蚀影 · 霆"],
     stages: [
       function* (K) { K.goal("赢下空战", "先清掉它的护航"); K.heat(6, 0.4); K.say("ji", "它在画我的八字。画得太圆了。"); K.spawn("wing", 4, { w: 1.4 }); yield 6; yield* K.clear(1, 90); K.heal(0.3); K.spawn("wing", 3, { a: 2.6 }); K.spawn("ray", 2, { elite: true, a: 0.6 }); K.support(mate(K.G), 3); yield* K.clear(1, 80); K.cool(); K.heal(0.4); },
-      function* (K) { K.heal(0.7, ""); K.G.music("boss"); K.say("ji", "有人在用我的飞法。真难看。"); yield 2; yield* K.rival("ting", { hpK: 1.25, elite: true, intro: ["蚀影 · 霆", "最快的那一台，也被学去了"], goal: ["击败蚀影 · 霆", "它快，但是很脆，用导弹逼它躲"] }); K.G.music("calm"); yield* K.talk([["ji", "它最后那个转弯，比我的好。"], ["xi", "……你记下来了？"], ["ji", "记下来了。明天练。"]]); },
+      function* (K) { K.heal(0.7, ""); K.G.music("boss"); K.say("ji", "有人在用我的飞法。真难看。"); yield 2; yield* K.rival("ting", { hpK: 1.75, elite: true, intro: ["蚀影 · 霆", "最快的那一台，也被学去了"], goal: ["击败蚀影 · 霆", "它快，但是很脆，用导弹逼它躲"] }); K.G.music("calm"); yield* K.talk([["ji", "它最后那个转弯，比我的好。"], ["xi", "……你记下来了？"], ["ji", "记下来了。明天练。"]]); },
     ],
     after: [["zhi", "它学我们，我们也学它。"], ["xi", "那最后谁会变成谁？"], ["zhi", "我们会犹豫。它不会。"]],
   },
@@ -302,7 +302,7 @@ const RAW = [
     goals: ["重启五号灯", "击沉潜蛟"],
     stages: [
       function* (K) { K.G.haz.heatAt([{ x: LX, z: LZ }]); K.hazard("cold", 0.7); K.heat(11, 0.6); K.say("xi", "灯站脚下是暖的，站在圈里就不怕寒潮。"); yield* K.relight("五号灯", { T: 16, mid: () => { K.spawn("ray", 3, {}); K.spawn("crab", 1, { a: 2 }); K.pack(9, "back"); } }); yield* K.clear(1, 40); K.cool(); K.calm(); yield* K.talk([["xi", "冰在响。它从西南边过来了，朝着灯。"]]); },
-      function* (K) { K.heal(1, ""); yield* K.boss("eel", -210, -330, { arena: POI.serpent, heat: [6, 0.25] }); },
+      function* (K) { K.heal(1, ""); yield* K.boss("eel", -210, -330, { hpK: 1.05, arena: POI.serpent, heat: [6, 0.25] }); },
       function* (K) { K.G.music("calm"); yield* K.talk([["shi", "……暖和……吗……"], ["zhi", "…………"], ["ran", "别回答它。"], ["zhi", "我没有要回答。"]]); },
     ],
     after: [["xi", "五盏了。零件运往归墟的航道已经断了三条。"], ["deng", "它急了。急了就会出错。人也一样。"]],
@@ -343,7 +343,7 @@ const RAW = [
     stages: [
       function* (K) { K.hazard("debris", 0.6); K.heat(9, 0.5); K.say("xi", "慢慢走，四百一十三个人在船上。"); yield* K.escort("运输艇", [[-40, -190], [-190, -120], [-200, 60], [-60, 150], [LX - 36, LZ - 44]], { label: "护送铭牌", to: "六号灯", hp: 6400, sp: 19, at: [
         [0.08, (S) => K.spawn("urchin", 6, { at: [S.p.x + 100, S.p.z], r: 30, goal: S })], [0.24, (S) => { K.spawn("crab", 2, { at: [S.p.x - 110, S.p.z + 20], r: 30, goal: S }); K.heat(10, 0.7); }], [0.42, () => { K.spawn("wing", 2, { a: 0.4 }); K.spawn("ray", 2, { a: -0.8 }); }], [0.58, (S) => { K.spawn("limu", 1, { at: [S.p.x, S.p.z + 110], goal: S }); K.support(mate(K.G), 4); }], [0.76, (S) => { K.spawn("urchin", 6, { at: [S.p.x + 90, S.p.z + 40], r: 40, goal: S }); K.spawn("crab", 1, { at: [S.p.x - 90, S.p.z + 60], goal: S, elite: true }); }]] }); K.say("xi", "到了。放下来，立好。"); yield* K.clear(1, 45); K.cool(); K.calm(); yield 1; },
-      function* (K) { K.heal(0.8, ""); K.G.music("boss"); K.say("xi", "来了。它一直跟在后面，等我们把东西放下。"); yield 2.4; yield* K.rival("lan", { hpK: 1.3, elite: true, name: "蚀影 · 送行", intro: ["蚀影 · 送行", "它跟了一路，没有开火"], goal: ["击败蚀影", "它比上次更快，也更会躲"] }); K.G.music("calm"); yield* K.talk([["ran", "它明明能从背后偷袭。"], ["xi", "它没有。我不知道为什么。"], ["zhi", "……它也在学这个。"]]); },
+      function* (K) { K.heal(0.8, ""); K.G.music("boss"); K.say("xi", "来了。它一直跟在后面，等我们把东西放下。"); yield 2.4; yield* K.rival("lan", { hpK: 1.8, elite: true, name: "蚀影 · 送行", intro: ["蚀影 · 送行", "它跟了一路，没有开火"], goal: ["击败蚀影", "它比上次更快，也更会躲"] }); K.G.music("calm"); yield* K.talk([["ran", "它明明能从背后偷袭。"], ["xi", "它没有。我不知道为什么。"], ["zhi", "……它也在学这个。"]]); },
     ],
     after: [["deng", "舰队都到齐了。灯可以亮了。"]],
   },
@@ -354,7 +354,7 @@ const RAW = [
     stages: [
       function* (K) { K.hazard("debris", 0.6); K.heat(12, 0.7); yield* K.relight("六号灯", { T: 16, mid: () => { K.spawn("limu", 1, { d: 95 }); K.spawn("crab", 2, { a: 2, w: 1.4 }); K.pack(10, "back"); } }); yield* K.clear(1, 40); K.cool(); K.calm(); },
       function* (K) { K.heal(0.7, ""); K.say("shi", "……零件……我有……很多……"); yield 1.6; yield* K.rival(["ting", "sui"], { hpK: 0.72, d: 110, goal: ["两台蚀影", "先打掉脆的那台，别让它们夹住你"] }); K.heal(0.4); },
-      function* (K) { K.G.music("boss"); K.heal(1, ""); yield* K.talk([["xi", "地底下又站起来一台。这个外形……"], ["ran", "掘星者？那台不是拆了吗？"], ["shi", "……坏掉的……再长出来……就好……"]]); yield* K.boss("boss", 0, -20, { elite: true, hpK: 0.85, name: "掘星者 · 复", heat: [10, 0.6] }); },
+      function* (K) { K.G.music("boss"); K.heal(1, ""); yield* K.talk([["xi", "地底下又站起来一台。这个外形……"], ["ran", "掘星者？那台不是拆了吗？"], ["shi", "……坏掉的……再长出来……就好……"]]); yield* K.boss("boss", 0, -20, { elite: true, hpK: 1.15, name: "掘星者 · 复", heat: [10, 0.6] }); },
       function* (K) { K.G.music("calm"); yield* K.talk([["xi", "六盏。只剩最后一盏了。"], ["xi", "它停火了。所有的蚀，都在往归墟退。"], ["deng", "它也知道，最后一盏灯在哪里。"]]); },
     ],
     after: [["ji", "以前我觉得，大人的事跟我没关系。"], ["ran", "现在呢？"], ["ji", "现在想看看七盏灯一起亮是什么样。"]],
@@ -384,7 +384,7 @@ const RAW = [
     text: ["通往灯站的路上站着三台机体。一台像「澜」，一台像「燧」，一台像「霆」。", "它们一台一台地上来，像是商量好的。"],
     goals: ["击败蚀影 · 澜", "击败蚀影 · 燧", "击败蚀影 · 霆"],
     stages: [
-      function* (K) { K.say("ran", "它们不一起上？"); yield 1.6; K.say("xi", "……它们在排队。"); yield 1.6; yield* K.rival("lan", { hpK: 1.25, intro: ["蚀影 · 澜", "第一个"], goal: ["击败蚀影 · 澜", "它会冲刺、会连斩、会变成飞机，和你一样"] }); K.heal(0.5); K.prize(K.G.pl.p, 0); yield 2; },
+      function* (K) { K.say("ran", "它们不一起上？"); yield 1.6; K.say("xi", "……它们在排队。"); yield 1.6; yield* K.rival("lan", { hpK: 1.4, intro: ["蚀影 · 澜", "第一个"], goal: ["击败蚀影 · 澜", "它会冲刺、会连斩、会变成飞机，和你一样"] }); K.heal(0.5); K.prize(K.G.pl.p, 0); yield 2; },
       function* (K) { K.heal(0.6, ""); K.wells([[0, 130]]); yield* K.rival("sui", { hpK: 1.25, intro: ["蚀影 · 燧", "第二个"], goal: ["击败蚀影 · 燧", "炮火很重，贴上去打，或者从天上打"] }); K.heal(0.5); K.prize(K.G.pl.p, 0); yield 2; },
       function* (K) { K.heal(0.6, ""); K.calm(); yield* K.rival("ting", { hpK: 1.4, elite: true, intro: ["蚀影 · 霆", "最后一个"], goal: ["击败蚀影 · 霆", "它快，但是很脆，用导弹逼它躲"] }); K.prize(K.G.pl.p, 1); K.G.music("calm"); yield* K.talk([["ji", "它倒下之前敬了个礼。"], ["ran", "学你的？"], ["ji", "我从来不敬礼。"], ["deng", "……那是顾望的礼。"]]); },
     ],
@@ -395,7 +395,7 @@ const RAW = [
     text: ["七号灯的灯芯早就被取走了。长明号把自己的一片拆下来，装上运输艇。", "拆掉它，长明号就回不了头了。舰长说：那就不回头。"],
     goals: ["护送灯芯", "守住灯座"],
     stages: [
-      function* (K) { K.wells([[-150, 60], [170, 40]]); K.heat(11, 0.7); K.say("xi", "这一片，是长明号四十年没灭过的那盏甲板灯。"); yield* K.escort("灯芯艇", [[0, -60], [120, -20], [130, 130], [-20, 170], [LX, LZ - 60]], { label: "护送灯芯", to: "七号灯", hp: 7000, sp: 17, at: [
+      function* (K) { K.wells([[-150, 60], [170, 40]]); K.heat(11, 0.7); K.say("xi", "这一片，是长明号四十年没灭过的那盏甲板灯。"); yield* K.escort("灯芯艇", [[0, -60], [120, -20], [130, 130], [-20, 170], [LX, LZ - 60]], { label: "护送灯芯", to: "七号灯", hp: 10500, sp: 17, at: [
         [0.08, (S) => { K.spawn("urchin", 6, { at: [S.p.x - 100, S.p.z + 30], r: 30, goal: S }); K.spawn("ray", 2, {}); }], [0.26, (S) => { K.spawn("crab", 2, { at: [S.p.x + 110, S.p.z], r: 30, goal: S }); K.heat(12, 0.8); }], [0.45, (S) => { K.spawn("limu", 1, { at: [S.p.x, S.p.z + 110], goal: S }); K.spawn("wing", 2, { a: 0.5 }); K.support(mate(K.G), 4); }], [0.65, (S) => { K.spawn("jelly", 4, { at: [S.p.x - 90, S.p.z + 60], r: 40, goal: S }); K.spawn("urchin", 6, { at: [S.p.x + 90, S.p.z + 40], r: 30, goal: S }); }], [0.84, (S) => { K.spawn("crab", 1, { at: [S.p.x - 100, S.p.z + 20], goal: S, elite: true }); K.spawn("ray", 3, {}); }]] }); K.calm(); K.heal(0.4); },
       function* (K) { K.heat(13, 0.9); K.say("deng", "灯座给我九十秒。我亲自装。"); yield* K.survive("守住灯座", 90, [() => K.spawn("crab", 2, { w: 2 }), () => K.spawn("ray", 3, {}), () => { K.spawn("limu", 1, { d: 100 }); K.spawn("urchin", 6, { a: 2.6, d: 100 }); }, () => { K.heal(0.25); K.spawn("wing", 3, {}); }, () => { K.spawn("crab", 2, { elite: true, w: 2 }); K.support(mate(K.G), 5); }, () => K.pack(12, "back")], { every: 14 }); yield* K.clear(2, 40); K.cool(); yield* K.talk([["deng", "装好了。还差最后一根线，通到长明号。"], ["xi", "长明号的电只够亮一样东西：它自己，或者这盏灯。"]]); },
     ],
@@ -407,7 +407,7 @@ const RAW = [
     goals: ["杀出一条路", "击败归墟", "等灯亮起来"],
     stages: [
       function* (K) { K.goal("最后一段路", "它知道你来了"); K.heat(17, 1.6); K.pack(12, "front"); K.spawn("ray", 3, {}); K.spawn("urchin", 7, { w: 1.6, d: 90 }); yield* K.talk([["deng", "灯芯装好了。还差最后一根线。"], ["zhi", "灯会亮的。我说的。"]]); yield* K.kills(46, "杀出一条路"); K.heal(0.4); K.spawn("wing", 4, {}); K.pack(10, "back"); yield* K.clear(0, 60); K.cool(); K.heal(0.6); yield 1; K.say("shi", "……你……为什么……不肯……停……"); yield 2; yield* K.rival(K.G.U.id, { hpK: 1.15, elite: true, name: "蚀影 · 你", intro: ["蚀影 · 你", "它学会了你的一切"], goal: ["打败自己", "它会的，你都会；你会的，它还没学完"] }); K.heal(0.5); },
-      function* (K) { K.heal(1, ""); yield* K.boss("maw", 0, -400, { heat: [8, 0.35], hpK: 0.8 }); },
+      function* (K) { K.heal(1, ""); yield* K.boss("maw", 0, -400, { heat: [8, 0.35], hpK: 0.7 }); },
     ],
     after: [],
   },

@@ -78,6 +78,7 @@ body:not(.touch) #ui { pointer-events: none; } #ui section, #ui button, #ui a { 
 /* 结局：先完整看几秒画，再淡入成绩 */
 #end.pic { animation: artin 1.2s both; } #end.pic > div { background: rgba(2, 5, 10, .62); box-shadow: 0 0 0 100vmax rgba(2, 5, 10, .62); animation: endin 1.2s 3.6s both; } @keyframes endin { from { opacity: 0; visibility: hidden; } to { opacity: 1; visibility: visible; } }
 /* 台词垫一层淡底，压在亮星球上也看得清；窄屏先收起最基本的几个键 */
+body:not(.touch) #say { bottom: calc(var(--b) + 92px); }
 #say { padding: 5px 34px; background: linear-gradient(90deg, transparent, rgba(4, 9, 16, .62) 14%, rgba(4, 9, 16, .62) 86%, transparent); }
 @media (max-width: 1280px) { body:not(.mini) .keys span:is(:nth-child(1), :nth-child(4), :nth-child(5), :nth-child(10), :nth-child(11)) { display: none; } }
 #grade { transition: opacity .3s; } body[data-mode="end"] #grade, body[data-mode="hub"] #grade { opacity: 0 !important; animation: none !important; }

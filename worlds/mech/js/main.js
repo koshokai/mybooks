@@ -22,6 +22,7 @@ import { LEVELS, WORLDS, HUBSAY } from "./levels.js";
 import { MODS, modsOf } from "./stages.js";
 import { createProps, createHazard, HAZ } from "./props.js";
 import { createStarmap, mapOf, readCamp } from "./starmap.js";
+import { pickEvent, runEvent, EVENTS } from "./events.js";
 import { SHADE } from "./rival.js";
 import { t as tr, html, deep, page, JA, setLang } from "./i18n.js";
 import * as gear from "./gear.js";
@@ -121,7 +122,8 @@ canvas.addEventListener("wheel", (e) => { if (mode === "hangar") { orbit.gd = cl
 // ———— 存档 ————
 const DIFF = deep([["巡航", 0.62, 1, 1.15, 0.7], ["标准", 1, 1.3, 1.5, 1], ["深渊", 1.35, 1.55, 1.85, 1.35]]); // 名称、受伤、敌人数量、出手频率、炮火
 /** 三档难度；深渊档另加两条每日词缀 */
-const applyDiff = () => { const d = DIFF[diff], c = run.ch, M = G.mods; M.clear(); if (diff === 2 && c) for (const m of modsOf(c.id)) M.add(m.id); G.easy = d[1] * (M.has("glass") ? 1.35 : 1); G.mass = d[2] * (M.has("horde") ? 1.25 : 1); G.aggr = d[3]; G.gunK = d[4]; G.dealK = M.has("glass") ? 1.45 : 1; G.pace = (0.5 + 0.5 * U.speed) * [0.92, 1, 1.08][diff]; if (c) G.easy *= 1 + (c.w - 1) * 0.06; if (c) G.hard = (1.12 + (c.id - 1) * 0.03) * (diff === 2 ? 1.25 : 1) * (M.has("iron") ? 1.35 : 1); }; let diff = store.get("diff", 1); if (!DIFF[diff]) diff = 1;
+let stale = 0, staleN = 0; const staleTick = (dt) => { /* 一段任务拖太久：蚀越聚越多，下手越来越重（巡航没有；首领战不算） */ if (mode !== "play" || !run.ch || !diff || G.boss || G.rival) return; if (staleN !== run.stage + 1) { staleN = run.stage + 1; if (stale > 240) applyEasy(); stale = 0; } const o = stale; stale += dt; if (o < 240 && stale >= 240) { G.say("xi", "拖得太久了，附近的蚀都在往你那边聚。……快把目标办完！"); G.warn("蚀正在集结"); easy0 = G.easy; } if (stale > 240) G.easy = easy0 * Math.min(2.4, 1 + (stale - 240) / 60); }; let easy0 = 1; const applyEasy = () => { G.easy = easy0; };
+const applyDiff = () => { const d = DIFF[diff], c = run.ch, M = G.mods; M.clear(); if (diff === 2 && c) for (const m of modsOf(c.id)) M.add(m.id); G.easy = d[1] * (M.has("glass") ? 1.35 : 1); G.mass = d[2] * (M.has("horde") ? 1.25 : 1); G.aggr = d[3]; G.gunK = d[4]; G.healK = [1, 0.4, 0.35][diff]; G.heavyK = c && diff ? [1.15, 1.3, 1.45, 1.65, 1.8, 1.85, 1.9][c.w - 1] : 1; stale = 0; staleN = 0; G.dealK = M.has("glass") ? 1.45 : 1; G.pace = (0.5 + 0.5 * U.speed) * [0.92, 1, 1.08][diff]; if (c) G.easy *= 1 + (c.w - 1) * 0.06; if (c) G.hard = (1.12 + (c.id - 1) * 0.03) * (diff === 2 ? 1.25 : 1) * (M.has("iron") ? 1.35 : 1); }; let diff = store.get("diff", 1); if (!DIFF[diff]) diff = 1;
 /** 存档：camp2 = { open: 已开放到第几关, done: { 关卡号: { 难度: { rank, score } } } }。老存档（七章版）打到哪颗星球就开放到哪颗，从头玩新故事 */
 const camp = readCamp;
 const chRec = (id, t) => { const r = camp().done[id]; return r ? (t === undefined ? r[2] || r[1] || r[0] : r[t]) || null : null; }, chDone = (id) => !!camp().done[id], progress = () => { const S = camp(); return Math.min(35, Math.max(S.open || 1, ...Object.keys(S.done).map((k) => +k + 1), 1)); }, chOpen = (id) => id <= progress(), nextCh = () => LEVELS.find((c) => !chDone(c.id) && chOpen(c.id)) || LEVELS.find((c) => !chRec(c.id, 2) && deepOpen(c.w)) || LEVELS[34], allDone = () => chDone(35), deepOpen = (w) => { const r = camp().done[w * 5]; return !!(r && (r[1] || r[2])); }, anyDeep = () => WORLDS.some((w) => deepOpen(w.w)), lit = (w) => chDone(w * 5);
@@ -195,8 +197,8 @@ async function launch(o) {
   ], go, go);
 }
 let P0 = 0, plumeK = 0, cockpit = null, cockK = 1;
-const wait = (b) => $("#wait").classList.toggle("on", b), ENDLESS = ["jelly", "crab", "urchin", "ray", "limu", "boss", "wing", "rival"], SEA = ["jelly", "crab", "urchin", "ray", "limu", "pylon", "wing", "rival", "rival.sui", "rival.ting"];
-async function needCity(types = [], planet = "sea", seed = 0) { try { wait(true); if (!cityReady) await cityP.catch(() => {}); await usePlanet(planet, seed); cityReady = true; await needModels(types); wait(false); return true; } catch (e) { console.error(e); wait(false); hud.toast("网络不太顺，战区没有载入成功，请重试"); return false; } }
+const wait = (b, pid) => { const e = $("#wait"); if (b && pid) e.style.backgroundImage = `linear-gradient(rgba(3, 7, 12, .72), rgba(3, 7, 12, .84)), url("assets/planet/${pid}.webp")`; e.classList.toggle("on", !!b); }, ENDLESS = ["jelly", "crab", "urchin", "ray", "limu", "boss", "wing", "rival"], SEA = ["jelly", "crab", "urchin", "ray", "limu", "pylon", "wing", "rival", "rival.sui", "rival.ting"];
+async function needCity(types = [], planet = "sea", seed = 0) { try { wait(true, planet); if (!cityReady) await cityP.catch(() => {}); await usePlanet(planet, seed); cityReady = true; await needModels(types); wait(false); return true; } catch (e) { console.error(e); wait(false); hud.toast("网络不太顺，战区没有载入成功，请重试"); return false; } }
 const cineIn = () => { G.J.off(); hud.clear(); mode = "cine"; document.body.dataset.mode = "cine"; G.mode = "cine"; hud.show(false); bars(1); input.release(); input.enabled = false; G.cam.fp = false; hud.view(false); setCockpit(false); G.pl.boost = false; };
 const cineOut = () => { bars(0); $("#bSkip").classList.remove("on"); G.cineSpeed = 0; plumeK = 0; G.S.dive = 0; mode = "play"; document.body.dataset.mode = "play"; G.mode = "play"; hud.show(true); input.enabled = true; input.release(); };
 const near = (T, d) => { const p = G.pl.p, l = Math.hypot(T.x - p.x, T.z - p.z) || 1; return [(T.x - p.x) / l, (T.z - p.z) / l, l, d]; };
@@ -208,7 +210,7 @@ function pickPlanet() { const L = WORLDS.filter((w) => lit(w.w)).map((w) => w.id
 /** 空降：头朝下俯冲 → 翻身收势 → 双脚踩水滑行 → 起身举枪。o = {ch, stage} | {sea} | {endless} */
 async function drop(o) {
   mode = "wait"; const me = (run = { stage: 0, tries: 0, ...o }), c = me.ch, first = !!c && !me.stage; line(0, null); $("#bSkip").classList.remove("on"); fin.uFlash.value.set(1, 0.95, 0.86, 1); wo = 0; hud.sayClear();
-  const types = c ? c.foes : me.endless ? ENDLESS : SEA, card = first && !me.tries ? show.card({ no: `${WORLDS[c.w - 1].name}　${c.code}`, title: c.title, en: c.en, sub: `${c.type} · ${c.place} · ${c.time}`, img: c.planet, dur: 3.0 }) : null;
+  if (me.ev === undefined) me.ev = c ? pickEvent(c, me.want) : null; const types = c ? [...c.foes, ...(me.ev ? me.ev.need : [])] : me.endless ? ENDLESS : SEA, card = first && !me.tries ? show.card({ no: `${WORLDS[c.w - 1].name}　${c.code}`, title: c.title, en: c.en, sub: `${c.type} · ${c.place} · ${c.time}`, img: c.planet, dur: 3.0 }) : null;
   const pid = (me.planet ||= c ? c.planet : me.sea ? "sea" : pickPlanet()), ok = await needCity(types, pid, (me.seed ??= me.endless ? 1 + Math.floor(Math.random() * 60) : c ? c.seed : 0)); if (run !== me) return; if (!ok) { toHangar(); return; }
   setCockpit(false); G.clear(); useScene("city"); wx.set(pid); wx.lamp((c ? lit(c.w) && !c.boss : me.sea ? lit(1) : true) ? "spin" : "off"); anim.reset(); anim.st.power = 1; Object.assign(G.S, { power: 1, boostO: 0, spreadO: 0, crouch: 0, dive: 1 }); plumeK = 0; rig.setGlow(1); H.uLamp.value = 1; armK = doorK = 0; parts(); audio.duck(1); audio.music(c ? c.music : "battle");
   const [sx, sz, yaw] = c ? c.start : [0, -62, 0], O = new V(sx, 0, sz); G.world.push(O, 7, 2); const fw = new V(Math.sin(yaw), 0, Math.cos(yaw)), sd = new V(Math.cos(yaw), 0, -Math.sin(yaw)), at = (a, s, y) => [O.x + fw.x * a + sd.x * s, y, O.z + fw.z * a + sd.z * s], p = G.pl;
@@ -239,7 +241,7 @@ let aceIn = 0; const aceTick = (dt) => { if (!aceIn || G.mode !== "play" || G.bo
 /** 归墟的远处能看见那个东西；最后一关之前它一直睡着 */
 function mawOn() { if (!SPECS.maw || !models.maw || (run.ch && run.ch.final)) return; const f = G.spawn("maw", POI.maw[0], 0, POI.maw[1], 0, { dormant: true }); f.passive = true; }
 const snap = () => ({ score: G.score, kills: G.kills, playT: G.playT, dmgTaken: G.dmgTaken, maxCombo: G.maxCombo });
-function* story(c, from) { for (let i = from; i < c.stages.length; i++) { run.stage = i; run.snap = snap(); if (i > from) hud.toast("检查点已记录"); G.haz.off(); yield* c.stages[i](K); } yield 0.6; outro(); }
+function* story(c, from) { for (let i = from; i < c.stages.length; i++) { run.stage = i; run.snap = snap(); if (i > from) hud.toast("检查点已记录"); G.haz.off(); if (run.ev && run.ev.at === i && !(i === from && run.tries)) yield* runEvent(K, c, run.ev); yield* c.stages[i](K); } yield 0.6; outro(); }
 
 // ———————————————— 首领登场 / 终结 ————————————————
 function bossIntro(type = "boss", x = 20, z = 40, opt = {}) {
@@ -336,7 +338,7 @@ async function result(win) {
 }
 let resT = 0;
 function toHangar() { fade(0, 0.35); show.clearTalk(); mode = "wait"; run = {}; clearTimeout(outT); skipOut = null; endCam = false; return new Promise((ok) => setTimeout(() => { enterHangar(); ok(); }, 420)); }
-function again(stage = 0, fresh = false) { fade(0, 0.3); const o = fresh ? { ch: run.ch, sea: run.sea, endless: run.endless, tries: 1, stage: 0 } : { ch: run.ch, sea: run.sea, endless: run.endless, stage, snap: run.snap, tries: (run.tries || 0) + 1 }; mode = "wait"; run = o; setTimeout(() => { if (run !== o) return; fade(1, 0.4); drop(o); if (fresh) run.tries = 0; }, 340); }
+function again(stage = 0, fresh = false) { fade(0, 0.3); const o = fresh ? { ch: run.ch, sea: run.sea, endless: run.endless, tries: 1, stage: 0, ev: undefined } : { ch: run.ch, sea: run.sea, endless: run.endless, stage, snap: run.snap, tries: (run.tries || 0) + 1, ev: run.ev }; mode = "wait"; run = o; setTimeout(() => { if (run !== o) return; fade(1, 0.4); drop(o); if (fresh) run.tries = 0; }, 340); }
 function pause(b) { if (b === paused || (b && mode !== "play")) return; paused = b; $("#pause").classList.toggle("on", b); audio.pause(b); input.release(); input.enabled = !b; if (b && document.pointerLockElement) document.exitPointerLock(); }
 addEventListener("keydown", (e) => { if (e.code === "Escape" || e.code === "KeyP") pause(!paused); });
 document.addEventListener("visibilitychange", () => { if (document.hidden) { if (mode === "play") pause(true); else audio.pause(true); } else if (!paused) audio.pause(false); });
@@ -356,7 +358,7 @@ const sp = new V(), c3v = new V();
 function step(raw) {
   time += raw; input.poll(raw); if (show.busy) padNav(); if (!paused) {
     if (cine) cine.tick(raw * (G.ts < 1 && mode === "cine" ? Math.max(0.45, G.ts) : 1));
-    G.update(raw); if (aceIn) aceTick(raw); if (mode === "cine" && plumeK > 0) G.plumes(raw, plumeK, plumeK);
+    G.update(raw); if (aceIn) aceTick(raw); staleTick(raw); if (mode === "cine" && plumeK > 0) G.plumes(raw, plumeK, plumeK);
     if (mode === "hangar") { hangarCam(raw); if (scanK < 1) { scanK += raw * 1.25; rig.shared.uScan.value = scanK >= 1 ? 999 : lerp(-0.5, 20, sm(scanK)); } if (paintK < 1.6) { paintK += raw * 1.1; const y = paintK < 0.8 ? lerp(19, -0.5, sm(paintK / 0.8)) : lerp(-0.5, 20, sm((paintK - 0.8) / 0.8)); if (paintK >= 0.8 && paintNext) { applyPaint(paintNext); paintNext = null; } rig.shared.uScan.value = paintK >= 1.6 ? 999 : y; } }
     else if (mode === "play") { camera.clearViewOffset(); G.camera(raw * Math.max(0.35, G.ts), camera); const fpv = G.cam.fp_ > 0.6; if (fpv !== cockOn) { setCockpit(fpv); cockK = 1; } }
     else if (mode === "result" && endCam) { resT += raw; const a = -0.5 + resT * 0.018, p = G.pl.p, x = POI.lamp[0] - p.x, z = POI.lamp[2] - p.z, l = Math.hypot(x, z), r = 30 + resT * 0.12, c = Math.cos(a), s = Math.sin(a), ux = (x * c - z * s) / l, uz = (x * s + z * c) / l; cam([p.x - ux * r, 6 + resT * 0.06, p.z - uz * r], [p.x + (x / l) * 40, 15, p.z + (z / l) * 40], 50); }
@@ -369,4 +371,4 @@ function step(raw) {
 let padO = 0; function padNav() { const g = navigator.getGamepads && [...navigator.getGamepads()].find(Boolean); if (!g) return; const b = (i) => g.buttons[i] && g.buttons[i].pressed, L = [["left", b(14) || g.axes[0] < -0.6], ["right", b(15) || g.axes[0] > 0.6], ["up", b(12) || g.axes[1] < -0.6], ["down", b(13) || g.axes[1] > 0.6], ["ok", b(0)], ["back", b(1)]]; let m = 0; L.forEach(([n, v], i) => { if (v) { m |= 1 << i; if (!(padO & (1 << i))) show.nav(n); } }); padO = m; }
 let lastT = 0; function loop(t) { requestAnimationFrame(loop); if ((TEST && window.__hold) || (gated && ++gated > 6)) { lastT = t; return; } const raw = Math.min(0.1, (t - lastT) / 1000 || 0.016); const real = (t - lastT) / 1000; lastT = t; step(Math.min(raw, 0.05)); if (!paused) render(raw); quality && mode !== "load" && quality.tick(real); }
 boot().catch((e) => { console.error(e); $("#ldT").textContent = tr("载入失败，请检查网络后刷新"); });
-if (TEST) window.__m = { orbit, get G() { return G; }, setDiff(d) { diff = d; }, fxLn: () => fx.ln(), get mode() { return mode; }, get city() { return cityReady; }, get planets() { return planets; }, usePlanet, PLANETS, launch, drop, begin, toHangar, enterHangar, setView, P, input, hud, camera, rig: () => rig, anim: () => anim, applyPaint, PAINTS, result, finisher: () => finisher(G.boss), bossIntro, sortie, setUnit, show, wx: () => wx, CH: LEVELS, setTier(d) { diff = d; }, runs: () => run, K: () => K, models, gear, shop: () => shop, far: () => far, openShop, gearUp, onPhase, outro, finale, store, pickUnit, pickChapter, run(n, dt = 1 / 30, r = true) { for (let i = 0; i < n; i++) step(dt); if (r) render(dt); }, get cine() { return cine; }, tier: P.tierName, setCockpit, needCity, W, fin };
+if (TEST) window.__m = { orbit, EVENTS, get G() { return G; }, setDiff(d) { diff = d; }, fxLn: () => fx.ln(), get mode() { return mode; }, get city() { return cityReady; }, get planets() { return planets; }, usePlanet, PLANETS, launch, drop, begin, toHangar, enterHangar, setView, P, input, hud, camera, rig: () => rig, anim: () => anim, applyPaint, PAINTS, result, finisher: () => finisher(G.boss), bossIntro, sortie, setUnit, show, wx: () => wx, CH: LEVELS, setTier(d) { diff = d; }, runs: () => run, K: () => K, models, gear, shop: () => shop, far: () => far, openShop, gearUp, onPhase, outro, finale, store, pickUnit, pickChapter, run(n, dt = 1 / 30, r = true) { for (let i = 0; i < n; i++) step(dt); if (r) render(dt); }, get cine() { return cine; }, tier: P.tierName, setCockpit, needCity, W, fin };

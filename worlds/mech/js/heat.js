@@ -100,7 +100,7 @@ export function createHeat(G, { fx, hud, low }) {
     drop(p, n, hp, g = 0) { for (let i = 0; i < n; i++) { if (orbs.length > 44) { gain(hp, g); continue; } orbs.push({ p: p.clone(), v: new V(rr(-1, 1), rr(0.2, 1), rr(-1, 1)).multiplyScalar(g ? 42 : 30), t: -R() * (g ? 0.35 : 0.15), hp, g }); } },
     coins(p, n, g) { H.drop(p, n, 0, g); },
     kill(f) {
-      H.kills += f.light ? 1 : 0; G.streak = (G.streak || 0) + 1; G.maxStreak = Math.max(G.maxStreak || 0, G.streak); stT = 3.6; if (f.light) H.drop(f.w[0], 1, 0.006); else H.drop(f.w[0], f.big ? 0 : 4, 0.013); if (G.U.uq.has("core") && G.streak % 25 === 0) { G.pl.mis = G.U.ms.n; G.pl.hp = Math.min(G.pl.max, G.pl.hp + G.pl.max * 0.1); hud.toast("共鸣 · 导弹全满", 1); }
+      H.kills += f.light ? 1 : 0; G.streak = (G.streak || 0) + 1; G.maxStreak = Math.max(G.maxStreak || 0, G.streak); stT = 3.6; if (f.light) H.drop(f.w[0], 1, 0.006 * (G.healK ?? 1)); else H.drop(f.w[0], f.big ? 0 : 4, 0.013 * (G.healK < 1 ? 0.6 : 1)); if (G.U.uq.has("core") && G.streak % 25 === 0) { G.pl.mis = G.U.ms.n; G.pl.hp = Math.min(G.pl.max, G.pl.hp + G.pl.max * 0.1); hud.toast("共鸣 · 导弹全满", 1); }
       const m = { 10: "怒涛", 25: "狂澜", 50: "灭顶", 100: "潮神" }[G.streak]; if (m) { G.pl.tide = Math.min(100, G.pl.tide + 8); G.sfx("parry", null, 0.6); } hud.streak && hud.streak(G.streak, m);
     },
     update(dt) {
