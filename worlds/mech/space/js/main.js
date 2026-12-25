@@ -129,14 +129,14 @@ function comm(d = 0) { cI = (cI + d) % 3; const [w, t] = COMM[cI], el = $("#comm
 $("#bGo").onclick = () => start(sel); $("#aPrev").onclick = () => goAct(ACT - 1); $("#aNext").onclick = () => goAct(ACT + 1); $("#comm").onclick = () => { audio.play("type", 0.4); comm(1); };
 async function start(i) { if (mode !== "hub") return; mode = "story"; audio.unlock(); audio.preloadBattle(); shell && shell.full(); audio.play("launch", 0.8); fadeTo = 0; document.body.dataset.mode = "story"; if (i === 0) { $("#story").style.setProperty("--art", `url("${art(ACT)}")`); await story(OPENING); } launch(i); }
 /** 开场白：一句一句出，点一下跳到下一句 */
-function story(L) { return new Promise((ok) => { const el = $("#story"); el.hidden = false; let i = -1, tm; const next = () => { clearTimeout(tm); i++; if (i >= L.length) { el.hidden = true; el.onclick = null; removeEventListener("keydown", key); ok(); return; } const p = el.querySelector("p"); p.classList.remove("on"); setTimeout(() => { p.textContent = L[i]; void p.offsetWidth; p.classList.add("on"); }, 260); tm = setTimeout(next, 1700 + L[i].length * 125); }, key = (e) => { if (e.key === "Enter" || e.key === " ") next(); }; el.onclick = next; addEventListener("keydown", key); next(); }); }
+function story(L) { return new Promise((ok) => { const el = $("#story"); el.hidden = false; let i = -1, tm; const next = () => { clearTimeout(tm); i++; if (i >= L.length) { el.hidden = true; el.onclick = null; removeEventListener("keydown", key); ok(); return; } const p = el.querySelector("p"); p.classList.remove("on"); setTimeout(() => { p.textContent = L[i]; void p.offsetWidth; p.classList.add("on"); }, 260); tm = setTimeout(next, 1700 + L[i].length * 125); }, key = (e) => { if (!e.repeat && (e.key === "Enter" || e.key === " ")) next(); }; el.onclick = next; addEventListener("keydown", key); next(); }); }
 function launch(i, quick) { haul.list = []; haul.p = save.parts; haul.w = save.wick; if (ACT === 5 && i > 0) { artLoad(6); artLoad(7); } newSim(); view.reset(); hurts = []; seen = {}; hintQ = []; hint(null); hud.clearNums(); M.start(i); mode = "play"; document.body.dataset.mode = "play"; input.on = true; input.release(); if (!input.touch) input.lockPtr(); fade = 0; fadeTo = 1; slowT = 0; calmScene(); lookRing = 0; if (!quick) audio.unlock(); }
 
 // ———————————————— 文字 ————————————————
 const SM = { hangar: "s_deck", calm: "s_cruise", battle: "x_battle", boss: "x_ace", final: "x_final", dawn: "s_dawn" };
 const WHO = { ran: ["岳燃", "#ffb070"], ji: ["白霁", "#9fd8ff"], yan: ["雨燕编队", "#9be8c8"], cap: ["长明号", "#f2e6c0"], zhi: ["沈知潮", "#8fe6ff"], xi: ["阿汐", "#ffd08a"], deng: ["老灯", "#d8dfe4"], shi: ["蚀", "#ff6a52"], wan: ["陆沉舟 · 录音", "#c9f0d8"], gang: ["灯台港", "#ffe0a8"], chao: ["旧信号", "#ff9a7a"], di: ["地球", "#a8ffd8"] }; let sayT = 0;
 function say(who, text, d) { const el = $("#say"); if (!who) { el.classList.remove("on"); sayT = 0; return; } const [n, c] = WHO[who]; el.querySelector("b").textContent = n; el.style.setProperty("--w", c); el.querySelector("span").textContent = text; el.classList.remove("on"); void el.offsetWidth; el.classList.add("on"); sayT = Math.max(d, 1.2 + text.length * 0.13); audio.play("type", 0.4); }
-const dev = () => (input.touch ? 0 : input.pad ? 2 : 1), KN = { call: ["舰炮", "H", "H"], vent: ["散热", "R", "B"], scan: ["扫描", "V", "Y"], melee: ["近战", "F", "X"], form: ["变形", "G", "Back"], mis: ["导弹", "E", "RB"], guard: ["护盾", "Q", "LB"], boost: ["推进", "Shift", "A"], fire: ["射击", "左键", "RT"] };
+const dev = () => (input.touch ? 0 : input.pad ? 2 : 1), KN = { call: ["舰炮", "H", "H"], vent: ["散热", "空格", "B"], scan: ["扫描", "V", "Y"], melee: ["近战", "F", "X"], form: ["变形", "G", "Back"], mis: ["导弹", "E", "RB"], guard: ["护盾", "Q", "LB"], boost: ["推进", "Shift", "A"], fire: ["射击", "左键", "RT"] };
 /** short = 只要键名；否则带「按住」 */
 const kn = (k, short) => (short ? (dev() ? "按 " : "点") + KN[k][dev()] : (dev() ? "按住 " : "按住「") + KN[k][dev()] + (dev() ? " " : "」"));
 const key = (k) => (dev() ? `<kbd>${KN[k][dev()]}</kbd>` : `「${KN[k][0]}」`);
@@ -222,7 +222,7 @@ function end() {
     const pct = (v) => Math.round(v) + "%";
     result.show({ rank: total(G.map((g) => g.r)), ranks: G.map((g) => ({ r: g.r, t: STAGES[g.i].title })), bonus, loot: haul.list, parts: save.parts - haul.p, wick: save.wick - haul.w, wait: pic ? 3.6 : 0,
       rows: [["用时", sec, mm, best && o ? "新纪录" : ""], ["受到伤害", s.dmg, null, s.dmg < 1 ? "无伤" : ""], ["命中率", s.shots ? Math.min(100, s.hits / s.shots * 100) : 0, pct], ["击破", s.kills], ["破招", s.brk || 0, null, s.perf ? `精准 ${s.perf}` : ""], ["弹反", s.parry], ["处决", s.exec], ["完美散热", s.vent], ["打坏部位", s.parts], ACT > 1 ? ["航行记录", Object.keys(save.rec).length, (v) => `${Math.round(v)}/${RECS.length}`] : ["过热", s.over]] });
-    if (!input.touch) setTimeout(() => mode === "end" && (pic ? $("#bGear") : nx).focus({ preventScroll: true }), pic ? 4000 : 0);
+    if (!input.touch) setTimeout(() => mode === "end" && (pic ? $("#bGear") : nx).focus({ preventScroll: true }), pic ? 4000 : 1600);
   }, 2200);
 }
 $("#bGear").onclick = () => { audio.play("ui"); hub(); $("#bArm").click(); };
