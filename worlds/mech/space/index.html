@@ -22,15 +22,16 @@
     <div id="touch"></div><canvas id="hc" aria-hidden="true"></canvas>
     <section id="hub">
       <header><a class="back" href="../../index.html"><svg viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7"/></svg>返回乐园</a><a class="back" href="index.html">潮心防线 · 七章</a><button id="bMute" class="back" aria-label="声音开关"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button></header>
-      <div class="ttl"><h1>碎环</h1><p>长明号 · 夜航队。潮门另一侧，归灯号的信标亮了。</p></div>
+      <button id="comm" aria-label="队友通讯，点一下换一句"><i></i><span><b></b><em></em></span></button>
+      <div class="ttl"><div class="an"><button id="aPrev" aria-label="上一幕"><svg viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7"/></svg></button><small id="aN">第一幕</small><button id="aNext" aria-label="下一幕"><svg viewBox="0 0 24 24"><path d="M10 5l7 7-7 7"/></svg></button></div><h1>碎环</h1><p>长明号 · 夜航队。潮门另一侧，归灯号的信标亮了。</p><ol id="track"></ol></div>
       <div class="side">
-        <div id="tabs"><button class="on" data-t="t1">武装</button><button data-t="t5">战役</button><button data-t="t4">缴获</button><button data-t="t2">难度与操作</button><button data-t="t3">图鉴</button></div>
+        <div id="tabs"><button class="on" data-t="t1"><em>武装</em><span></span></button><button data-t="t5"><em>战役</em><span></span></button><button data-t="t4"><em>缴获</em><span></span></button><button data-t="t2"><em>难度<i>与操作</i></em><span></span></button><button data-t="t3"><em>图鉴</em><span></span></button></div><div id="dw"><div id="sub"></div><button id="dwX" aria-label="收起"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
         <div class="tab" id="t1"><h3>主武器 <small id="gunN"></small></h3><div class="pk" id="sGun"></div><h3>导弹舱</h3><div class="pk" id="sPod"></div><h3>导弹改装</h3><div class="pk" id="sMis"></div><h3>机体模块</h3><div class="pk" id="sMod"></div><h3>弹药库 <small id="partN"></small></h3><div class="pk" id="sBay"></div></div>
         <div class="tab" id="t4" hidden><h3>缴获武器 <small id="armN"></small></h3><div id="sArm"></div></div>
         <div class="tab" id="t5" hidden><h3>章节</h3><div class="pk" id="sAct"></div><h3>航行记录 <small id="recN"></small></h3><div id="recs"></div></div>
         <div class="tab" id="t2" hidden><h3>难度</h3><div class="pk" id="sDiff"></div><h3>瞄准</h3><div class="pk" id="sAuto"></div></div>
         <div class="tab" id="t3" hidden><div id="dex"></div></div>
-        <div class="go"><button id="bGo"><b>出击</b><span>从头开始</span></button><button id="bCont" hidden><b>继续</b><span></span></button></div>
+        <div class="go"><button id="bGo"><b>出击</b><span></span></button></div>
       </div>
     </section>
     <section id="hud">
@@ -56,7 +57,14 @@
     <section id="dead" class="sheet"><div><h2>机体失去响应</h2><p id="dTip"></p><button id="bRetry" class="pri">从这一段再来</button><p class="dim" id="dAid"></p><button class="toHub">返回整备</button></div></section>
     <section id="end" class="sheet"><div><small>第一幕 · 碎环</small><h2>有人回答了。</h2><div id="ranks"></div><dl id="rows"></dl><div class="rw"><button id="bNext" class="pri" hidden>下一幕</button><button id="bAgain">返回整备</button></div></div></section>
   </div>
-  <div id="load"><h1>星际篇</h1><div id="ldBar"><i></i></div><p id="ldT">正在穿过潮门</p></div>
+  <div id="load"><div id="ldA"></div><div id="ldB"><small id="ldN">星际篇</small><h1>碎环</h1><div id="ldBar"><i></i></div><p id="ldT">正在穿过潮门</p></div></div>
+  <script>/* 载入页：这一幕的插图和一条小提示 */(function () {
+    var a = +new URLSearchParams(location.search).get("act"); try { a = a || JSON.parse(localStorage.getItem("wx.mech.space") || "{}").act; } catch (e) {} a = a >= 1 && a <= 5 ? a | 0 : 1;
+    var D = document, small = matchMedia("(pointer: coarse)").matches || innerWidth < 1100, im = new Image(), box = D.getElementById("ldA"); D.getElementById("ldN").textContent = "星际篇 · 第" + "一二三四五"[a - 1] + "幕"; D.querySelector("#load h1").textContent = ["碎环", "熄灯的船", "四十架", "空巢", "回话"][a - 1];
+    im.onload = function () { box.style.backgroundImage = 'url("' + im.src + '")'; box.className = "on"; }; im.src = new URL("assets/story/story" + a + (small ? "_s" : "") + ".webp", D.baseURI).href;
+    var T = ["一直按着推进，敌人就很难打中你", "热量烧进黄色区时按散热，会一口气冷下来", "盾卫正面打不穿，绕到背后打喷口", "变成飞机，跑得快，也追得上信使", "按住导弹键，圈里的目标会一个个锁上", "停着不动会被集火，边飞边打", "绿色的光是航行记录，靠近后按住扫描", "敌人很多的时候，叫长明号开舰炮"], i = Math.random() * T.length | 0, t = D.getElementById("ldT"); t.textContent = T[i];
+    var h = setInterval(function () { if (!D.getElementById("load") || t.children.length) return clearInterval(h); if (/^(网络|载入)/.test(t.textContent)) return; i = (i + 1) % T.length; t.textContent = T[i]; }, 4200);
+  })();</script>
   <script>
     requestAnimationFrame(function () { setTimeout(function () { import(new URL("space/js/main.js", document.baseURI).href).catch(function (e) { console.error(e); var n = +(sessionStorage.getItem("spRetry") || 0); if (n < 2) { sessionStorage.setItem("spRetry", n + 1); document.getElementById("ldT").textContent = "网络不稳，正在自动重试（" + (n + 1) + "/2）…"; setTimeout(function () { location.replace(location.pathname + "?r=" + Date.now()); }, 2500); return; } sessionStorage.removeItem("spRetry"); document.getElementById("ldT").innerHTML = "载入失败，请检查网络后刷新<br><small style=\"opacity:.6;font-size:11px\">" + String((e && e.message) || e).replace(/[<&]/g, "").slice(0, 140) + "</small>" + "<br><button id=\"ldR\" style=\"margin-top:10px;padding:8px 18px;border:1px solid #6cf;background:none;color:#cfe;border-radius:6px;font-size:14px\">清缓存重试</button>"; (function () { var B = document.baseURI, L = ["space/js/main.js", "space/js/view.js", "space/js/sim.js", "js/render.js", "js/lan.js", "../../park/js/quality.js", "../../shared/perf.js", "../../shared/vendor/three/three.module.min.js"], out = []; Promise.all(L.map(function (u) { return fetch(new URL(u, B).href, { cache: "no-store" }).then(function (r) { if (!r.ok || !/javascript/.test(r.headers.get("content-type") || "")) out.push(u.split("/").pop() + ":" + r.status); }, function (x) { out.push(u.split("/").pop() + ":X"); }); })).then(function () { var d = document.createElement("small"); d.style.cssText = "display:block;opacity:.6;font-size:11px;margin-top:6px"; d.textContent = "自检 " + (out.join(" ") || "文件都能取到") + " · " + ((navigator.userAgent.match(/OS [0-9_]+|Version\/[0-9.]+|Chrome\/[0-9]+/g) || []).join(" ")) + " · sw" + (navigator.serviceWorker && navigator.serviceWorker.controller ? 1 : 0); document.getElementById("ldT").appendChild(d); }); })(); document.getElementById("ldR").onclick = function () { (window.caches ? caches.keys().then(function (k) { return Promise.all(k.map(function (n) { return caches.delete(n); })); }) : Promise.resolve()).catch(function () {}).then(function () { location.replace(location.pathname + "?r=" + Date.now()); }); }; }); }, 30); });
     if ("serviceWorker" in navigator && location.protocol === "https:") addEventListener("load", function () { navigator.serviceWorker.register("../../sw.js", { scope: "../../" }).catch(function () {}); });
