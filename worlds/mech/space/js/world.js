@@ -11,6 +11,25 @@ export function rng(a) { return () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t 
 const DIRS = []; for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) if (x || y || z) DIRS.push(new V(x, y, z).normalize());
 const ROCK_D = [[0.672, 0.849, 0.881, 0.636, 0.878, 0.809, 0.588, 0.619, 0.537, 0.696, 0.456, 0.642, 0.675, 0.675, 0.695, 0.456, 0.519, 0.9, 0.81, 0.655, 0.94, 0.878, 0.598, 0.702, 0.511, 0.415], [0.64, 0.792, 0.895, 0.667, 0.748, 0.842, 0.461, 0.556, 0.718, 0.818, 0.479, 0.847, 0.799, 0.799, 0.415, 0.479, 0.781, 0.906, 0.804, 0.691, 0.915, 0.748, 0.566, 0.647, 0.504, 0.57], [0.743, 0.864, 0.939, 0.584, 0.854, 0.831, 0.431, 0.497, 0.465, 0.677, 0.53, 0.751, 0.651, 0.651, 0.584, 0.53, 0.284, 0.848, 0.897, 0.764, 0.789, 0.854, 0.672, 0.754, 0.705, 0.574]];
 
+/**
+ * 从看得见的模型上切出碰撞体：互不相连的零件各算各的，大零件再切成小格，每格量 26 个方向的外形。
+ * cell 是格子大小（模型自己的单位），给数组就是直接指定三个方向切几份；core 给实心的大块用，把中轴也包进去，里面不留空
+ */
+export function carve(geo, cell, core = false) {
+  const P = geo.attributes.position, I = geo.index, n = I ? I.count : P.count, at = (i) => (I ? I.getX(i) : i), id = new Map(), up = [], w = new Int32Array(P.count);
+  for (let i = 0; i < P.count; i++) { const k = Math.round(P.getX(i) * 500) + "," + Math.round(P.getY(i) * 500) + "," + Math.round(P.getZ(i) * 500); let j = id.get(k); if (j === undefined) { j = up.length; up.push(j); id.set(k, j); } w[i] = j; }
+  const root = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }; for (let i = 0; i < n; i += 3) { const a = root(w[at(i)]); up[root(w[at(i + 1)])] = a; up[root(w[at(i + 2)])] = root(a); }
+  const part = new Map(); for (let i = 0; i < n; i += 3) { const r = root(w[at(i)]); (part.get(r) || part.set(r, []).get(r)).push(i); }
+  const out = [], v = new V(), v2 = new V(); for (const T of part.values()) {
+    const lo = new V(1e9, 1e9, 1e9), hi = new V(-1e9, -1e9, -1e9); for (const i of T) for (let k = 0; k < 3; k++) { v.fromBufferAttribute(P, at(i + k)); lo.min(v); hi.max(v); }
+    const sz = v2.copy(hi).sub(lo).toArray(), N = Array.isArray(cell) ? cell : sz.map((x) => Math.max(1, Math.ceil(x / cell - 0.2))), L = lo.toArray(), bin = new Map(); for (const i of T) { let k = 0; for (let a = 0; a < 3; a++) { const m = (P.getComponent(at(i), a) + P.getComponent(at(i + 1), a) + P.getComponent(at(i + 2), a)) / 3; k = k * 64 + Math.min(N[a] - 1, Math.floor(((m - L[a]) / (sz[a] || 1)) * N[a])); } (bin.get(k) || bin.set(k, []).get(k)).push(i); }
+    for (const B of bin.values()) { const p = [], a = new V(1e9, 1e9, 1e9), b = new V(-1e9, -1e9, -1e9), S = new Set(); for (const i of B) for (let k = 0; k < 3; k++) { const j = at(i + k); if (S.has(w[j])) continue; S.add(w[j]); const q = new V().fromBufferAttribute(P, j); p.push(q); a.min(q); b.max(q); } if (core) { p.push(new V(0, a.y, 0), new V(0, b.y, 0)); a.min(p[p.length - 1]).min(p[p.length - 2]); b.max(p[p.length - 1]).max(p[p.length - 2]); }
+      const o = a.clone().add(b).multiplyScalar(0.5); let rad = 0; for (const q of p) rad = Math.max(rad, q.sub(o).length()); out.push({ o, rad, size: b.sub(a), sup: DIRS.map((d) => { let m = -1e9; for (const q of p) { const t = q.dot(d); if (t > m) m = t; } return m; }) }); } }
+  return out;
+}
+/** 把切好的外形摆到世界里（位置 c、朝向 q、缩放 s）；最长边不到 min 的小零件不算 */
+export const place = (L, c, q, s, min = 3) => L.filter((e) => Math.max(e.size.x * s.x, e.size.y * s.y, e.size.z * s.z) >= min).map((e) => ({ c: e.o.clone().multiply(s).applyQuaternion(q).add(c), q: q.clone(), s: s.clone(), sup: e.sup, r: e.rad * Math.max(s.x, s.y, s.z), kind: 2 }));
+
 /** 四段战场的中心与半径 */
 export const SITES = LAY ? LAY.sites : [
   { p: new V(0, 0, 0), r: 420 },
@@ -20,7 +39,9 @@ export const SITES = LAY ? LAY.sites : [
 ];
 
 /** 长明号：停在第一段战场后方，舰首朝 +Z。boxes 是它自己坐标里的碰撞盒（由模型量出），cat 是弹射轨的起点和终点 */
-export const CARRIER = { p: new V(0, -46, -640), far: new V(330, -120, -800), boxes: [{c:[-51.0,-1.5,63.0],h:[25.0,1.7,103.0]},{c:[-51.0,-1.5,-99.0],h:[25.0,1.7,59.0]},{c:[-4.0,-1.5,-82.0],h:[22.0,1.7,76.0]},{c:[41.0,-1.5,64.0],h:[23.0,1.7,102.0]},{c:[52.5,-1.5,-98.0],h:[34.5,1.7,60.0]},{c:[74.5,-1.5,5.0],h:[12.5,1.7,43.0]},{c:[-4.0,-1.4,57.0],h:[22.0,1.6,4.4]},{c:[-49.0,-20.0,-20.0],h:[18.6,17.6,130.0]},{c:[41.0,-20.0,-20.0],h:[18.6,17.6,130.0]},{c:[-49.0,-14.0,131.0],h:[9.5,11.5,21.0]},{c:[41.0,-14.0,131.0],h:[9.5,11.5,21.0]},{c:[70.0,-8.5,-26.0],h:[13.5,6.0,118.0]},{c:[-4.0,-19.0,-110.0],h:[24.0,16.0,48.0]},{c:[-4.0,-31.5,4.0],h:[24.0,4.2,66.0]},{c:[-49.0,-20.0,-160.0],h:[14.5,14.5,17.0]},{c:[41.0,-20.0,-160.0],h:[14.5,14.5,17.0]},{c:[-4.0,-18.0,-160.0],h:[19.5,9.5,9.5]},{c:[5.0,8.2,-45.5],h:[14.6,8.4,27.5]},{c:[5.0,25.0,-44.0],h:[13.0,8.6,18.0]},{c:[5.0,50.0,-44.0],h:[2.6,17.0,3.0]},{c:[5.0,5.8,-14.0],h:[6.0,5.8,7.0]},{c:[-17.5,3.8,-28.0],h:[5.4,3.8,5.4]},{c:[29.5,4.0,-34.0],h:[6.0,4.0,6.0]},{c:[28.6,7.0,-52.0],h:[6.0,7.0,6.0]},{c:[-29.4,8.8,23.8],h:[1.5,9.6,27.6],e:[0,0,0.4887]},{c:[22.2,5.9,23.8],h:[1.5,7.2,27.6],e:[0,0,-0.7854]},{c:[-69.6,13.0,65.0],h:[3.2,13.2,4.6]},{c:[-28.4,13.0,65.0],h:[3.2,13.2,4.6]},{c:[20.4,13.0,65.0],h:[3.2,13.2,4.6]},{c:[61.6,13.0,65.0],h:[3.2,13.2,4.6]},{c:[-49.0,3.2,51.4],h:[18.6,0.7,4.9],e:[0.6632,0,0]},{c:[41.0,3.2,51.4],h:[18.6,0.7,4.9],e:[0.6632,0,0]}], cat: [[-39, 0.3, 71], [-39, 1.4, 173]] };
+export const CARRIER = { p: new V(0, -46, -640), far: new V(330, -120, -800), boxes: [{c:[-51.0,-1.5,63.0],h:[25.0,1.7,103.0]},{c:[-51.0,-1.5,-99.0],h:[25.0,1.7,59.0]},{c:[-4.0,-1.5,-82.0],h:[22.0,1.7,76.0]},{c:[41.0,-1.5,64.0],h:[23.0,1.7,102.0]},{c:[52.5,-1.5,-98.0],h:[34.5,1.7,60.0]},{c:[74.5,-1.5,5.0],h:[12.5,1.7,43.0]},{c:[-4.0,-1.4,57.0],h:[22.0,1.6,4.4]},{c:[-49.0,-20.0,-20.0],h:[18.6,17.6,130.0]},{c:[41.0,-20.0,-20.0],h:[18.6,17.6,130.0]},{c:[-49.0,-14.0,131.0],h:[9.5,11.5,21.0]},{c:[41.0,-14.0,131.0],h:[9.5,11.5,21.0]},{c:[70.0,-8.5,-26.0],h:[13.5,6.0,118.0]},{c:[-4.0,-19.0,-110.0],h:[24.0,16.0,48.0]},{c:[-4.0,-31.5,4.0],h:[24.0,4.2,66.0]},{c:[-49.0,-20.0,-160.0],h:[14.5,14.5,17.0]},{c:[41.0,-20.0,-160.0],h:[14.5,14.5,17.0]},{c:[-4.0,-18.0,-160.0],h:[19.5,9.5,9.5]},{c:[5.0,8.2,-45.5],h:[14.6,8.4,27.5]},{c:[5.0,25.0,-44.0],h:[13.0,8.6,18.0]},{c:[5.0,50.0,-44.0],h:[2.6,17.0,3.0]},{c:[5.0,5.8,-14.0],h:[6.0,5.8,7.0]},{c:[-17.5,3.8,-28.0],h:[5.4,3.8,5.4]},{c:[29.5,4.0,-34.0],h:[6.0,4.0,6.0]},{c:[28.6,7.0,-52.0],h:[6.0,7.0,6.0]},{c:[-29.4,8.8,23.8],h:[1.5,9.6,27.6],e:[0,0,0.4887]},{c:[22.2,5.9,23.8],h:[1.5,7.2,27.6],e:[0,0,-0.7854]},{c:[-69.6,13.0,65.0],h:[3.2,13.2,4.6]},{c:[-28.4,13.0,65.0],h:[3.2,13.2,4.6]},{c:[20.4,13.0,65.0],h:[3.2,13.2,4.6]},{c:[61.6,13.0,65.0],h:[3.2,13.2,4.6]},{c:[-49.0,3.2,51.4],h:[18.6,0.7,4.9],e:[0.6632,0,0]},{c:[41.0,3.2,51.4],h:[18.6,0.7,4.9],e:[0.6632,0,0]}], cat: [[-39, 0.3, 71], [-39, 1.4, 173]],
+  /** 船腹、舰首尖、舰桥横杆：画面那边补登记的，不参与碎石布局 */
+  more: [[[-20, -16, 0], [6, 9, 59]], [[15, -16, 0], [3, 9, 59]], [[2.5, 31, -66], [9, 8, 5]], [[-46.5, -3.5, 168], [13, 3.5, 7]], [[41, -3.5, 168], [13, 3.5, 7]], [[-69, -14, 120], [7, 6, 19]], [[24.5, -14, 126], [4, 6, 13]], [[1, 47, -47], [12, 8, 12]], [[1, 46, -65], [7, 5, 6]]].map(([c, h]) => ({ c, h })) };
 /** 灯台港与潮门：远景，不参与碰撞 */
 export const PORT = LAY ? LAY.port : new V(-900, 260, -4200), GATE = new V(600, 900, -7600);
 
@@ -67,8 +88,10 @@ export function createWorld(seed = 7) {
   const cols = [...rocks, ...boxes];
   // 空间网格：查询时只看附近的
   const CS = 160, grid = new Map(), key = (x, y, z) => x * 73856093 ^ y * 19349663 ^ z * 83492791;
-  cols.forEach((o, i) => { o.i = i; const f = (v) => Math.floor(v / CS); for (let x = f(o.c.x - o.r); x <= f(o.c.x + o.r); x++) for (let y = f(o.c.y - o.r); y <= f(o.c.y + o.r); y++) for (let z = f(o.c.z - o.r); z <= f(o.c.z + o.r); z++) { const k = key(x, y, z); (grid.get(k) || grid.set(k, []).get(k)).push(o); } });
-  const stamp = new Int32Array(cols.length); let st = 0; const near = [];
+  const put = (o, i) => { o.i = i; const f = (v) => Math.floor(v / CS); for (let x = f(o.c.x - o.r); x <= f(o.c.x + o.r); x++) for (let y = f(o.c.y - o.r); y <= f(o.c.y + o.r); y++) for (let z = f(o.c.z - o.r); z <= f(o.c.z + o.r); z++) { const k = key(x, y, z); (grid.get(k) || grid.set(k, []).get(k)).push(o); } }; cols.forEach(put);
+  /** 画面那边后长出来的东西（晶体、沉船）也登记进来：{ c, q, h } 是长方体，{ c, q, s, sup } 是按外形量出来的凸体 */
+  const add = (L) => { for (const e of L) { if (e.b) { cols.push(e.b); put(e.b, cols.length - 1); continue; } const b = (e.b = { c: e.c, q: e.q, qi: e.q.clone().invert(), extra: 1 }); if (e.h) { b.kind = 1; b.h = e.h; b.r = e.h.length(); shape(b, AX, [e.h.x, e.h.x, e.h.y, e.h.y, e.h.z, e.h.z]); } else { b.kind = e.kind || 0; b.r = e.r; const N = [], D = []; DIRS.forEach((d, i) => { const n = new V(d.x / e.s.x, d.y / e.s.y, d.z / e.s.z), l = n.length(); N.push(n.divideScalar(l)); D.push(e.sup[i] / l); }); shape(b, N, D); } cols.push(b); put(b, cols.length - 1); } const n = new Int32Array(cols.length); n.set(stamp); stamp = n; };
+  let stamp = new Int32Array(cols.length); let st = 0; const near = [];
   function query(ax, ay, az, bx, by, bz) { near.length = 0; st++; const f = (v) => Math.floor(v / CS); for (let x = f(ax); x <= f(bx); x++) for (let y = f(ay); y <= f(by); y++) for (let z = f(az); z <= f(bz); z++) { const L = grid.get(key(x, y, z)); if (L) for (const o of L) if (stamp[o.i] !== st) { stamp[o.i] = st; near.push(o); } } return near; }
 
   /** 线段打到哪个东西：返回 0..1 的位置，没有则 2。n 接收法线 */
@@ -91,15 +114,15 @@ export function createWorld(seed = 7) {
   }
   /** 把半径 r 的球从实物里推出来；outN 是法线，返回压入深度（0 = 没碰到） */
   const outN = new V();
-  function push(p, r) {
+  function push(p, r, only = -1) {
     let deep = 0; const L = query(p.x - r, p.y - r, p.z - r, p.x + r, p.y + r, p.z + r).slice();
     for (const o of L) {
-      s1.copy(p).sub(o.c); if (s1.lengthSq() > (o.r + r) * (o.r + r)) continue; s1.applyQuaternion(o.qi); let m = -1e9, f = 0;
+      if (only >= 0 && o.kind !== only) continue; s1.copy(p).sub(o.c); if (s1.lengthSq() > (o.r + r) * (o.r + r)) continue; s1.applyQuaternion(o.qi); let m = -1e9, f = 0;
       for (let i = 0; i < o.n.length; i++) { const v = o.n[i].dot(s1) - o.d[i]; if (v > m) { m = v; f = i; if (m >= r) break; } } if (m >= r) continue;
       if (o.kind === 1 && m > 0) { s2.set(s1.x - Math.max(-o.h.x, Math.min(o.h.x, s1.x)), s1.y - Math.max(-o.h.y, Math.min(o.h.y, s1.y)), s1.z - Math.max(-o.h.z, Math.min(o.h.z, s1.z))); const l = s2.length(); if (l >= r) continue; outN.copy(s2).divideScalar(l || 1); m = l; } else outN.copy(o.n[f]); // 长方体的棱角按圆角算
       outN.applyQuaternion(o.q); p.addScaledVector(outN, r - m + 0.01); deep = Math.max(deep, r - m);
     }
     return deep;
   }
-  return { rocks, boxes, cols, seg, push, query, hitN, outN, los: (a, b) => seg(a, b, 0) > 1, get hitO() { return hitO; } };
+  return { rocks, boxes, cols, add, seg, push, query, hitN, outN, los: (a, b) => seg(a, b, 0) > 1, get hitO() { return hitO; } };
 }

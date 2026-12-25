@@ -17,7 +17,7 @@ export function createAllies(S) {
   A.carrier = (p, on = true) => { A.ship = on ? { p: p.clone(), cd: 2, n: 0 } : null; };
   S.allyHurt = (a, d, src) => { if (a.gone || a.out) return; if (a.sos > 0) d *= 0.45; a.hp -= d * (a.kind === "sui" ? 0.6 : 1); a.flash = 1; if (a.hp <= 0) { a.hp = 0; a.out = true; a.st = "out"; a.t = 0; for (const f of S.foes) if (f.at === a) f.at = null; e("ally", { a, k: "down", src }); } else if (a.kind === "sui" && a.hp < a.max * 0.35 && !a.warned) { a.warned = 1; a.sos = 16; a.cov = 0; e("ally", { a, k: "low" }); e("sos", { a }); } };
   const avoid = (a, dt, k = 9) => { const L = W.query(a.p.x - 45, a.p.y - 45, a.p.z - 45, a.p.x + 45, a.p.y + 45, a.p.z + 45); for (const q of L) { a3.copy(a.p).sub(q.c); const g = a3.length() - q.r; if (g < 48) a.v.addScaledVector(a3.normalize(), (48 - Math.max(0, g)) * k * dt); } };
-  const move = (a, dt) => { a.p.addScaledVector(a.v, dt); if (W.push(a.p, a.r) > 0) { const vn = a.v.dot(W.outN); if (vn < 0) a.v.addScaledVector(W.outN, -vn * 1.3); } };
+  const move = (a, dt) => { a.p.addScaledVector(a.v, dt); if (a.kind !== "jet") S.bodyPush(a); if (W.push(a.p, a.r) > 0) { const vn = a.v.dot(W.outN); if (vn < 0) a.v.addScaledVector(W.outN, -vn * 1.3); } };
   // —— 长明号自己的本事：防护罩（挡四次撞击，九秒没再挨打就开始恢复）和六座近防机炮 ——
   const GUNS = [[63.8, -6, 108, 1], [-71.8, -6, 103, 3], [-71.8, -6, -122, 5], [89.3, -5.5, -112, 6], [-17.5, 5, -28, 10], [28.6, 11, -52, 12]].map(([x, y, z, i]) => ({ l: new V(x, y, z), i, t: 0, rest: rr(0, 1.5), f: null, p: new V(), n: 0 })), SH = new V(132, 74, 228), c1 = new V();
   A.guns = GUNS; A.shR = SH; let sy = 0, cy = 1;
