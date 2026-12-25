@@ -156,9 +156,12 @@ export function createSim(opt = {}) {
   const shoot = (own, p, dir, sp, dmg, x = {}) => { const s = { own, p: p.clone(), q: p.clone(), v: dir.clone().multiplyScalar(sp), dmg, t: 0, life: 1.8, r: 0.9, ...x }; S.shots.push(s); return s; };
   function launch(own, p, dir, sp, tgt, x = {}) { const m = { own, p: p.clone(), q: p.clone(), v: dir.clone().multiplyScalar(sp * 0.45), sp, tgt, t: 0, life: 6, turn: 2.4, dmg: 30, r: 10, hp: 1, seed: rr(0, 9), ...x }; S.missiles.push(m); return m; }
   function flare(f) { for (let i = 0; i < 6; i++) S.flares.push({ p: f.p.clone(), v: new V(rr(-1, 1), rr(-0.4, 1), rr(-1, 1)).normalize().multiplyScalar(rr(30, 62)).addScaledVector(f.v, 0.4), t: 0 }); f.flareCd = f.kind === "jing" ? 6 : 10; ev("flare", { p: f.p.clone() }); for (const m of S.missiles) if (m.own === "P" && m.tgt && m.tgt.p && (m.tgt === f || m.tgt.p.distanceTo(f.p) < 130) && m.p.distanceTo(m.tgt.p) > 55 && R() < K.fool) m.tgt = S.flares[S.flares.length - 1 - ((R() * 6) | 0)]; }
+  /** 追踪。先取原来的速度再转向（曾经写反，导弹一转向就只剩每秒十几米，停在半空）。
+   *  我方的转大弯时先减速、越飞转得越紧，不会绕着目标打圈；目标先死了就换附近的敌人 */
   function steerMissile(m, dt) {
-    m.t += dt; if (m.t > 0.28 && m.tgt && !m.tgt.dead) { const T = m.tgt; a1.copy(T.p); if (m.part && T.parts) { const q = T[m.part]; if (q && !q.off && q.r) local(T, ...q.at, a1); } const d = a1.distanceTo(m.p), tt = Math.min(1.2, d / m.sp); if (T.v) a1.addScaledVector(T.v, tt * 0.8); a1.sub(m.p).normalize();
-      if (m.own === "P" && jammedAt(m.p)) m.tgt = null; else { a2.copy(m.v).normalize(); const an = Math.acos(clamp(a2.dot(a1), -1, 1)), k = m.turn * dt * clamp(m.t * 1.6, 0.3, 1); if (an > 1e-3) { a2.lerp(a1, Math.min(1, k / an)).normalize(); } m.v.copy(a2).multiplyScalar(lerp(m.v.length(), m.sp, Math.min(1, dt * 2.6))); } }
+    const own = m.own === "P"; m.t += dt; if (own && m.tgt && m.tgt.dead && m.tgt.T) { let b = null, bd = 320; for (const f of S.foes) { if (f.dead || f.inv > 0 || jammedAt(f.p)) continue; const d = f.p.distanceTo(m.p); if (d < bd) { bd = d; b = f; } } m.tgt = b; m.part = null; if (b) m.life = Math.max(m.life, Math.min(8, m.t + 2.5)); }
+    if (m.t > 0.28 && m.tgt && !m.tgt.dead) { const T = m.tgt; a1.copy(T.p); if (m.part && T.parts) { const q = T[m.part]; if (q && !q.off && q.r) local(T, ...q.at, a1); } const d = a1.distanceTo(m.p), tt = Math.min(1.2, d / m.sp); if (T.v) a1.addScaledVector(T.v, tt * 0.8); a1.sub(m.p).normalize();
+      if (own && jammedAt(m.p)) m.tgt = null; else { const sp = m.v.length(); a2.copy(m.v).normalize(); const an = Math.acos(clamp(a2.dot(a1), -1, 1)), k = m.turn * dt * clamp(m.t * 1.6, 0.3, 1) * (own ? 1 + Math.min(1, m.t * 0.35) : 1); if (an > 1e-3) { a2.lerp(a1, Math.min(1, k / an)).normalize(); } m.v.copy(a2).multiplyScalar(lerp(sp, own ? m.sp * clamp(1.2 - an * 0.5, 0.42, 1) : m.sp, Math.min(1, dt * (own ? 5 : 2.6)))); } }
     else m.v.setLength(lerp(m.v.length(), m.sp, Math.min(1, dt * 2)));
     m.q.copy(m.p); m.p.addScaledVector(m.v, dt);
   }
