@@ -1,5 +1,5 @@
 /*
- * 改装厂：装备 / 背包 / 改装 / 锻造 四页。没有任何付费内容，全部靠出击获得
+ * 机库：装备 / 背包 / 改装 / 锻造 四页。没有任何付费内容，全部靠出击获得
  */
 import * as G from "./gear.js";
 import { look, thumb } from "./arms.js";
@@ -44,6 +44,6 @@ export function createShop({ renderer, sfx, onChange, toast }) {
   const key = (e) => { if (e.code === "Escape") { e.stopPropagation(); close(); } };
   return {
     get busy() { return !!root; }, close, thumb: (it) => thumb(renderer, it),
-    open(o = {}) { if (root) return Promise.resolve(); lv = Math.max(o.lv || 1, G.level()); tab = o.tab || (G.bag().length ? "bag" : "gear"); sel = tab === "gear" ? (G.equipped("blade") || {}).id || null : null; root = el(`<section id="shop"><header><h2>${tr("改装厂")}</h2><nav><button data-t="gear">${tr("装备")}</button><button data-t="bag">${tr("背包")}</button><button data-t="up">${tr("改装")}</button><button data-t="forge">${tr("锻造")}</button></nav><div class="wl"></div><button class="x" data-a="close" aria-label="${tr("关闭")}"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></header><div class="sc"></div></section>`); root.addEventListener("click", click); document.getElementById("ui").append(root); addEventListener("keydown", key); draw(); sfx("servo"); return new Promise((k) => (done = k)); },
+    open(o = {}) { if (root) return Promise.resolve(); lv = Math.max(o.lv || 1, G.level()); tab = o.tab || (G.bag().length ? "bag" : "gear"); sel = tab === "gear" ? (G.equipped("blade") || {}).id || null : null; root = el(`<section id="shop"><header><h2>${tr("机库")}</h2><nav><button data-t="gear">${tr("装备")}</button><button data-t="bag">${tr("背包")}</button><button data-t="up">${tr("改装")}</button><button data-t="forge">${tr("锻造")}</button></nav><div class="wl"></div><button class="x" data-a="close" aria-label="${tr("关闭")}"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg></button></header><div class="sc"></div></section>`); root.addEventListener("click", click); document.getElementById("ui").append(root); addEventListener("keydown", key); draw(); sfx("servo"); return new Promise((k) => (done = k)); },
   };
 }

@@ -64,13 +64,15 @@ export const HAZ = {
 };
 export function createHazard(G, props) {
   let kind = null, rate = 1, t = 0, L = [], ph = 0, vents = []; const fx = G.fx, a1 = new V(), a2 = new V(), pl = G.pl, ok = (x, z) => { const l = Math.hypot(x, z), m = G.R - 6; return l > m ? [x * m / l, z * m / l] : [x, z]; };
+  /* 每种灾害第一次遇到时，说一次怎么躲 */
+  const teach = (k) => { if (!HAZ[k]) return; let S = {}; try { S = JSON.parse(localStorage.getItem("wx.mech.hz")) || {}; if (S[k]) return; S[k] = 1; localStorage.setItem("wx.mech.hz", JSON.stringify(S)); } catch {} G.later(1.2, () => G.hint && G.hint(HAZ[k][1])); };
   const strike = (c, r, dmg, h) => { G.area(c, r, dmg, h, true); G.blast && G.blast(c, r, 70); };
   const ahead = (T, s) => { const k = R() < 0.6 ? T * rr(0.3, 1) : 0; return ok(pl.p.x + pl.v.x * k + rr(-s, s), pl.p.z + pl.v.z * k + rr(-s, s)); };
   const H = {
     get kind() { return kind; }, vents: () => vents,
-    set(k, r = 1) { if (k !== kind) { L.length = 0; ph = 0; } kind = k; rate = r * (G.mods && G.mods.has("calamity") ? 1.6 : 1); t = k === "cold" ? 14 : 2.5; if (k === "dust") while (L.length < 2 + Math.round(rate)) { const a = R() * 6.28; L.push({ p: new V(pl.p.x + Math.sin(a) * 130, 0, pl.p.z + Math.cos(a) * 130), a: R() * 6.28, cd: 0 }); } },
+    set(k, r = 1) { if (k !== kind) { L.length = 0; ph = 0; } kind = k; teach(k); rate = r * (G.mods && G.mods.has("calamity") ? 1.6 : 1); t = k === "cold" ? 14 : 2.5; if (k === "dust") while (L.length < 2 + Math.round(rate)) { const a = R() * 6.28; L.push({ p: new V(pl.p.x + Math.sin(a) * 130, 0, pl.p.z + Math.cos(a) * 130), a: R() * 6.28, cd: 0 }); } },
     /** 重力井的位置由关卡给 */
-    wells(P) { kind = "wells"; rate = 1; L = P.map(([x, z]) => ({ p: new V(x, 14, z), cd: 0, t: R() * 9 })); },
+    wells(P) { kind = "wells"; teach("wells"); rate = 1; L = P.map(([x, z]) => ({ p: new V(x, 14, z), cd: 0, t: R() * 9 })); },
     heatAt(P) { vents = P; }, off() { kind = null; L.length = 0; vents = []; ph = 0; },
     update(dt) {
       if (!kind || G.mode !== "play") return; t -= dt * rate;

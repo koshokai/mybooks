@@ -12,7 +12,7 @@ const SMILE = /灯亮了。$|天要亮了|所以我飞得快|报到|跑快点就
 const BY_NAME = { 沈知潮: "zhi", 知潮: "zhi", 岳燃: "ran", 白霁: "ji", 阿汐: "xi", 老灯: "deng", 蚀: "shi", "「蚀」": "shi" };
 const STATS = deep([["hp", "耐久"], ["armor", "装甲"], ["speed", "机动"], ["fire", "火力"], ["melee", "格斗"], ["energy", "能源"]]);
 const KEYS = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down", Enter: "ok", NumpadEnter: "ok", Space: "ok", Escape: "back", Backspace: "back" };
-const EMB = '<svg class="sw-emb" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29"/><path d="M8 43h48M22 48a10 4 0 0 0 20 0M14.5 48a17.5 8 0 0 0 35 0"/><path d="M29 43l1.6-20h2.8L35 43z" fill="currentColor" stroke="none"/><circle cx="32" cy="19" r="3.2" fill="var(--ac)" stroke="none"/><path d="M36.5 18L58 9.5v17z" fill="currentColor" stroke="none" opacity=".5"/></svg>';
+const EMB = '<svg class="sw-emb" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="29"/><circle cx="32" cy="19" r="6.5"/><circle cx="32" cy="19" r="2.2" fill="var(--ac)" stroke="none"/><path d="M32 26v22M30.6 33 23 49M33.4 33 41 49M6 50q26-9 52 0"/></svg>';
 const ICO = {
   lock: '<svg class="sw-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="1.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3M12 14.5v2.5"/></svg>',
   pin: '<svg class="sw-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2"/></svg>',
@@ -94,7 +94,7 @@ export function createShow({ sfx = () => {} } = {}) {
         <div class="sl-bot"><button class="sw-btn" data-a="back">返回</button><div class="sl-tabs" role="tablist">${units.map((u, j) => `<button class="sl-tab" role="tab" data-i="${j}" style="--tc:${esc(u.accent || "#ffb84a")}"><span class="sw-m">${esc(num(u, j))}</span><span><b class="${sf(u.name)}">${esc(u.name)}</b><small>${esc(u.no || u.code || "")}</small></span>${u.locked ? ICO.lock : ""}</button>`).join("")}</div><button class="sw-btn sw-pri" data-a="go">确认机体</button></div></div>`);
       const $ = (s) => node.querySelector(s), L = $(".sl-left"), R = $(".sl-right"), go = $('[data-a="go"]'), tabs = [...node.querySelectorAll(".sl-tab")], pts = {};
       const render = (dir) => {
-        const u = units[i], p = u.pilot || {}; node.style.setProperty("--ac", u.accent || "#ffb84a"); node.classList.toggle("lk", !!u.locked);
+        const u = units[i], p = u.pilot || {}; node.classList.toggle("lk", !!u.locked);
         $(".sl-num").textContent = num(u, i); const box = $(".sl-ptin"); pts[p.id] = pts[p.id] || (hasPortrait(p.id) ? makePortrait(p.id, { size: "100%" }) : document.createElement("i")); box.replaceChildren(pts[p.id]);
         $(".sl-lk span").textContent = tr(u.lockHint || ""); const h3 = $(".sl-nm h3"); h3.className = sf(p.name); h3.textContent = p.name || ""; $(".sl-nm span").textContent = [p.age && tr(p.age + " 岁"), tr(p.sex)].filter(Boolean).join(" · ");
         $(".sl-bl").textContent = p.blurb || ""; $(".sl-qt").textContent = p.quote || ""; $(".sl-qt").style.display = p.quote ? "" : "none";
