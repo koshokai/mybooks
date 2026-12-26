@@ -1,0 +1,39 @@
+// 一种动物一个实例网格：几只、十几只都只画一次。全部共用一份着色器程序，摆动参数走 uniform
+import * as THREE from "three";
+import { sea } from "./corals.js";
+import { SWIM, build, swimJS } from "./fauna.js";
+import { SHAPES } from "./fauna-shapes.js";
+import { pre, tex } from "./real.js";
+
+const geos = {}, parts = {};
+export const partsOf = (id) => (parts[id] ||= SHAPES[id].parts());
+export const geoOf = (id, q = 1, ua = null) => (geos[id + q] ||= build(partsOf(id), { q, ua }));
+export const preFauna = (ids) => pre(...ids.map((i) => "ocean/" + i));
+
+/** 会游的皮肤材质：在 sea() 的焦散和水色上，换掉摆动；眼睛更湿亮 */
+export function swimMat(map, S, { rough = 0.55, alpha = 0, metal = 0, env = 0.35, key = "" } = {}) {
+  const u = { uSw: { value: new THREE.Vector4(...S.sw) }, uFl: { value: new THREE.Vector4(...S.fl) } };
+  const m = sea(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: rough, metalness: metal, envMapIntensity: env, side: THREE.DoubleSide, alphaTest: alpha }), { key: "swim" }), b = m.onBeforeCompile;
+  m.onBeforeCompile = (s) => { b(s); Object.assign(s.uniforms, u);
+    s.vertexShader = "attribute vec4 aSw;\n" + s.vertexShader.replace("void main() {", SWIM + "\nvoid main() {").replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\n vec3 swP = position; swim(swP, objectNormal, aSw, aA, aB);")
+      .replace("transformed += sw * aA * 0.09 * uSway;", "transformed = swP;")
+      .replace("vec4 aqw = modelMatrix * vec4(transformed, 1.0);", "vec4 aqw = modelMatrix * instanceMatrix * vec4(transformed, 1.0);").replace("mat3(modelMatrix) * objectNormal", "mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal");
+    s.fragmentShader = s.fragmentShader.replace("vB * (uFluo", "0.0 * (uFluo").replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n if (vB > 3.5) roughnessFactor = 0.08; else if (vB > 0.5 && vB < 2.5) roughnessFactor = max(roughnessFactor, 0.75);"); };
+  m.customProgramCacheKey = () => "sea-swim1" + key + (alpha ? "a" : ""); m.userData.u = u; return m;
+}
+const _e = new THREE.Euler(0, 0, 0, "YZX"), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _m = new THREE.Matrix4(), _o = [0, 0, 0];
+/** 一只动物的姿态：位置、朝向、抬头、侧倾，和摆动的相位、弯身 */
+export class Beast {
+  constructor(id, size) { this.id = id; this.size = size; this.pos = new THREE.Vector3(0, -99, 0); this.yaw = 0; this.pitch = 0; this.roll = 0; this.ph = Math.random() * 6; this.bend = 0; this.amp = 1; this.fr = SHAPES[id].pf || 0.5; this.on = true; }
+  matrix(out) { return out.compose(this.pos, _q.setFromEuler(_e.set(this.roll, this.yaw, this.pitch, "YZX")), _s.setScalar(this.size)); }
+  /** 身上一点（局部坐标，全长为 1）此刻的世界位置，含摆动 */
+  point(x, y, z, out, A = 0, B = 0) { const S = SHAPES[this.id]; swimJS(_o, x, y, z, S.sw, S.fl, this.ph, this.bend, this.amp, this.fr, A, B); return out.set(_o[0], _o[1], _o[2]).applyMatrix4(this.matrix(_m)); }
+}
+export class Pod {
+  constructor(scene, id, n, { q = 1, size = 1, mat = {} } = {}) {
+    const S = SHAPES[id], b = geoOf(id, q), g = new THREE.BufferGeometry(); g.index = b.index; for (const k of ["position", "normal", "uv", "color", "aA", "aB"]) g.setAttribute(k, b.attributes[k]); this.sw = new Float32Array(n * 4); g.setAttribute("aSw", (this.at = new THREE.InstancedBufferAttribute(this.sw, 4).setUsage(THREE.DynamicDrawUsage)));
+    this.id = id; this.S = S; this.mat = swimMat(tex("ocean/" + id), S, { ...S.mat, ...mat }); this.mesh = new THREE.InstancedMesh(g, this.mat, n); this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.mesh.frustumCulled = false; this.L = Array.from({ length: n }, (_, i) => new Beast(id, S.size * size * (1 - 0.06 * (i % 3)))); scene.add(this.mesh);
+  }
+  /** 把姿态写进显存；看不见的不画 */
+  flush() { let k = 0; for (const a of this.L) { if (!a.on) continue; a.matrix(_m); _m.toArray(this.mesh.instanceMatrix.array, k * 16); this.sw[k * 4] = a.ph; this.sw[k * 4 + 1] = a.bend; this.sw[k * 4 + 2] = a.amp; this.sw[k * 4 + 3] = a.fr; k++; } this.mesh.count = k; this.mesh.visible = k > 0; this.mesh.instanceMatrix.needsUpdate = true; this.at.needsUpdate = true; }
+}
