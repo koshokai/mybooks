@@ -23,6 +23,16 @@ export const U = {
 };
 
 /* ---------------- 随机与噪声 ---------------- */
+/** 闭合的身体：轮廓边上只露出一丝背面时别把法线翻过来，否则腹线会冒一串亮点；cond 里的部位都不翻 */
+export const solid = (fs, cond = "true") => fs.replace("#include <normal_fragment_begin>", THREE.ShaderChunk.normal_fragment_begin.replace("gl_FrontFacing", `( gl_FrontFacing || ${cond} )`));
+/** 让每一块连着的壳法线都朝外（按带符号的体积判断），aSol 标出鼓起来的壳（薄片不算），配合 solid 用 */
+export function outward(g) {
+  const p = g.attributes.position, n = g.attributes.normal, I = g.index, N = p.count, P = new Int32Array(N).map((_, i) => i), f = (i) => { while (P[i] !== i) i = P[i] = P[P[i]]; return i; }, C = new Float64Array(N * 4), W = new Float64Array(N), A = new Float64Array(N), S = new Float32Array(N); for (let i = 0; i < I.count; i += 3) { const a = f(I.getX(i)); P[f(I.getX(i + 1))] = a; P[f(I.getX(i + 2))] = a; }
+  for (let i = 0; i < N; i++) { const r = f(i) * 4; C[r] += p.getX(i); C[r + 1] += p.getY(i); C[r + 2] += p.getZ(i); C[r + 3]++; }
+  for (let i = 0; i < I.count; i += 3) { const r = f(I.getX(i)), k = C[r * 4 + 3], v = [0, 1, 2].map((j) => { const e = I.getX(i + j); return [p.getX(e) - C[r * 4] / k, p.getY(e) - C[r * 4 + 1] / k, p.getZ(e) - C[r * 4 + 2] / k]; }), [a, b, c] = v; W[r] += a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0]); const d = b.map((x, j) => x - a[j]), e = c.map((x, j) => x - a[j]); A[r] += Math.hypot(d[1] * e[2] - d[2] * e[1], d[2] * e[0] - d[0] * e[2], d[0] * e[1] - d[1] * e[0]) / 2; }
+  for (let i = 0; i < I.count; i += 3) if (W[f(I.getX(i))] < 0) { const t = I.getX(i + 1); I.setX(i + 1, I.getX(i + 2)); I.setX(i + 2, t); } for (let i = 0; i < N; i++) if (W[f(i)] < 0) n.setXYZ(i, -n.getX(i), -n.getY(i), -n.getZ(i));
+  for (let i = 0; i < N; i++) { const r = f(i); S[i] = Math.abs(W[r]) / 6 > 0.035 * Math.pow(A[r], 1.5) ? 1 : 0; } g.setAttribute("aSol", new THREE.BufferAttribute(S, 1)); return g;
+}
 export function rng(seed) {
   let a = seed >>> 0 || 1;
   return () => {
