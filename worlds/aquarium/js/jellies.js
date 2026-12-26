@@ -24,12 +24,12 @@ function geoOf(id, far = 0) {
     for (let j = 0; j < NR; j++) for (let i = 0; i < NU; i++) { const a = s0 + j * (NU + 1) + i, b = a + NU + 1; I.push(a, b, b + 1, a, b + 1, a + 1); }
   }
   // 生殖腺：四枚马蹄形，开口朝向中心
-  if (id === "moon") for (let g = 0; g < 4; g++) { const th = g * Math.PI / 2 + Math.PI / 4, R0 = c.R * 0.31, rr = c.R * 0.17, y0 = c.h * 0.62, s0 = n, S = 22, K = 6;
-    for (let i = 0; i <= S; i++) { const a = th + (i / S - 0.5) * Math.PI * 1.55, w = c.R * 0.042 * (0.6 + 0.4 * Math.sin((i / S) * Math.PI)) * (1 + 0.25 * Math.sin(i * 2.1)); const cx = Math.cos(th) * R0 + Math.cos(a) * rr, cz = Math.sin(th) * R0 + Math.sin(a) * rr;
+  if (id === "moon") for (let g = 0; g < 4; g++) { const th = g * Math.PI / 2 + Math.PI / 4, R0 = c.R * 0.31, rr = c.R * 0.17, y0 = c.h * 0.62, s0 = n, S = far ? 26 : 72, K = far ? 5 : 8;
+    for (let i = 0; i <= S; i++) { const a = th + (i / S - 0.5) * Math.PI * 1.55, f = i / S, w = c.R * 0.042 * (0.55 + 0.45 * Math.pow(Math.sin(f * Math.PI), 0.6)) * (1 + (far ? 0 : 0.09 * Math.sin(f * 61 + g) + 0.07 * Math.sin(f * 27 + g * 2))); /* 边上是细细的褶，不是一节一节的 */ const cx = Math.cos(th) * R0 + Math.cos(a) * rr, cz = Math.sin(th) * R0 + Math.sin(a) * rr;
       for (let k = 0; k <= K; k++) { const b = (k / K) * Math.PI * 2, dx = Math.cos(a) * Math.cos(b), dz = Math.sin(a) * Math.cos(b), dy = Math.sin(b); v([cx + dx * w, y0 - Math.hypot(cx, cz) * 0.25 + dy * w * 0.8, cz + dz * w], [dx, dy, dz], [i / S, 2, th, 0]); } }
     for (let i = 0; i < S; i++) for (let k = 0; k < K; k++) { const a = s0 + i * (K + 1) + k, b = a + K + 1; I.push(a, b, b + 1, a, b + 1, a + 1); } }
   // 口腕：带荷叶边的长带
-  const A = c.arms, NS = id === "nettle" ? 120 : 40, AC = id === "nettle" ? 8 : 6;
+  const A = c.arms, NS = id === "nettle" ? (far ? 90 : 150) : far ? 36 : 96, AC = far ? 6 : id === "nettle" ? 10 : 12;
   for (let g = 0; g < A; g++) { const th = (g / A) * Math.PI * 2 + 0.2, dx = Math.cos(th), dz = Math.sin(th), br = c.R * (A > 4 ? 0.26 : 0.1), s0 = n, L = c.armL * (0.86 + 0.14 * ((g * 7) % 3));
     for (let i = 0; i <= NS; i++) { const s = i / NS, w = c.armW * (A > 4 ? Math.sin(Math.PI * Math.min(1, s * 0.9 + 0.12)) : Math.pow(1 - s, 0.55) * (0.45 + 0.55 * Math.min(1, s * 5)));
       for (let k = 0; k <= AC; k++) { const q = (k / AC) * 2 - 1, ed = q * q, ru = c.ruff * ed * (1 - s * 0.55) * Math.min(1, s * 6), ph = s * L * (id === "nettle" ? 17 : 26) + Math.sin(s * L * 6 + g) * 1.2 + g * 2.1 + (q > 0 ? 1.7 : 0);
