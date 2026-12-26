@@ -17,7 +17,7 @@ export const glow = ({ src = "texture2D(map, vMapUv).rgb", which = "uGl", k = 1.
   if (web) s.vertexShader = s.vertexShader.replace("vec3 swP = position; swim(", `vec3 swP = position; if (aB < 0.5 && aA > 0.0) { float wb = 0.5 + 0.5 * sin(aSw.x * 0.5 - aA * 1.4); swP.yz *= 1.0 - ${web.toFixed(2)} * aA * wb; swP.x -= 0.05 * aA * wb; } swim(`);
   if (fl) s.vertexShader = s.vertexShader.replace("aSw, aA, aB);", `aSw, aA, aB); if (aB > 0.5 && aB < 1.5) { float sg = position.z < 0.0 ? -1.0 : 1.0; objectNormal = normalize(objectNormal + vec3(0.0, 0.0, -sg * sin(aSw.x * aSw.w - aA * 0.9) * uFl.x * ${fl.toFixed(1)} * sqrt(aA) * objectNormal.y)); }`); };
 /** 鱼群的着色器也认得这种光 */
-export function lit(f) { const m = f.mesh.material; f.u.uGl = GU.uGl; m.fragmentShader = m.fragmentShader.replace("uniform float uMet;", "uniform float uMet, uGl;").replace("gl_FragColor =", `{ float gm = smoothstep(0.55, 0.85, c.b - c.r); o = mix(o, ${GLOW} * (0.5 + 1.6 * uGl * uGl), gm); } gl_FragColor =`); return f; }
+export function lit(f) { const m = f.mesh.material; f.u.uGl = GU.uGl; m.fragmentShader = "uniform float uGl;\n" + m.fragmentShader.replace("gl_FragColor =", `{ float gm = smoothstep(0.55, 0.85, c.b - c.r); o = mix(o, ${GLOW} * (0.5 + 1.6 * uGl * uGl), gm); } gl_FragColor =`); return f; }
 
 /** 远处的海水：上面一点灯光，深处零零星星的蓝光 */
 export function world(scene) { const m = new THREE.Mesh(new THREE.PlaneGeometry(240, 120), new THREE.ShaderMaterial({ uniforms: GU, depthWrite: false, vertexShader: "varying vec2 vP; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xy; gl_Position = projectionMatrix * viewMatrix * w; }", fragmentShader: `uniform float uTime, uLamp, uGl; varying vec2 vP; float h2(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
