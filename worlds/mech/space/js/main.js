@@ -23,7 +23,9 @@ import { createView } from "./view.js";
 import { createHud, FIXAT } from "./hud.js";
 import { createInput } from "./input.js";
 import { createResult, total } from "./result.js";
-import { KEY, crew, valid, names, voice, allyName } from "./cast.js";
+import { KEY, crew, valid, names, voice, allyName, localize } from "./cast.js";
+import { JA, t as T, known, watch, page } from "../../js/i18n.js";
+if (JA) { localize({ t: T, known }); page(); watch(); } // 日文版：页面上的字统一在这里换
 
 const $ = (s) => document.querySelector(s), V = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, ex = (dt, k) => 1 - Math.exp(-dt * k), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const qs = new URLSearchParams(location.search), TEST = qs.has("test");
@@ -104,7 +106,7 @@ async function start(i) { if (mode !== "hub" || gone) return; if (rookie() || qs
 /** 开场白：一句一句出，点一下跳到下一句 */
 function story(L) { return new Promise((ok) => { const el = $("#story"); el.hidden = false; let i = -1, tm; const next = () => { clearTimeout(tm); i++; if (i >= L.length) { el.hidden = true; el.onclick = null; removeEventListener("keydown", key); ok(); return; } const p = el.querySelector("p"); p.classList.remove("on"); setTimeout(() => { p.textContent = L[i]; void p.offsetWidth; p.classList.add("on"); }, 260); tm = setTimeout(next, 1700 + L[i].length * 125); }, key = (e) => { if (!e.repeat && (e.key === "Enter" || e.key === " ")) next(); }; el.onclick = next; addEventListener("keydown", key); next(); }); }
 /** 入学：第一次出击前先试飞一圈；学完或跳过，回长明号再正式出击 */
-const coach = createCoach({ dock: $("#dock"), sfx: (n) => audio.play(n, 0.7), onSkip: () => schoolEnd(true) }); let schNext = -1, schT = 0;
+const coach = createCoach({ dock: $("#dock"), tr: T, sfx: (n) => audio.play(n, 0.7), onSkip: () => schoolEnd(true) }); let schNext = -1, schT = 0;
 function toSchool(next = -1) { if (mode !== "hub") return; schNext = next; schT = 0; audio.unlock(); audio.preloadBattle(); shell && shell.full(); audio.play("launch", 0.8); warmUp(); newSim(true); view.reset(); hurts = []; seen = {}; hintQ = []; hint(null); hud.clearNums(); mode = "play"; document.body.dataset.mode = "play"; input.on = true; input.release(); if (!input.touch) input.lockPtr(); fade = 0; fadeTo = 1; slowT = 0; calmScene(); lookRing = 0; $("#goal").innerHTML = ""; $("#goal").classList.remove("on"); $("#pRe").textContent = "跳过入学"; coach.begin(); M.flight(school(coach, { S, M, hud: () => hud, near: () => near(S.P), end: () => schoolEnd(false) })); audio.music(SM.calm); }
 function schoolEnd(skip) { if (!M.school || schT) return; schT = 1; save.school = skip ? 1 : 2; keep(); coach.end(); if (paused) pause(false); if (!skip) { audio.play("mission", 0.9); big("入学完成", "剩下的，打着打着就会了"); } fadeTo = 0; setTimeout(() => { if (!M.school) return; const n = schNext; if (qs.has("school")) { goHome(); return; } hub(); if (n >= 0) start(n); }, skip ? 450 : 1900); }
 function launch(i, quick) { $("#pRe").textContent = "本段重来";  warmUp(); mark(); if (ACT === 5 && i > 0) { artLoad(6); artLoad(7); } newSim(); view.reset(); hurts = []; seen = save.school === 2 ? { fire: 1, mis: 1, dash: 1, vent: 1, jet: 1, salvage: 1 } : {}; hintQ = []; hint(null); hud.clearNums(); M.start(i); mode = "play"; document.body.dataset.mode = "play"; input.on = true; input.release(); if (!input.touch) input.lockPtr(); fade = 0; fadeTo = 1; slowT = 0; calmScene(); lookRing = 0; if (!quick) audio.unlock(); }
@@ -116,19 +118,19 @@ function say(who, text, d) { const el = $("#say"); if (!who) { el.classList.remo
 const dev = () => (input.touch ? 0 : input.pad ? 2 : 1), KN = { call: ["舰炮", "H", "H"], vent: ["散热", "空格", "B"], scan: ["扫描", "V", "Y"], melee: ["潮刃", "F", "X"], form: ["变形", "G", "Back"], mis: ["导弹", "E", "RB"], guard: ["护盾", "Q", "LB"], boost: ["推进", "Shift", "A"], fire: ["射击", "左键", "RT"] };
 /** short = 只要键名；否则带「按住」 */
 const kn = (k, short) => (short ? (dev() ? "按 " : "点") + KN[k][dev()] : (dev() ? "按住 " : "按住「") + KN[k][dev()] + (dev() ? " " : "」"));
-const key = (k) => (dev() ? `<kbd>${KN[k][dev()]}</kbd>` : `「${KN[k][0]}」`);
+const key = (k) => (dev() ? `<kbd>${T(KN[k][dev()])}</kbd>` : `「${T(KN[k][0])}」`), fill = (s) => T(s).replace(/\{(\w+)\}/g, (m, k) => key(k)); // 提示整句翻，键名最后填进去
 const HINT = {
   cast: () => `强敌放技能了：圈缩到准星时按颜色出招。<b>红</b>闪避　<b>金</b>护盾　<b>蓝</b>潮刃打断　<b>紫</b>飞出圈`,
-  call: () => `按${key("call")}呼叫长明号炮击：打在你锁定的目标一带，一秒半后落下`,
-  fire: () => `大致朝向它们，按住${key("fire")}。枪口会自动跟上`, mis: () => `一大群？按住${key("mis")}，圈里的目标会一个个锁上，放开就全打出去`, dash: () => (dev() ? `点一下${key("boost")}是闪避，闪的一瞬间打不中你；按住是加速` : "在屏幕右边<b>快速一划</b>就是闪避，往哪划往哪闪，那一瞬间打不中你"),
-  guard: () => `${key("guard")}举盾。快被打中的那一刻才按，会把子弹弹回去`, flank: () => `它转身很慢。按住${key("boost")}绕到背后，打亮着的喷口`, cover: () => (dev() ? "红线停住就要开火：躲到石头后面，或横着闪一下" : "红线停住就要开火：躲石头后面，或往旁边快划一下闪开"),
-  sword: () => `它举刀停住就要冲过来：按${key("guard")}弹开，或者闪开。它砍空了会失衡，按${key("melee")}还它一刀`,
+  call: () => `按{call}呼叫长明号炮击：打在你锁定的目标一带，一秒半后落下`,
+  fire: () => `大致朝向它们，按住{fire}。枪口会自动跟上`, mis: () => `一大群？按住{mis}，圈里的目标会一个个锁上，放开就全打出去`, dash: () => (dev() ? `点一下{boost}是闪避，闪的一瞬间打不中你；按住是加速` : "在屏幕右边<b>快速一划</b>就是闪避，往哪划往哪闪，那一瞬间打不中你"),
+  guard: () => `{guard}举盾。快被打中的那一刻才按，会把子弹弹回去`, flank: () => `它转身很慢。按住{boost}绕到背后，打亮着的喷口`, cover: () => (dev() ? "红线停住就要开火：躲到石头后面，或横着闪一下" : "红线停住就要开火：躲石头后面，或往旁边快划一下闪开"),
+  sword: () => `它举刀停住就要冲过来：按{guard}弹开，或者闪开。它砍空了会失衡，按{melee}还它一刀`,
   team: () => names(unit, "「壁」面朝岳燃的时候，背对着你。这时候打它的喷口"),
-  jet: () => `那台「信使」要去报信，人形追不上。按${key("form")}变成飞机去追`,
-  jet2: () => `飞机形态：${dev() ? key("boost") + "滚转" : "左右快速一划翻滚，"}能甩掉导弹；按住${key("mis")}看落点，放开投重型弹；${key("melee")}变回人形顺势一刀`,
-  tower: () => (dev() ? "塔亮起一道光，就按着方向闪一下。六发打完它会散热三秒，那时打最疼" : "塔亮起一道光，就往旁边快划一下。六发打完它会散热三秒，那时打最疼"), heart: () => `红圈里会爆炸，看见就离开。壳张开时把${key("mis")}和${key("call")}全用上`,
-  salvage: () => `绿色＋是残骸：飞到旁边按住${key("scan")}，修 220 装甲`, scan: () => `按住${key("scan")}`, jam: () => "它周围锁不上，也不会自动跟枪。把准星压在天线环上自己打，或者先贴近", ace: () => `它突进、刀光一闪时按${key("guard")}，弹开它就会露出破绽`,
-  vent: () => `准星右边烧进黄色热区了：按${key("vent")}，立刻冷却，还会短时间增伤`, part: () => (dev() === 1 ? "滚轮切换要打的部位：喷口、武器、核心" : dev() ? "十字键左右切换要打的部位" : "点「部位」切换要打的地方：喷口、武器、核心"), exec: () => `它撑不住了。靠近按${key("melee")}处决`, next: () => (dev() === 1 ? "<kbd>Tab</kbd> 换目标" : dev() ? "按下右摇杆换目标" : "双击右半边屏幕换目标") };
+  jet: () => `那台「信使」要去报信，人形追不上。按{form}变成飞机去追`,
+  jet2: () => (dev() ? "飞机形态：{boost}滚转能甩掉导弹；按住{mis}看落点，放开投重型弹；{melee}变回人形顺势一刀" : "飞机形态：左右快速一划翻滚，能甩掉导弹；按住{mis}看落点，放开投重型弹；{melee}变回人形顺势一刀"),
+  tower: () => (dev() ? "塔亮起一道光，就按着方向闪一下。六发打完它会散热三秒，那时打最疼" : "塔亮起一道光，就往旁边快划一下。六发打完它会散热三秒，那时打最疼"), heart: () => `红圈里会爆炸，看见就离开。壳张开时把{mis}和{call}全用上`,
+  salvage: () => `绿色＋是残骸：飞到旁边按住{scan}，修 220 装甲`, scan: () => `按住{scan}`, jam: () => "它周围锁不上，也不会自动跟枪。把准星压在天线环上自己打，或者先贴近", ace: () => `它突进、刀光一闪时按{guard}，弹开它就会露出破绽`,
+  vent: () => `准星右边烧进黄色热区了：按{vent}，立刻冷却，还会短时间增伤`, part: () => (dev() === 1 ? "滚轮切换要打的部位：喷口、武器、核心" : dev() ? "十字键左右切换要打的部位" : "点「部位」切换要打的地方：喷口、武器、核心"), exec: () => `它撑不住了。靠近按{melee}处决`, next: () => (dev() === 1 ? "<kbd>Tab</kbd> 换目标" : dev() ? "按下右摇杆换目标" : "双击右半边屏幕换目标") };
 function hint(k) { const el = $("#tut"); if (!k) { el.classList.remove("on"); hintT = 0; return; } if (seen[k] || M.school) return; seen[k] = 1; hintQ.push(k); }
 new ResizeObserver(() => { const g = $("#goal"); $("#toast").style.top = g.offsetHeight > 20 ? g.offsetTop + g.offsetHeight + 10 + "px" : ""; }).observe($("#goal")); // 提示永远排在任务说明下面
 $("#big").addEventListener("animationend", () => $("#big").classList.remove("on"));
@@ -204,7 +206,7 @@ function end() {
 }
 $("#bGear").onclick = () => goHome("&bay"); $("#bAgain").onclick = () => { audio.play("ui"); sel = 0; hub(); }; $("#end").style.background = "rgba(2, 5, 10, .55)";
 function pause(p) { if (p === paused || (p && mode !== "play")) return; paused = p; document.body.classList.toggle("paused", p); audio.pause(p); input.release(); if (p) { document.exitPointerLock && document.exitPointerLock(); setUI(); } else if (mode === "play" && !input.touch) input.lockPtr(); }
-$("#bPause").onclick = () => pause(true); $("#bPart").onclick = () => { const q = S.P.tgt; if (q && q.parts.length) S.partNext = 1; }; $("#pGo").onclick = () => pause(false); $("#pLgd").onclick = () => legend({ where: "s", sfx: (n) => audio.play(n, 0.6) }); $("#pRe").onclick = () => { pause(false); if (M.school) return schoolEnd(true); view.reset(); hud.clearNums(); M.start(M.i); fade = 0; }; addEventListener("keydown", (e) => { if (paused && (e.code === "Escape" || e.code === "KeyP")) { e.preventDefault(); pause(false); } }); document.addEventListener("visibilitychange", () => { if (document.hidden) pause(true); }); document.addEventListener("pointerlockchange", () => { if (!document.pointerLockElement && mode === "play" && !paused && !input.touch && !input.pad && !cine && !S.P.dead && !TEST) pause(true); });
+$("#bPause").onclick = () => pause(true); $("#bPart").onclick = () => { const q = S.P.tgt; if (q && q.parts.length) S.partNext = 1; }; $("#pGo").onclick = () => pause(false); $("#pLgd").onclick = () => legend({ where: "s", tr: T, sfx: (n) => audio.play(n, 0.6) }); $("#pRe").onclick = () => { pause(false); if (M.school) return schoolEnd(true); view.reset(); hud.clearNums(); M.start(M.i); fade = 0; }; addEventListener("keydown", (e) => { if (paused && (e.code === "Escape" || e.code === "KeyP")) { e.preventDefault(); pause(false); } }); document.addEventListener("visibilitychange", () => { if (document.hidden) pause(true); }); document.addEventListener("pointerlockchange", () => { if (!document.pointerLockElement && mode === "play" && !paused && !input.touch && !input.pad && !cine && !S.P.dead && !TEST) pause(true); });
 function setUI() { pick("#pGfx", GFX, save.gfx || "auto", (k) => { save.gfx = k; gfx(); setUI(); }); pick("#pPads", PADS, save.pads || "auto", (k) => { save.pads = k; setUI(); }); pick("#pAuto", AUTO, String(S.o.auto), (k) => { save.auto = S.o.auto = +k; setUI(); }); { const f = quality.fps; $("#pFps").textContent = !f ? "" : `刚才平均 ${f} 帧 · 清晰度 ${save.gfx === "sharp" ? 100 : Math.round(quality.ratio * 100)}%` + (quality.locked && f < 36 ? " · 系统把帧数锁住了，多半是开着省电模式" : ""); } $("#pSens").value = save.sens; $("#pVm").value = save.vm; $("#pVs").value = save.vs; $("#pMute").textContent = audio.muted ? "声音：关" : "声音：开"; } for (const [q, k, v] of [["#pVm", "vm", "m"], ["#pVs", "vs", "s"]]) { audio.setVol(v, save[k]); $(q).oninput = (e) => { save[k] = +e.target.value; audio.setVol(v, save[k]); keep(); }; } $("#pSens").oninput = (e) => { save.sens = input.sens = +e.target.value; keep(); }; $("#pMute").onclick = () => { audio.setMuted(!audio.muted); setUI(); }; $("#bMute").onclick = () => { audio.setMuted(!audio.muted); $("#bMute").classList.toggle("off", audio.muted); }; $("#bMute").classList.toggle("off", audio.muted);
 
 // ———————————————— 主循环 ————————————————
@@ -230,7 +232,7 @@ function tickFrame(raw) { if (mode === "play" && (gNt -= raw) <= 0) { gNt = 0.3;
   if (ans !== ansT) { ans += clamp(ansT - ans, -raw * 0.17, raw * 0.17); sky.uAns.value = ans; } if (str.freeing && str.free.value < 3) str.free.value += raw * 0.22;
   // 提示逐条出，互不打断
   if (brOn > 0 && (brOn -= raw) <= 0) { brT = -1e9; sfx("w_ting_end", 0.6); }
-  if (hintT > 0) { hintT -= raw; if (hintT <= 0) $("#tut").classList.remove("on"); } else if (hintQ.length && mode === "play" && !cine) { const k = hintK = hintQ.shift(); $("#tut").innerHTML = HINT[k](); $("#tut").classList.add("on"); hintT = 6.5; } if (sayT > 0) { sayT -= raw; if (sayT <= 0) $("#say").classList.remove("on"); }
+  if (hintT > 0) { hintT -= raw; if (hintT <= 0) $("#tut").classList.remove("on"); } else if (hintQ.length && mode === "play" && !cine) { const k = hintK = hintQ.shift(); $("#tut").innerHTML = fill(HINT[k]()); $("#tut").classList.add("on"); hintT = 6.5; } if (sayT > 0) { sayT -= raw; if (sayT <= 0) $("#say").classList.remove("on"); }
   // 画面
   let extra = null; if (mode === "hub" || mode === "story" || mode === "load") { orbit += raw * 0.05; extra = (cam) => { const a = Math.sin(orbit) * 0.35 + 2.62, wide = cam.aspect > 1.2; if (ship) c1.set(Math.sin(a * 0.5 + 1.2) * 16 + 4, 26, 74).multiplyScalar(LOW.matches ? 0.56 : 0.66).add(P.p); else c1.set(Math.sin(a) * 33, 5, Math.cos(a) * 33).add(P.p); cam.position.copy(c1); c2.copy(P.p); c2.y += 0.5; cam.lookAt(c2); if (wide) cam.rotateY(0.2); }; }
   if (cine && cine.fn) extra = (cam) => { if (cine) { cine.fn(cam, cine.t / cine.d, raw); extra.fov = cine.fov || 0; } };

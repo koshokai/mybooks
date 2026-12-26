@@ -2,7 +2,7 @@
  * 日语版。原文（中文）就是词条的键（机体、装备、战斗用语在这里，剧情在 ja.js）；LANG 在载入时定下来，切换语言 = 存偏好 + 重新载入。
  * t(s) 翻一句；deep(o) 翻整个数据表；html(s) 翻模板里的文字节点；漏翻的句子记在 window.__miss（测试用）。
  */
-import SCHOOL from "./ja-school.js"; import WORDS, { rules } from "./ja.js"; // 灯站篇的剧情和新界面；同一句以那边为准
+import SCHOOL from "./ja-school.js"; import WORDS, { rules } from "./ja.js"; import SPACE, { rules as spRules } from "./ja-space.js"; // 地面的剧情在 ja.js，太空和新界面在 ja-space.js；同一句以 ja.js 为准
 const q = new URLSearchParams(location.search).get("lang"); let saved = null; try { saved = localStorage.getItem("wx.mech.lang"); } catch {}
 export const LANG = q === "ja" || q === "zh" ? q : saved || (/^ja/i.test(navigator.language || "") ? "ja" : "zh"), JA = LANG === "ja";
 if (q === LANG) try { localStorage.setItem("wx.mech.lang", LANG); } catch {}
@@ -44,7 +44,6 @@ const D = {
   "普通": "ノーマル",
   "稀有": "レア",
   "传奇": "レジェンド",
-  "史诗": "エピック",
   "全部伤害": "全ダメージ",
   "枪械伤害": "射撃ダメージ",
   "光剑伤害": "光刃ダメージ",
@@ -122,7 +121,7 @@ const D = {
   "共振 2 件：全部伤害 +8%": "共振 2 個：全ダメージ +8%",
   "共振 4 件：装甲 +10%，释放速度 +8%": "共振 4 個：装甲 +10%、攻撃速度 +8%",
   "共振 6 件：移动速度 +8%，暴击率 +8%": "共振 6 個：移動速度 +8%、クリティカル率 +8%",
-  "潮神（六件史诗）：全部伤害 +25%，机体泛起潮光": "潮神（エピック六個）：全ダメージ +25%、機体が潮の光をまとう",
+  "潮神（六件神级）：全部伤害 +25%，机体泛起潮光": "潮神（神級六つ）：全ダメージ +25%、機体が潮の光をまとう",
   "共鸣 · 导弹全满": "共鳴 · ミサイル全装填",
   "点「变形」变成飞机，摇杆控制方向，「推进」加力": "「変形」で飛行形態に。スティックで操縦、「推進」で加速",
   "按 G 变成飞机，W A S D 或鼠标控制方向，Shift 加力": "G で飛行形態に。W A S D かマウスで操縦、Shift で加速",
@@ -203,14 +202,13 @@ const D = {
   "导弹来袭": "ミサイル接近",
   "零件": "パーツ",
   "传奇碎片": "レジェンドの欠片",
-  "史诗碎片": "エピックの欠片",
   "点一件装备看详情": "装備を選ぶと詳細を表示",
   "战力": "戦力",
   "等级": "レベル",
   "装备": "装備",
   "强化": "強化",
   "已满": "最大",
-  "重铸词条": "能力を鋳直す",
+  "重铸词条": "鋳直し",
   "解锁": "ロック解除",
   "上锁": "ロック",
   "分解": "分解",
@@ -228,8 +226,6 @@ const D = {
   "碎片兑换": "欠片の交換",
   "指定部位锻造": "部位を選んで鍛造",
   "锻造": "鍛造",
-  "掉落几率：普通 64%　稀有 28%　传奇 7%　史诗 1%。难度越高，高品质越多": "ドロップ率：ノーマル 64%　レア 28%　レジェンド 7%　エピック 1%。難易度が高いほど良い品が出やすい",
-  "连续 36 件没有传奇必出传奇，连续 130 件没有史诗必出史诗": "36 個連続で出なければレジェンド確定、130 個連続で出なければエピック確定",
   "金币或零件不够": "コインかパーツが足りない",
   "碎片不够": "欠片が足りない",
   "这是高阶装备，再点一次确认分解": "高ランクの装備です。もう一度押すと分解します",
@@ -342,12 +338,22 @@ const P = [ // 带变量的句子
   [/^星尘不够：「(.+)」需要 (\d+)，出击可以赚星尘$/, (m, a, b) => `星屑が足りません：「${t(a)}」は ${b} 必要。出撃で手に入ります`], [/^已解锁涂装「(.+)」$/, (m, a) => `塗装「${t(a)}」を解放`], [/^涂装：(.+)$/, (m, a) => `塗装：${t(a)}`], [/^首领 · (.+)$/, (m, a) => `ボス · ${t(a)}`], [/^限制器解除 · (.+)$/, (m, a) => `リミッター解除 · ${t(a)}`], [/^(.+)失守$/, (m, a) => `${t(a)} 陥落`],
   [/^(.+)外壳破了一半，快回去！$/, (m, a) => `${t(a)}の外殻が半壊、急いで戻って！`], [/^(.+)没了！剩下的一定要守住！$/, (m, a) => `${t(a)}がやられた！残りは絶対に守って！`], [/^(\S+)「(.+)」(，出击！)?$/, (m, a, b, c) => `${t(a)}「${t(b)}」${c ? "、出撃！" : ""}`], [/^「(.+)」，出击！$/, (m, a) => `「${t(a)}」、出撃！`], [/^(\d+) 岁( · .)?$/, (m, a, b) => `${a} 歳${b || ""}`], [/^(.+) · (TD-\d+|.+)$/, (m, a, b) => (D[a] || D[b] ? `${t(a)} · ${t(b)}` : null)],
 ];
-for (const k in SCHOOL) if (!(k in D) && !(k in WORDS)) D[k] = SCHOOL[k]; Object.assign(D, WORDS); P.push(...rules(t));
-const HAN = /[\u4e00-\u9fff]/, OUT = new Set(Object.values(D)), cache = new Map(); if (typeof window !== "undefined") window.__miss = new Set();
+for (const k in SCHOOL) if (!(k in D) && !(k in WORDS)) D[k] = SCHOOL[k]; Object.assign(D, SPACE, WORDS); P.unshift(...spRules(t)); P.push(...rules(t));
+const HAN = /[\u4e00-\u9fff]/, KANA = /[\u3040-\u30ff]/, NUM = /\d+(?:\.\d+)?/g, SEP = /(\s*·\s*|\s*[：|]\s*|\u3000+|\s{2,}|\s*▸\s*|\s*「|」\s*)/, OUT = new Set(Object.values(D)), cache = new Map(); if (typeof window !== "undefined") window.__miss = new Set();
 export function t(s) {
   if (!JA || typeof s !== "string" || !HAN.test(s)) return s; let r = cache.get(s); if (r !== undefined) return r; const m = s.match(/^(\s*)([\s\S]*?)(\s*)$/), k = m[2]; r = D[k];
   if (r === undefined && !OUT.has(k)) for (const [re, to] of P) { if (re.test(k)) { const x = k.replace(re, to); if (x !== "null" && x !== k) { r = x; break; } } }
+  if (r === undefined && !OUT.has(k)) r = loose(k);
   if (r === undefined) { r = k; if (!OUT.has(k)) window.__miss.add(k); } else OUT.add(r); r = m[1] + r + m[3]; cache.set(s, r); return r;
+}
+/** 整句没有：先把数字换成 # 再查，再按 · 、全角空格这些分隔号拆开，每一段都查得到才算 */
+function loose(k) { const one = (s) => { if (!HAN.test(s) || KANA.test(s) || OUT.has(s)) return s; if (D[s] !== undefined) return D[s]; const v = s.match(NUM); if (v) { const r = D[s.replace(NUM, "#")]; if (r !== undefined) { let i = 0; return r.replace(/#/g, () => v[i++]); } } for (const [re, to] of P) if (re.test(s)) { const x = s.replace(re, to); if (x !== "null" && x !== s) return x; } const m = s.match(/^(.*[\u4e00-\u9fff])(\s*[\d×+−-][\d.%/\skms]*)$/); if (m && D[m[1]] !== undefined) return D[m[1]] + m[2]; }; const a = one(k); if (a !== undefined) return a; const L = k.split(SEP); if (L.length < 2) return; let out = ""; for (let i = 0; i < L.length; i++) { const q = i % 2 || !L[i] ? L[i] : one(L[i]); if (q === undefined) return; out += q; } return out; }
+/** 已经是日文的句子（比如换过名字的台词）：记下来，不再当成漏翻 */
+export const known = (s) => (OUT.add(s), s);
+/** 整页自动翻：太空战场的文字都从这里过。改动在画面刷新之前就换好，看不到闪；已经有假名的不动 */
+export function watch(root = document.body) {
+  if (!JA) return; const fix = (n) => { const s = n.nodeValue; if (!HAN.test(s) || KANA.test(s)) return; const r = t(s); if (r !== s) n.nodeValue = r; }, walk = (e) => { if (e.nodeType === 3) return fix(e); if (e.nodeType !== 1 || /^(SCRIPT|STYLE|CANVAS)$/.test(e.tagName)) return; const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT); while (w.nextNode()) if (!/SCRIPT|STYLE/.test(w.currentNode.parentNode.tagName)) fix(w.currentNode); };
+  new MutationObserver((L) => { for (const m of L) if (m.type === "characterData") fix(m.target); else m.addedNodes.forEach(walk); }).observe(root, { childList: true, characterData: true, subtree: true }); walk(root);
 }
 export function deep(o) { if (!JA) return o; if (typeof o === "string") return t(o); if (Array.isArray(o)) { for (let i = 0; i < o.length; i++) o[i] = deep(o[i]); return o; } if (o && typeof o === "object" && Object.getPrototypeOf(o) === Object.prototype) for (const k in o) o[k] = deep(o[k]); return o; }
 export const html = (s) => (JA ? s.replace(/>([^<>]+)</g, (m, a) => (HAN.test(a) ? `>${t(a)}<` : m)).replace(/(title|aria-label)="([^"]*)"/g, (m, a, b) => `${a}="${t(b)}"`) : s);

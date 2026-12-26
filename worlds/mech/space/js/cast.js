@@ -89,7 +89,10 @@ const ALT = {
 const RX = /沈知潮|知潮|小沈|岳燃|白霁/g, RM = /[澜燧霆]/g;
 /** 说话人和句子按玩家开的机体换好。返回 [谁, 说什么] */
 export function voice(unit, who, text) { const s = SWAP[unit]; if (!s) return [who, text]; const v = ALT[unit][text]; return [s[who] || who, v !== undefined ? v : names(unit, text)]; }
+/** 日文版：由主程序把 { t, known } 交进来（内核在命令行里跑时没有它）。日文先翻原句，再换日文名字 */
+let LOC = null; export const localize = (o) => { LOC = o; };
+const JN = { sui: { "沖 知潮": "岳 燃", "知潮": "燃", "沖": "岳", "岳 燃": "沖 知潮", "燃": "知潮", "燧": "瀾", "瀾": "燧" }, ting: { "沖 知潮": "白瀬 霽", "知潮": "霽", "沖": "白瀬", "白瀬 霽": "沖 知潮", "霽": "知潮", "霆": "瀾", "瀾": "霆" } }, JX = /沖 知潮|岳 燃|白瀬 霽|知潮|沖|燃(?![えやしすせ料])|霽|[瀾燧霆]/g;
 /** 旁白、任务说明：只换名字。full = 旁白里写全名 */
-export function names(unit, text, full) { const n = NAME[unit]; return n && text ? text.replace(RX, (w) => (n[w] === "知潮" && full ? "沈知潮" : n[w] || w)).replace(RM, (w) => n[w] || w) : text; }
+export function names(unit, text, full) { const n = NAME[unit]; if (LOC && n && text) return LOC.known(LOC.t(text).replace(JX, (w) => JN[unit][w] || w)); return n && text ? text.replace(RX, (w) => (n[w] === "知潮" && full ? "沈知潮" : n[w] || w)).replace(RM, (w) => n[w] || w) : text; }
 /** 自检用：替换表里的原句必须都还在剧本里 */
 export const altKeys = () => [...new Set(Object.values(ALT).flatMap((t) => Object.keys(t)))];

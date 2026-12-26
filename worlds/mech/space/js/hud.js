@@ -2,7 +2,7 @@
 import { createDock } from "./dock.js";
 import { allyName } from "./cast.js";
 import { RAR } from "../../js/gear.js";
-import { Vector3 as V } from "three";
+import { Vector3 as V } from "three"; import { t as T, JA } from "../../js/i18n.js";
 const $ = (s) => document.querySelector(s), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), TAU = Math.PI * 2;
 /** 颜色只有一套意思：红 = 敌军（框、箭头、血条），绿 = 友军，亮绿的＋ = 能修装甲的残骸，蓝 = 目的地和自己的瞄准，黄 = 可以读取的东西和提示 */
 const FIX = "#8dff7a", FOE = "#ff4a3a", FOET = "#ff8274";
@@ -12,11 +12,11 @@ const ICE = "#cfefff", CY = "#63dcff", AM = "#ffb84a", RED = "#ff4a3a", WH = "#f
 
 export function createHud(S, camera) {
   const cv = $("#hc"), g = cv.getContext("2d"), P = S.P; let w = 1, h = 1, pr = 1, t = 0; const v = new V(), v2 = new V(), nums = [], warn = {}; let hitT = 0, hitC = 0, u = 1;
-  const F = (n, b = 700) => `${b} ${Math.round(n * u)}px "Chakra Petch","Noto Sans SC","PingFang SC","Microsoft YaHei",sans-serif`;
+  const F = (n, b = 700) => `${b} ${Math.round(n * u)}px "Chakra Petch",${JA ? '"Noto Sans JP","Hiragino Sans","Yu Gothic","Meiryo"' : '"Noto Sans SC","PingFang SC","Microsoft YaHei"'},sans-serif`;
   const bp = new V(), dk = createDock();
   const pj = (p, o = v2) => { v.copy(p).applyMatrix4(camera.matrixWorldInverse); o.behind = v.z > -1; o.d = -v.z; v.applyMatrix4(camera.projectionMatrix); o.x = (v.x * 0.5 + 0.5) * w; o.y = (0.5 - v.y * 0.5) * h; return o; };
   const line = (...p) => { g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); };
-  const arc = (x, y, r, a, b) => { g.beginPath(); g.arc(x, y, r, a, b); g.stroke(); }, txt = (s, x, y, c, f, al = "left") => { g.font = f; g.textAlign = al; g.lineWidth = 3 * u; g.strokeStyle = "rgba(4,10,18,.6)"; g.strokeText(s, x, y); g.fillStyle = c; g.fillText(s, x, y); };
+  const arc = (x, y, r, a, b) => { g.beginPath(); g.arc(x, y, r, a, b); g.stroke(); }, txt = (s, x, y, c, f, al = "left") => { s = T(s); g.font = f; g.textAlign = al; g.lineWidth = 3 * u; g.strokeStyle = "rgba(4,10,18,.6)"; g.strokeText(s, x, y); g.fillStyle = c; g.fillText(s, x, y); };
   const dia = (x, y, r, fill) => { g.beginPath(); g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); g.closePath(); fill ? g.fill() : g.stroke(); };
   const brk = (x, y, s, l) => { for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) line(x + a * s, y + b * (s - l), x + a * s, y + b * s, x + a * (s - l), y + b * s); };
   /** 敌军的框：先描一层深色，背景再红也看得清 */
@@ -28,7 +28,7 @@ export function createHud(S, camera) {
   /** 圆圈里一个加号：修装甲 */
   const plus = (x, y, r, c) => { g.fillStyle = "rgba(4,16,10,.6)"; g.beginPath(); g.arc(x, y, r, 0, 6.283); g.fill(); g.strokeStyle = c; g.lineWidth = 1.6 * u; arc(x, y, r, 0, 6.283); g.lineWidth = Math.max(2, r * 0.3); line(x - r * 0.52, y, x + r * 0.52, y); line(x, y - r * 0.52, x, y + r * 0.52); };
   /** 红底白字的小标签 */
-  const tag = (s, x, y) => { g.font = F(11); const q = g.measureText(s).width / 2 + 5 * u; g.fillStyle = "rgba(214,40,28,.92)"; g.fillRect(x - q, y - 10 * u, q * 2, 14 * u); g.textAlign = "center"; g.fillStyle = WH; g.fillText(s, x, y + 1 * u); };
+  const tag = (s, x, y) => { s = T(s); g.font = F(11); const q = g.measureText(s).width / 2 + 5 * u; g.fillStyle = "rgba(214,40,28,.92)"; g.fillRect(x - q, y - 10 * u, q * 2, 14 * u); g.textAlign = "center"; g.fillStyle = WH; g.fillText(s, x, y + 1 * u); };
   const onScr = (o, m = 0.03) => !o.behind && o.x > w * m && o.x < w * (1 - m) && o.y > h * m && o.y < h * (1 - m);
 
   let M0 = null; const api = {
@@ -87,8 +87,8 @@ export function createHud(S, camera) {
       // 热量弧（右）与装甲弧（左）
       const R1 = 50 * u, A = 0.88, ha = (x) => A - 2 * A * x; g.lineWidth = 5 * u; g.strokeStyle = "rgba(6,14,22,.55)"; arc(cx, cy, R1, -A, A); arc(cx, cy, R1, Math.PI - A, Math.PI + A);
       g.strokeStyle = "rgba(255,184,74,.40)"; arc(cx, cy, R1, ha(S.HOT[1] / 100), ha(S.HOT[0] / 100)); // 热区
-      const inHot = P.heat >= S.HOT[0] && P.heat <= S.HOT[1]; if (P.over > 0) { const k = 1 - P.over / S.OV; g.strokeStyle = bl(14) ? RED : "#7a1a12"; arc(cx, cy, R1, -A, A); if (P.overTry) { g.strokeStyle = WH; arc(cx, cy, R1, ha(0.52), ha(0.34)); g.lineWidth = 9 * u; g.strokeStyle = AM; arc(cx, cy, R1, ha(k) - 0.025, ha(k) + 0.025); } txt("过热", cx + R1 + 14 * u, cy - 4 * u, RED, F(16)); txt(P.overTry ? "亮区按 " + info.k("vent", 1) : P.over.toFixed(1), cx + R1 + 14 * u, cy + 13 * u, WH, F(12)); }
-      else { g.strokeStyle = P.buff > 0 ? CY : P.heat > S.HOT[1] ? RED : inHot ? AM : "#dfe9ee"; if (P.heat > 1) arc(cx, cy, R1, ha(P.heat / 100), A); if (inHot) txt(info.k("vent", 1) + " 散热", cx + R1 + 14 * u, cy + 5 * u, bl(12) ? WH : AM, F(14)); else if (P.heat > S.HOT[1]) txt("要烧了", cx + R1 + 14 * u, cy + 5 * u, RED, F(14)); else if (P.buff > 0) txt("冷锋 " + P.buff.toFixed(1), cx + R1 + 14 * u, cy + 5 * u, CY, F(13)); }
+      const inHot = P.heat >= S.HOT[0] && P.heat <= S.HOT[1]; if (P.over > 0) { const k = 1 - P.over / S.OV; g.strokeStyle = bl(14) ? RED : "#7a1a12"; arc(cx, cy, R1, -A, A); if (P.overTry) { g.strokeStyle = WH; arc(cx, cy, R1, ha(0.52), ha(0.34)); g.lineWidth = 9 * u; g.strokeStyle = AM; arc(cx, cy, R1, ha(k) - 0.025, ha(k) + 0.025); } txt("过热", cx + R1 + 14 * u, cy - 4 * u, RED, F(16)); txt(P.overTry ? "亮区 · " + info.k("vent", 1) : P.over.toFixed(1), cx + R1 + 14 * u, cy + 13 * u, WH, F(12)); }
+      else { g.strokeStyle = P.buff > 0 ? CY : P.heat > S.HOT[1] ? RED : inHot ? AM : "#dfe9ee"; if (P.heat > 1) arc(cx, cy, R1, ha(P.heat / 100), A); if (inHot) txt(info.k("vent", 1) + (S.o.touch ? "" : " 散热"), cx + R1 + 14 * u, cy + 5 * u, bl(12) ? WH : AM, F(14)); else if (P.heat > S.HOT[1]) txt("要烧了", cx + R1 + 14 * u, cy + 5 * u, RED, F(14)); else if (P.buff > 0) txt("冷锋 " + P.buff.toFixed(1), cx + R1 + 14 * u, cy + 5 * u, CY, F(13)); }
       if (P.ventCd > 0 && P.over <= 0) { const k = 1 - P.ventCd / (P.ventM || 2.2); g.lineWidth = 2 * u; g.strokeStyle = P.ventQ ? WH : "rgba(99,220,255,.75)"; arc(cx, cy, R1 + 6 * u, ha(k), A); } // 散热什么时候又能用：热量弧外侧一条细线，走满就好
       const hp = P.hp / P.max; g.lineWidth = 5 * u; g.strokeStyle = hp < 0.3 ? (bl(8) ? RED : "#8a2018") : ICE; if (hp > 0) arc(cx, cy, R1, Math.PI - A, Math.PI - A + 2 * A * hp); txt(String(Math.ceil(P.hp)), cx - R1 - 12 * u, cy + 5 * u, hp < 0.3 ? RED : ICE, F(14), "right");
       if (hp < FIXAT && hp > 0 && !(api.fix && onScr(pj(api.fix.p), 0.05))) { const q = api.fix, ship = !q && S.base && S.base.ship ? S.base.p : null, tp = q ? q.p : ship, x0 = cx - R1 - 12 * u, y0 = cy + 26 * u, c = bl(7) ? WH : FIX; txt(q ? `残骸 ${Math.round(api.fixD)}m` : ship ? "长明号旁自动修" : "打掉精英，会留下残骸", x0 - (tp ? 20 * u : 0), y0, tp ? c : FIX, F(tp ? 14 : 12), "right"); if (tp) { const o = pj(tp); v.copy(tp).applyMatrix4(camera.matrixWorldInverse); const a = onScr(o, 0.02) ? Math.atan2(o.y - cy, o.x - cx) : Math.atan2(-v.y, v.x); g.save(); g.translate(x0 - 7 * u, y0 - 5 * u); g.rotate(a); g.fillStyle = c; g.beginPath(); g.moveTo(9 * u, 0); g.lineTo(-6 * u, 6.5 * u); g.lineTo(-2.5 * u, 0); g.lineTo(-6 * u, -6.5 * u); g.fill(); g.restore(); } }
