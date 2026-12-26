@@ -13,7 +13,7 @@ const keep = new Set(); const three = { name: "three", setup(b) { /* 装进 App 
 const base = { bundle: true, minify: true, target: ["safari16.4", "chrome111"], legalComments: "none", charset: "utf8", logLevel: "warning" };
 await build({ ...base, entryPoints: { app: join(SRC, "js/app.js"), planted: join(SRC, "js/main.js"), i18n: join(SRC, "js/i18n.js") }, outdir: join(OUT, "js"), format: "esm", splitting: true, chunkNames: "c-[hash]", plugins: [three] });
 await build({ ...base, entryPoints: [join(HERE, "src/native.js")], outfile: join(OUT, "js/native.js"), format: "iife" });
-await build({ ...base, bundle: false, entryPoints: [join(SH, "gl-safe.js"), join(SH, "arcade.js"), join(SRC, "js/lang.js")], outdir: join(OUT, "js") });
+await build({ ...base, bundle: false, entryPoints: { "gl-safe": join(SH, "gl-safe.js"), arcade: join(SH, "arcade.js"), lang: join(SRC, "js/lang.js") }, outdir: join(OUT, "js") });
 
 /* 页面：去掉离线缓存、清单、返回乐园，换成打好的包 */
 let h = await readFile(join(SRC, "index.html"), "utf8");
@@ -30,4 +30,6 @@ await writeFile(join(OUT, "photos/CREDITS.md"), (await readFile(join(SRC, "photo
 
 /* 检查：还有没有指到包外面的地址 */
 const bad = []; let n = 0, size = 0; const walk = async (d) => { for (const e of await readdir(d, { withFileTypes: true })) { const f = join(d, e.name); if (e.isDirectory()) await walk(f); else { n++; size += (await stat(f)).size; if (/\.(html|css|js)$/.test(e.name)) { const s = await readFile(f, "utf8"); for (const m of s.matchAll(/["'(`](\.\.\/\.\.\/[^"')`]*)/g)) bad.push(e.name + " → " + m[1]); } } } }; await walk(OUT);
-if (bad.length) throw new Error("还有指到包外面的地址：\n" + bad.join("\n")); console.log(`打好了：${n} 个文件，${(size / 1048576).toFixed(1)} MB`);
+/* 页面里写到的脚本、样式、图标，包里都得真有 */
+const has = async (f) => stat(f).then(() => true, () => false); for (const f of ["index.html", "planted.html", "credits.html", "privacy.html"]) for (const m of (await readFile(join(OUT, f), "utf8")).matchAll(/(?:src|href|import\()\s*=?\s*["']([^"'#?]+)/g)) if (!/^(\w+:|\/\/)/.test(m[1]) && !(await has(join(OUT, m[1])))) bad.push(f + " → " + m[1] + "（包里没有）");
+if (bad.length) throw new Error("地址不对：\n" + bad.join("\n")); console.log(`打好了：${n} 个文件，${(size / 1048576).toFixed(1)} MB`);

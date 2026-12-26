@@ -39,7 +39,7 @@ jobs:
           ID=$(xcrun simctl list devices booted -j | python3 -c "import json,sys;print([d for r in json.load(sys.stdin)['devices'].values() for d in r][0]['udid'])")
           xcrun simctl terminate "$ID" io.github.koshokai.aquarium
           (cd ../.. && python3 -m http.server 8123 --bind 127.0.0.1 > /tmp/web.log 2>&1) & sleep 2
-          for i in 1 2 3; do xcrun simctl openurl "$ID" "http://127.0.0.1:8123/apps/aquarium/ci/hall.html#ocean:zh,bay:ja,gem:en,polar:ja" && break; sleep 10; done
+          for i in 1 2 3; do xcrun simctl openurl "$ID" "http://127.0.0.1:8123/apps/aquarium/ci/hall.html#ocean:zh,cave:ja,deep:en,river:zh" && break; sleep 10; done
           N=0; for t in $(seq 100); do sleep 4; C=$(grep -c "%20shot" /tmp/web.log); if [ "$C" -gt "$N" ]; then N=$C; sleep 12; xcrun simctl io "$ID" screenshot "shots/safari-$N.png"; fi; grep -q "__log/%20done" /tmp/web.log && break; done
           grep -o "__log/[^ ]*" /tmp/web.log | python3 -c "import sys,urllib.parse;[print(urllib.parse.unquote(l.strip())) for l in sys.stdin]"
           kill %1; true
