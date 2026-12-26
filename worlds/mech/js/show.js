@@ -139,7 +139,7 @@ export function createShow({ sfx = () => {} } = {}) {
       const f = node.querySelector("[data-face]"); if (hasPortrait(pid)) f.replaceWith(face(pid)); else f.remove();
       const tb = [...node.querySelectorAll(".bf-tier button")], setT = (i, quiet) => { if (!T[i]) return; if (T[i].locked) { tb[i].classList.remove("sw-shake"); void tb[i].offsetWidth; tb[i].classList.add("sw-shake"); return; } tier = i; tb.forEach((b, j) => { b.classList.toggle("on", j === i); b.setAttribute("aria-pressed", j === i); }); node.classList.toggle("deep", i === 2); if (!quiet && o.onTier) o.onTier(i); }; setT(tier, true);
       const row = focusRow([...node.querySelectorAll(".sw-bot .sw-btn")], 2);
-      const done = (v) => { if (ctl.dead) return; snd("ui"); pop(ctl).then(() => res(v)); };
+      let gone = 0; const done = (v) => { if (ctl.dead || gone) return; snd("ui"); if (v === "go" && o.hold) { gone = 1; res(v); setTimeout(() => pop(ctl), 1500); return; } /* hold：换页用。简报留在原地，直到换场的画面盖上来，机库不会闪回 */ pop(ctl).then(() => res(v)); };
       const ctl = { nav: (d) => { if (d === "left") row.move(-1); else if (d === "right") row.move(1); else if (d === "up" || d === "down") setT(Math.max(0, Math.min(2, tier + (d === "up" ? -1 : 1)))); else if (d === "ok") row.click(); else done("back"); } };
       node.addEventListener("click", (e) => { const t = e.target.closest("button"); if (!t) return; if (t.dataset.t) setT(+t.dataset.t); else done(t.dataset.a); });
       push(node, ctl); snd("mission");

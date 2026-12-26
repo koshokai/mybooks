@@ -8,7 +8,7 @@ import { NEAR, loadModel } from "../../js/lan.js";
 import { createSound } from "./sound.js";
 import { createQuality } from "./quality.js";
 import { createSim, DEX } from "./sim.js";
-import * as gear from "../../js/gear.js";
+import * as gear from "../../js/gear.js"; import { cut, ready as cutReady } from "../../js/cut.js";
 import { after, actOf, chapOf, nodeOf, spaceURL } from "../../js/campaign.js";
 import { kit, DID } from "./kit.js";
 import { createMission, STAGES, OPENING } from "./mission.js";
@@ -54,7 +54,7 @@ async function boot() {
   quality = createQuality({ id: "mechspace3", top: Math.min(devicePixelRatio || 1, MOBILE ? (tier.name === "low" ? 1.25 : 2) : tier.pr), set: (p) => { prS = p; resize(); } }); gfx(); addEventListener("resize", resize);
   // 先把所有机体和特效的着色器编好，免得第一次出场时卡一下
   for (const k of ["bi", "duan", "yuan", "jing", "ace", "wing", "mote", ...(ACT > 1 && !ROUTE ? ["drone", "tower"] : []), ...(ACT === 5 ? ["heart"] : [])]) S.spawn(k, new V(0, 0, 60 + S.foes.length * 20)); S.place(0); S.ev.length = 0; view.update(0.016, 0.016, 0.1); str.update(S, 0.1, 0.016, view.fx); if (DEADSUN) str.lantern.visible = true; sky.update(camera, 0, prS); rocks.update(camera, 0, true); await (renderer.compileAsync ? renderer.compileAsync(scene, camera).catch(() => {}) : 0); PL.render(scene, camera, null); S.foes.length = 0; view.reset(); if (ACT === 4) str.lantern.visible = false;
-  hub(); fade = 0; fadeTo = 1; $("#load").classList.add("off"); setTimeout(() => $("#load").remove(), 900); requestAnimationFrame(loop); if (TEST && qs.has("stage")) launch(+qs.get("stage"), true);
+  hub(); fade = 0; fadeTo = 1; $("#load").classList.add("off"); setTimeout(() => $("#load").remove(), 900); setTimeout(cutReady, 4000); requestAnimationFrame(loop); if (TEST && qs.has("stage")) launch(+qs.get("stage"), true);
 }
 const HERE = () => nodeOf(`s${ACT}.${Math.min(STAGES.length - 1, Math.max(0, mode === "hub" ? sel : M ? M.i : 0))}`);
 /** plain：入学时用出厂装备，不掉东西 */
@@ -85,7 +85,7 @@ function shipHome() { if (ship) { ship.group.position.copy(CARRIER.p); ship.grou
 const art = (n) => new URL(`assets/story/story${n}${input.touch || tier.name === "low" ? "_s" : ""}.webp`, document.baseURI).href, artOK = {}, artLoad = (n) => (artOK[n] ||= (() => { const im = new Image(); im.src = art(n); return im.decode().catch(() => { delete artOK[n]; }); })());
 /** 离开这一页：先淡出，再走。回主页带着这一关的编号，机库里接着上次的位置 */
 const HOME = (q) => `index.html?back${q}${qs.has("all") ? "&all" : ""}${TEST ? "&test" : ""}`; let gone = false;
-function go(url) { if (gone) return; gone = true; keep(); audio.play("ui", 0.8); audio.music(null); fadeTo = 0; if (paused) { paused = false; document.body.classList.remove("paused"); audio.pause(false); } setTimeout(() => location.replace(url), 520); setTimeout(() => (gone = false), 6000); }
+function go(url) { if (gone) return; gone = true; keep(); audio.play("ui", 0.8); audio.music(null); if (paused) { paused = false; document.body.classList.remove("paused"); audio.pause(false); } cut(url, { tr: T, ja: JA, replace: true }); setTimeout(() => (gone = false), 9000); }
 const goHome = (x = "") => { const n = HERE(); go(HOME((n ? "&at=" + n.key : "") + x)); }, goNode = (n) => (n.kind === "s" ? go(spaceURL(n) + (TEST ? "&test" : "")) : go(HOME("&sortie=" + n.key)));
 function calmScene() { ans = ansT = 0; look = null; sky.uAns.value = 0; if (str) { str.wake = 0; str.uL.value = 0; str.lamp = null; str.free.value = 0; str.freeing = 0; str.lantern.visible = ACT === 5; } if (port) port.dark = 0; }
 /** 从星图点过来的那一关；没开放的收回到能打的最后一关 */

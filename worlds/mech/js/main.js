@@ -30,6 +30,7 @@ import { pickEvent, runEvent, EVENTS } from "./events.js";
 import { SHADE } from "./rival.js";
 import { t as tr, html, deep, page, JA, setLang } from "./i18n.js";
 import * as gear from "./gear.js";
+import { cut } from "./cut.js";
 import { outfit } from "./firepower.js";
 import { warmThumbs, sample as armSample } from "./arms.js";
 import { createBay } from "./bay.js";
@@ -179,11 +180,11 @@ async function sortie(n) {
   if (c && !store.get("school", 0) && progress() === 1) { overlay(false); return toSchool(n); }
   const P = survey(), q = P.st[n.key], deepOK = chDeep(P, n), tier = { tiers: DIFF.map((d, i) => ({ name: d[0], rank: q.rank[i], locked: i === 2 && !deepOK })), onTier: (i) => { diff = i; store.set("diff", diff); audio.play("ui", 0.7); refreshUI(); } }; if (diff === 2 && !deepOK) diff = 1; let r;
   if (c) { const ul = UNLOCKS.find((u) => u.k === c.unlock), W = WORLDS[c.w - 1]; r = await show.brief({ ...tier, tier: diff, no: `${W.name}　${c.code}`, title: c.title, en: c.en, place: c.place, time: c.time, text: c.text, goals: c.goals, threat: c.threat, unit: U, pilot: U.pilot, unlock: ul && c.id >= progress() ? ul : null, type: c.type, haz: W.haz, tip: (Object.values(HAZ).find((h) => h[0] === W.haz) || [])[1], planet: c.planet, mods: modsOf(c.id) }); }
-  else r = await show.brief({ ...tier, tier: diff, no: `${a.name}　${codeOf(n)}`, title: n.title, en: a.en, place: a.sub, text: [a.lead, a.levels.length > 1 ? "从长明号弹射。这一章会一段接一段往下打，中途退出，下次从那一段接着来。" : "从长明号弹射。"], goals: ch.route ? a.goals : a.goals.slice(n.k), threat: a.thr, unit: U, pilot: U.pilot, type: a.type, haz: "真空", tip: "没有地面。上下左右都能飞，也都会来敌人", art: `story${a.art}_s` });
-  overlay(false); if (r === "map") return pickChapter(n); if (r !== "go") return; store.set("diff", diff); if (c) launch({ ch: c }); else leave(n);
+  else r = await show.brief({ ...tier, tier: diff, no: `${a.name}　${codeOf(n)}`, title: n.title, en: a.en, place: a.sub, text: [a.lead, a.levels.length > 1 ? "从长明号弹射。这一章会一段接一段往下打，中途退出，下次从那一段接着来。" : "从长明号弹射。"], goals: ch.route ? a.goals : a.goals.slice(n.k), threat: a.thr, unit: U, pilot: U.pilot, type: a.type, haz: "真空", tip: "没有地面。上下左右都能飞，也都会来敌人", hold: 1, art: `story${a.art}_s` });
+  if (r === "go" && a) { store.set("diff", diff); return leave(n); } overlay(false); if (r === "map") return pickChapter(n); if (r !== "go") return; store.set("diff", diff); launch({ ch: c });
 }
 /** 去太空：门一关，换页；回来的时候带着 ?back */
-const leave = (n) => away(spaceURL(n)); function away(url) { mode = "wait"; audio.play("launch", 0.9); audio.music(null); fade(0, 0.5); setTimeout(() => (location.href = url + (TEST ? "&test" : "")), 620); }
+const leave = (n) => away(spaceURL(n)); function away(url) { mode = "wait"; audio.play("launch", 0.9); audio.music(null); cut(url + (TEST ? "&test" : ""), { tr, ja: JA }); }
 
 // ———————————————— 镜头脚本 ————————————————
 const bars = (k) => { bars.g = k; }; bars.v = 0; bars.g = 0; let fadeG = 1, fadeS = 1; const fade = (to, d = 0.5, from) => { if (from !== undefined) fin.uFade.value = from; fadeG = to; fadeS = 1 / Math.max(0.01, d); };
