@@ -125,3 +125,6 @@ html[lang="ja"] #aset div { grid-template-columns: 72px 82px; } html[lang="ja"] 
 /* 潮涌演出的三秒：按键、提示、名牌先让开，只留画面、台词和首领血条 */
 #hud > :is(.st, .rd, .pads, .sys, #goal, #mag, #aset) { transition: opacity .28s; }
 .ultra #hud > :not(#boss, #dock), .ultra :is(#way, #threat, #dock #tut, #dock #toast) { opacity: 0 !important; }
+/* 英文：状态栏标签放宽；提示字小一号，太长就折行 */
+html[lang="en"] .row { grid-template-columns: 54px 1fr 70px; } html[lang="en"] .st { width: 310px; } html[lang="en"] #aset div { grid-template-columns: 92px 82px; } html[lang="en"] #aset b { font-size: 12px; } html[lang="en"] .port #aset div { grid-template-columns: 1fr; } html[lang="en"] #posts p { font-size: 11.5px; } html[lang="en"] :is(#warn, #inc) { font-size: 16px; white-space: normal; }
+@media (max-height: 460px) { html[lang="en"] .st { width: 232px; } html[lang="en"] :is(#tut, #toast) { font-size: 13px; padding: 5px 14px; } html[lang="en"] :is(#warn, #inc) { font-size: 14px; padding: 4px 26px; } }
