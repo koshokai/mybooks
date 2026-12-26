@@ -50,7 +50,7 @@ async function pic(id) {
   if (picCache[id] !== undefined) return picCache[id]; const T = await import("./thumbs.js"); let u = ""; const V3 = (x, y, z) => new THREE.Vector3(x, y, z); void V3;
   try {
     if (["moon", "nettle", "spotted", "cassio"].includes(id)) { const { jellyPic } = await import("./pics.js"); u = jellyPic(id); }
-    else if (["clown", "bluetang", "yellowtang", "gramma", "chromis"].includes(id)) { await import("./seafish.js"); u = T.fishThumb(id); }
+    else if (["clown", "bluetang", "yellowtang", "gramma", "chromis"].includes(id)) { await import("./seafish.js"); await (await import("./photofish.js")).prePhoto([id]); u = T.fishThumb(id); }
     else if (PLUGS.some((p) => p.thumb && (p.codex || []).some((c) => c.id === id))) u = await PLUG[CX[id].h].thumb(id, T.objThumb);
     else { const { otherPic } = await import("./pics.js"); u = await otherPic(id, T); }
   } catch (e) { console.warn("缩略图", id, e.message); }

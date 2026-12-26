@@ -9,6 +9,7 @@ import { Turtle, preTurtle } from "./turtle.js";
 import { GlassDirt } from "./glass.js";
 import { noise3 } from "./gfx.js";
 import { Pod, preFauna } from "./pod.js";
+import { prePhoto } from "./photofish.js";
 import { School, FU } from "./schools.js";
 import { Lane, PORT, LAND } from "./lanes.js";
 import { reef, sand } from "./reef.js";
@@ -26,18 +27,18 @@ function deep(scene) {
   m.position.set(0, 14, -46); m.renderOrder = -10; m.frustumCulled = false; scene.add(m); return u;
 }
 export class OceanHall extends Hall {
-  static pre() { return Promise.all([rocks(), preWhale(), preTurtle("green"), pre("sandc", "sandn", "reefc", "reefn"), preFauna([...Object.keys(CAST).filter((k) => k !== "manta"), "bluespot", "remora", "small", "manta1", "manta2", "manta3"])]); }
+  static pre() { return Promise.all([rocks(), preWhale(), preTurtle("green"), pre("sandc", "sandn", "reefc", "reefn"), prePhoto([...Object.keys(COUNT), ...Object.keys(CAST), "remora"]), preFauna([...Object.keys(CAST).filter((k) => k !== "manta"), "bluespot", "remora", "ocean/manta1-b", "ocean/manta2-b", "ocean/manta3-b"])]); }
   constructor(ctx) {
     super(ctx, "ocean"); this.name = "大洋厅"; this.water = { ck: 5, cc: "#d8f0f8", surf: 30 }; this.bloom = [0.35, 0.85]; this.vivid = 1.1; this.landH = 6.4;
     this.tools = [{ id: "photo", n: "识别照", i: "cam" }, { id: "wipe", n: "擦窗", i: "sponge" }, { id: "net", n: "打捞", i: "net" }]; const s = this.scene, small = Math.min(innerWidth, innerHeight) < 700; this.small = small; this.fc = new THREE.Color(FOG); s.fog = new THREE.Fog(this.fc, 12, 50);
     deep(s); makeShafts(s, { z: 1, col: "#b8e6ff", k: 0.02 }); makeSnow(s, 260, { a: 0.28, box: [20, 9, 10], size: 0.022 });
     this.lights({ sun: 4.2, sunC: "#eef8ff", sky: "#9cdcff", gnd: "#62a4c8", hemi: 1.5, front: 0.75, frontC: "#a8d8f4", pos: [2, 14, 3] }); this.frame.bot.set("#155c9a"); this.frame.top.set("#62bce6"); sand(s);
     // 大动物
-    this.pods = {}; this.S = []; const q = small ? 0.62 : 0.85; for (const id in CAST) { const c = CAST[id], p = (this.pods[id] = new Pod(s, id, c.n, { q, map: id === "manta" ? "manta1" : id })); this.S.push({ id, c, p, lane: null, s: 0, d: Math.random() < 0.5 ? 1 : -1, w: 0 }); }
+    this.pods = {}; this.S = []; const q = small ? 0.62 : 0.85; for (const id in CAST) { const c = CAST[id], p = (this.pods[id] = new Pod(s, id, c.n, { q, map: id === "manta" ? "manta1-b" : undefined })); this.S.push({ id, c, p, lane: null, s: 0, d: Math.random() < 0.5 ? 1 : -1, w: 0 }); }
     this.whale = new WhaleShark(s, 1, WHALE.size[1]); this.whale.obj.visible = true; this.whale.id = "whale"; this.ws = { s: 0, d: 1 }; this.tt = new Turtle(s, "green", TURTLE.size); this.tt.speed = 0.55; this.tt.u.uAmp.value = 0.55; this.ts = { s: 0, d: Math.random() < 0.5 ? 1 : -1 };
     this.rem = new Pod(s, "remora", 2, { q: small ? 0.7 : 1 }); this.nap = new Pod(s, "bluespot", 2, { q }); this.naps = [{ k: 0, w: 6 }, { k: 0, w: 14 }]; for (const b of this.nap.L) b.amp = 0.22;
     // 鱼群
-    const N = COUNT, i = small ? 0 : 1, F = (this.F = {}); const add = (id, o) => (F[id] = new School(s, id, { n: N[id][i], seed: id.length * 7 + id.charCodeAt(0), q: id === "sardine" ? 0.7 : small ? 0.8 : 0.9, ...o }));
+    const N = COUNT, i = small ? 0 : 1, F = (this.F = {}); const add = (id, o) => (F[id] = new School(s, id, { n: N[id][i], seed: id.length * 7 + id.charCodeAt(0), q: id === "sardine" ? 0.3 : N[id][i] > 60 ? 0.5 : small ? 0.75 : 1, ...o }));
     add("sardine", { m: 2, met: 1.0, wv: 13 }); add("bigeye", { m: 1, met: 0.8, wv: 7 }); add("fusilier", { m: 0, met: 0.35, wv: 12 }); add("barracuda", { m: 0, met: 0.7, wv: 4.5 }); add("trigger", { m: 0, met: 0.2, wv: 8 }); add("batfish", { m: 0, met: 0.35, wv: 3.6 }); add("banner", { m: 0, met: 0.2, wv: 5.5 }); add("emperor", { m: 0, met: 0.2, wv: 5 }); add("anthias", { m: 3, met: 0.15, wv: 9 }); add("anthiasm", { m: 3, met: 0.15, wv: 9 }); add("chromis", { m: 3, met: 0.4, wv: 10 }); add("goldtrev", { m: 4, met: 0.35, wv: 11 });
     /* 每只大动物一截「让开区」：a 在头前，b 拖在身后 */
     this.cap = []; const cap = (o, r, k = 0.42, kb = 1.1) => this.cap.push({ o, r, k, kb, a: new THREE.Vector4(0, -99, 0, 0.01), b: new THREE.Vector4(0, -99, 1, 0.01) }); cap(this.whale, WHALE.cap, WHALE.ck, WHALE.kb); for (const e of this.S) if (e.id !== "zebra") e.p.L.forEach((b) => cap(b, e.c.cap, e.c.ck, e.c.kb)); cap(this.tt, TURTLE.cap, 0.6);
@@ -56,9 +57,9 @@ export class OceanHall extends Hall {
   }
   onEnter() { if (this.st.dirt > 0.35 && !this.glass.m.visible) this.glass.soil(clamp(this.st.dirt, 0.4, 1)); if (!this.warm) { this.warm = 1; this.compile(); } }
   /** 趁画面还黑着，把所有着色器和贴图都准备好，之后谁游出来都不会顿一下 */
-  compile() { const r = this.ctx.stage.renderer, c = this.ctx.stage.composer, o = r.getRenderTarget(), h = []; this.scene.traverse((m) => { if ((m.isMesh || m.isPoints) && !m.visible) { h.push(m); m.visible = true; } }); for (const n of ["w-1-c", "w-2-c", "w-3-c", "ocean/manta1", "ocean/manta2", "ocean/manta3"]) r.initTexture(tex(n)); this.update(0.016, U.uTime.value); r.setRenderTarget(c.renderTarget1); r.render(this.scene, this.ctx.stage.camera); r.setRenderTarget(o); for (const m of h) m.visible = false; }
+  compile() { const r = this.ctx.stage.renderer, c = this.ctx.stage.composer, o = r.getRenderTarget(), h = []; this.scene.traverse((m) => { if ((m.isMesh || m.isPoints) && !m.visible) { h.push(m); m.visible = true; } }); for (const n of ["w-1-c", "w-2-c", "w-3-c", "ocean/manta1-b", "ocean/manta2-b", "ocean/manta3-b"]) r.initTexture(tex(n)); this.update(0.016, U.uTime.value); r.setRenderTarget(c.renderTarget1); r.render(this.scene, this.ctx.stage.camera); r.setRenderTarget(o); for (const m of h) m.visible = false; }
   /* ---------------- 来访的鲸鲨和蝠鲼：游到窗外看不见的地方时，可能换一位、换个方向再来 ---------------- */
-  swap(t, v) { this.vis[t] = v; if (t === "whale") { const w = this.whale; w.size = WHALE.size[v.no]; w.obj.scale.setScalar(w.size); w.obj.material.map = tex(`w-${v.no}-c`); } else this.pods.manta.mat.map = tex("ocean/manta" + v.no); }
+  swap(t, v) { this.vis[t] = v; if (t === "whale") { const w = this.whale; w.size = WHALE.size[v.no]; w.obj.scale.setScalar(w.size); w.obj.material.map = tex(`w-${v.no}-c`); } else this.pods.manta.mat.map = tex("ocean/manta" + v.no + "-b"); }
   next(t) { const L = VISIT.filter((v) => v.t === t), n = L.filter((v) => !this.st.photos.includes(v.id) && v !== this.vis[t]); this.swap(t, n.length && Math.random() < 0.7 ? n[0] : L[Math.floor(Math.random() * L.length)]); }
   st0(t) { return t === "whale" ? this.ws : this.S.find((e) => e.id === "manta"); }
   /** 放到正要从一侧游进窗前的位置，k 越大越靠近窗子正中 */

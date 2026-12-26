@@ -2,6 +2,8 @@
 // 鳞片法线贴图、带鳍条的半透明鳍、带瞳孔与高光的眼睛；樱花虾单独构建
 import * as THREE from "three";
 import { Geo, col, mix, clamp, smooth, noise3, rng, patch } from "./gfx.js";
+import { isPhoto, photoGeo } from "./photofish.js";
+import { tex } from "./real.js";
 
 /* ---------------- 共享贴图：鳞片法线、鳍条 ---------------- */
 let bodyM_n = 0, SCALE_N = null, FIN_T = null, SCALE_H = null;
@@ -567,8 +569,18 @@ export function fishAssets(spId, f) {
   return out;
 }
 
+/* 照片鱼：身体、鳍、眼睛共用一张真鱼照片，分成三块是因为湿亮的程度不一样。aA 是鳍抖动的强弱，aB 是离鳍根多远 */
+const split = {};
+function photoMesh(id, U) {
+  const P = (split[id] ||= (() => { const g = photoGeo(id, 1), ix = g.index.array, A = g.attributes.aA.array, B = g.attributes.aB.array, L = [[], [], []]; for (let i = 0; i < ix.length; i += 3) L[B[ix[i]] > 3.5 ? 2 : B[ix[i]] > 0.5 ? 1 : 0].push(ix[i], ix[i + 1], ix[i + 2]); const a2 = Float32Array.from(A, (v, i) => (B[i] > 0.5 && B[i] < 3.5 ? 0.06 + v * (B[i] < 1.5 ? 0.9 : 0.42) : 0)), b2 = Float32Array.from(A, (v, i) => (B[i] > 0.5 && B[i] < 3.5 ? v : 0)); g.setAttribute("aA", new THREE.BufferAttribute(a2, 1)); g.setAttribute("aB", new THREE.BufferAttribute(b2, 1)); return L.map((q) => { const o = new THREE.BufferGeometry(); for (const k in g.attributes) o.setAttribute(k, g.attributes[k]); o.setIndex(q); return o; }); })());
+  const map = tex("fish/" + id), at = { map, vertexColors: true, side: THREE.DoubleSide, bumpMap: map };
+  const bodyM = patch(new THREE.MeshPhysicalMaterial({ ...at, bumpScale: 1.8, roughness: 0.44, clearcoat: 0.35, clearcoatRoughness: 0.25, envMapIntensity: 0.55 }), "fish", U), finM = patch(new THREE.MeshPhysicalMaterial({ ...at, bumpScale: 1, roughness: 0.55, transparent: true, opacity: 0.93, envMapIntensity: 0.35, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.2 }), "fish", U), eyeM = patch(new THREE.MeshPhysicalMaterial({ map, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.1 }), "eye", U);
+  const grp = new THREE.Group(), body = new THREE.Mesh(P[0], bodyM), fins = new THREE.Mesh(P[1], finM), eyes = new THREE.Mesh(P[2], eyeM); fins.renderOrder = 1; grp.add(body, eyes, fins); grp.userData = { body, fins, eyes, bodyM, finM, eyeM, glowable: false }; return grp;
+}
+
 /** 为一条鱼创建网格（材质独立，几何与贴图共享） */
 export function makeFishMesh(spId, f, U) {
+  if (isPhoto(spId)) return photoMesh(spId, U);
   const A = fishAssets(spId, f);
   const sp = A.sp;
   const grp = new THREE.Group();

@@ -7,6 +7,7 @@ import { Geo, fbm3, col } from "./gfx.js";
 import { pre, rocks, rockList, rockMats, tex } from "./real.js";
 import { School, Food } from "./fish.js";
 import "./seafish.js";
+import { prePhoto } from "./photofish.js";
 
 export const FRAGS = {
   staghorn: { n: "鹿角珊瑚", v: [{ c: "#5d4f86", t: "#cfc8dc" }, { c: "#3f6c94", t: "#c4d8e0" }, { c: "#a65a70", t: "#ecd2d4" }] }, table: { n: "桌面轴孔珊瑚", v: [{ c: "#5c7a60", t: "#cfdcc0" }, { c: "#8a6238", t: "#e6d3a4" }] }, brain: { n: "脑珊瑚", v: [{ c: "#6e4a34", t: "#7fa06a" }, { c: "#5e3f4c", t: "#b8845c" }] },
@@ -17,7 +18,7 @@ const START = [["table", 0, -1.02, 0.35, 0.95], ["staghorn", 0, 0.95, 0.1, 1.05]
 const ROCKS = [[-1.0, 0.35, 0.1, 1.05], [0.95, 0.25, -0.1, 1.15], [0.1, 0.05, 0.95, 0.7], [-0.3, 1.1, -1.2, 1.15], [1.0, 1.35, -1.5, 0.95], [-2.6, 0.2, 0.2, 1.15], [2.9, 0.3, -0.2, 1.25], [-3.4, 0.9, -1.2, 1.3], [3.8, 1.0, -1.4, 1.3], [-4.6, 0.1, 0.3, 1.1], [4.9, 0.1, 0.2, 1.1], [-6.0, 0.4, -0.5, 1.35], [6.2, 0.4, -0.4, 1.4], [-1.75, 2.0, -1.7, 1.05], [-2.05, 3.05, -2.0, 0.85], [-2.9, 2.0, -2.1, 1.2], [2.1, 1.9, -1.9, 0.95], [3.6, 2.2, -2.2, 1.1], [1.7, -0.1, 1.2, 0.55], [-1.7, -0.1, 1.2, 0.6], [-3.1, -0.15, 1.4, 0.55], [2.7, -0.1, 1.3, 0.6]];
 
 export class ReefHall extends Hall {
-  static pre() { return Promise.all([rocks(), pre("sandc", "sandn", "reefc", "reefn")]); }
+  static pre() { return Promise.all([rocks(), pre("sandc", "sandn", "reefc", "reefn"), prePhoto(["clown", "bluetang", "yellowtang", "gramma", "chromis"])]); }
   constructor(ctx) {
     super(ctx, "reef"); this.name = "珊瑚厅"; this.water = { ck: 5.5, cc: "#eaf8ff", surf: 9 };
     this.tools = [{ id: "water", n: "调水", i: "drop" }, { id: "blue", n: "蓝光", i: "lamp" }, { id: "feed", n: "喂鱼", i: "feed" }, { id: "plant", n: "种珊瑚", i: "coral" }];

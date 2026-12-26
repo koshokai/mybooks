@@ -1,0 +1,30 @@
+# 照片鱼的出处
+
+这里每一张贴图和对应的形体数据（`js/photo-data.js`）都由一张真鱼的侧面照片烘焙而成。
+照片来自 iNaturalist Open Data，全部是 **CC0（放弃版权，可商用）**。照片页面：`https://www.inaturalist.org/photos/<编号>`。
+处理：抠出鱼、摆正、去掉水的偏色、补全被挡住的地方；个别眼睛和颜色按活体修过。
+
+| 文件 | 鱼 | iNaturalist 照片编号 |
+|---|---|---|
+| anthiasm.webp | 金拟花鮨（雄） | 168041814 |
+| anthias.webp | 金拟花鮨（雌） | 149343269 |
+| banner.webp | 马夫鱼 | 31229194 |
+| emperor.webp | 主刺盖鱼（皇帝神仙） | 420703411 |
+| trigger.webp | 红牙鳞鲀 | 241581987 |
+| batfish.webp | 燕鱼 | 420340643 |
+| fusilier.webp | 梅鲷 | 336312963 |
+| bigeye.webp | 大眼鲹 | 244492440 |
+| sardine.webp | 沙丁鱼 | 2730133 |
+| chromis.webp | 蓝绿光鳃鱼 | 149624224 |
+| goldtrev.webp | 黄金鲹 | 168378628 |
+| barracuda.webp | 金梭鱼 | 336686596 |
+| wrasse.webp | 波纹唇鱼（苏眉） | 435719126 |
+| tuna.webp | 蓝鳍金枪鱼 | 761099429 |
+| mahi.webp | 鲯鳅 | 254881508 |
+| yellowtang.webp | 黄高鳍刺尾鱼 | 349705703 |
+| bluetang.webp | 黄尾副刺尾鱼（蓝吊） | 61253970 |
+| gramma.webp | 皇家丝鲈 | 71786120 |
+| clown.webp | 眼斑双锯鱼 | 243654403 |
+
+`assets/ocean/grouper2.webp` 的鳞片取自 471818428、471818462（同样是 CC0）。
+`assets/ocean/*-b.webp`（鲨、鳐、翻车鱼）是本项目自己画的，没有用照片。
