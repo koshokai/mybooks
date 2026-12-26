@@ -1,7 +1,7 @@
 /* 后几幕的大件：蚀的黑刺、星球碎片、断舰、收灯人、收光塔、灯芯、护送的舱。碰撞盒来自 world.js（m = 5 蚀造的，m = 9 断舰；星球碎片见 acts.js 的 SHARDS）。 */
 import * as THREE from "three";
 import { Kit3 } from "../../js/arms.js";
-import { ACT, L as LAY, BLACK, SHARDS } from "./acts.js";
+import { ACT, DEADSUN, L as LAY, BLACK, SHARDS } from "./acts.js";
 import { SITES, CARRIER, rng, carve, place } from "./world.js";
 const V = THREE.Vector3, BLK = [0.030, 0.028, 0.034], BL2 = [0.060, 0.055, 0.064], ON = [1, 1, 1];
 const lit = () => new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.5, roughness: 0.52, side: THREE.DoubleSide });
@@ -82,7 +82,7 @@ export function createStructures(W, tier, T) {
           gl_FragColor = vec4(col, 1.0); }` });
       const m = new THREE.InstancedMesh(geo, mat, n); list.forEach(([c, q, hh, ty, r], i) => { m.setMatrixAt(i, new THREE.Matrix4().compose(c, q, new V(1, 1, 1))); h.set(hh.toArray(), i * 3); k.set([ty, r], i * 2); }); geo.setAttribute("h", new THREE.InstancedBufferAttribute(h, 3)); geo.setAttribute("k", new THREE.InstancedBufferAttribute(k, 2)); m.frustumCulled = false; g.add(m); } }
   // —— 断成两截的战舰（m 9）：偶数是舰首那半截，奇数是舰尾那半截。坐标以碰撞盒半长为 1，断口在 bow 的 -z、aft 的 +z ——
-  if (ACT >= 4) { const w = [0.34, 0.34, 0.36], d = [0.10, 0.105, 0.12], r = [0.40, 0.13, 0.07], K = [0.02, 0.02, 0.024], hs = W.boxes.filter((b) => b.m === 9);
+  if (DEADSUN || ACT === 8) { const w = [0.34, 0.34, 0.36], d = [0.10, 0.105, 0.12], r = [0.40, 0.13, 0.07], K = [0.02, 0.02, 0.024], hs = W.boxes.filter((b) => b.m === 9);
     const torn = (k, s, seed) => { const q = rng(seed); // 断口：龙骨、甲板、肋条、翻起来的外板，长短不一
       for (const y of [-0.6, -0.2, 0.2, 0.6]) k.loft([[-1 * s, 1.5, 0.05, 0, y], [(-1.05 - q() * 0.14) * s, 0.7 + q() * 0.6, 0.04, (q() - 0.5) * 0.5, y]], d, { c: 0.05 }); for (let i = 0; i < 9; i++) { const x = (q() - 0.5) * 1.5, y = (q() - 0.5) * 1.4; k.loft([[-0.95 * s, 0.07, 0.09, x, y], [(-1.12 - q() * 0.22) * s, 0.05, 0.06, x + (q() - 0.5) * 0.2, y + (q() - 0.5) * 0.2]], i % 3 ? d : r, { c: 0.1 }); }
       for (let i = 0; i < 14; i++) { const a = i / 14 * 6.283 + q() * 0.2, c = Math.cos(a), e = Math.sin(a), m = Math.max(Math.abs(c), Math.abs(e)), x = c / m * 0.93, y = e / m * 0.93, side = Math.abs(c) > Math.abs(e), o = 1 + q() * 0.16; k.loft([[-0.9 * s, side ? 0.05 : 0.42, side ? 0.40 : 0.05, x, y], [(-1.02 - q() * 0.22) * s, side ? 0.03 : 0.26, side ? 0.24 : 0.03, x * o, y * o]], w, { c: 0.08 }); } };
@@ -96,7 +96,7 @@ export function createStructures(W, tier, T) {
     const mat = lit(); mat.metalness = 0.42; mat.roughness = 0.58; plate(mat, { burn: 1 });
     [bow, aft].forEach((q, o) => { const L = hs.filter((b, i) => i % 2 === o); if (!L.length) return; const cut = carve(q[0], 0.7), m = new THREE.InstancedMesh(q[0], mat, L.length); L.forEach((b, i) => { m.setMatrixAt(i, new THREE.Matrix4().compose(b.c, b.q, b.h)); solids.push(...place(cut, b.c, b.q, b.h, 5)); }); m.receiveShadow = true; m.frustumCulled = false; g.add(m); }); }
   // —— 收灯人：黑色的肋骨弯成一盏灯笼，里面关着它收来的每一盏灯 ——
-  const lantern = new THREE.Group(); let uSet = { value: 0 }; if (ACT >= 4) { if (ACT === 5) { lantern.position.copy(SITES[1].p); lantern.scale.setScalar(1.35); } else { lantern.position.set(-0.30, 0.02, 0.94).normalize().multiplyScalar(4200).add(SITES[2].p); lantern.scale.setScalar(2.4); lantern.visible = false; } g.add(lantern);
+  const lantern = new THREE.Group(); let uSet = { value: 0 }; if (DEADSUN) { if (ACT === 5) { lantern.position.copy(SITES[1].p); lantern.scale.setScalar(1.35); } else { lantern.position.set(-0.30, 0.02, 0.94).normalize().multiplyScalar(4200).add(SITES[2].p); lantern.scale.setScalar(2.4); lantern.visible = false; } g.add(lantern);
     const rib = kit((k) => { const pts = []; for (let i = 0; i <= 14; i++) { const u = i / 14, a = (u - 0.5) * 2.75; pts.push([Math.sin(a) * 520, 34 + 30 * Math.cos(a), 46 + 42 * Math.cos(a), 0, 130 + 270 * Math.cos(a)]); } k.loft(pts, BLK, { c: 0.16 }); k.loft(pts.slice(2, 13).map(([t, w, h, x, y]) => [t, w * 0.12, 4, x, y - h * 0.52]), ON, { glow: true, c: 0.1 }); k.loft(pts.slice(5, 10).map(([t, w, h, x, y]) => [t, w * 0.55, h * 0.5, x, y + h * 0.5]), BL2, { c: 0.2 }); }), N = 14, mats = [lit(), glow(1.15, 0.21, 0.06)];
     rib.forEach((q, i) => { q.rotateX(-Math.PI / 2); const m = new THREE.InstancedMesh(q, mats[i], N); for (let j = 0; j < N; j++) m.setMatrixAt(j, M.makeRotationY(j / N * 6.283)); if (ACT === 5 && !i) { const cut = carve(q, 110); for (let j = 0; j < N; j++) solids.push(...place(cut, lantern.position, new THREE.Quaternion().setFromAxisAngle(new V(0, 1, 0), j / N * 6.283), lantern.scale)); } m.frustumCulled = false; lantern.add(m); });
     const cap = kit((k) => { for (const s of [1, -1]) k.loft([[s * 470, 300, 300], [s * 520, 380, 380], [s * 560, 300, 300], [s * 640, 120, 120], [s * 820, 10, 10]], BLK, { axis: "y", c: 0.3 }).loft([[s * 505, 392, 392], [s * 511, 392, 392]], ON, { axis: "y", glow: true, c: 0.3 }); }); cap.forEach((q, i) => { const m = new THREE.Mesh(q, mats[i]); m.frustumCulled = false; lantern.add(m); if (ACT === 5 && !i) solids.push(...place(carve(q, 300), lantern.position, m.quaternion, lantern.scale)); });

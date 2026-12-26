@@ -1,7 +1,7 @@
 /* 星际样板关 · 驾驶界面：准星、热量、锁定与部位、提前量、来袭告警（画在一张透明画布上），文字用页面元素 */
 import { createDock } from "./dock.js";
 import { allyName } from "./cast.js";
-import { Q as QN } from "./loot.js";
+import { RAR } from "../../js/gear.js";
 import { Vector3 as V } from "three";
 const $ = (s) => document.querySelector(s), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), TAU = Math.PI * 2;
 /** 颜色只有一套意思：红 = 敌军（框、箭头、血条），绿 = 友军，亮绿的＋ = 能修装甲的残骸，蓝 = 目的地和自己的瞄准，黄 = 可以读取的东西和提示 */
@@ -55,7 +55,7 @@ export function createHud(S, camera) {
       { const hurt = P.hp < P.max * 0.95, low = P.hp < P.max * FIXAT; let nw = null, nd = 1e9; for (const q of S.wrecks) if (!q.k && q.t > 0.8) { const d = q.p.distanceTo(P.p); if (d < nd) { nd = d; nw = q; } } api.fix = nw; api.fixD = nd;
         for (const q of S.wrecks) if (!q.k && q.t > 0.8) { const d = q.p.distanceTo(P.p), o = pj(q.p), me = q === nw, r = (me && hurt ? (low ? 13 + 2.5 * Math.sin(t * 7) : 11) : 8) * u; if (d > 900) continue; if (!onScr(o, 0.05)) { if (me && hurt) edge(q.p, low && !bl(9) ? WH : FIX, `残骸 ${Math.round(d)}m`, low ? 16 : 12); continue; }
           g.globalAlpha = me || d < 260 ? 1 : 0.6; plus(o.x, o.y, r, FIX); if (me || d < 260) txt(d < 150 ? (hurt ? info.k("scan") + "修装甲" : info.k("scan") + "拆解") : `残骸 ${Math.round(d)}m`, o.x, o.y - r - 7 * u, FIX, F(me && hurt ? 14 : 11), "center"); g.globalAlpha = 1; } }
-      for (const d of S.drops) if (d.it.q >= 2) { const o = pj(d.p); if (onScr(o)) txt(QN[d.it.q].n, o.x, o.y + 22 * u, QN[d.it.q].c, F(d.it.q === 3 ? 14 : 11), "center"); else edge(d.p, QN[d.it.q].c, QN[d.it.q].n, 11); }
+      for (const d of S.drops) if (d.it.r >= 2) { const o = pj(d.p); if (onScr(o)) txt(RAR[d.it.r].name, o.x, o.y + 22 * u, RAR[d.it.r].col, F(d.it.r === 3 ? 14 : 11), "center"); else edge(d.p, RAR[d.it.r].col, RAR[d.it.r].name, 11); }
       // —— 飞机形态：速度、重型弹数量、落点 ——
       if (P.jet) { const cx = w * 0.5, cy = h * 0.5; txt(Math.round(P.speed * 3.6) + " km/h", cx - 64 * u, cy + 34 * u, "rgba(125,240,224,.85)", F(12), "right"); for (let i = 0; i < S.bombMax; i++) { g.beginPath(); g.arc(cx - 70 * u - i * 14 * u, cy + 48 * u, 4 * u, 0, 6.283); if (i < P.bombN) { g.fillStyle = AM; g.fill(); } else { g.strokeStyle = "rgba(255,184,74,.45)"; g.lineWidth = 1.2 * u; g.stroke(); } }
         if (P.bombAim > 0) { S.bombPoint(bp); const o = pj(bp); if (onScr(o)) { const r = clamp(62 * h / (o.d * 1.05), 14 * u, h * 0.3) * (1.6 - 0.6 * P.bombAim); g.strokeStyle = P.bombN > 0 ? AM : "rgba(160,160,160,.7)"; g.lineWidth = 1.6 * u; g.setLineDash([8 * u, 6 * u]); g.beginPath(); g.arc(o.x, o.y, r, 0, 6.283); g.stroke(); g.setLineDash([]); line(o.x - 7 * u, o.y, o.x, o.y - 7 * u, o.x + 7 * u, o.y); line(o.x - 7 * u, o.y, o.x, o.y + 7 * u, o.x + 7 * u, o.y); txt(P.bombN > 0 ? "放开投弹 · " + Math.round(o.d) + "m" : "装填中", o.x, o.y + r + 14 * u, AM, F(12), "center"); } } }

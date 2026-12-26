@@ -46,7 +46,7 @@ const GUNS = {
 /** 神级的悬浮晶片：四片，绕着枪管 */
 const shard = (k, i, z0) => { const a = i * 1.5708 + 0.7854, x = Math.cos(a) * 1.9, y = Math.sin(a) * 1.9; k.loft([[z0, 0.05, 0.05, x, y], [z0 + 1.6, 0.22, 0.6, x, y], [z0 + 4.4, 0.03, 0.04, x * 0.8, y * 0.8]], GD, { c: 0.12 }).loft([[z0 + 0.6, 0.27, 0.16, x, y], [z0 + 3.0, 0.14, 0.08, x * 0.9, y * 0.9]], ON, G1); };
 
-export function createArsenal({ me, root, fx, tier, camera, QC, at, fire }) { // at：这台机体的肩炮、发射巢装在哪（见 cast.js 的 VIS）
+export function createArsenal({ me, root, fx, tier, camera, at, fire }) { // at：这台机体的肩炮、发射巢装在哪（见 cast.js 的 VIS）
   const T = fx.T, low = tier.name === "low", a1 = new V(), a2 = new V(), a3 = new V(), a4 = new V(), u1 = new V(), u2 = new V(), q1 = new THREE.Quaternion(), M = new THREE.Matrix4(), ONE = new V(1, 1, 1);
   const B = me.rig.bones, C0 = [me.rig.glowColor.r, me.rig.glowColor.g, me.rig.glowColor.b];
   const lit = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.55, roughness: 0.38, side: THREE.DoubleSide });
@@ -92,7 +92,7 @@ export function createArsenal({ me, root, fx, tier, camera, QC, at, fire }) { //
     reset() { rails.length = 0; rec = chg = 0; mis.count = 0; },
     /** 每帧：换枪、机件运动、充能电弧、轨道炮余光 */
     update(S, dt, t, dir, shown) {
-      const P = S.P, G = S.G, k = G.id + (G.q || 0); if (k !== key) { key = k; if (cur) cur.g.visible = false; cur = get(G.id); cur.g.visible = !own(); if (W) { W.show(own()); me.rig.hold = own() ? H0 : { ...HOLD[fid], mode: "two", main: cur.g, grip: GRIP2[G.id] }; } cur.orb.visible = G.q === 3; const c = G.q ? QC[G.q] : [C0[0] * 4.4, C0[1] * 4.4, C0[2] * 4.4]; col = c.slice(); rec = 1; if (W) { const m = 3 / Math.max(...C0, 0.01); W.tint(G.q ? QC[G.q] : C0.map((q) => q * m)); } }
+      const P = S.P, G = S.G, k = G.id + (G.q || 0) + (G.col || ""); if (k !== key) { key = k; if (cur) cur.g.visible = false; cur = get(G.id); cur.g.visible = !own(); if (W) { W.show(own()); me.rig.hold = own() ? H0 : { ...HOLD[fid], mode: "two", main: cur.g, grip: GRIP2[G.id] }; } cur.orb.visible = G.q === 3; const c = G.col || [C0[0] * 4.4, C0[1] * 4.4, C0[2] * 4.4]; col = c.slice(); rec = 1; if (W) { const m = 3 / Math.max(...C0, 0.01); W.tint(G.col || C0.map((q) => q * m)); } }
       if (W) { const st = me.anim.st; W.update(dt, S.P.noise > 0 && G.id === "pulse" && P.over <= 0, st.blade > 0.12 || st.guard > 0.12); fire.tick(dt, own() ? W : null); }
       const hot = clamp((P.heat - 60) / 40, 0, 1), m = cur.P; shotT += dt; rec *= Math.exp(-dt * (G.id === "pulse" ? 22 : 7)); chg += ((P.charge || 0) - chg) * ex(dt, P.charge ? 18 : 9);
       const pu = 0.62 + 0.12 * Math.sin(t * 3) + 0.9 * chg + 0.5 * rec; cur.glow.color.setRGB((col[0] + hot * 2.4) * pu, (col[1] + hot * 0.3) * pu, col[2] * (1 - hot * 0.5) * pu);
@@ -109,7 +109,7 @@ export function createArsenal({ me, root, fx, tier, camera, QC, at, fire }) { //
     },
     /** 开火那一下 */
     shot(S, e) {
-      const P = S.P, c = col, d = e.d; if (own() && e.gun === "pulse") { fire.shot(W, { d, n: e.n, v: P.v, c: S.G.q ? QC[S.G.q].map((q) => q / 4) : null, ghosts: true }); return; }
+      const P = S.P, c = col, d = e.d; if (own() && e.gun === "pulse") { fire.shot(W, { d, n: e.n, v: P.v, c: S.G.col ? S.G.col.map((q) => q / 3) : null, ghosts: true }); return; }
       rec = Math.min(1.2, rec + (e.gun === "pulse" ? 0.7 : 1)); shotT = 0; api.muzzle(a1); side(d);
       const ray = (n, sp, L, w, hot) => { for (let i = 0; i < n; i++) { const a = Rn() * 6.283, r = sp * Math.sqrt(Rn()); a2.copy(d).addScaledVector(u1, Math.cos(a) * r).addScaledVector(u2, Math.sin(a) * r).normalize(); const v = rr(0.5, 1) * L; fx.emit(a1.x, a1.y, a1.z, P.v.x + a2.x * v, P.v.y + a2.y * v, P.v.z + a2.z * v, rr(0.1, 0.24), w, 0.05, T.SPARK, c[0] * hot, c[1] * hot, c[2] * hot); } };
       if (e.gun === "pulse") { fx.emit(a1.x, a1.y, a1.z, P.v.x, P.v.y, P.v.z, 0.06, rr(2.6, 3.8), 1, T.STAR, c[0], c[1], c[2]); fx.emit(a1.x, a1.y, a1.z, P.v.x + d.x * 30, P.v.y + d.y * 30, P.v.z + d.z * 30, 0.14, 0.6, 2.6, T.RING, c[0] * 0.5, c[1] * 0.5, c[2] * 0.5); ray(low ? 1 : 3, 0.5, 120, 0.3, 1); fx.flash(a1, [c[0] * 0.16, c[1] * 0.16, c[2] * 0.16], 26, 0.09, 0.35); }
@@ -119,12 +119,13 @@ export function createArsenal({ me, root, fx, tier, camera, QC, at, fire }) { //
     wingShot(p, P) { let b = null, m = 1e9; for (const w of wing) { w.g.getWorldPosition(a2); const d = a2.distanceTo(p); if (d < m) { m = d; b = w; } } if (b) b.k = 1; if (Rn() < 0.6) fx.emit(p.x + P.F.x * 3, p.y + P.F.y * 3, p.z + P.F.z * 3, P.v.x, P.v.y, P.v.z, 0.05, 1.7, 0.6, T.STAR, 2.4, 3.4, 3.8); },
     /** 飞行中的子弹：亮芯 + 外晕 */
     bolt(s, a, b, dt) {
-      const c = s.tq ? QC[s.tq] : [0.5 + C0[0] * 3.4, 0.6 + C0[1] * 3.4, 0.7 + C0[2] * 3.4]; if (s.rail) return; if (own() && !s.wing && !s.jet) { fire.bolt(fid, a, b, a4.copy(s.v).normalize(), s.tq === 3 ? 1.25 : 1, s.tq ? QC[s.tq].map((q) => q / 4) : null, dt, s.t); return; } if (s.wing) { fx.line(a, b, 0.2, 0.45, c[0] * 0.55, c[1] * 0.55, c[2] * 0.55); return; }
-      const w = s.tq === 3 ? 1.25 : 1; fx.line(a, b, 0.5 * w, 1.7 * w, c[0] * 0.34, c[1] * 0.34, c[2] * 0.34); fx.line(a, b, 0.16 * w, 0.6 * w, c[0] * 1.3, c[1] * 1.3, c[2] * 1.3);
-      if (s.u === "chain" && Rn() < dt * 26) { a4.copy(b).add(u2.set(rr(-3, 3), rr(-3, 3), rr(-3, 3))); zap(b, a4.clone(), 0.12, c, 0.25, 3); } else if (s.tq === 3 && Rn() < dt * 16) fx.emit(b.x, b.y, b.z, 0, 0, 0, 0.4, 1.0, 0.2, T.STAR, c[0], c[1], c[2]);
+      if (s.wave) { const k = Math.max(0, 1 - s.t / 0.8); a4.copy(s.v).normalize(); u1.crossVectors(a4, a3.set(0, 1, 0)).normalize(); u2.crossVectors(u1, a4); let px = null; for (let i = -4; i <= 4; i++) { const A = i * 0.27, r = 9; a2.copy(b).addScaledVector(u1, Math.sin(A) * r * s.sd).addScaledVector(u2, Math.sin(A) * r * 0.7).addScaledVector(a4, (Math.cos(A) - 1) * r); if (px) fx.line(px, a2, 0.7 * k + 0.2, 0.7 * k + 0.2, (0.6 + C0[0] * 4) * k, (0.7 + C0[1] * 4) * k, (0.8 + C0[2] * 4) * k); px = a2.clone(); } return; }
+      const c = s.col || [0.5 + C0[0] * 3.4, 0.6 + C0[1] * 3.4, 0.7 + C0[2] * 3.4]; if (own() && !s.wing && !s.jet) { fire.bolt(fid, a, b, a4.copy(s.v).normalize(), s.big ? 1.25 : 1, s.col ? s.col.map((q) => q / 3) : null, dt, s.t); return; } if (s.wing) { fx.line(a, b, 0.2, 0.45, c[0] * 0.55, c[1] * 0.55, c[2] * 0.55); return; }
+      const w = s.big ? 1.25 : 1; fx.line(a, b, 0.5 * w, 1.7 * w, c[0] * 0.34, c[1] * 0.34, c[2] * 0.34); fx.line(a, b, 0.16 * w, 0.6 * w, c[0] * 1.3, c[1] * 1.3, c[2] * 1.3);
+      if (s.big && Rn() < dt * 16) fx.emit(b.x, b.y, b.z, 0, 0, 0, 0.4, 1.0, 0.2, T.STAR, c[0], c[1], c[2]);
     },
     /** 命中：三把枪各不一样 */
-    hit(S, e) { const c = col, p = e.p, id = S.G.id; if (own()) { const q = S.G.q ? QC[S.G.q].map((x) => x / 4) : null; a4.copy(S.P.p).sub(p).normalize(); if (fid === "sui") fire.burst(p, e.crit ? 1.15 : 0.8, q); else fire.hit(fid, p, a4, { c: q, big: e.crit }); return; } if (id === "rail") { fx.ball(p, 1.5, e.crit ? 26 : 18, 0.32, [c[0] * 0.35, c[1] * 0.35, c[2] * 0.35], 0.9); fx.emit(p.x, p.y, p.z, 0, 0, 0, 0.32, 4, 34, T.RING, c[0] * 0.8, c[1] * 0.8, c[2] * 0.8); fx.emit(p.x, p.y, p.z, 0, 0, 0, 0.18, 16, 5, T.STAR, c[0] * 1.6, c[1] * 1.6, c[2] * 1.6); for (let i = 0; i < 16 * tier.particles; i++) { a4.set(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize().multiplyScalar(rr(40, 150)); fx.emit(p.x, p.y, p.z, a4.x, a4.y, a4.z, rr(0.25, 0.6), 0.7, 0.05, T.SPARK, c[0], c[1], c[2]); } }
+    hit(S, e) { const c = col, p = e.p, id = S.G.id; if (own()) { const q = S.G.col ? S.G.col.map((x) => x / 3) : null; a4.copy(S.P.p).sub(p).normalize(); if (fid === "sui") fire.burst(p, e.crit ? 1.15 : 0.8, q); else fire.hit(fid, p, a4, { c: q, big: e.crit }); return; } if (id === "rail") { fx.ball(p, 1.5, e.crit ? 26 : 18, 0.32, [c[0] * 0.35, c[1] * 0.35, c[2] * 0.35], 0.9); fx.emit(p.x, p.y, p.z, 0, 0, 0, 0.32, 4, 34, T.RING, c[0] * 0.8, c[1] * 0.8, c[2] * 0.8); fx.emit(p.x, p.y, p.z, 0, 0, 0, 0.18, 16, 5, T.STAR, c[0] * 1.6, c[1] * 1.6, c[2] * 1.6); for (let i = 0; i < 16 * tier.particles; i++) { a4.set(rr(-1, 1), rr(-1, 1), rr(-1, 1)).normalize().multiplyScalar(rr(40, 150)); fx.emit(p.x, p.y, p.z, a4.x, a4.y, a4.z, rr(0.25, 0.6), 0.7, 0.05, T.SPARK, c[0], c[1], c[2]); } }
       else if (id === "pulse" && Rn() < 0.5) fx.emit(p.x, p.y, p.z, 0, 0, 0, 0.2, 1, e.crit ? 10 : 6, T.RING, c[0] * 0.45, c[1] * 0.45, c[2] * 0.45); else if (id === "scatter") fx.emit(p.x, p.y, p.z, rr(-8, 8), rr(-8, 8), rr(-8, 8), 0.35, 1.2, 3.6, T.FIRE, 1.4, 0.5, 0.14); },
     missiles(S, dt) {
       let n = 0; for (const m of S.missiles) { if (m.delay > 0) continue; const far = Math.min(6, Math.max(1, m.p.distanceTo(S.P.p) / 220)), own = m.own === "P", h = (m.h = m.h || []); m.hT = (m.hT || 0) - dt; if (m.hT <= 0) { h.unshift(h.length >= (low ? 11 : 16) ? h.pop().copy(m.p) : m.p.clone()); m.hT = 0.028; } const c = own ? (m.emp ? [1.0, 0.6, 2.4] : m.ult ? [2.6, 1.5, 0.5] : [0.7, 1.7, 2.4]) : [2.6, 0.8, 0.25];

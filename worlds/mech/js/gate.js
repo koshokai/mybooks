@@ -13,7 +13,8 @@
   function next() { if (stopped) return; if (i < 0) show(title); else if (i < T.L.length) show("<p>" + T.L[i] + "</p>"); else { show(title); i = 99; return; } var h = i < 0 ? "" : T.L[i]; i++; setTimeout(next, i === 0 ? 2300 : 1900 + h.replace(/<br>/, "").length * (ja ? 78 : 95)); }
   next();
   var g = { v: 0, p: function (k) { if (k < g.v) return; g.v = k; G.style.setProperty("--p", k); pct.textContent = Math.round(k * 100) + "%"; } };
-  g.ready = function () { return new Promise(function (ok0) { g.p(1); setTimeout(ok0, Math.max(0, 2600 - (performance.now() - t0))); }).then(function () { return new Promise(function (ok) { G.classList.add("rdy"); go.tabIndex = 0; try { go.focus({ preventScroll: true }); } catch (e) {}
+  /** quick：从太空回来，载完直接开门，不用再点 */
+  g.ready = function (quick) { return new Promise(function (ok0) { g.p(1); setTimeout(ok0, quick ? 0 : Math.max(0, 2600 - (performance.now() - t0))); }).then(function () { return quick ? 0 : new Promise(function (ok) { G.classList.add("rdy"); go.tabIndex = 0; try { go.focus({ preventScroll: true }); } catch (e) {}
     var on = function (e) { if (e.type === "keydown" && e.key !== "Enter" && e.key !== " ") return; e.preventDefault(); G.removeEventListener("click", on); removeEventListener("keydown", on); ok(); }; G.addEventListener("click", on); addEventListener("keydown", on); }); }); };
   /** 点火 → 门缝透光 → 开门；cb(1) 点火瞬间，cb(2) 门开始动 */
   g.open = function (cb) { stopped = true; clearTimeout(timer); G.classList.add("go"); say.classList.remove("on"); cb && cb(1); return new Promise(function (ok) { setTimeout(function () { G.classList.add("opn"); cb && cb(2); setTimeout(ok, RM ? 200 : 900); setTimeout(function () { G.remove(); }, 1900); }, RM ? 150 : 900); }); };
