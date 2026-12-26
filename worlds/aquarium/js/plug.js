@@ -2,5 +2,6 @@
 import cold from "./cold-data.js";
 import polar from "./polar-data.js";
 import bay from "./bay-data.js";
-export const PLUGS = [cold, polar, bay].filter(Boolean);
+import old from "./old-data.js";
+export const PLUGS = [cold, polar, bay, old].filter(Boolean);
 export const PLUG = Object.fromEntries(PLUGS.map((p) => [p.hall.id, p]));
