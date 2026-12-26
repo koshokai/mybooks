@@ -128,3 +128,6 @@ body.fr #dock, body.fr #hint, body.fr #panel { display: none; }
 body.going[data-dir="1"] #pR, body.going[data-dir="-1"] #pL, body.going #pN b { animation: goin 0.7s ease-in-out infinite; } @keyframes goin { 50% { opacity: 0.45; } } body.going #dock { opacity: 0.5; }
 @media (max-height: 500px) and (orientation: landscape) { #dock { gap: 5px; padding: 5px; } #dock button { height: 54px; } #pager { gap: 6px; padding: 0; background: none; } }
 @media (max-width: 379px) { #dock { gap: 5px; padding: 5px; } #dock button { width: 60px; } }
+/* 极地厅的小图是带背景的照片：铺满相框，不留边 */
+.cd img[src*="polar/th-"], .pal .im img[src*="polar/th-"] { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.cell img[src*="polar/th-"] { object-fit: cover; border-radius: 8px; }
