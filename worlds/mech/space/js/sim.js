@@ -239,7 +239,7 @@ export function createSim(opt = {}) {
   function player(dt, I) {
     for (const k of ["vent", "ventCd", "dashCd", "dashT", "inv", "parryCd", "fireCd", "misCd", "melCd", "stun", "warn", "buff"]) if (P[k] > 0) P[k] = Math.max(0, P[k] - dt); P.idle += dt; P.guardT += dt; if (Z.reg > 0 && !P.dead && P.hp < P.max && S.t - (P.hitT || 0) > 4) P.hp = Math.min(P.max, P.hp + P.max * Z.reg * 0.01 * dt); P.noise = Math.max(0, (P.noise || 0) - dt * 2.5);
     if (P.over > 0) { P.over -= dt; if (P.over <= 0) { P.over = 0; P.heat = 30; ev("cooled"); } } else if (P.vent > 0) P.heat = Math.max(0, P.heat - 56 * U.cool * dt); else if (P.idle > 0.45) P.heat = Math.max(0, P.heat - 15 * U.cool * (M.cool || 1) * Y.cool * dt * (P.idle > 1.6 ? 1.6 : 1));
-    if (I.ult && (P.ult || 0) >= 100) P.ultQ = 1.4; else if (P.ultQ > 0) P.ultQ -= dt; /* 处决、过热的时候按了也记着，一空下来就放 */
+    if (I.ult && (P.ult || 0) >= 100) P.ultQ = 1.4; else if (P.ultQ > 0 && !P.exec) P.ultQ -= dt; /* 处决、过热的时候按了也记着，一空下来就放 */
     if (P.exec) return execStep(dt);
     if (P.ultQ > 0 && (P.ult || 0) >= 100 && !(P.ultT > 0) && P.over <= 0 && S.foes.length) { P.ultQ = 0; ultStart(); } if (P.ultT > 0) return ultStep(dt);
     P.morph = Math.max(0, (P.morph || 0) - dt); P.bombCd = Math.max(0, (P.bombCd || 0) - dt); P.rollT = Math.max(0, (P.rollT || 0) - dt); if (P.bombN < S.bombMax) { P.bombT -= dt; if (P.bombT <= 0) { P.bombN++; P.bombT = 11; ev("bombUp", {}); } }

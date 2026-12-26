@@ -167,7 +167,7 @@ export function createGame(E) { // E: scene, camera, fx, rig, anim, hud, audio, 
     if (mvD && mvD.hit) { const on = anim.st.mt > mvD.hit[0] - 0.04 && anim.st.mt < mvD.hit[1] + 0.05; fx.bladeOn = on; if (on && !pl.arc) { pl.arc = 1; const A = { slash1: [10, 0.22, 13.5, 0.30, 0.10], slash2: [10, -1.35, 14.5, 0.30, 0], slash3: [9.5, -0.16, 18, 0.42, 0.05], dive: [9, -1.5, 16, 0.36, 0.2], wave: [10, -1.35, 17, 0.34, 0], iai: [10, 0.22, 21, 0.45, 0.1] }[mv]; fx.arc(pl.p, A[0], pl.body, A[1], A[2] * (rig.arm && rig.arm.blade ? rig.arm.blade.len / 7 : 1), A[3], A[4]); if (mv === "wave") finisher(); else if (U.uq.has("blade") && mv !== "dive") { const d = new V(Math.sin(pl.body), 0, Math.cos(pl.body)); pp.push({ k: "wave", p: new V(pl.p.x + d.x * 8, pl.p.y + 9, pl.p.z + d.z * 8), v: d.multiplyScalar(210), t: 0.2, hit: new Set(), dmg: 60 * U.melee }); } } if (anim.st.mt > mvD.hit[0] && anim.st.mt < mvD.hit[1] && mv !== "iai") melee(mv); } else if (!pl.chg) fx.bladeOn = false;
     // 潮涌
     if (ctl && I.pressed("tide") && pl.tide >= 100 && !ulting) pl.tq = 0.6; /* 正在出别的招时按下也记着，收招就放 */
-    if (pl.tq > 0) pl.tq -= dt;
+    if (pl.tq > 0 && !busy) pl.tq -= dt;
     if (ctl && pl.tq > 0 && pl.tide >= 100 && !busy && mv !== "tide" && !ulting) { pl.tq = 0; pl.tide = G.free ? 100 : 0; hud.cut(U.ult.name); G.ults = (G.ults || 0) + 1; ultStart(); }
     if (ctl && I.pressed("skill") && G.has("skill") && !ulting && !busy && !gd) { if (pl.skN > 0) { pl.skN--; if (pl.skCd <= 0) pl.skCd = U.skill.cd; skill(); } else G.sfx("empty", null, 0.4); }
     // 动作状态
