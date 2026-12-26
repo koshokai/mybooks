@@ -123,11 +123,15 @@ export class Stage {
     if (this.hall === h) return; this.hall = h; h.scene.add(this.frame); this.pass.scene = h.scene; h.scene.environment = this.env;
     [this.bloom.strength, this.bloom.threshold] = h.bloom || [0.45, 0.8]; this.grain.uniforms.uVivid.value = h.vivid || 0.95; this.layout();
   }
+  /** 一个厅用到的全部贴图 */
+  texs(h) { const T = new Set(); h.scene.traverse((o) => { for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k] && m[k].isTexture) T.add(m[k]); for (const k in m.uniforms || {}) { const v = m.uniforms[k].value; if (v && v.isTexture) T.add(v); } } }); return T; }
+  /** 走远了的厅先把显存还回来；再去时照 warm() 重新传一遍，几个厅共用的沙石贴图留着 */
+  chill(h, keep) { const K = new Set([this.env]); for (const k of keep) for (const x of this.texs(k)) K.add(x); for (const x of this.texs(h)) if (!K.has(x) && !x.isRenderTargetTexture && x.image && !/^(sand|reef|rk)/.test(x.name)) x.dispose(); h.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); h.cold = true; }
   /** 换厅前先把新厅的着色程序编译好、贴图传上显卡，旧厅照常亮着 */
   async warm(h) {
     const r = this.renderer, old = [this.hall, h.scene.environment], tg = r.getRenderTarget(); h.scene.environment = this.env; h.scene.add(this.frame); r.setRenderTarget(this.composer.renderTarget2);
     try { const p = r.getContext().getExtension("KHR_parallel_shader_compile") ? r.compileAsync(h.scene, this.camera) : r.compile(h.scene, this.camera); r.setRenderTarget(tg); if (old[0]) old[0].scene.add(this.frame); await Promise.race([p, new Promise((f) => setTimeout(f, 2500))]); } catch (e) { console.warn(e); r.setRenderTarget(tg); if (old[0]) old[0].scene.add(this.frame); }
-    const T = new Set(); h.scene.traverse((o) => { for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k] && m[k].isTexture) T.add(m[k]); for (const k in m.uniforms || {}) { const v = m.uniforms[k].value; if (v && v.isTexture) T.add(v); } } });
+    const T = this.texs(h);
     let t0 = performance.now(); for (const x of T) { if (x.isRenderTargetTexture || !x.image || x.image.data === null) continue; try { r.initTexture(x); } catch (e) { /* 还没载完的，等用到再传 */ } if (performance.now() - t0 > 10) { await new Promise((f) => setTimeout(f, 0)); t0 = performance.now(); } }
   }
   resize() { const w = innerWidth, h = innerHeight; this.renderer.setSize(w, h, false); this.composer.setSize(w, h); this.grain.uniforms.uPx.value.set(1 / (w * this.pr), 1 / (h * this.pr)); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); if (this.hall) this.layout(); }

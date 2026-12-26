@@ -3,7 +3,7 @@ import * as THREE from "three";
 
 const A = new URL("../assets/", import.meta.url).href, cache = {}, L = new THREE.TextureLoader();
 /** 预先载入贴图；带 c 结尾的是颜色图 */
-export function pre(...names) { return Promise.all(names.map((n) => (cache[n] ||= L.loadAsync(A + n + ".webp" + (/^(ocean\/|rk\dc|sandc|reefc)/.test(n) ? "?v=2" : "")).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (!/n$/.test(n)) t.colorSpace = THREE.SRGBColorSpace; return (cache[n].t = t); })))); }
+export function pre(...names) { return Promise.all(names.map((n) => (cache[n] ||= L.loadAsync(A + n + ".webp" + (/^(ocean\/|bay\/|old\/|gem\/|rk\dc|sandc|reefc)/.test(n) ? "?v=2" : "")).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.name = n; if (!/n$/.test(n)) t.colorSpace = THREE.SRGBColorSpace; return (cache[n].t = t); })))); }
 export const tex = (n) => cache[n] && cache[n].t;
 
 let R = null;

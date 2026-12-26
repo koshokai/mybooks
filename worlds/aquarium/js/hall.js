@@ -124,6 +124,8 @@ export class Hall {
     if (shadow) { const c = L.sun.shadow; L.sun.castShadow = true; c.mapSize.set(1024, 1024); Object.assign(c.camera, { left: -area, right: area, top: area, bottom: -area, near: 0.5, far: 24 }); c.bias = -0.0006; c.normalBias = 0.025; c.radius = 4; }
   }
   layout(W, port) { this.port = port; Object.assign(this.B, { x0: W.x0 - (port ? 0.25 : 0), x1: W.x1 + (port ? 0.25 : 0), y0: W.y0, y1: W.y1 }); Object.assign(T, { X0: this.B.x0, X1: this.B.x1, WATER: this.B.y1 - 0.1 }); this.onLayout && this.onLayout(W, port); }
+  /** 构造时旧厅还亮着：先按现在的屏幕方向把地形搭好，换厅时就不用再等 */
+  early() { this.onLayout({ ...this.ctx.stage.win }, innerWidth / innerHeight < 0.9); }
   /** 进入展厅：把共用的水体参数换成本厅的 */
   enter() { const W = this.water || {}; T.X0 = this.B.x0; T.X1 = this.B.x1; T.WATER = this.B.y1 - 0.1; U.uAbsK.value = W.absK ?? 0; U.uSurf.value = W.surf ?? 8; U.uCaustK.value = W.ck ?? 0.8; U.uCaustCol.value.set(W.cc || "#ffffff"); U.uCaustCol2.value.set(W.cc2 || W.cc || "#ffffff"); U.uGlow.value = W.glow ?? 0; U.uAlgae.value = 0; U.uFlow.value = 1; U.uTrans.value.setRGB(0, 0, 0); this.onEnter && this.onEnter(); }
   leave() { this.setTool(null); this.onLeave && this.onLeave(); }

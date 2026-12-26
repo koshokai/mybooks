@@ -126,7 +126,9 @@ async function getHall(id) { if (halls[id]) return halls[id]; const C = await LO
 const anim = (ms, f) => new Promise((r) => { const a = performance.now(); const go = () => { const k = Math.min(1, (performance.now() - a) / ms); f(k); if (k < 1) setTimeout(go, 16); else r(); }; go(); });
 /** 先在亮着的时候把下一厅备好（下载、搭景、编译），真正关灯只有一眨眼 */
 let goTo = null;
-async function ready(id) { const neu = !halls[id]; if (neu) { await prefetch(id); await wait(20); } const h = await getHall(id); if (neu && started) await stage.warm(h); return h; }
+async function ready(id) { const neu = !halls[id] || halls[id].cold; if (neu) { await prefetch(id); await wait(20); } const h = await getHall(id); if (neu && started) await stage.warm(h); h.cold = false; return h; }
+/** 手机只留最近三个厅在显存里，电脑留五个 */
+const trail = []; function cool(id) { const i = trail.indexOf(id); if (i >= 0) trail.splice(i, 1); trail.unshift(id); for (const k of trail.splice(Math.min(innerWidth, innerHeight) < 700 ? 3 : 5)) if (halls[k]) stage.chill(halls[k], trail.map((q) => halls[q]).filter(Boolean)); }
 const pf = {}; const prefetch = (id) => (pf[id] ||= LOAD[id] ? LOAD[id]().then((C) => C.pre && C.pre()).catch((e) => { delete pf[id]; throw e; }) : Promise.resolve());
 /** 闲下来时，先把左右两厅要用的图下载好 */
 let nearT = 0; function nearby() { clearTimeout(nearT); nearT = setTimeout(async () => { const L = K.halls.map((h) => h.id), i = L.indexOf(S().hall), j = K.next && K.next.k.split(".")[0]; for (const id of new Set([j, L[(i + 1) % L.length], L[(i - 1 + L.length) % L.length]])) { if (busy || document.hidden) return; if (id && LOAD[id] && !halls[id] && K.canVisit(id)) try { await prefetch(id); await wait(400); } catch (e) { return; } } }, 2500); }
@@ -139,7 +141,7 @@ async function go(id, dir) {
     if (started) audio.noise(0.4, 500, 0.6, 0.04, "lowpass", 0.15); if (hall) hall.leave(); S().hall = id; body.classList.remove("fr"); drawPanel(); hall = h; h.scene.add(sparks.mesh); stage.resetView(); stage.setHall(h); stage.layout(); h.enter(); prep(); welcome(); crowd(); for (let i = 0; i < 2; i++) step(0.03); stage.prime(); /* 最重的第一遍先画在后台，屏幕上还是旧厅 */ D.value = 1; sg.classList.add("show"); stage.render(); if (from === "fresh") leaveFresh(); drawDock(); audio.music(id, S().set.music);
     await anim(started ? 120 : 600, (k) => { D.value = 1 - k; stage.view.slide = -dir * 0.5 * Math.pow(1 - k, 3); }); D.value = 0; stage.view.slide = 0; stage.q.pause(2.5);
   }
-  goTo = null; body.classList.remove("going"); busy = false; gauges(); strip(); setTimeout(() => sg.classList.remove("show"), 230); K.save(); nearby(); if (S().phase === "open") arrive();
+  if (!trail.length) cool(from); cool(id); goTo = null; body.classList.remove("going"); busy = false; gauges(); strip(); setTimeout(() => sg.classList.remove("show"), 230); K.save(); nearby(); if (S().phase === "open") arrive();
 }
 /** 隔了一阵没来，想你的几位会先到玻璃边 */
 const came = new Set(); function welcome() { if (!hall || !hall.come) return; for (const f of K.missed) if (f.h === S().hall && !came.has(f.id)) { came.add(f.id); try { hall.come(f.id); } catch (e) { console.warn(e); } } }
