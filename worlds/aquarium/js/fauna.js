@@ -61,7 +61,8 @@ export function whip(id, P, r, { nu = 14, nv = 8, pair = 0, B = 2, cell = 1, A =
 
 /* ---------------- 图集：身体占上面 64%，鳍和眼睛在下面 16 个格子里 ---------------- */
 const PADX = 0.006, BODY_H = 0.64;
-export function pack(parts) { let c = 0; for (const p of parts) { if (p.rect) continue; if (p.id === "body" || p.main) { p.rect = p.main || [0, 0, 1, BODY_H]; continue; } const w = Math.min(p.cell || 1, 8); if ((c % 8) + w > 8) c += 8 - (c % 8); const r = Math.floor(c / 8), x = c % 8, H = (1 - BODY_H) / 2; p.rect = [x / 8, BODY_H + r * H, (x + w) / 8, BODY_H + (r + 1) * H]; c += w; } return parts; }
+/** key 相同的部件（一排腿、一把触手）合用一格 */
+export function pack(parts) { let c = 0; const K = {}; for (const p of parts) { if (p.rect) continue; if (p.key && K[p.key]) { p.rect = K[p.key].rect; continue; } if (p.key) K[p.key] = p; if (p.id === "body" || p.main) { p.rect = p.main || [0, 0, 1, BODY_H]; continue; } const w = Math.min(p.cell || 1, 8); if ((c % 8) + w > 8) c += 8 - (c % 8); const r = Math.floor(c / 8), x = c % 8, H = (1 - BODY_H) / 2; p.rect = [x / 8, BODY_H + r * H, (x + w) / 8, BODY_H + (r + 1) * H]; c += w; } return parts; }
 /** 部件参数 (u,v) → 贴图坐标。身体左右两边共用一侧的图：w 从腹 0 到背 1 */
 export function uvOf(p, u, v) { const [x0, y0, x1, y1] = p.rect, w = p.half || p.id === "body" ? (v < 0.5 ? v * 2 : 2 - v * 2) : v; const pd = PADX; return [lerp(x0, x1, pd + u * (1 - 2 * pd)), 1 - lerp(y0, y1, pd + (1 - w) * (1 - 2 * pd))]; }
 
@@ -81,12 +82,12 @@ export function build(parts, { q = 1, ua = null } = {}) {
 function weld(g) { const P = g.attributes.position, N = g.attributes.normal, B = g.attributes.aB, M = new Map(); for (let i = 0; i < P.count; i++) { const k = Math.round(P.getX(i) * 2e4) + "," + Math.round(P.getY(i) * 2e4) + "," + Math.round(P.getZ(i) * 2e4) + "," + B.getX(i); const e = M.get(k); if (e) { e.n[0] += N.getX(i); e.n[1] += N.getY(i); e.n[2] += N.getZ(i); e.i.push(i); } else M.set(k, { n: [N.getX(i), N.getY(i), N.getZ(i)], i: [i] }); } for (const e of M.values()) if (e.i.length > 1) { const l = Math.hypot(...e.n); if (l > 0.3) for (const i of e.i) N.setXYZ(i, e.n[0] / l, e.n[1] / l, e.n[2] / l); } }
 
 /* ---------------- 摆动：着色器和 JS 里是同一套公式（JS 版用来测间隙、点选、找嘴和鳃的位置） ----------------
-   uSw = [吻端幅度, 一次项, 二次项, 波数]，uFl = [胸鳍扇动, 背臀尾鳍摆动, 翼幅（-1 表示身体上下摆，鲸豚用）, 翼的相位差]，aSw = [相位, 弯身, 幅度, 胸鳍相位比（鲸豚：侧向弯身）] */
+   uSw = [吻端幅度, 一次项, 二次项, 波数]，uFl = [胸鳍扇动, 背臀尾鳍摆动, 翼幅（-1 表示身体上下摆，鲸豚用）, 翼的相位差（没有翼的鱼：左右胸鳍错开多少）]，aSw = [相位, 弯身, 幅度, 胸鳍相位比（鲸豚：侧向弯身）] */
 export const SWIM = /* glsl */ `
   uniform vec4 uSw, uFl;
   void swim(inout vec3 p, inout vec3 n, vec4 s, float A, float B){
     float k = clamp(0.5 - p.x, 0.0, 1.25), az = abs(p.z), sg = p.z < 0.0 ? -1.0 : 1.0, k3 = k - 0.32;
-    if (B > 0.5 && B < 1.5) { float f = sin(s.x * (uFl.z < -0.5 ? 0.5 : s.w) - A * 0.9); p.y += f * A * uFl.x; p.x -= abs(f) * A * uFl.x * 0.35; }
+    if (B > 0.5 && B < 1.5) { float f = sin(s.x * (uFl.z < -0.5 ? 0.5 : s.w) - A * 0.9 + (uFl.z == 0.0 ? sg * uFl.w : 0.0)); p.y += f * A * uFl.x; p.x -= abs(f) * A * uFl.x * 0.35; }
     else if (B > 1.5 && B < 2.5) p.z += sin(s.x - k * uSw.w - A * 1.1) * A * uFl.y;
     if (uFl.z > 0.0) { float w = az * az * 1.6 / (0.35 + az), u = uFl.z * s.z, f = s.x - az * uFl.w + p.x * 1.1, d = cos(f) * u * w; p.y += sin(f) * u * w - sin(s.x) * u * 0.045; p.z *= 1.0 - 0.10 * az * abs(sin(f)); n = normalize(n + vec3(-d * 1.1 * n.y, 0.0, d * uFl.w * sg * n.y)); }
     bool vt = uFl.z < -0.5; if (vt) { p = vec3(p.x, -p.z, p.y); n = vec3(n.x, -n.z, n.y); }
@@ -96,7 +97,7 @@ export const SWIM = /* glsl */ `
   }`;
 export function swimJS(o, x, y, z, S, F, ph, bend, amp, fr, A, B) {
   const k = clamp(0.5 - x, 0, 1.25), az = Math.abs(z);
-  if (B === 1) { const f = Math.sin(ph * (F[2] < -0.5 ? 0.5 : fr) - A * 0.9); y += f * A * F[0]; x -= Math.abs(f) * A * F[0] * 0.35; } else if (B === 2) z += Math.sin(ph - k * S[3] - A * 1.1) * A * F[1];
+  if (B === 1) { const f = Math.sin(ph * (F[2] < -0.5 ? 0.5 : fr) - A * 0.9 + (F[2] === 0 ? Math.sign(z) * F[3] : 0)); y += f * A * F[0]; x -= Math.abs(f) * A * F[0] * 0.35; } else if (B === 2) z += Math.sin(ph - k * S[3] - A * 1.1) * A * F[1];
   if (F[2] > 0) { const w = (az * az * 1.6) / (0.35 + az), f = ph - az * F[3] + x * 1.1; y += (Math.sin(f) * w - Math.sin(ph) * 0.045) * F[2] * amp; z *= 1 - 0.1 * az * Math.abs(Math.sin(f)); }
   const vt = F[2] < -0.5; if (vt) { const t = y; y = -z; z = t; }
   const q = ph - S[3] * k, a = S[0] + S[1] * k + S[2] * k * k, D = a * Math.sin(q) * amp + bend * (k - 0.32) ** 2, d = ((S[1] + 2 * S[2] * k) * Math.sin(q) - a * S[3] * Math.cos(q)) * amp + 2 * bend * (k - 0.32), r = 1 / Math.sqrt(1 + d * d);
