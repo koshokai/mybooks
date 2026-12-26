@@ -16,7 +16,7 @@ import { floor } from "./ocean-map.js";
 import { CAST, WHALE, TURTLE, COUNT, ZONE, NAP, SP } from "./ocean-cast.js";
 
 export const VISIT = [{ id: "w1", t: "whale", n: "满天星", no: 1 }, { id: "m1", t: "manta", n: "披风", no: 1 }, { id: "w2", t: "whale", n: "银河", no: 2 }, { id: "m2", t: "manta", n: "墨点", no: 2 }, { id: "w3", t: "whale", n: "小满月", no: 3 }, { id: "m3", t: "manta", n: "夜航", no: 3 }];
-const RUN = ["fusilier", "barracuda", "trigger", "batfish", "banner", "emperor"], NOOK = ["anthias", "anthiasm", "chromis"], MANY = ["sardine", "fusilier", "bigeye", "anthias", "chromis"], SHOW = ["whale", "manta"], LESS = [1, 1, 0.85, 0.7, 0.55, 0.45, 0.4];
+const RUN = ["fusilier", "barracuda", "trigger", "batfish", "banner", "emperor"], NOOK = ["anthias", "anthiasm", "chromis"], MANY = ["sardine", "fusilier", "bigeye", "anthias", "chromis"], SHOW = ["whale", "manta"], LESS = [1, 1, 1, 0.95, 0.85, 0.75, 0.65, 0.55, 0.45];
 const _v = new THREE.Vector3(), _m = new THREE.Vector3(), _w = new THREE.Vector3(), _o = { x: 0, y: 0, z: 0, tx: 1, ty: 0, tz: 0, k: 0 }, TAU = Math.PI * 2, FOG = "#0f66b2";
 /** 深处的水：上亮下深，太阳在左上方，光一束束散下来 */
 function deep(scene) {
@@ -28,7 +28,7 @@ function deep(scene) {
 export class OceanHall extends Hall {
   static pre() { return Promise.all([rocks(), preWhale(), preTurtle("green"), pre("sandc", "sandn", "reefc", "reefn"), preFauna([...Object.keys(CAST).filter((k) => k !== "manta"), "bluespot", "remora", "small", "manta1", "manta2", "manta3"])]); }
   constructor(ctx) {
-    super(ctx, "ocean"); this.name = "大洋厅"; this.water = { ck: 5, cc: "#d8f0f8", surf: 30 }; this.bloom = [0.35, 0.85]; this.landH = 6.4;
+    super(ctx, "ocean"); this.name = "大洋厅"; this.water = { ck: 5, cc: "#d8f0f8", surf: 30 }; this.bloom = [0.35, 0.85]; this.vivid = 1.1; this.landH = 6.4;
     this.tools = [{ id: "photo", n: "识别照", i: "cam" }, { id: "wipe", n: "擦窗", i: "sponge" }, { id: "net", n: "打捞", i: "net" }]; const s = this.scene, small = Math.min(innerWidth, innerHeight) < 700; this.small = small; this.fc = new THREE.Color(FOG); s.fog = new THREE.Fog(this.fc, 12, 50); FU.uFog.value.copy(this.fc);
     deep(s); makeShafts(s, { z: 1, col: "#b8e6ff", k: 0.02 }); makeSnow(s, 260, { a: 0.28, box: [20, 9, 10], size: 0.022 });
     this.lights({ sun: 4.2, sunC: "#eef8ff", sky: "#9cdcff", gnd: "#62a4c8", hemi: 1.5, front: 0.75, frontC: "#a8d8f4", pos: [2, 14, 3] }); this.frame.bot.set("#155c9a"); this.frame.top.set("#62bce6"); sand(s);
@@ -93,7 +93,7 @@ export class OceanHall extends Hall {
   steer(b, lane, s, d, lat, up, roll, anchor = 0.18) { lane.at(s, d, _o); const y = Math.atan(_o.ty) * 0.9, cy = Math.cos(y), a = anchor * b.size, z = b.size; b.yaw = Math.atan2(-_o.tz, _o.tx); b.pitch = y; b.pos.set(_o.x - _o.tz * lat - _o.tx * a * cy, _o.y + up - Math.sin(y) * a, _o.z + _o.tx * lat - _o.tz * a * cy); b.bend = clamp(0.5 * _o.k * z, -0.75, 0.75); b.roll = clamp(_o.k * roll, -0.6, 0.6); return _o; }
   update(dt, t) {
     const S = this.st, st = this.ctx.stage, wd = st.camera.position.z - ZF; this.tm += dt; this.scene.fog.near = wd + 1; this.scene.fog.far = wd + 46; FU.uNF.value.set(wd + 1, wd + 46); this.cd = Math.max(0, (this.cd || 0) - dt); U.uAbsK.value = 0;
-    this.lv = st.q ? st.q.level : 0; if (this.lv !== this.lv0) { this.lv0 = this.lv; const k = LESS[this.lv] || 0.4; for (const id of MANY) this.F[id].count(k); }
+    /* 画质档位稳住五秒才增减鱼，免得一群鱼忽然出现又不见 */ this.lv = st.q ? st.q.level : 0; this.lvT = this.lv === this.lv0 || this.lv !== this.lvN ? 0 : (this.lvT || 0) + dt; this.lvN = this.lv; if (this.lv !== this.lv0 && (this.lv0 === undefined || this.lvT > 5)) { this.lv0 = this.lv; const k = LESS[this.lv] || 0.45; for (const id of MANY) this.F[id].count(k); }
     // 鲸鲨：走自己的大圈
     { const e = this.ws, w = this.whale; e.s += e.d * WHALE.v * (1 + 0.1 * Math.sin(t * 0.21)) * dt; this.steer(w, e.lane, e.s, e.d, 0, 0.05 * Math.sin(t * 0.4), 0, 0.42); const v = w.u.uTurn; v.value += (clamp(0.5 * _o.k * w.size, -0.5, 0.5) - v.value) * Math.min(1, dt * 1.5); w.update(dt, 0.92); if (this.unseen(w.pos, w.size * 0.62)) { if (!this.seen.whale) { this.seen.whale = 1; if (this.tool !== "photo" || S.photos.includes(this.vis.whale.id)) this.next("whale"); } } else this.seen.whale = 0; }
     for (const e of this.S) { const c = e.c; e.w += dt; e.s += e.d * c.v * (1 + 0.12 * Math.sin(t * 0.17 + e.p.S.size * 9)) * dt; const L = e.p.L; for (let i = 0; i < L.length; i++) { const b = L[i], r = c.rate ? c.rate * (c.glide ? 1 - c.glide * 0.45 * (1 + Math.sin(t * 0.33 + i * 2.1)) * 0.5 : 1) : (TAU * c.v) / (c.st * b.size); b.ph += r * dt; this.steer(b, e.lane, e.s - e.d * (c.gap ? c.gap[i] : 0), e.d, c.lat ? c.lat[i] : 0, (c.up ? c.up[i] : 0) + 0.04 * Math.sin(t * 0.5 + i), c.roll); }

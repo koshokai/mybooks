@@ -3,7 +3,6 @@ import * as THREE from "three";
 import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
-import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { ShaderPass } from "three/addons/postprocessing/ShaderPass.js";
 import { autoQuality } from "../../../shared/perf.js";
 import { U, clamp, lerp } from "./gfx.js";
@@ -32,15 +31,25 @@ export class Stage {
     this.view = { az: 0, el: 0, zoom: 1, taz: 0, tel: 0, tzoom: 1, slide: 0, lift: 0, tlift: 0, fx: 0, fy: 0, tfx: 0, tfy: 0 };
     this.inset = { t: 96, b: 104, l: 0, r: 0 };
     this.buildFrame();
-    const rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: (devicePixelRatio || 1) > 1.4 ? 2 : 4 });
+    const DPR = devicePixelRatio || 1, apple = /iPhone|iPad|Macintosh/.test(navigator.userAgent), rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
     this.composer = new EffectComposer(r, rt);
     this.pass = new RenderPass(new THREE.Scene(), this.camera); this.composer.addPass(this.pass);
     this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.45, 0.6, 0.8); this.composer.addPass(this.bloom);
-    this.composer.addPass(new OutputPass());
-    this.grain = new ShaderPass({ uniforms: { tDiffuse: { value: null }, uT: U.uTime, uDark: { value: 0 } }, vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-      fragmentShader: "uniform sampler2D tDiffuse; uniform float uT; uniform float uDark; varying vec2 vUv; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } void main(){ vec4 c = texture2D(tDiffuse, vUv); if (!(c.r == c.r)) c = vec4(0.0, 0.03, 0.05, 1.0); float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)); c.rgb = mix(vec3(l), c.rgb, 0.9); c.rgb += (h(vUv * 900.0 + fract(uT * 7.3) * 90.0) - 0.5) * (0.030 - 0.016 * l); vec2 d = vUv - 0.5; c.rgb *= (1.0 - dot(d, d) * 0.7) * (1.0 - uDark); gl_FragColor = c; }" });
+    { const f = this.bloom.setSize.bind(this.bloom); this.bloom.setSize = (w, h) => { const k = Math.min(1, 1.5 / (this.pr || 1)); f(w * k, h * k); }; } /* 光晕本来就是糊的，不用跟着提清晰度 */
+    /* 最后一遍：锐化 → 色调 → 颜色 → 颗粒与暗角，一次做完，少占一张大图的显存 */
+    this.grain = new ShaderPass(new THREE.RawShaderMaterial({ uniforms: { tDiffuse: { value: null }, toneMappingExposure: { value: r.toneMappingExposure }, uT: U.uTime, uDark: { value: 0 }, uPx: { value: new THREE.Vector2(1e-3, 1e-3) }, uSharp: { value: 0.3 }, uGrain: { value: DPR > 1.4 ? 0.35 : 1 }, uVivid: { value: 0.9 } },
+      vertexShader: "precision highp float; uniform mat4 modelViewMatrix, projectionMatrix; attribute vec3 position; attribute vec2 uv; varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      fragmentShader: `precision highp float; uniform sampler2D tDiffuse;
+      #include <tonemapping_pars_fragment>
+      #include <colorspace_pars_fragment>
+      uniform float uT, uDark, uSharp, uGrain, uVivid; uniform vec2 uPx; varying vec2 vUv; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      vec3 K(vec2 o){ vec3 c = max(texture2D(tDiffuse, vUv + o * uPx).rgb, 0.0); return c / (1.0 + max(c.r, max(c.g, c.b))); }
+      void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; if (!(c.r == c.r)) c = vec3(0.0, 0.004, 0.006);
+        else { vec3 C = K(vec2(0.0)), N = K(vec2(0.0, 1.0)), S = K(vec2(0.0, -1.0)), E = K(vec2(1.0, 0.0)), W = K(vec2(-1.0, 0.0)), a = min(C, min(min(N, S), min(E, W))), b = max(C, max(max(N, S), max(E, W)));
+          vec3 k = -sqrt(clamp(min(a, 1.0 - b) / max(b, 1e-3), 0.0, 1.0)) * mix(0.0, 0.2, uSharp); C = clamp((C + (N + S + E + W) * k) / (1.0 + 4.0 * k), 0.0, 0.995); if (C.r == C.r) c = C / (1.0 - max(C.r, max(C.g, C.b))); }
+        c = sRGBTransferOETF(vec4(ACESFilmicToneMapping(c), 1.0)).rgb; float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, uVivid); c += (h(vUv * 900.0 + fract(uT * 7.3) * 90.0) - 0.5) * (0.030 - 0.016 * l) * uGrain; vec2 d = vUv - 0.5; c *= (1.0 - dot(d, d) * 0.7) * (1.0 - uDark); gl_FragColor = vec4(c, 1.0); }` }));
     this.composer.addPass(this.grain);
-    this.q = autoQuality({ id: "aquarium", maxPR: Math.min(2, devicePixelRatio || 1), setPR: (pr) => { this.pr = pr; r.setPixelRatio(pr); this.composer.setPixelRatio(pr); if (this.ready) this.resize(); }, setBloom: (on) => { this.bloom.enabled = on; } });
+    this.q = autoQuality({ id: "aquarium", maxPR: Math.min(2.5, DPR), cap: 2.5, setPR: (pr) => { this.pr = pr; const n = pr > 2.05 || (!apple && pr > 1.4) ? 2 : 4; for (const t of [this.composer.renderTarget1, this.composer.renderTarget2]) if (t.samples !== n) { t.samples = n; t.dispose(); } this.grain.uniforms.uSharp.value = clamp(0.2 + (DPR / pr - 1) * 0.35, 0.2, 0.45); r.setPixelRatio(pr); this.composer.setPixelRatio(pr); if (this.ready) this.resize(); }, setBloom: (on) => { this.bloom.enabled = on; } });
     this.ready = true;
     this.ray = new THREE.Raycaster();
   }
@@ -112,9 +121,9 @@ export class Stage {
   /* ---------------- 版面与镜头 ---------------- */
   setHall(h) {
     if (this.hall === h) return; this.hall = h; h.scene.add(this.frame); this.pass.scene = h.scene; h.scene.environment = this.env;
-    [this.bloom.strength, this.bloom.threshold] = h.bloom || [0.45, 0.8]; this.layout();
+    [this.bloom.strength, this.bloom.threshold] = h.bloom || [0.45, 0.8]; this.grain.uniforms.uVivid.value = h.vivid || 0.95; this.layout();
   }
-  resize() { const w = innerWidth, h = innerHeight; this.renderer.setSize(w, h, false); this.composer.setSize(w, h); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); if (this.hall) this.layout(); }
+  resize() { const w = innerWidth, h = innerHeight; this.renderer.setSize(w, h, false); this.composer.setSize(w, h); this.grain.uniforms.uPx.value.set(1 / (w * this.pr), 1 / (h * this.pr)); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); if (this.hall) this.layout(); }
   layout() {
     this.fU.uGlow.value = (this.hall && this.hall.glowK) || 1; const w = innerWidth, h = innerHeight, asp = w / h, port = asp < 0.9, I = this.inset, hh = this.hall, W = this.win;
     const tan = Math.tan((this.camera.fov * Math.PI) / 360);

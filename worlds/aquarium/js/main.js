@@ -117,7 +117,7 @@ composer.addPass(grain);
 let maxPR = Math.min(2, window.devicePixelRatio || 1);
 let curPR = 1, started = false, studioFish = null;
 const q = autoQuality({
-  id: "aquarium", maxPR,
+  id: "aquarium-fresh", maxPR,
   setPR: (pr) => { curPR = pr; renderer.setPixelRatio(pr); composer.setPixelRatio(pr); if (started) resize(); },
   setBloom: (on) => { bloom.enabled = on; },
 });
