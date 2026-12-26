@@ -59,7 +59,8 @@ export function createUltra({ fx, low = false }) {
   function big(p, H, k) { const z = kd(p); fx.boom(p, k * z, [col[0] * 0.5, col[1] * 0.5, col[2] * 0.5]); fx.ball(p, 4 * z, 44 * z, 0.45, [col[0] * 0.5, col[1] * 0.5, col[2] * 0.5], 0.9, 0.06); ringOut(p, 60 * z, 1.1, 0.6); fx.flash(p, [col[0] * 0.7, col[1] * 0.7, col[2] * 0.7], 200 * z, 0.5, 2); H.sfx("boom", p); H.fin(p); }
 
   // ———— 燧 · 燎原 ————
-  const curve = (a, k) => { const Q = S.pts; if (!Q.length) return k === "e" ? -0.06 : 120; if (a <= Q[0].a) return Q[0][k]; for (let i = 1; i < Q.length; i++) if (a <= Q[i].a) return lerp(Q[i - 1][k], Q[i][k], sm((a - Q[i - 1].a) / Math.max(0.03, Q[i].a - Q[i - 1].a))); return Q[Q.length - 1][k]; };
+  /* 扫过的方向上该瞄多高、多远：按角度就近加权平均，目标忽远忽近时也是一条顺滑的弧，不挨个去追 */
+  const curve = (a, k) => { const Q = S.pts; if (!Q.length) return k === "e" ? -0.06 : 120; let v = 0, w = 0; for (const q of Q) { const x = (a - q.a) / (k === "D" ? 0.4 : 0.26), g = Math.exp(-0.5 * x * x) + 1e-9; v += q[k] * g; w += g; } return v / w; };
   const ray = (a, e, out) => out.copy(F).multiplyScalar(Math.cos(a) * Math.cos(e)).addScaledVector(R, Math.sin(a) * Math.cos(e)).addScaledVector(U, Math.sin(e));
   function sui(t, dt, H) {
     const s = clamp((t - S0) / (S1 - S0)), a = lerp(S.a0, S.a1, ease(s)); X.elv += (curve(a, "e") - X.elv) * (1 - Math.exp(-dt * 14)); if (t < 0.4) X.elv = curve(S.a0, "e"); ray(a, X.elv, X.aim); X.aiming = t < S.fin + 0.2; H.muzzle(o1); const d = X.aim;
@@ -67,7 +68,7 @@ export function createUltra({ fx, low = false }) {
     if (at(S0)) { H.sfx("beam"); H.shake(0.3); ringOut(o1, 26, 1, 0.4); }
     if (t >= S0 && t < S1 + 0.12) { const op = Math.min(1, (t - S0) / 0.07) * clamp((S1 + 0.12 - t) / 0.12), pu = (1 + 0.07 * Math.sin(t * 70)) * op; let Ln = Math.max(460, far * 1.2), z = Ln / 460; if (gy && d.y < -0.004) Ln = Math.min(Ln, (o1.y - gy(o1.x, o1.z)) / -d.y); a2.copy(o1).addScaledVector(d, Ln); const e = d2.copy(a2); L(o1, e, 3 * pu, 7 * z * pu, 1, 0, [5, 4.4, 3.2]); L(o1, e, 6.4 * pu, 16 * z * pu, 0.8, 0); L(o1, e, 13 * pu, 34 * z * pu, 0.13, 0); dot(o1, 6.5 * pu, 1.4); fx.flash(o1, col, 80, 0.08, 1.3);
       if (Rn() < dt * 12) em(o1, d1.copy(d).multiplyScalar(60), 0.3, 3, 13, T.RING, 0.7); for (let i = 0; i < 2; i++) { a3.copy(o1).addScaledVector(d, rr(4, 150)); em(a3, d1.copy(d).multiplyScalar(90), 0.25, 1.3, 0.3, T.GLOW, 0.8); } if (gy && Ln < 459) em(e, d1.set(rr(-14, 14), rr(18, 40), rr(-14, 14)), 0.5, 2.6, 7, T.FIRE, 0.4);
-      const g = 0.075; while (scar.a <= a) { const D = clamp(curve(scar.a, "D"), 40, gy ? 380 : 1100), p = ray(scar.a, curve(scar.a, "e"), new V()).multiplyScalar(D / Math.max(0.5, Math.cos(curve(scar.a, "e")))).add(O); if (gy) p.y = floor(p); scar.push(p); scar.a += g; fx.molten && fx.molten(p, 5, 40, null, 0.5); } }
+      const g = 0.075; while (scar.a <= a) { const D0 = clamp(curve(scar.a, "D"), 40, gy ? 380 : 1100), D = (scar.D = scar.D ? clamp(D0, scar.D * 0.93, scar.D * 1.07) : D0), p = ray(scar.a, curve(scar.a, "e"), new V()).multiplyScalar(D / Math.max(0.5, Math.cos(curve(scar.a, "e")))).add(O); if (gy) p.y = floor(p); scar.push(p); scar.a += g; fx.molten && fx.molten(p, 5, 40, null, 0.5); } }
     if (at(S1)) H.sfx("cool"); if (t > S1 && t < S1 + 0.8 && Rn() < dt * 30) em(o1, d1.set(rr(-3, 3), rr(5, 10), rr(-3, 3)), 0.9, 1.2, 5, T.SMOKE, 0.1, [2, 2, 2]);
     // 烧红的一条线 → 整条一起炸
     const f = S.fin - 0.14, n = scar.length; if (n > 1 && t < f + 0.5) { const k = t < f ? 0.7 + 0.9 * sm((t - S1) / 0.25) : 1.6 * (1 - (t - f) / 0.5); for (let i = 1; i < n; i++) { L(scar[i - 1], scar[i], 1.5 * kd(scar[i - 1]), 1.5 * kd(scar[i]), k * rr(0.75, 1)); } }
