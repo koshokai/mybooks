@@ -39,7 +39,7 @@
   try { if (!localStorage.getItem("wx.tide.seen")) { sel = 0; localStorage.setItem("wx.tide.seen", "1"); } } catch {}
 
   /* ---------- 卡面：各世界的实机画面（构图重心不同，单独给纵向位置） ---------- */
-  const COVER = { tide: ["img/tide.webp", 0], gallery: ["img/gallery.webp", 40], cosmos: ["img/cosmos.webp", 92], flora: ["img/flora.webp", 40], colors: ["img/colors.webp", 60], game: ["../worlds/arcade/shots/racing.webp", 60], aquarium: ["img/aquarium.webp", 45], bloom: ["../worlds/bloom/img/gown.webp", 20], mech: ["../worlds/mech/assets/door.webp", 30] };
+  const COVER = { tide: ["img/tide.webp", 0], gallery: ["img/gallery.webp", 40], cosmos: ["img/cosmos.webp", 92], flora: ["img/flora.webp", 40], colors: ["img/colors.webp", 60], game: ["../worlds/arcade/shots/racing.webp", 60], aquarium: ["img/aquarium.webp", 45], bloom: ["../worlds/bloom/img/gown.webp", 20], mech: ["../worlds/mech/assets/door2.webp", 30] };
   const scene = (w) => `<div class="sc"><i style="--img:url(${COVER[w.id][0]});--py:${COVER[w.id][1]}%"></i></div>`;
 
   roster.innerHTML = WORLDS.map((w, i) => `
