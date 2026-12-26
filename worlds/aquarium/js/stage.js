@@ -49,7 +49,7 @@ export class Stage {
           vec3 k = -sqrt(clamp(min(a, 1.0 - b) / max(b, 1e-3), 0.0, 1.0)) * mix(0.0, 0.2, uSharp); C = clamp((C + (N + S + E + W) * k) / (1.0 + 4.0 * k), 0.0, 0.995); if (C.r == C.r) c = C / (1.0 - max(C.r, max(C.g, C.b))); }
         c = sRGBTransferOETF(vec4(ACESFilmicToneMapping(c), 1.0)).rgb; float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, uVivid); c += (h(vUv * 900.0 + fract(uT * 7.3) * 90.0) - 0.5) * (0.030 - 0.016 * l) * uGrain; vec2 d = vUv - 0.5; c *= (1.0 - dot(d, d) * 0.7) * (1.0 - uDark); gl_FragColor = vec4(c, 1.0); }` }));
     this.composer.addPass(this.grain);
-    this.q = autoQuality({ id: "aquarium", maxPR: Math.min(2.5, DPR), cap: 2.5, setPR: (pr) => { this.pr = pr; const n = pr > 2.05 || (!apple && pr > 1.4) ? 2 : 4; for (const t of [this.composer.renderTarget1, this.composer.renderTarget2]) if (t.samples !== n) { t.samples = n; t.dispose(); } this.grain.uniforms.uSharp.value = clamp(0.2 + (DPR / pr - 1) * 0.35, 0.2, 0.45); r.setPixelRatio(pr); this.composer.setPixelRatio(pr); if (this.ready) this.resize(); }, setBloom: (on) => { this.bloom.enabled = on; } });
+    this.q = autoQuality({ id: "aquarium", maxPR: DPR < 1.5 ? 1.5 : Math.min(3, DPR), cap: 3, start: 2.5, setPR: (pr) => { this.pr = pr; const n = pr > 2.05 || (!apple && pr > 1.55) ? 2 : 4; for (const t of [this.composer.renderTarget1, this.composer.renderTarget2]) if (t.samples !== n) { t.samples = n; t.dispose(); } this.grain.uniforms.uSharp.value = clamp(0.2 + (DPR / pr - 1) * 0.35, 0.2, 0.45); r.setPixelRatio(pr); this.composer.setPixelRatio(pr); if (this.ready) this.resize(); }, setBloom: (on) => { this.bloom.enabled = on; } });
     this.ready = true;
     this.ray = new THREE.Raycaster();
   }
@@ -123,6 +123,13 @@ export class Stage {
     if (this.hall === h) return; this.hall = h; h.scene.add(this.frame); this.pass.scene = h.scene; h.scene.environment = this.env;
     [this.bloom.strength, this.bloom.threshold] = h.bloom || [0.45, 0.8]; this.grain.uniforms.uVivid.value = h.vivid || 0.95; this.layout();
   }
+  /** 换厅前先把新厅的着色程序编译好、贴图传上显卡，旧厅照常亮着 */
+  async warm(h) {
+    const r = this.renderer, old = [this.hall, h.scene.environment], tg = r.getRenderTarget(); h.scene.environment = this.env; h.scene.add(this.frame); r.setRenderTarget(this.composer.renderTarget2);
+    try { const p = r.getContext().getExtension("KHR_parallel_shader_compile") ? r.compileAsync(h.scene, this.camera) : r.compile(h.scene, this.camera); r.setRenderTarget(tg); if (old[0]) old[0].scene.add(this.frame); await Promise.race([p, new Promise((f) => setTimeout(f, 2500))]); } catch (e) { console.warn(e); r.setRenderTarget(tg); if (old[0]) old[0].scene.add(this.frame); }
+    const T = new Set(); h.scene.traverse((o) => { for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k] && m[k].isTexture) T.add(m[k]); for (const k in m.uniforms || {}) { const v = m.uniforms[k].value; if (v && v.isTexture) T.add(v); } } });
+    let t0 = performance.now(); for (const x of T) { if (x.isRenderTargetTexture || !x.image || x.image.data === null) continue; try { r.initTexture(x); } catch (e) { /* 还没载完的，等用到再传 */ } if (performance.now() - t0 > 10) { await new Promise((f) => setTimeout(f, 0)); t0 = performance.now(); } }
+  }
   resize() { const w = innerWidth, h = innerHeight; this.renderer.setSize(w, h, false); this.composer.setSize(w, h); this.grain.uniforms.uPx.value.set(1 / (w * this.pr), 1 / (h * this.pr)); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); if (this.hall) this.layout(); }
   layout() {
     this.fU.uGlow.value = (this.hall && this.hall.glowK) || 1; const w = innerWidth, h = innerHeight, asp = w / h, port = asp < 0.9, I = this.inset, hh = this.hall, W = this.win;
@@ -153,6 +160,10 @@ export class Stage {
     c.lookAt(tx + v.slide, ty, ZF); c.updateMatrixWorld();
   }
   render() { this.composer.render(); }
+  /** 去水草厅时，把大厅的画布内存先还回去，回来会自动再建 */
+  free() { this.composer.renderTarget1.dispose(); this.composer.renderTarget2.dispose(); }
+  /** 在后台画一遍，不上屏 */
+  prime() { const r = this.renderer; r.setRenderTarget(this.composer.renderTarget2); r.clear(); r.render(this.hall.scene, this.camera); r.setRenderTarget(null); }
 
   setRay(x, y) { this.ray.setFromCamera(_n.set((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1), this.camera); return this.ray; }
   /** 屏幕坐标 → 深度为 z 的平面上的点 */

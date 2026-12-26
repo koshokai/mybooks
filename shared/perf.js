@@ -9,15 +9,15 @@
  * 用法：
  *   const q = autoQuality({ id: "flora", maxPR: 2, setPR: (pr) => {...}, setBloom: (on) => {...} });
  *   每帧调用 q.tick(真实帧间隔秒数)。换场景时可以 q.pause(秒) 先不计时。
- *   cap：允许的最高倍数（默认 2）；q.setMode("sharp") 固定用高清，"auto" 交给程序。
+ *   cap：允许的最高倍数（默认 2）；start：第一次进来先用的倍数（默认 2）；q.setMode("sharp") 固定用高清，"auto" 交给程序。
  */
-export function autoQuality({ id, maxPR, setPR, setBloom, warmup = 3, slowMs = 30, cap = 2 }) {
+export function autoQuality({ id, maxPR, setPR, setBloom, warmup = 3, slowMs = 30, cap = 2, start = 2 }) {
   const top = Math.max(0.75, Math.min(maxPR || 1, cap)), base = Math.min(top, 2), floor = base >= 1.5 ? 1 : 0.75;
   const prs = [...new Set([top, ...[1, 0.86, 0.75, 0.66, 0.58, 0.5].map((k) => Math.max(floor, base * k))].map((v) => +v.toFixed(2)))].sort((a, b) => b - a);
   const levels = prs.map((pr) => ({ pr, bloom: true })).concat([{ pr: floor, bloom: false }], floor === 1 ? [{ pr: 0.8, bloom: false }] : []), last = levels.length - 1;
   const key = `wx.quality.v2.${id}`, capKey = `wx.qcap.${id}`, modeKey = `wx.qmode.${id}`;
   const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } }, put = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
-  const first = levels.findIndex((l) => l.pr <= 2.01);
+  const first = levels.findIndex((l) => l.pr <= start + 0.01);
   let min = 0; { const [n, t] = (get(capKey) || "").split("@"); if (+t > Date.now() - 6048e5) min = Math.min(last, Math.max(0, +n || 0)); } // 一周内显存不够过，就别再升到那一档
   const saved = parseInt(get(key), 10); let level = Math.min(last, Math.max(min, saved >= 0 ? saved : first)), mode = get(modeKey) === "sharp" ? "sharp" : "auto";
   try { localStorage.removeItem(`wx.quality.${id}`); } catch {}
