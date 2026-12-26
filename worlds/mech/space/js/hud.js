@@ -31,12 +31,17 @@ export function createHud(S, camera) {
   const tag = (s, x, y) => { g.font = F(11); const q = g.measureText(s).width / 2 + 5 * u; g.fillStyle = "rgba(214,40,28,.92)"; g.fillRect(x - q, y - 10 * u, q * 2, 14 * u); g.textAlign = "center"; g.fillStyle = WH; g.fillText(s, x, y + 1 * u); };
   const onScr = (o, m = 0.03) => !o.behind && o.x > w * m && o.x < w * (1 - m) && o.y > h * m && o.y < h * (1 - m);
 
-  const api = {
+  let M0 = null; const api = {
     resize() { const r = Math.min(devicePixelRatio || 1, 2), W = innerWidth, H = innerHeight; pr = r; w = W; h = H; cv.width = Math.round(W * r); cv.height = Math.round(H * r); u = clamp(H / 620, 0.72, 1.35); },
     num(e) { if (e.kind === "ally") return; const small = e.f.T && e.f.T.small; if (e.shield) { const k = "s" + e.f.id; const q = nums.find((n) => n.k === k && n.t < 0.5); if (q) { q.t = 0.1; return; } nums.push({ p: e.p, s: "挡下", c: "#c9b48a", t: 0, sz: 13, k }); return; } hitT = 0.12; hitC = e.crit ? 1 : 0; const k = e.f.id + (e.crit ? "c" : e.weak ? "w" : "n"), q = nums.find((n) => n.k === k && n.t < 0.28); if (q) { q.n += e.n; q.s = String(Math.round(q.n)); q.t = Math.min(q.t, 0.08); return; } if (nums.length > 26) nums.shift(); nums.push({ p: e.p.clone().add(new V(0, 6, 0)), n: e.n, s: String(Math.round(e.n)), c: e.crit ? AM : e.weak ? "rgba(200,212,222,.75)" : WH, sz: e.crit ? 21 : e.weak ? 12 : small ? 13 : 16, t: 0, k }); },
     flashWarn(k, d = 1) { warn[k] = d; },
     clearNums() { nums.length = 0; },
-    draw(dt, time, M, info) {
+    /** 入学要圈出来的东西在屏幕上的位置 */
+    geo(k) { const cx = w / 2, cy = h / 2, box = (o, x, y) => (o && onScr(o, 0.02) ? { x: o.x - x * u, y: o.y - y * u, w: x * 2 * u, h: y * 2 * u } : null);
+      if (k === "heat") return { x: cx + 28 * u, y: cy - 42 * u, w: 28 * u, h: 84 * u }; if (k === "hp") return { x: cx - 104 * u, y: cy - 42 * u, w: 76 * u, h: 84 * u };
+      if (k === "tgt") { const T = P.tgt; if (!T || T.dead) return null; const o = pj(T.p), s = clamp((T.T.small ? 10 : 16) * h / (o.d * 1.05), T.T.small ? 11 : 22, h * 0.24); return onScr(o, 0.02) ? { x: o.x - s, y: o.y - s - 4 * u, w: s * 2 + 96 * u, h: Math.max(s * 2 + 8 * u, 50 * u) } : null; }
+      if (k === "way") return M0 && M0.beacon ? box(pj(M0.beacon), 52, 30) : null; if (k === "fix") return api.fix ? box({ ...pj(api.fix.p) }, 34, 28) : null; return null; },
+    draw(dt, time, M, info) { M0 = M;
       t = time; g.setTransform(pr, 0, 0, pr, 0, 0); g.clearRect(0, 0, w, h); g.lineCap = "butt"; g.lineJoin = "miter"; for (const k in warn) if ((warn[k] -= dt) <= 0) delete warn[k]; if (P.exec || info.hide) { dk.clear(); return; }
       eds.length = 0; let tip = null; const cx = w / 2, cy = h / 2, bl = (k = 10) => Math.sin(t * k) > 0;
       // —— 目的地 / 黑匣子 / 残骸 ——

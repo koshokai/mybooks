@@ -27,12 +27,12 @@ const style = () => { if (styled) return; styled = true; const s = document.crea
 
 /** o = { dock 字幕坞, tr 翻译, sfx(name) , onSkip } */
 export function createCoach({ dock, tr = (s) => s, sfx = () => {}, onSkip = () => {} }) {
-  style(); const el = document.createElement("div"), ring = document.createElement("div"), x = document.createElement("button"); el.id = "coach"; ring.id = "coRing"; x.id = "coX"; x.type = "button"; x.textContent = tr("跳过入学");
+  style(); const el = document.createElement("div"), ring = document.createElement("div"), x = document.createElement("button"); el.id = "coach"; ring.id = "coRing"; x.id = "coX"; x.type = "button"; 
   el.innerHTML = `<p><i></i><b></b></p><span></span><div><button type="button"></button></div><u></u>`; el.setAttribute("role", "status"); dock.append(el); document.body.append(ring, x);
   const q = (s) => el.querySelector(s), btn = q("button"), bar = q("u"), R = { x: 0, y: 0, w: 0, h: 0, on: false }; let cur = null, t = 0;
   const C = {
     on: false, next: false, get t() { return t; },
-    begin() { C.on = true; C.next = false; document.body.classList.add("schooling"); },
+    begin() { x.textContent = tr(document.body.classList.contains("touch") ? "跳过入学" : "按 Esc 可以跳过"); C.on = true; C.next = false; document.body.classList.add("schooling"); },
     end() { C.on = false; cur = null; document.body.classList.remove("schooling"); el.classList.remove("on", "ok"); ring.classList.remove("on"); R.on = false; },
     /** s = { n, of, h 标题, s 正文（可带 b / kbd）, at 选择器或 ()=>矩形, round, read 读多久自动下一步 } */
     show(s) { cur = s; t = 0; C.next = false; el.classList.remove("on", "ok"); void el.offsetWidth; el.classList.add("on"); q("p i").textContent = `${tr("入学")} ${s.n} / ${s.of}`; q("p b").textContent = tr(s.h); q("span").innerHTML = tr(s.s); btn.hidden = !s.read; btn.textContent = document.body.classList.contains("touch") ? tr("明白了") : tr("回车 继续"); bar.style.transform = "scaleX(0)"; ring.classList.toggle("o", !!s.round); R.on = false; },

@@ -93,6 +93,8 @@ export function createMission(S) {
   function run(i) { M.i = i; S.stage = i; M.state = "fight"; S.travel = false; S.site = SITES[i]; M.beacon = null; side = []; S.foes.length = 0; S.calm.length = 0; M.hold = null; S.wrecks.length = 0; for (const it of S.takeDrops()) e("loot", { it, p: S.P.p.clone() }); S.poi = null; S.base = null; M.hull = null; M.g0 = { dmg: S.stat.dmg, time: S.stat.time, kills: S.stat.kills, exec: S.stat.exec, saves: S.stat.saves || 0 }; S.clearOrd(); A.clear(); e("link", { on: true }); co = FLOW[i](); wait = 0; cond = null; e("stage", { i, ...STAGES[i] }); }
   /** 从某一段开始（首次进入或失败重来）；第一段第一次是从长明号弹射 */
   M.start = (i, fresh = true) => { S.place(i); if (i === 0 && !M.fails) { M.deck(); P.v.set(0, 0, 0); M.catT = CAT.T; } S.revive(fresh ? P.max : P.max * 0.8); run(i); if (M.catT > 0) S.travel = true; };
+  /** 入学：不弹射、不记关卡，直接在第一段的空域里跑教学脚本 */
+  M.flight = (gen) => { S.place(0); S.revive(P.max); M.i = 0; M.school = 1; S.stage = 0; M.state = "fight"; S.travel = true; /* 练习没有战区边界，也不会因为停着被集火 */ side = []; S.foes.length = S.calm.length = S.wrecks.length = S.recs.length = 0; S.base = S.poi = null; M.beacon = M.hold = null; S.clearOrd(); A.clear(); e("link", { on: true }); co = gen; wait = 0; cond = null; };
   /** 站到长明号的弹射轨起点 */
   M.deck = () => { const c = CARRIER; P.p.set(c.p.x + c.cat[0][0], c.p.y + c.cat[0][1] + 10.6, c.p.z + c.cat[0][2] + 6); P.v.set(0, 0, 0); P.yaw = 0; P.pitch = 0; S.axes(P); S.camPos(P.cam, false); };
   /** 连败支援：同一段每失败一次，受到的伤害少一成二，最多少四成 */
@@ -107,6 +109,7 @@ export function createMission(S) {
   const grade = () => { const g = M.g0, s = S.stat, hull = S.base ? Math.max(0, S.base.hp) : M.hull, dmg = s.dmg - g.dmg, t = s.time - g.time, fails = M.fails; let n = 100; if (hull != null) n -= (100 - hull) * 0.45; n -= Math.min(30, dmg / 45); n -= Math.min(36, fails * 14); n -= Math.min(15, Math.max(0, t - PAR[M.i]) / 6); n += Math.min(8, ((s.saves || 0) - g.saves) * 5 + (s.exec - g.exec) * 2); const r = n >= 88 ? "S" : n >= 74 ? "A" : n >= 55 ? "B" : "C"; const q = { i: M.i, r, n: Math.round(Math.min(100, n)), hull: hull == null ? null : Math.round(hull), name: S.base ? S.base.name : M.hullN, dmg: Math.round(dmg), sec: Math.round(t), fails, kills: s.kills - g.kills, saves: (s.saves || 0) - g.saves }; M.grades[M.i] = q; e("grade", { g: q }); return q; };
   M.grades = []; M.linked = true;
   S.script = (dt, I) => {
+    M.dt = dt;
     if (M.catT > 0) { M.catT -= dt; if (wait > 0 && wait < 0.5) wait = 0.5; /* 飞出去之前不说话 */ P.v.x = 0; P.v.y = M.catT < 0.45 ? 14 : 0; P.v.z = M.catT > CAT.fire ? 0 : M.catT > 0.5 ? Math.min(200, P.v.z + 300 * dt) : P.v.z + (120 - P.v.z) * Math.min(1, dt * 6); if (M.catT <= 0) { S.travel = false; e("catOff", {}); } }
     if (S.base && S.base.ship && !P.dead) { const near = P.p.distanceTo(S.base.p) < 300; if (near) { if (P.hp < P.max) P.hp = Math.min(P.max, P.hp + 70 * dt); if (P.heat > 0) P.heat = Math.max(0, P.heat - 25 * dt); } if (near !== !!M.sup) { M.sup = near; if (near && !(M.catT > 0) && S.t > 8) e("resup", {}); } }
     { const b = S.base; if (b && b.to && !P.dead) { const d = tmp.copy(b.to).sub(b.p), l = d.length(); b.mov = l > 1; if (b.mov) b.p.addScaledVector(d.divideScalar(l), Math.min(l, b.sp * dt)); } }

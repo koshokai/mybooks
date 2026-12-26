@@ -125,7 +125,7 @@ export function createSim(opt = {}) {
   /** 从一公里多外高速冲进战场：远程导弹能先打一轮。航线上有石头就换个角度，都不通就还在原地出现；从裂口里出来的不走这条 */
   const FAR = { mote: 1, wing: 1, bi: 1, duan: 1, yuan: 1, jing: 1 };
   function farIn(f, x) {
-    if (!FAR[f.kind] || x.flee || o.farIn === 0 || S.foes.some((q) => q.kind === "rift" && q.p.distanceTo(f.p) < 90)) return; a1.copy(f.p).sub(P.p); if (a1.length() < 150) return; a1.normalize();
+    if (!FAR[f.kind] || x.flee || x.here || o.farIn === 0 || S.foes.some((q) => q.kind === "rift" && q.p.distanceTo(f.p) < 90)) return; a1.copy(f.p).sub(P.p); if (a1.length() < 150) return; a1.normalize();
     for (let k = 0; k < 6; k++) { a2.copy(a1); a2.x += rr(-1, 1) * 0.12 * k; a2.y += rr(-0.4, 1) * 0.1 * (k + 0.5); a2.z += rr(-1, 1) * 0.12 * k; a3.copy(f.p).addScaledVector(a2.normalize(), rr(1000, 1400)); if (W.seg(f.p, a3, f.r + 8) <= 1) continue; f.to = f.p.clone(); f.p.copy(a3); f.toT = 0; f.v.copy(a2).multiplyScalar(-500); return; }
   }
   function enter(f, dt) { f.toT += dt; a1.copy(f.to).sub(f.p); const d = a1.length(); if (d < 45 || f.toT > 7) { f.to = null; f.v.multiplyScalar(0.5); return; } turnTo(f, f.to, 5, dt); f.v.lerp(a1.multiplyScalar(clamp(d * 1.5, 130, 520) / d), Math.min(1, dt * 4)); moveFoe(f, dt); }
@@ -447,7 +447,7 @@ export function createSim(opt = {}) {
     bi: { dmg: 170, b: (f) => (LATE && f.skN % 2 === 0 ? ["连环撞", ["parry", "dash", "parry"]] : ["崩岳", ["far", "parry"]]) }, yuan: { dmg: 150, b: (f) => (LATE && f.skN % 2 === 0 ? ["变线狙击", ["dash", "parry", "dash"]] : ["三连点名", ["dash", "dash", "dash"]]) }, jing: { dmg: 120, b: (f) => (LATE && f.skN % 2 === 0 ? ["回声", ["parry", "cut"]] : ["超频", ["cut"]]) },
     duan: { dmg: 140, b: (f) => (LATE && f.skN % 2 === 0 ? ["回身断流", ["parry", "dash", "cut"]] : ["断流", ["parry", "cut"]]) },
     ace: { dmg: 150, b: (f) => ["零号追命", Array.from({ length: f.phase === 2 ? 4 : 3 }, () => (R() < 0.5 ? "dash" : "parry"))] }, heart: { dmg: 150, b: () => ["吞光", ["dash", "parry", "dash", "parry"]] },
-  }, FREE = { walk: 1, move: 1, fly: 1 }, ez = o.touch ? 1.25 : 1; S.lastDash = S.lastGuard = -9; S.skGap = 5; S.cast = null;
+  }, FREE = { walk: 1, move: 1, fly: 1 }, ez = o.touch ? 1.25 : 1; S.lastDash = S.lastGuard = -9; S.skGap = 5; S.cast = null; S.stagger = stagger; S.kill = kill;
   const beatT = (k, i) => ({ far: 2.7, cut: 5, dash: i ? 1.05 : 1.5, parry: i ? 1.05 : 1.5 }[k] * ez * (0.55 + 0.45 * D.react) * (ACT > 3 && k !== "far" && k !== "cut" ? 0.92 : 1));
   function castTry(f, dt) {
     if (S.cast) return false; f.skCd -= dt; const d = f.p.distanceTo(P.p); if (f.skCd > 0 || S.skGap > 0 || f.quiet > 0 || !f.los || tg(f) !== P || d > 460 || f.sealed || !(FREE[f.st] || f.kind === "heart" && f.t < 3) || P.over > 0 || P.ultT > 0 || (f.kind === "jing" && f.gun.off)) return false;
