@@ -27,7 +27,7 @@ export const ready = ZH ? Promise.resolve() : (LANG === "ja" ? import("../lang/j
 /** 地图上每个厅的单字图标：日语换成日本汉字，英语用厅名的首字母 */
 const JK = { 鱼: "魚", 鲸: "鯨", 鲎: "古", 虾: "蟹", 马: "馬", 极: "極" }; export const mark = (h) => (ZH ? h.k : LANG === "ja" ? JK[h.k] || h.k : t(h.n)[0]);
 /** 下面那条窄窄的厅名、地图上的厅名：日语省掉「の部屋」。极地厅那排小标签也用短名 */
-const SHORT = { 北极熊: "クマ", 北极狐: "キツネ" }; export const brief = (n) => (LANG === "ja" ? SHORT[n] || t(n).replace(/の部屋$/, "") : t(n));
+const SHORT = { 北极熊: "クマ", 北极狐: "キツネ", 礁洞与沙地: "岩穴", 雨林大河厅: "大河" }; export const brief = (n) => (LANG === "ja" ? SHORT[n] || t(n).replace(/の部屋$/, "") : t(n));
 /** 三个字样的切换按钮：标题页和菜单里都用 */
 export const picker = () => `<span class="lang" translate="no">${[["zh", "中文"], ["ja", "日本語"], ["en", "English"]].map(([k, n]) => `<button type="button" data-l="${k}"${k === LANG ? ' class="on" aria-current="true"' : ""}>${n}</button>`).join("")}</span>`;
 document.addEventListener("click", (e) => { const b = e.target.closest && e.target.closest(".lang [data-l]"); if (!b) return; e.preventDefault(); e.stopPropagation(); if (b.dataset.l !== LANG) { dispatchEvent(new Event("pagehide")); setLang(b.dataset.l); } }, true);
