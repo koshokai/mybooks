@@ -9,13 +9,13 @@ export const CAST = {
   grouper: { n: 1, v: 0.24, st: 0.24, roll: 0.1, cap: 0.3 },
   wrasse: { n: 1, v: 0.42, st: 0.3, roll: 0.1, cap: 0.32 },
   mola: { n: 1, v: 0.4, rate: 1.5, roll: 0.25, cap: 0.55 },
-  tuna: { n: 6, v: 3.3, st: 0.75, gap: [0, 1.5, 1.9, 3.6, 4.2, 5.8], lat: [0, 0.5, -0.5, 0.12, -0.46, 0.42], up: [0, 0.16, -0.2, 0.36, -0.12, 0.08], roll: 0.9, cap: 0.3 },
-  mahi: { n: 3, v: 1.9, st: 0.8, gap: [0, 1.9, 2.6], lat: [0, 0.42, -0.36], up: [0, 0.12, -0.16], roll: 0.5, cap: 0.3 },
-  eagleray: { n: 3, v: 1.25, rate: 2.2, glide: 1, gap: [0, 5.0, 10.0], lat: [0, 0.22, -0.2], up: [0, 0.15, -0.12], roll: 1.0, cap: 0.55 },
-  manta: { n: 1, v: 1.15, rate: 1.55, glide: 0.6, roll: 1.1, cap: 0.56 },
+  tuna: { n: 6, v: 3.3, st: 0.75, gap: [0, 1.6, 2.1, 3.9, 4.6, 6.3], lat: [0, 0.52, -0.52, 0.1, -0.5, 0.45], up: [0, 0.16, -0.2, 0.36, -0.12, 0.08], roll: 0.9, cap: 0.3 },
+  mahi: { n: 3, v: 1.9, st: 0.8, gap: [0, 1.75, 3.5], lat: [0, 0.3, -0.25], up: [0, 0.12, -0.16], roll: 0.5, cap: 0.3 },
+  eagleray: { n: 3, v: 1.25, rate: 2.2, glide: 1, gap: [0, 5.0, 10.0], lat: [0, 0.22, -0.2], up: [0, 0.15, -0.12], roll: 1.0, cap: 0.6, ck: 0.7 },
+  manta: { n: 1, v: 1.15, rate: 1.55, glide: 0.6, roll: 1.1, cap: 0.62, ck: 0.6 },
 };
-export const WHALE = { size: [0, 8.6, 8.2, 7.4], v: 1.3, cap: 0.265 };
-export const TURTLE = { size: 1.6, v: 0.5, cap: 0.72 };
+export const WHALE = { size: [0, 8.6, 8.2, 7.4], v: 1.3, cap: 0.29 };
+export const TURTLE = { size: 1.6, v: 0.5, cap: 0.85 };
 /* 数量 [手机, 电脑]；鱼的条数随画质档位再打折 */
 export const COUNT = { sardine: [2200, 5200], fusilier: [150, 300], goldtrev: [9, 12], bigeye: [90, 170], barracuda: [18, 30], trigger: [22, 36], batfish: [5, 7], anthias: [120, 220], anthiasm: [14, 24], banner: [12, 18], emperor: [2, 2], chromis: [90, 150] };
 /* 鱼群的地盘。lane：C 中心，R [半长, 半宽, 起伏]，E [起伏频率, 相位, 抖动]，W [角速度, 初相, 转角]，box [队伍长, 高, 宽] */
