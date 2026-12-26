@@ -5,6 +5,7 @@ import { Geo, rng, noise3, fbm3, col, clamp, lerp, smooth, icosphere } from "./g
 import { sea, tube } from "./corals.js";
 import { rockList, rockMats, tex } from "./real.js";
 import { floor, ROCKS, ground } from "./ocean-map.js";
+import { Merge } from "./field.js";
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), L3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], TAU = Math.PI * 2;
 /* ---------------- 贴图：珊瑚虫、柳珊瑚扇 ---------------- */
@@ -39,8 +40,6 @@ const fanGeo = () => { const g = new Geo(); g.grid(7, 7, (u, v) => { const x = (
 
 /* ---------------- 摆放 ---------------- */
 /** 合并：把一堆几何体按矩阵和底色装进一个网格 */
-class Merge { constructor() { this.L = []; this.nv = 0; this.ni = 0; } add(g, m, tint = null) { this.L.push([g, m, tint]); this.nv += g.attributes.position.count; this.ni += g.index.count; }
-  build() { const n = this.nv, P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Float32Array(n * 4), T2 = new Float32Array(n * 2), A = new Float32Array(n), B = new Float32Array(n), I = new Uint32Array(this.ni), v = V(0, 0, 0), nm = new THREE.Matrix3(); let o = 0, k = 0; for (const [g, m, t] of this.L) { const p = g.attributes.position, q = g.attributes.normal, c = g.attributes.color, u = g.attributes.uv, a = g.attributes.aA; nm.getNormalMatrix(m); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(m).toArray(P, (o + i) * 3); v.fromBufferAttribute(q, i).applyMatrix3(nm).normalize().toArray(N, (o + i) * 3); const j = (o + i) * 4; for (let e = 0; e < 3; e++) C[j + e] = c.array[i * 4 + e] * (t ? t[e] : 1); C[j + 3] = 1; T2[(o + i) * 2] = u.getX(i); T2[(o + i) * 2 + 1] = u.getY(i); A[o + i] = a.getX(i); } for (let i = 0; i < g.index.count; i++) I[k++] = g.index.array[i] + o; o += p.count; } const r = new THREE.BufferGeometry(); r.setAttribute("position", new THREE.BufferAttribute(P, 3)); r.setAttribute("normal", new THREE.BufferAttribute(N, 3)); r.setAttribute("color", new THREE.BufferAttribute(C, 4)); r.setAttribute("uv", new THREE.BufferAttribute(T2, 2)); r.setAttribute("aA", new THREE.BufferAttribute(A, 1)); r.setAttribute("aB", new THREE.BufferAttribute(B, 1)); r.setIndex(new THREE.BufferAttribute(I, 1)); r.computeBoundingSphere(); return r; } }
 const CID = { soft: "softcoral", barrel: "barrel", crinoid: "crinoid", fan: "fan", bush: "staghorn", table: "table", dome: "brain" }; // 点到哪种，翻开哪张图鉴
 /* [种类, x, z, 大小, 颜色, 转角, 侧倾, 底部高度]：竖屏横屏各一份。底部高度是照着礁石表面量好的，动了礁石就要重新量，不然会悬空 */
 const PK = "#e8447e", OR = "#f07a28", YE = "#f2c22a", PU = "#9a4ae0", RD = "#d8242e", MG = "#d63aa8", TN = "#c9a06a", GN = "#5aa86a", BL = "#5a86d8", LV = "#b79ae8", CR = "#f0d8b0";
@@ -86,4 +85,6 @@ export function reef(kind, q = 1) {
   return { grp, top, over, heads, balls, spots };
 }
 /** 单独一株，给图鉴拍照用 */
+/** 别的厅也能种这些珊瑚：L = [[种类, 矩阵, 颜色], …] → 一个珊瑚网格、一个柳珊瑚扇网格 */
+export function garden(L) { const co = new Merge(), fa = new Merge(), vs = variants(), mt = mats(), out = []; L.forEach(([t, m, c], i) => (t === "fan" ? fa : co).add(vs[t][i % vs[t].length], m, col(c))); for (const [M, k] of [[co, mt.coral], [fa, mt.fan]]) if (M.L.length) { const o = new THREE.Mesh(M.build(), k); o.frustumCulled = false; o.userData.kind = "coral"; out.push(o); } return out; }
 export function bit(kind, c) { const M = new Merge(), g = variants()[kind][0]; g.computeBoundingBox(); const b = g.boundingBox, s = 1 / Math.max(b.max.x - b.min.x, b.max.y - b.min.y); M.add(g, new THREE.Matrix4().makeScale(s, s, s).setPosition((-s * (b.min.x + b.max.x)) / 2, (-s * (b.min.y + b.max.y)) / 2, 0), col(c)); return new THREE.Mesh(M.build(), new THREE.MeshPhysicalMaterial({ vertexColors: true, map: polyps(), roughness: 0.65, clearcoat: 0.2, side: THREE.DoubleSide })); }

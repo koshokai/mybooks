@@ -34,14 +34,14 @@ const FS = /* glsl */ `uniform sampler2D uMap; uniform vec3 uFog, uSky, uGnd, uS
     vec3 l = mix(uGnd, uSky, 0.5 + 0.5 * h) * 0.62 + uSunC * (max(h, 0.0) * 1.05 + 0.18 * max(dot(n, v), 0.0)); float sp = pow(max(dot(reflect(-v, n), up), 0.0), 14.0) + 0.35 * pow(max(dot(n, v), 0.0), 8.0) * max(vF, 0.0); vec3 o = c * l * (1.0 + 0.3 * uMet) + (0.3 + c) * uSunC * sp * uMet * 1.25;
     float w = max(vD - uNF.x, 0.0) / max(uNF.y - uNF.x, 0.1); o *= exp(-w * vec3(1.5, 0.42, 0.3)); gl_FragColor = vec4(mix(o, uFog, 1.0 - exp(-pow(w * 1.55 + 1e-5, 1.25))), 1.0); }`;
 const G = {};
-const geoS = (id, q) => (G[id + q] ||= build(SMALL[id].parts(), { q, ua: cellOf(id) }));
+const geoS = (id, q) => (G[id + q] ||= build(SMALL[id].parts(), { q, ua: SMALL[id].ua || cellOf(id) }));
 const TAU = 6.2832, sat = (x) => (x < 0 ? 0 : x > 1 ? 1 : x), sst = (a, b, x) => { x = sat((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 export class School {
   /** o：n 条数，m 游法，met 银亮程度，place(i, R) → aJ 四个数 */
   constructor(scene, id, { n, m, met = 0.35, size = 0, wv = 9, place = null, seed = 1, q: qa = 1 }) {
     const S = SMALL[id], b = geoS(id, qa), g = new THREE.InstancedBufferGeometry(); g.index = b.index; for (const k of ["position", "normal", "uv", "aA", "aB"]) g.setAttribute(k, b.attributes[k]); let q = seed * 7919 + 13; const R = () => { q = (Math.imul(q, 1103515245) + 12345) & 0x7fffffff; return q / 0x7fffffff; }; this.R = R; this.max = n; this.I = new Float32Array(n * 4); this.J = new Float32Array(n * 4);
     for (let i = 0; i < n * 4; i++) this.I[i] = R(); g.setAttribute("aI", new THREE.InstancedBufferAttribute(this.I, 4)); g.setAttribute("aJ", (this.jt = new THREE.InstancedBufferAttribute(this.J, 4))); g.instanceCount = n; this.id = id; this.m = m; this.g = g; this.size = size || S.size; this.t = 0; this.A = caps(); this.E = caps(); this.sc = new Float32Array(NCAP); this.ix = new Int16Array(NCAP); this.mid = { x: 0, y: 0, z: 0, r: 3 };
-    const u = (this.u = { ...FU, uA: { value: this.A }, uB: { value: this.E }, uNc: { value: 0 }, uT: { value: 0 }, uM: { value: m }, uSz: { value: this.size }, uWv: { value: wv }, uMet: { value: met }, uC: { value: new THREE.Vector4() }, uR: { value: new THREE.Vector4(1, 1, 0, 0) }, uE: { value: new THREE.Vector4() }, uW: { value: new THREE.Vector4() }, uSw: { value: new THREE.Vector4(...S.sw) }, uFl: { value: new THREE.Vector4(...S.fl) } }); u.uMap = { value: tex("ocean/small") };
+    const u = (this.u = { ...FU, uA: { value: this.A }, uB: { value: this.E }, uNc: { value: 0 }, uT: { value: 0 }, uM: { value: m }, uSz: { value: this.size }, uWv: { value: wv }, uMet: { value: met }, uC: { value: new THREE.Vector4() }, uR: { value: new THREE.Vector4(1, 1, 0, 0) }, uE: { value: new THREE.Vector4() }, uW: { value: new THREE.Vector4() }, uSw: { value: new THREE.Vector4(...S.sw) }, uFl: { value: new THREE.Vector4(...S.fl) } }); u.uMap = { value: tex(S.map || "ocean/small") };
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, side: THREE.DoubleSide, vertexShader: VS, fragmentShader: FS })); this.mesh.frustumCulled = false; scene.add(this.mesh); if (place) this.place(place);
   }
   place(f) { for (let i = 0; i < this.max; i++) { const j = f(i, this.R, this.max); for (let k = 0; k < 4; k++) this.J[i * 4 + k] = j[k] || 0; } this.jt.needsUpdate = true; }
