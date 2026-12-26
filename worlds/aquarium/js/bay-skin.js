@@ -9,7 +9,7 @@ const gape = (c, p, P, w = 0.0013, k = 0.85, dc = BLK) => { let y = 9; for (let 
 /** 细长的旧划痕：n 道随机的线段，画在 (x, 周向) 平面上 */
 const scars = (n, seed, box, len, wd) => { const R = rng(seed), S = []; for (let i = 0; i < n; i++) { const a = (R() - 0.5) * 2.4 + (R() < 0.3 ? 1.5 : 0), l = len * (0.3 + R() * R() * 1.4); S.push([box[0] + R() * (box[2] - box[0]), box[1] + R() * (box[3] - box[1]), Math.cos(a) * l, Math.sin(a) * l, (R() - 0.5) * 0.5 * l, wd * (0.5 + R()), 0.35 + R() * 0.65, R() < 0.35 ? 1 : 0]); } return (x, y) => { let k = 0; for (const s of S) { const l2 = s[2] * s[2] + s[3] * s[3], t = ((x - s[0]) * s[2] + (y - s[1]) * s[3]) / l2; if (t < 0 || t > 1) continue; const bw = s[4] * 4 * t * (1 - t), dx = x - s[0] - s[2] * t, dy = y - s[1] - s[3] * t, q = Math.abs((dx * -s[3] + dy * s[2]) / Math.sqrt(l2) - bw), v = Math.max(gs(q, s[5]), s[7] ? gs(q - s[5] * 5, s[5]) : 0) * s[6] * smooth(0, 0.12, t) * smooth(1, 0.8, t); if (v > k) k = v; } return k; }; };
 const orcaSkin = (calf) => () => {
-  const bk = calf ? col("#15171a") : col("#0c0e11"), bk2 = col("#1d2126"), wh = calf ? col("#f0ddb8") : col("#eef0ec"), sad = col("#6f7a82"), sc = scars(calf ? 5 : 34, 11, [-0.45, -0.12, 0.45, 0.15], 0.07, 0.0008);
+  const bk = calf ? col("#23272c") : col("#1a1e23"), bk2 = col("#2c3238"), wh = calf ? col("#f0ddb8") : col("#eef0ec"), sad = col("#6f7a82"), sc = scars(calf ? 5 : 34, 11, [-0.45, -0.12, 0.45, 0.15], 0.07, 0.0008);
   return (q, u, w, p, s, t) => {
     const n = F(p[0] * 9, p[1] * 9, p[2] * 9, 3, 5) * 0.1; let c = L3(bk, bk2, 0.4 + n * 3);
     if (q.id === "body") {
@@ -49,7 +49,7 @@ Object.assign(SKIN, {
       return { c: mk(L3(bk, dk, 0.35 + n * 0.3), silk(p)) }; };
   },
   dall() {
-    const bk = col("#0f1215"), g2 = col("#262c31"), wh = col("#eef0ed"), g = col("#b9c0c3");
+    const bk = col("#20262b"), g2 = col("#333a40"), wh = col("#eef0ed"), g = col("#b9c0c3");
     return (q, u, w, p, s, t) => { const n = F(p[0] * 9, p[1] * 9, p[2] * 9, 3, 35) * 0.1;
       if (q.id === "body") { /* 黑身子，肚子和两侧后半截一大片白，边界圆圆的 */ const x = (s - 0.6) / 0.21, up = -0.05 - 0.5 * smooth(0.2, 1, x) - 0.75 * smooth(-0.55, -1.05, x) + 0.05 * Math.sin(s * 30); let k = smooth(0.06, -0.06, t - up + n * 0.6) * smooth(1.06, 0.98, Math.abs(x)); let c = L3(L3(bk, g2, 0.4 + n * 3), L3(wh, g, smooth(0.95, 0.3, Math.abs(x)) * 0.12), k); c = L3(c, g, smooth(0.9, 1, s) * 0.3); c = gape(c, p, [[0.4985, -0.0165], [0.475, -0.02], [0.45, -0.018], [0.437, -0.012]], 0.0011, 0.5, col("#3c4246")); c = blow(c, p, 0.385, 0.04, 0.007); return { c: mk(c, silk(p)) }; }
       let c = L3(bk, g2, 0.35 + n * 3); const e = te2(w); if (q.id === "dor") c = L3(c, wh, smooth(0.34, 0.62, u + 0.14 * e + n) * 0.88); if (q.id === "flk") c = L3(c, wh, smooth(0.8, 0.95, e + n * 0.5) * 0.8); return { c: mk(c, silk(p)) }; };

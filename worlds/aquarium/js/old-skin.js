@@ -4,7 +4,7 @@ const { L3, mk, gs, N, F, BLK, spots, col, smooth, lerp } = KIT;
 const G = (d, w) => Math.exp(-((d / w) ** 2));
 /** 甲壳：细麻点加大块深浅 */
 const chitin = (p, k = 1) => 1 + k * (0.3 * F(p[0] * 60, p[1] * 60, p[2] * 60, 3, 4) + 0.28 * F(p[0] * 11, p[1] * 11, p[2] * 11, 3, 8));
-Object.assign(EYES, { horsecrab: { iris: "#4a3a20", pu: 0.12 }, nautilus: { iris: "#c8b49a", pu: 0.24 }, ammon: { iris: "#d8c08a", pu: 0.4, slit: 1 }, endo: { iris: "#d0bc88", pu: 0.42, slit: 1 } });
+Object.assign(EYES, { horsecrab: { iris: "#4a3a20", pu: 0.12 }, nautilus: { iris: "#c2a382", pu: 0.17 }, ammon: { iris: "#c8ac80", pu: 0.26 }, endo: { iris: "#b89a78", pu: 0.26 } });
 Object.assign(SKIN, {
   horsecrab() {
     const ol = col("#6d5a34"), dk = col("#33291a"), am = col("#a27a3a"), lt = col("#c0a066"), un = col("#7a5426"), un2 = col("#4a2f16"), gl = col("#8a3f2c");
@@ -70,9 +70,9 @@ Object.assign(SKIN, {
     const bk = col("#4c3b2a"), md = col("#8a6a44"), wh = col("#dccba6"), dk = col("#241a14"), bone = col("#c9a876"), jw = col("#e9dcc0"), gn = col("#4e5a48");
     return (q, u, w, p, s, t) => { const n = F(p[0] * 6, p[1] * 6, p[2] * 6, 4, 3);
       if (q.id === "body") { const arm = smooth(0.424, 0.416, s); let c = L3(md, L3(bk, gn, 0.35 + n), smooth(-0.2, 0.7, t + n * 0.5)); c = L3(c, wh, smooth(-0.4, -0.85, t + n * 0.4));
-        if (arm > 0.5) { c = L3(c, bone, 0.3); c = mk(c, 0.86 + 0.34 * smooth(0.9, 0.3, spots(p[0], t * 0.13, 150, 9, 0.3, 0.55)[0]) + 0.3 * n); /* 骨甲之间的缝 */ const seam = (d, w0 = 0.0026) => { c = L3(c, dk, gs(d, w0) * 0.8); c = L3(c, bone, gs(d - w0 * 2.4, w0) * 0.3); }; seam(s - 0.207 - 0.012 * Math.sin(t * 2)); if (s < 0.207) { seam((t - 0.62 - 1.6 * (s - 0.1)) * 0.11); seam((s - 0.125 - 0.03 * t) * smooth(0.4, 0.7, t) + (t < 0.4 ? 1 : 0)); if (t < 0.55) seam(Math.hypot(p[0] - 0.432, p[1] - 0.042) - 0.031 - 0.004 * Math.sin(t * 9)); } else { seam((t - 0.55 + 0.6 * (s - 0.3)) * 0.13); seam((t + 0.5) * 0.13); seam((s - 0.31 + 0.05 * t) * (t > -0.5 && t < 0.5 ? 1 : 9)); } }
+        if (arm > 0.5) { c = L3(c, bone, 0.3); c = mk(c, 0.86 + 0.34 * smooth(0.9, 0.3, spots(p[0], t * 0.13, 150, 9, 0.3, 0.55)[0]) + 0.3 * n); /* 骨甲之间的缝 */ const sm = L3(dk, bone, 0.32), seam = (d, w0 = 0.0036) => { c = L3(c, sm, gs(d, w0) * 0.5); c = L3(c, bone, gs(d - w0 * 2.2, w0) * 0.2); }; seam(s - 0.207 - 0.012 * Math.sin(t * 2)); if (s < 0.207) { seam((t - 0.84 + 0.5 * (s - 0.1)) * 0.11); if (t < 0.7) seam(Math.hypot(p[0] - 0.432, p[1] - 0.042) - 0.031 - 0.004 * Math.sin(t * 9)); } else { seam((t - 0.55 + 0.6 * (s - 0.3)) * 0.13); seam((t + 0.5) * 0.13); seam((s - 0.31 + 0.05 * t) * (t > -0.5 && t < 0.5 ? 1 : 9)); } }
         else { c = mk(c, 1 + 0.45 * F(p[0] * 60, p[1] * 60, p[2] * 60, 3, 5)); const b = Math.sin(p[0] * 46 + 1.4 * n + t * 0.6); c = L3(c, dk, smooth(0.1, 0.7, b) * smooth(-0.35, 0.2, t) * 0.45); }
-        /* 嘴 */ { const y = p[1] - (-0.052 + (0.5 - p[0]) * 0.12), k = gs(y, 0.0075) * smooth(0.165, 0.14, s); c = L3(c, [0.02, 0.008, 0.007], k); } return { c: socket(c, p, 0.432, 0.042, 0.0135, 0.55) }; }
+        /* 嘴 */ { const y = p[1] - (-0.052 + (0.5 - p[0]) * 0.12), k = gs(y, 0.006) * smooth(0.165, 0.13, s); c = L3(c, [0.075, 0.045, 0.034], k * 0.85); } return { c: socket(c, p, 0.432, 0.042, 0.0135, 0.55) }; }
       if (q.id === "jaw") { let c = L3(jw, bone, smooth(0.5, 0, u) * 0.6 + n); return { c: mk(c, 1 + 0.15 * F(p[0] * 90, p[1] * 90, 0, 3, 4)) }; }
       let c = L3(L3(md, bk, 0.6), gn, 0.3 + n); const e = te2(w); c = mk(c, 0.85 + 0.25 * Math.pow(Math.abs(Math.cos(e * 22 + u * 5)), 3)); c = L3(c, dk, smooth(0.7, 1, u) * 0.4); if (q.pair && w > 0.5) c = L3(c, wh, 0.35); return { c }; };
   },
