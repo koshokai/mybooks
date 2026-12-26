@@ -283,7 +283,7 @@ function clearDir(c, f0) {
 }
 function finisher(b) {
   G.J.off(); hud.clear();  mode = "cine"; document.body.dataset.mode = "cine"; G.mode = "cine"; hud.show(false); hud.boss(null); hud.sayClear(); bars(1); input.release(); input.enabled = false; G.cam.fp = false; setCockpit(false); for (const f of G.alive()) if (f !== b) f.damage(9999, f.w[0]); const p = G.pl, f = clearDir(b.p, Math.atan2(b.p.x - p.p.x, b.p.z - p.p.z)), fv = new V(Math.sin(f), 0, Math.cos(f)), sd = new V(Math.cos(f), 0, -Math.sin(f)), B0 = b.p.clone(); let q = 0; const once = (n, fn) => { if (q < n) { q = n; fn(); } }; const at = (a, s, y) => [B0.x + fv.x * a + sd.x * s, y, B0.z + fv.z * a + sd.z * s];
-  p.inv = 99; G.slow(0.25, 0.5); fin.uImpact.value = 1; G.sfx("break", null, 1); const end = () => { bars(0); $("#bSkip").classList.remove("on"); if (b.on) b.gone(); b.gone_ = true; G.cineSpeed = 0; plumeK = 0; anim.stop(); p.v.set(0, 0, 0); p.inv = 1.5; cineOut(); hud.boss(null); };
+  p.inv = 99; G.slow(0.25, 0.5); fin.uImpact.value = 1; G.sfx("break", null, 1); const end = () => { bars(0); $("#bSkip").classList.remove("on"); if (b.on) b.gone(); b.gone_ = true; G.cineSpeed = 0; plumeK = 0; anim.stop(); p.v.set(0, 0, 0); p.inv = 1.5; cineOut(); hud.boss(null); if (!b.paid) { b.paid = 1; G.onKill(b); } /* 大首领走的是终结演出，战利品和击破数在这里结 */ };
   if (SPECS[b.type].outro) { // 母体太大：冲刺跃起，劈开眼睛，背对着它落水，身后整座平台垮掉
     const O = SPECS[b.type].outro(b, { G, cam, pt: at, lerp, sm }), E = b.w[0].clone();
     play([

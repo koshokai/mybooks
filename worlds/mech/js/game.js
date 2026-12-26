@@ -64,7 +64,7 @@ export function createGame(E) { // E: scene, camera, fx, rig, anim, hud, audio, 
     hp: () => (pl.dead ? 0 : pl.hp / pl.max), heal: (k) => { if (!pl.dead && pl.hp > 0) pl.hp = Math.min(pl.max, pl.hp + pl.max * k); },
     burn: (f, d) => { if (!f.on || f.dead) return; const p = f.w[0].clone(); for (let i = 0; i < 4; i++) fx.emit(p.x + rr(-3, 3), p.y + rr(-2, 3), p.z + rr(-3, 3), 0, rr(5, 11), 0, 0.5, 2.4, 0.4, 4, 4.2, 1.7, 0.35); dealt(f, f.damage(d, p, null), p, false, true); },
     flock: (n) => { const L = alive().sort((a, b) => a.p.distanceToSquared(pl.p) - b.p.distanceToSquared(pl.p)).filter((f) => f.p.distanceTo(pl.p) < 900).slice(0, n); if (!L.length) return; for (let i = 0; i < n; i++) G.later(i * 0.07, () => { if (G.mode === "play") salvo.launch(L[i % L.length], i, n); }); G.sfx(snd("missiles", "missile"), null, 0.6); },
-    cue: (id) => { const c = SIG[id].rgb; a5.set(pl.p.x, pl.p.y + 9, pl.p.z); fx.ball(a5.clone(), 3, 17, 0.3, [c[0] * 0.5, c[1] * 0.5, c[2] * 0.5], 0.7, 0.05); if (id !== "zero" || X.st.zero > 0) G.sfx(snd("heal", "tick"), null, 0.35); },
+    cue: (id) => { const c = SIG[id].rgb; a5.set(pl.p.x, pl.p.y + 9, pl.p.z); if (Math.abs(G.time - (X.at || -9)) > 0.3) { X.at = G.time; fx.ball(a5.clone(), 2, 10, 0.24, [c[0] * 0.16, c[1] * 0.16, c[2] * 0.16], 0.3, 0.05); fx.spark(a5.clone(), 12, 34, c); } if (id !== "zero" || X.st.zero > 0) G.sfx(snd("heal", "tick"), null, 0.35); },
   }));
   G.animMove = () => anim.st.move; /* 正在挥刀：敌人的刀砍过来时算拼刀 */ G.slashing = () => { const m = anim.st.move, D = m && MOVES[m]; return !!D && !!D.hit && anim.st.mt < D.hit[1] + 0.06; }; G.animStop = () => anim.stop(); G.flap = (k) => anim.flap(k); G.wing = (s, o) => rig.bones["wing." + (s > 0 ? "L" : "R")].localToWorld(o);
   G.shot = (p, d, g, dmg) => shots.push({ p: p.clone(), v: d.clone().multiplyScalar(g.sp), t: 0, T: G.target, g, dmg });
@@ -120,7 +120,7 @@ export function createGame(E) { // E: scene, camera, fx, rig, anim, hud, audio, 
   G.regear = () => { const k = pl.hp / pl.max; U = derive(U.base); G.U = U; pl.max = U.hp; pl.hp = Math.max(1, Math.round(U.hp * k)); G.dmgK = U.all; G.crit = U.crit; X.set(U.sg); pl.mis = Math.min(pl.mis, U.ms.n); G.onGear && G.onGear(U); };
   G.start = (free, gen) => { G.free = free; G.mode = "play"; G.regear(); G.foeK = foeScale(); G.reset(); loot.reset(); J.flights = J.far = salvo.fired = 0; G.fastest = 0; G.score = 0; G.kills = G.dmgTaken = G.dmgDone = G.hits = G.maxCombo = G.playT = G.parries = G.iais = G.ults = G.maxStreak = heat.kills = 0; script = { g: gen(G), w: 0 }; };
   G.setScript = (g) => { script = { g, w: 0 }; };
-  G.spawnBoss = (type, x, z, opt) => { const b = G.spawn(type, x, 0, z, Math.atan2(pl.p.x - x, pl.p.z - z), opt); G.boss = b; b.gone_ = false; return b; };
+  G.spawnBoss = (type, x, z, opt) => { const b = G.spawn(type, x, 0, z, Math.atan2(pl.p.x - x, pl.p.z - z), opt); G.boss = b; b.gone_ = false; b.paid = 0; return b; };
   G.failAsset = (q) => { if (pl.dead) return; pl.dead = 0; G.mode = "fail"; E.onFail(q); };
   G.fail = () => { if (J.on) J.leave(0.3); pl.dead = 0.001; G.slow(0.2, 1.2); fin.uImpact.value = 1; fx.boom(a1.copy(pl.p).setY(pl.p.y + 9), 1.4); G.sfx("boom2", null, 1); E.onFail(); };
 

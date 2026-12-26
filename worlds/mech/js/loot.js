@@ -17,7 +17,7 @@ export function createLoot(G, { fx, hud, snd }) {
       if (K.sig && !K.sigd && f.type === SIG[K.sig].ft && (f.sig || !["crab", "rival"].includes(f.type))) { K.sigd = 1; const it = gear.rollSig(K.sig, K.lv, K.deep); if (it) K.drop(f.w[0], it); else K.miss = K.sig; }
     },
     drop(p, it) { const v = new V(rr(-1, 1), 0, rr(-1, 1)).normalize().multiplyScalar(rr(6, 16)); drops.push({ p: p.clone(), v: v.setY(20), it, t: 0 }); const c = gear.rgbOf(it); fx.ball(p, 1, 10 + it.r * 5, 0.4, c, 0.9, 0.06); if (it.x) fx.ball(p, 2, 34, 0.7, c, 0.8, 0.08); if (it.r > 1) { G.sfx(snd("unlock", "parry"), null, 0.6); G.slow(0.35, 0.35); } },
-    pick(d) { const r = gear.take(d.it), c = gear.rgbOf(d.it); K.items.push(d.it); if (r.broke) for (const k in r.broke) K.broke[k] += r.broke[k]; hud.loot && hud.loot(d.it, r); G.sfx(d.it.r > 1 ? snd("unlock", "heal") : snd("card", "heal"), null, 0.7); fx.ball(a1.set(G.pl.p.x, G.pl.p.y + 9, G.pl.p.z), 2, 16, 0.3, c, 0.8, 0.06); if (r.on) G.regear && G.regear(); },
+    pick(d) { const r = gear.take(d.it), c = gear.rgbOf(d.it); K.items.push(d.it); if (r.broke) for (const k in r.broke) K.broke[k] += r.broke[k]; hud.loot && hud.loot(d.it, r); G.sfx(d.it.r > 1 ? snd("unlock", "heal") : snd("card", "heal"), null, 0.7); fx.ball(a1.set(G.pl.p.x, G.pl.p.y + 9, G.pl.p.z), 2, 9, 0.22, [c[0] * 0.3, c[1] * 0.3, c[2] * 0.3], 0.35, 0.06); if (r.on) G.regear && G.regear(); },
     flush() { for (const d of drops.splice(0)) K.pick(d); },
     list: drops,
     update(dt) {

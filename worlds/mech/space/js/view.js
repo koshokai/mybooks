@@ -238,7 +238,7 @@ export function createView({ scene, camera, tier, models, sun, fin, unit = "lan"
         case "blast": boom(e.p, 2.6, { fire: 1 }); fx.flash(e.p, [1.6, 1.1, 0.5], 220, 0.4, 3); for (let i = 0; i < 3; i++) fx.emit(e.p.x, e.p.y, e.p.z, 0, 0, 0, 0.5 + i * 0.12, 10, 60 + i * 26, T.RING, 2.2, 1.5, 0.7); shake += clamp(1.4 - e.p.distanceTo(P.p) / 300, 0.2, 1.2); break;
         case "breach": fx.flash(e.p, [3, 1.4, 0.5], 60, 0.4, 1.5); spark(e.p, 16, 90, [4, 2, 0.8]); break;
         case "wshot": arms.wingShot(e.p, P); break;
-        case "sig": { const c = SIG[e.id].rgb; fx.ball(P.p, 3, 17, 0.3, [c[0] * 0.5, c[1] * 0.5, c[2] * 0.5], 0.7, 0.05); break; }
+        case "sig": { const c = SIG[e.id].rgb; if (Math.abs(S.t - (api.sgAt || -9)) > 0.3) { api.sgAt = S.t; fx.ball(P.p, 2, 10, 0.24, [c[0] * 0.16, c[1] * 0.16, c[2] * 0.16], 0.3, 0.05); spark(P.p, 12, 34, c); } break; }
         case "burn": for (let i = 0; i < 5; i++) fx.emit(e.p.x + rr(-4, 4), e.p.y + rr(-4, 4), e.p.z + rr(-4, 4), rr(-6, 6), rr(-6, 6), rr(-6, 6), 0.5, 2.6, 0.5, T.STAR, 4.2, 1.7, 0.35); break;
         case "forge": fx.flash(e.p, [3, 1.8, 0.6], 34, 0.14, 0.8); shake += 0.16; break;
         case "chain": if (arcs.length < 12) arcs.push({ a: e.a, b: e.b, t: 0.12 }); break; case "drop": { const c = qc(e.it); fx.flash(e.p, [c[0] * 0.7, c[1] * 0.7, c[2] * 0.7], e.it.r === 3 || e.it.x ? 120 : 60, 0.6, 1.2); break; } case "loot": { const c = qc(e.it); fx.flash(P.p, [c[0] * 0.4, c[1] * 0.4, c[2] * 0.4], 50, 0.35, 0.8); break; }
