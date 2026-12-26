@@ -85,7 +85,8 @@ let LIT = null; const steel = () => { if (LIT) return LIT; LIT = new THREE.MeshS
         vec2 on = vec2(step(0.5, gH(vec2(e.x, floor(q.y * 0.5)))), step(0.62, gH(vec2(floor(q.x * 0.5) + 31.0, e.y)))); /* 拼缝只留一部分，长而直，不排成砖 */
         float s = max((1.0 - smoothstep(0.0, w.x, g.x)) * on.x, (1.0 - smoothstep(0.0, w.y, g.y)) * on.y), lip = max(smoothstep(0.10, 0.03, g.x) * on.x, smoothstep(0.10, 0.03, g.y) * on.y) * (1.0 - s), rv = (1.0 - smoothstep(0.035, 0.035 + w.x, length(g - 0.14))) * on.x * on.y; gW = gN(vec2(p.x * 1.1, p.y * 13.0)) * 0.4 + gN(p * 2.2 + 7.0) * 0.6;
         diffuseColor.rgb *= (0.80 + 0.34 * gW) * (1.0 - 0.66 * s * fade); diffuseColor.rgb += vec3(0.13, 0.135, 0.145) * (lip * smoothstep(0.4, 0.75, gW) + rv * 0.6) * fade; }`)
-      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(roughness + (gW - 0.5) * 0.45, 0.15, 0.9);"); };
+      .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(roughness + (gW - 0.5) * 0.45, 0.15, 0.9);")
+      .replace("#include <opaque_fragment>", "{ float lq = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)), ov = max(lq - 0.9, 0.0); outgoingLight *= (lq - ov + ov / (1.0 + ov * 0.8)) / max(lq, 1e-3); }\n#include <opaque_fragment>"); };
   LIT.customProgramCacheKey = () => "wx-arms"; return LIT; };
 export const kit = (k, col) => { const g = k.build(col); for (const m of g.children) if (m.name !== "glow") { m.material.dispose(); m.material = steel(); } return g; };
 /** 拆船刀（两个游戏的剑机都用它）：厚背、单刃、刃口烧红。朝 −Y，原点在握把 */
