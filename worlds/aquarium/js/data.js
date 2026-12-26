@@ -68,7 +68,7 @@ export const SPECIES = [
   },
   {
     id: "betta", name: "斗鱼", alias: "暹罗斗鱼", latin: "Betta splendens", price: 15, beh: "betta", zone: [0.55, 0.92], speed: 0.32, size: 0.62, acc: "#ff3d6a", max: 1,
-    origin: "东南亚湄公河流域（泰国、柬埔寨、老挝、越南）的稻田与沼泽",
+    origin: "东南亚的稻田与沼泽，主要在泰国中部",
     habit: "雄鱼领地意识很强，会张开鳃盖和鱼鳍“炫耀”；喜欢在水流平缓的上层慢慢游。",
     facts: [
       "它有一种叫“迷鳃”（迷器）的辅助呼吸器官，可以直接浮到水面呼吸空气。",

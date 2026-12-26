@@ -1,0 +1,2 @@
+CFBundleDisplayName = "Little Cape";
+NSPhotoLibraryAddUsageDescription = "Saves the photos you take in the aquarium to your album.";

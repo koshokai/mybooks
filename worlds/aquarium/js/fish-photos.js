@@ -2,34 +2,34 @@
 export const FISH_PHOTOS = {
  "betta": [
   {
-   "src": "photos/betta-1.jpg",
-   "thumb": "photos/betta-1-s.jpg",
-   "w": 1200,
-   "h": 675,
-   "author": "olmagon",
-   "license": "CC BY 4.0",
-   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/deed.zh-hans",
-   "source": "https://www.inaturalist.org/photos/504514186"
-  },
-  {
-   "src": "photos/betta-2.jpg",
-   "thumb": "photos/betta-2-s.jpg",
-   "w": 1200,
-   "h": 900,
-   "author": "M. B.",
+   "src": "photos/betta-a.jpg",
+   "thumb": "photos/betta-a-s.jpg",
+   "w": 825,
+   "h": 683,
+   "author": "螯蝦",
    "license": "CC0",
    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hans",
-   "source": "https://www.inaturalist.org/photos/479354404"
+   "source": "https://www.inaturalist.org/photos/28512993"
   },
   {
-   "src": "photos/betta-3.jpg",
-   "thumb": "photos/betta-3-s.jpg",
-   "w": 1200,
-   "h": 904,
-   "author": "Rony Ristow",
-   "license": "CC BY 4.0",
-   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/deed.zh-hans",
-   "source": "https://www.inaturalist.org/photos/611637402"
+   "src": "photos/betta-b.jpg",
+   "thumb": "photos/betta-b-s.jpg",
+   "w": 730,
+   "h": 696,
+   "author": "adamcvean",
+   "license": "CC0",
+   "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hans",
+   "source": "https://www.inaturalist.org/photos/484104973"
+  },
+  {
+   "src": "photos/betta-c.jpg",
+   "thumb": "photos/betta-c-s.jpg",
+   "w": 1024,
+   "h": 714,
+   "author": "余世文",
+   "license": "CC0",
+   "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hans",
+   "source": "https://www.inaturalist.org/photos/470699473"
   }
  ],
  "neon": [
@@ -66,66 +66,46 @@ export const FISH_PHOTOS = {
  ],
  "angel": [
   {
-   "src": "photos/angel-1.jpg",
-   "thumb": "photos/angel-1-s.jpg",
-   "w": 1200,
-   "h": 675,
-   "author": "Diogo Luiz",
-   "license": "CC BY 4.0",
-   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/deed.zh-hans",
-   "source": "https://www.inaturalist.org/photos/56729422"
+   "src": "photos/angel-a.jpg",
+   "thumb": "photos/angel-a-s.jpg",
+   "w": 768,
+   "h": 861,
+   "author": "Victoria Zorko",
+   "license": "CC0",
+   "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hans",
+   "source": "https://www.inaturalist.org/photos/764234743"
   },
   {
-   "src": "photos/angel-2.jpg",
-   "thumb": "photos/angel-2-s.jpg",
-   "w": 1200,
-   "h": 954,
-   "author": "olmagon",
-   "license": "CC BY 4.0",
-   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/deed.zh-hans",
-   "source": "https://www.inaturalist.org/photos/504514565"
+   "src": "photos/angel-b.jpg",
+   "thumb": "photos/angel-b-s.jpg",
+   "w": 768,
+   "h": 533,
+   "author": "Leah",
+   "license": "CC0",
+   "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hans",
+   "source": "https://www.inaturalist.org/photos/689026142"
   },
   {
-   "src": "photos/angel-3.jpg",
-   "thumb": "photos/angel-3-s.jpg",
-   "w": 1200,
-   "h": 900,
-   "author": "Sabarni Sarker",
-   "license": "CC BY 4.0",
-   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/deed.zh-hans",
-   "source": "https://www.inaturalist.org/photos/327994958"
+   "src": "photos/angel-c.jpg",
+   "thumb": "photos/angel-c-s.jpg",
+   "w": 576,
+   "h": 778,
+   "author": "dinomariobob",
+   "license": "CC0",
+   "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hans",
+   "source": "https://www.inaturalist.org/photos/514216218"
   }
  ],
  "discus": [
   {
-   "src": "photos/discus-1.jpg",
-   "thumb": "photos/discus-1-s.jpg",
-   "w": 1200,
-   "h": 814,
-   "author": "alessandradalia",
-   "license": "CC BY-SA 4.0",
-   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hans",
-   "source": "https://www.inaturalist.org/photos/30063471"
-  },
-  {
-   "src": "photos/discus-2.jpg",
-   "thumb": "photos/discus-2-s.jpg",
-   "w": 1058,
-   "h": 1200,
-   "author": "Karim Haddad",
-   "license": "CC BY 4.0",
-   "licenseUrl": "https://creativecommons.org/licenses/by/4.0/deed.zh-hans",
-   "source": "https://www.inaturalist.org/photos/259369770"
-  },
-  {
-   "src": "photos/discus-3.jpg",
-   "thumb": "photos/discus-3-s.jpg",
-   "w": 1200,
-   "h": 900,
-   "author": "alan_lagos",
-   "license": "CC BY-SA 4.0",
-   "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hans",
-   "source": "https://www.inaturalist.org/photos/35597606"
+   "src": "photos/discus-a.jpg",
+   "thumb": "photos/discus-a-s.jpg",
+   "w": 821,
+   "h": 1024,
+   "author": "Dennis White",
+   "license": "CC0",
+   "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hans",
+   "source": "https://www.inaturalist.org/photos/31273754"
   }
  ],
  "guppy": [

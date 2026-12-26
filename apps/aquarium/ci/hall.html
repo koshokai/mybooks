@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<!-- 只在编译检查时用：在手机版 Safari 里直接走进某个厅，好截图。用法 hall.html#厅:语言,厅:语言…出错和帧数写进服务器日志 -->
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>html,body{margin:0;height:100%;background:#0a1620;overflow:hidden}iframe{position:fixed;inset:0;width:100%;height:100%;border:0}</style></head>
+<body><iframe id="f"></iframe><script>
+const f = document.getElementById("f"), L = location.hash.slice(1).split(","), wait = (t) => new Promise((r) => setTimeout(r, t)); let hall = "", w = null; const log = (s) => fetch("/__log/" + encodeURIComponent(hall + " " + s)).catch(() => {});
+/* #厅:语言,厅:语言… 每个停 STAY 毫秒，停的时候外面截图 */ const STAY = 26000;
+f.addEventListener("load", () => { w = f.contentWindow; w.addEventListener("error", (e) => log("ERR " + e.message)); w.addEventListener("unhandledrejection", (e) => log("ERR " + (e.reason && e.reason.message || e.reason))); });
+(async () => { for (const q of L) { hall = q; const [h, l = "zh"] = q.split(":"), t = Date.now(); w = null; f.src = "/worlds/aquarium/index.html?app=1&lang=" + l; while (!(w && w.__ak && w.document.querySelector("#title.ready"))) { await wait(200); if (Date.now() - t > 90000) { log("ERR 打不开"); break; } }
+  try { w.document.querySelector("#title").remove(); w.document.body.classList.remove("pre"); w.__ak.stage.home = 0; w.document.querySelector("#modal").hidden = true; await w.__ak.go(h); w.document.querySelector("#modal").hidden = true; log("ok " + (Date.now() - t) + "ms"); let n = 0; const t0 = performance.now(), tick = () => { n++; if (performance.now() - t0 < 6000) w.requestAnimationFrame(tick); else log("fps " + (n / 6).toFixed(1)); }; w.requestAnimationFrame(tick); } catch (e) { log("ERR " + e.message); } log("shot"); await wait(STAY); } hall = ""; log("done"); })();
+</script></body></html>

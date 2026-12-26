@@ -117,10 +117,10 @@ export class SeaJelly {
       this.goal.x -= clamp(nx, -1, 1) * dt * 0.5; this.goal.y -= clamp(ny - 0.15, -1, 1) * dt * 0.45; this.goal.z -= clamp((p.z - (this.Z[0] + this.Z[1]) / 2) / (this.Z[1] - this.Z[0]) * 2, -1, 1) * dt * 0.5;
       v1.copy(this.goal).normalize(); this.axis.lerp(v1, 1 - Math.exp(-dt * 0.35)).normalize();
       this.vel.addScaledVector(this.axis, pw * c.thrust * dt * st * (1 - under * 0.55)); this.vel.y -= (0.055 + under * 0.13) * dt; this.vel.multiplyScalar(Math.exp(-dt * 0.9));
-      const spin = 1 + over * 3.2; p.x += (this.vel.x + ux * spin + nx * over * 0.5) * dt; p.y += (this.vel.y + uy * spin + ny * over * 0.35) * dt; p.z += this.vel.z * dt;
+      const spin = 1 + over * 3.2; /* 水流太急：各自被甩到自己那一圈上打转，有的靠里有的靠外，中间不会空 */ const pull = over * 1.1 * (0.2 + 0.62 * ((this.seed * 0.618) % 1) - rr) / Math.max(rr, 0.08); /* 水流太弱：慢慢沉下去，各沉各的地方，不往一个角上挤 */ const own = (((this.seed * 0.377) % 1) * 1.6 - 0.8 - nx) * hx * under * 0.3; p.x += (this.vel.x + ux * spin * (1 - Math.min(1, under * 1.4)) + own + nx * hx * pull * 0.5) * dt; p.y += (this.vel.y + uy * spin + ny * hy * pull * 0.5) * dt; p.z += this.vel.z * dt;
       if (this.mates) for (const o of this.mates) if (o !== this && !o.c.bottom) { v2.copy(p).sub(o.pos); const d = v2.length(), rr2 = (this.size + o.size) * 0.62; if (d < rr2 && d > 1e-3) p.addScaledVector(v2, (rr2 - d) / d * dt * 0.55); }
       const m = this.size * 0.42, lo = B.y0 + m * 0.7 + (under > 0.2 ? 0 : 0.5), hi = B.y1 - m; if (p.y < lo) { p.y = lerp(p.y, lo, 1 - Math.exp(-dt * 2)); this.vel.y = Math.max(0, this.vel.y); this.goal.y = 1; } if (p.y > hi) { p.y = lerp(p.y, hi, 1 - Math.exp(-dt * 2)); this.vel.y = Math.min(0, this.vel.y); this.goal.y = -0.3; }
-      if (p.x < B.x0 + m) { p.x = lerp(p.x, B.x0 + m, 1 - Math.exp(-dt * 2)); this.goal.x = 0.8; } if (p.x > B.x1 - m) { p.x = lerp(p.x, B.x1 - m, 1 - Math.exp(-dt * 2)); this.goal.x = -0.8; } p.z = clamp(p.z, this.Z[0], this.Z[1]); void rr;
+      if (p.x < B.x0 + m) { p.x = lerp(p.x, B.x0 + m, 1 - Math.exp(-dt * 2)); this.goal.x = 0.8; } if (p.x > B.x1 - m) { p.x = lerp(p.x, B.x1 - m, 1 - Math.exp(-dt * 2)); this.goal.x = -0.8; } p.z = clamp(p.z, this.Z[0], this.Z[1]);
     }
     // 轨迹
     this.hT += dt; while (this.hT > HDT) { this.hT -= HDT; const o = this.hist.pop(); o.p.copy(p); o.a.copy(this.axis); this.hist.unshift(o); }

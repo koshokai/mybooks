@@ -10,7 +10,7 @@ const STATIC = `${VERSION}-static`;
 // 首页就是 3D 乐园；园区导览（列表模式）在 hub/
 const SHELL = ["./", "index.html", "shared/gl-safe.js", "park/css/park.css", "park/js/audio.js", "park/js/buildings.js", "park/js/data.js", "park/js/detail.js", "park/js/env.js", "park/js/life.js", "park/js/trees.js", "park/js/intro.js", "park/js/extra-cols.js", "park/assets/tree/trees.json", "park/assets/tree/trees.bin", "park/js/main.js", "park/js/materials.js", "park/js/quality.js", "park/js/water.js", "park/js/player.js", "park/js/portal.js", "park/js/sky.js", "park/js/ui.js", "park/js/util.js", "park/js/world.js", "hub/index.html", "hub/hub.css", "hub/hub.js", "shared/status.js", "shared/arcade.js", "shared/perf.js", "icon.svg", "icon-192.png", "manifest.webmanifest"];
 // 门里和卡片上的实机画面：放进图片缓存，装不上也不影响其他缓存
-const COVERS = ["park/assets/entry.webp", "park/assets/entry-w.webp", "hub/img/tide.webp", "hub/img/gallery.webp", "hub/img/cosmos.webp", "hub/img/flora.webp", "hub/img/colors.webp", "hub/img/aquarium.webp", "worlds/bloom/img/gown.webp"];
+const COVERS = ["park/assets/entry.webp", "park/assets/entry-w.webp", "hub/img/tide.webp", "hub/img/gallery.webp", "hub/img/cosmos.webp", "hub/img/flora.webp", "hub/img/colors.webp", "hub/img/aquarium-2.webp", "worlds/bloom/img/gown.webp"];
 const STATIC_MAX = 700;
 const NET_TIMEOUT = 8000;
 

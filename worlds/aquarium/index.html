@@ -15,6 +15,7 @@
   <link rel="icon" type="image/png" href="icon-192.png" />
   <link rel="apple-touch-icon" href="icon-192.png" />
   <link rel="stylesheet" href="keeper.css" />
+  <script src="js/lang.js"></script>
   <script>if (/[?&]app=1\b/.test(location.search) || matchMedia("(display-mode: standalone)").matches || navigator.standalone) document.documentElement.classList.add("app");</script>
   <script type="importmap">{"imports":{"three":"../../shared/vendor/three/three.module.min.js","three/addons/":"../../shared/vendor/three/addons/"}}</script>
   <script src="../../shared/arcade.js"></script>
@@ -36,7 +37,7 @@
   <div id="hud">
     <div id="panel" hidden></div>
     <p id="hint"></p>
-    <div id="pager"><button id="pL" aria-label="上一个展厅"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button id="pN"><b></b><span id="ga"></span></button><button id="pR" aria-label="下一个展厅"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
+    <div id="pager"><button id="pL" aria-label="上一个展厅"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><button id="pN"><b translate="no"></b><span id="ga"></span></button><button id="pR" aria-label="下一个展厅"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></div>
     <nav id="dock" aria-label="照料工具"></nav>
   </div>
 
@@ -47,10 +48,10 @@
 
   <section id="title">
     <div class="tt"><h1>海角水族馆</h1><p>它们都记得你</p></div>
-    <div class="tb"><p id="tC"></p><button id="tGo" disabled>正在开灯…</button><button id="tCalm" hidden>今天想先歇一会儿</button><small id="tS"></small></div>
+    <div class="tb"><p id="tC"></p><button id="tGo" disabled>正在开灯…</button><button id="tCalm" hidden>今天想先歇一会儿</button><small id="tS"></small><div id="tL"></div></div>
   </section>
   <noscript><p class="noscript">此页面需要启用 JavaScript 与 WebGL。</p></noscript>
-  <script type="module">requestAnimationFrame(() => setTimeout(() => import("./js/app.js").catch((e) => { console.error(e); const b = document.getElementById("tGo"); b.textContent = "没能打开，点这里重试"; b.disabled = false; b.onclick = () => location.reload(); }), 30));</script>
+  <script type="module">requestAnimationFrame(() => setTimeout(() => import("./js/i18n.js").then((m) => m.ready).then(() => import("./js/app.js")).catch((e) => { console.error(e); const b = document.getElementById("tGo"); b.textContent = "没能打开，点这里重试"; b.disabled = false; b.onclick = () => location.reload(); }), 30));</script>
   <script>if ("serviceWorker" in navigator && (location.protocol === "https:" || /[?&]sw\b/.test(location.search))) addEventListener("load", () => navigator.serviceWorker.register("../../sw.js", { scope: "../../" }).catch(() => {}));</script>
 </body>
 </html>

@@ -130,7 +130,7 @@ export const CORALS = {
     for (let i = 0; i < 420; i++) { const u = Math.sqrt((i + 0.5) / 420) * 0.97, a = i * 2.39996, r = u * (0.46 + 0.05 * Math.sin(a * 3 + seed)), x = Math.cos(a) * r, z = Math.sin(a) * r, y = H(u, a), h = 0.045 + R() * 0.03; const b = (k, w) => g.v(x + k[0], y + k[1], z + k[2], w ? c1 : c0, 1, w ? 0.5 : 0.15 + u * 0.12, w ? 0.9 : 0.3); const p1 = b([-0.006, 0, 0]), p2 = b([0.006, 0, 0.003]), p3 = b([0.001 + x * 0.05, h, z * 0.05 + 0.01], 1); g.t(p1, p2, p3); g.t(p2, p1, p3); }
     return g.build();
   },
-  /** 盘珊瑚：层层叠叠的薄盘 */
+  /** 蔷薇珊瑚：层层叠叠的薄盘 */
   plate(seed, o = {}) {
     const R = rng(seed), g = new Geo(), c0 = col(o.c || "#b8452a"), c1 = col(o.t || "#ffb46a");
     for (let l = 0; l < 4; l++) { const y0 = 0.05 + l * 0.12, sz = 0.52 - l * 0.09, a0 = R() * 6, cx = (R() - 0.5) * 0.12, cz = (R() - 0.5) * 0.1, sd = seed + l * 7;
