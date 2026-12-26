@@ -194,3 +194,6 @@ html[lang="en"] .bf-ttl h1 { font-size: clamp(38px, 9.4vh, 84px); } html[lang="e
 /* 标题卡：g、p、y 的下半截要露全，字略小、往上收 */
 html[lang="en"] .cd-ttl h1 { font-size: .86em; letter-spacing: 0; }
 html[lang="en"] #show :is(.en-ln b, .en-ln p, .en-cr span, .en-cr b, .en-ri h2, .en-fin h1, .en-fin p, .en-fin small, .en-skip) { letter-spacing: .03em; }
+/* 标题字小了，标题栏的高度照旧，评级的小字才不会压到第一行 */
+@media (min-height: 401px) and (orientation: landscape) { html[lang="en"] .rs-ttl { min-height: calc(clamp(48px, 13vh, 104px) * 1.12); display: flex; align-items: flex-end; } }
+@media (min-height: 401px) and (max-height: 460px) and (orientation: landscape) { html[lang="en"] .rs-rows div { padding: 4px 0; } html[lang="en"] .rs-rw { margin-top: 2px; } }
