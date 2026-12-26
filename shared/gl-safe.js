@@ -74,7 +74,7 @@ WXP ${t} wxLog2(WXP ${t} a){ return log2(max(a, 1e-20)); }
       if (shown || !c.isConnected) return; const r = c.getBoundingClientRect();
       if (r.width < innerWidth * 0.4 || r.height < innerHeight * 0.3) return;
       shown = true;
-      try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith("wx.quality.") && window.__quality) localStorage.setItem(k, String(Math.max(3, (parseInt(localStorage.getItem(k), 10) || 0) + 1))); } } catch {}
+      try { window.__quality && window.__quality.lost(); } catch {}
       const d = document.createElement("div"); d.id = "glLost"; d.setAttribute("role", "alertdialog");
       d.style.cssText = "position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:rgba(6,12,20,.94);color:#f4f0e8;font:500 16px/1.8 system-ui,'PingFang SC','Microsoft YaHei',sans-serif;text-align:center;padding:24px";
       d.innerHTML = '<div><p style="margin:0 0 18px">画面被手机暂停了，点一下就能接着看</p><button type="button" style="font:700 16px/1 inherit;padding:15px 34px;border:0;border-radius:999px;background:#f6efe2;color:#1b1712;cursor:pointer">重新载入</button></div>';
