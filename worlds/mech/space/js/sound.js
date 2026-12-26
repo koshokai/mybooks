@@ -3,11 +3,11 @@
 const A = "assets/audio/", clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const TUNED = /^(clear|mission|fail|relay|unlock|lockx|good|inbound|radio|heal|parryx|ui|card|type)/;          // 有音高的不随机变速
 const ALIAS = { shot: "pulse", rail: "railgun", cannon: "bigshot", smg: "vulcan", eshot: "foe", mhit: "hitm", block: "shieldhit", hurt: "hurtx", boom: "boomS", boom2: "boomL", dash: "dodge", missiles: "volley", missile: "mlaunch", slash: "blade", slash2: "blade", cleave: "bladehit", cleave2: "bladehit", parry: "parryx", break: "wreck", beam: "foebeam", lock: "lockx" };
-const GAP = { vulcan: 0.05, foe: 0.05, hitm: 0.05, hitw: 0.06, boomS: 0.07, boomF: 0.12, boomL: 0.12, allyb: 0.09, ciws: 0.12, shieldhit: 0.07, type: 0.02 };    // 同一种声音最短间隔
-const DUCK = { boomL: 0.45, salvo: 0.6, railgun: 0.25, parryx: 0.4, wreck: 0.35, volley: 0.3, riftx: 0.5, hurtx: 0.2, burst: 0.5, bigshot: 0.2 };                 // 音乐让开多少
+const GAP = { w_ting_hit: 0.07, w_lan_hit: 0.06, w_sui_hit: 0.12, vulcan: 0.05, foe: 0.05, hitm: 0.05, hitw: 0.06, boomS: 0.07, boomF: 0.12, boomL: 0.12, allyb: 0.09, ciws: 0.12, shieldhit: 0.07, type: 0.02 };    // 同一种声音最短间隔
+const DUCK = { w_sui: 0.22, w_sui_hit: 0.15, boomL: 0.45, salvo: 0.6, railgun: 0.25, parryx: 0.4, wreck: 0.35, volley: 0.3, riftx: 0.5, hurtx: 0.2, burst: 0.5, bigshot: 0.2 };                 // 音乐让开多少
 const STEMS = { x_battle: 1, x_ace: 1, x_final: 1 };
 export function createSound(opt = {}) {
-  let ctx = null, out, lim, mus, musF, sfxG, comp, rev = null, buf = null, map = null, off = 0, muted = false, paused = false, cur = null, want = null, live = 0, duck = 0, talk = 0, inten = 0, tick = 0; const files = {}, tracks = {}, last = {}, groups = {}, lp = {}, rr = {}, vol = { m: 1, s: 1 };
+  let ctx = null, out, lim, mus, musF, sfxG, comp, rev = null, buf = null, map = null, gbuf = null, off = 0, muted = false, paused = false, cur = null, want = null, live = 0, duck = 0, talk = 0, inten = 0, tick = 0; const files = {}, tracks = {}, last = {}, groups = {}, lp = {}, rr = {}, vol = { m: 1, s: 1 };
   try { muted = localStorage.getItem("wx.mech.mute") === "1"; } catch {}
   const get = (u, f = "arrayBuffer") => fetch(A + u).then((r) => { if (!r.ok) throw 0; return r[f](); });
   const raw = (n) => { const u = STEMS[n] ? [n + "_a.mp3", n + "_b.mp3"] : [n + ".mp3"]; return (files[n] ||= Promise.all(u.map((q) => get(q))).catch((e) => { delete files[n]; throw e; })); };
@@ -26,6 +26,8 @@ export function createSound(opt = {}) {
     const [a, j] = await sheet(), b = await ctx.decodeAudioData(a.slice(0)); map = j; for (const k in j) { const g = k.replace(/\d$/, ""); (groups[g] ||= []).push(k); }
     // 各家浏览器解码 mp3 会多出几十毫秒空白：找到第一枪真正的起点，整体对齐，按下就响
     const d = b.getChannelData(0), m = Math.floor(b.sampleRate * 0.2); let pk = 0; for (let i = 0; i < m; i++) pk = Math.max(pk, Math.abs(d[i])); let i0 = 0; while (i0 < m && Math.abs(d[i0]) < pk * 0.3) i0++; off = clamp(i0 / b.sampleRate - j.pulse0[0] - 0.001, -0.01, 0.12); buf = b; delete files.sheet;
+    // 三台机体的开火声（和地面篇同一份，src/sfx_guns.py）
+    Promise.all([get("gun.mp3"), get("gun.json", "json")]).then(async ([a, m]) => { gbuf = await ctx.decodeAudioData(a.slice(0)); for (const k in m) { map[k] = [...m[k], 1]; groups[k] = [k]; } }).catch(() => {});
     for (const n of ["eng", "burn", "jet", "hum", "heart"]) { const q = j[n + "_lp"], s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = true; s.loopStart = q[0] + off; s.loopEnd = q[0] + off + q[1]; g.gain.value = 0; s.connect(g); g.connect(comp); s.start(0, s.loopStart); lp[n] = { s, g }; }
   }
   const api = {
@@ -41,9 +43,9 @@ export function createSound(opt = {}) {
     /** n 名字、g 音量、pan 左右、rate 变速、far 0–1 远近 */
     play(n, g = 1, pan = 0, rate = 0, far = 0, at = 0) {
       if (!ctx || !buf || muted || paused || g < 0.03) return; n = ALIAS[n] || n; const L = groups[n]; if (!L) return; const t = at || ctx.currentTime; if (last[n] !== undefined && t - last[n] < (GAP[n] || 0.035)) return; if (live > 30 || (live > 20 && g < 0.4)) return; last[n] = t;
-      const q = map[L[(rr[n] = ((rr[n] || 0) + 1 + (L.length > 2 && Math.random() < 0.4 ? 1 : 0)) % L.length)]], s = ctx.createBufferSource(), a = ctx.createGain(); s.buffer = buf; s.playbackRate.value = (rate || 1) * (TUNED.test(n) ? 1 : 0.95 + Math.random() * 0.1); a.gain.value = Math.min(1.3, g); let o = s;
+      const q = map[L[(rr[n] = ((rr[n] || 0) + 1 + (L.length > 2 && Math.random() < 0.4 ? 1 : 0)) % L.length)]], s = ctx.createBufferSource(), a = ctx.createGain(); s.buffer = q[2] ? gbuf : buf; s.playbackRate.value = n === "w_ting" ? 1 : (rate || 1) * (TUNED.test(n) ? 1 : 0.95 + Math.random() * 0.1); a.gain.value = Math.min(1.3, g); let o = s;
       if (far > 0.12) { const f = ctx.createBiquadFilter(); f.type = "lowpass"; f.Q.value = 0.2; f.frequency.value = 16000 * Math.pow(0.075, clamp(far, 0, 1)); s.connect(f); o = f; } o.connect(a); o = a; if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; a.connect(p); o = p; }
-      o.connect(comp); const w = 0.05 + 0.5 * far; if (q[1] > 0.3 && w > 0.08) { const e = ctx.createGain(); e.gain.value = w; o.connect(e); e.connect(rev); } live++; s.onended = () => { live--; o.disconnect(); }; s.start(t, Math.max(0, q[0] + off), q[1]);
+      o.connect(comp); const w = 0.05 + 0.5 * far; if (q[1] > 0.3 && w > 0.08) { const e = ctx.createGain(); e.gain.value = w; o.connect(e); e.connect(rev); } live++; s.onended = () => { live--; o.disconnect(); }; s.start(t, Math.max(0, q[2] ? q[0] : q[0] + off), q[1]);
       if (DUCK[n]) duck = Math.max(duck, DUCK[n] * Math.min(1, g) * (1 - far * 0.7));
     },
     async music(name, fade = 1.2) {

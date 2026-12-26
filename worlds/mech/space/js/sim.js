@@ -22,6 +22,14 @@ export const GUNS = {
   rail: { name: "轨道炮", desc: "按住充能再放开。能打穿正面装甲，但很烫", cd: 0.55, dmg: 120, sp: 2600, heat: 25, spread: 0, n: 1, pen: 0.75, charge: 0.85 },
   scatter: { name: "散华", desc: "一次八发，贴近了打坏部位最快", cd: 0.52, dmg: 11, sp: 620, heat: 8.5, spread: 0.055, n: 8, pen: 0.15, range: 260 },
 };
+/** 默认主武器跟着机体走：射速和单发差很多，每秒伤害、积热一样 */
+const MAIN = {
+  lan: { name: "双枪「汐」", desc: "一手一把，左右连射，什么距离都能用", cd: 0.15, dmg: 13, heat: 2.1, sp: 820, spread: 0.004, r: 0.9 },
+  sui: { name: "重炮「震」", desc: "一发一发地打，一发顶三发，落点炸开一团火", cd: 0.42, dmg: 36.4, heat: 5.9, sp: 760, spread: 0.002, r: 1.7 },
+  ting: { name: "超级加特林「掣」", desc: "八管转轮，一秒十四发，弹幕一直压着打", cd: 0.07, dmg: 6.1, heat: 0.98, sp: 860, spread: 0.008, r: 1.0 },
+};
+const MZ = { lan: [[-6.3, 4.9, 17], [6.3, 4.9, 17]], sui: [[-6, 2.9, 14], [-6, 2.9, 14]], ting: [[-5.8, 2.8, 14], [-5.8, 2.8, 14]] };
+export function fitMain(unit) { Object.assign(GUNS.pulse, MAIN[unit] || MAIN.lan); }
 export const PODS = {
   swarm: { name: "蜂群导弹", desc: "最多同时锁八个目标，清杂兵用", max: 8, step: 0.11, dmg: 30, heat: 2.2, cd: 5, turn: 3.0, sp: 250, r: 13, range: 2500 },
   pierce: { name: "穿甲弹", desc: "两发重弹，专打一个部位。锁定慢，怕诱饵", max: 2, step: 0.55, dmg: 150, heat: 9, cd: 6.5, turn: 1.9, sp: 300, r: 9, single: 1, pen: 0.6, range: 4000 },
@@ -73,7 +81,7 @@ const FOES = {
 
 export function createSim(opt = {}) {
   const o = { seed: 7, diff: "normal", gun: "pulse", pod: "swarm", mod: "mirror", auto: 2, scanned: {}, ...opt };
-  const W = createWorld(o.seed), R = rng(o.seed * 7919 + 13), rr = (a, b) => a + (b - a) * R(), D = DIFF[o.diff], K = podOf(PODS, o.pod, o.mis), M = modOf(MODS, o.mod, o.modLv); let G = gunOf(GUNS, o.gun, o.item, o.gunLv); o.gun = G.id;
+  fitMain(o.unit); const W = createWorld(o.seed), R = rng(o.seed * 7919 + 13), rr = (a, b) => a + (b - a) * R(), D = DIFF[o.diff], K = podOf(PODS, o.pod, o.mis), M = modOf(MODS, o.mod, o.modLv); let G = gunOf(GUNS, o.gun, o.item, o.gunLv); o.gun = G.id;
   const LT = o.loot || null, LR = LT ? rng(LT.seed) : null;
   const ax = () => ({ F: new V(0, 0, 1), X: new V(1, 0, 0), U: new V(0, 1, 0) });
   o.unit = valid(o.unit); const U = SP[o.unit], UM = U.mel; /* 这台机体的手感，见 cast.js */ let Y = gearOf(o.gear); const maxOf = () => Math.round(1000 * U.hp * (M.hp || 1) * Y.hp), max = maxOf(); // Y：装甲、推进器、反应炉的加成
@@ -207,14 +215,14 @@ export function createSim(opt = {}) {
       if (!T.los) P.lost += dt; else P.lost = 0; P.lock = clamp(P.lock + (jf || P.lost > 0.6 ? -dt * 4 : dt * 3.2), 0, 1); P.q = pickPart(T); partPos(T, P.q, a3); P.tp = (P.tp || new V()).copy(a3); intercept(muzzle(b3), a3, T.v, (P.jet ? 900 : G.sp) + P.v.dot(P.F), P.lead); P.hasLead = P.lock >= 1; P.dist = T.p.distanceTo(P.p);
     } else { P.lock = 0; P.q = null; }
   }
-  const muzzle = (out) => local(P, -3.2, 1.6, 8, out);
+  const mzs = MZ[o.unit] || MZ.lan, muzzle = (out) => (G.id === "pulse" ? local(P, ...mzs[P.shotN % 2], out) : local(P, -3.2, 1.6, 8, out)); /* 子弹从看得见的那个枪口出去 */
   function fireDir(out) {
     muzzle(b3); const T = P.tgt; let d = 700; if (T) d = a2.copy(T.p).sub(P.cam).dot(P.F); d = Math.max(60, d); a1.copy(P.cam).addScaledVector(P.F, d); if (!T) { const h = W.seg(P.cam, a2.copy(P.cam).addScaledVector(P.F, 700)); if (h <= 1) a1.lerpVectors(P.cam, a2, h); }
     out.copy(a1).sub(b3).normalize(); if (P.hasLead) { a2.copy(P.lead).sub(b3).normalize(); const an = Math.acos(clamp(a2.dot(out), -1, 1)); const cone = [0.012, 0.09, 0.42][o.auto]; if (an < cone) out.copy(a2); } return out;
   }
   function shootGun(k = 1) {
-    fireDir(b2); const g = G, d = a4.copy(b2); muzzle(b3); for (let i = 0; i < g.n; i++) { a5.copy(d); if (g.spread) { a5.x += rr(-1, 1) * g.spread; a5.y += rr(-1, 1) * g.spread; a5.z += rr(-1, 1) * g.spread; a5.normalize(); } shoot("P", b3, a5, g.sp * (g.n > 1 ? rr(0.9, 1.08) : 1), g.dmg * k * (P.mete > S.t ? 1.25 : 1), { pen: g.pen, life: g.range ? g.range / g.sp : 1.7, rail: g.charge ? k : 0, r: g.charge ? 1.6 : 0.9, u: g.u, tq: g.q }); }
-    P.shotN++; S.stat.shots += g.n; const rk = g.u === "ramp" ? 1 + 0.7 * (P.ramp = Math.min(1, (P.ramp || 0) + 0.035)) : 1; P.fireCd = g.cd / rk; addHeat(g.heat / rk); P.noise = (P.noise || 0) + (g.charge ? 3 : 1); ev("shot", { p: b3.clone(), d: d.clone(), gun: G.id, k });
+    fireDir(b2); const g = G, d = a4.copy(b2); muzzle(b3); for (let i = 0; i < g.n; i++) { a5.copy(d); if (g.spread) { a5.x += rr(-1, 1) * g.spread; a5.y += rr(-1, 1) * g.spread; a5.z += rr(-1, 1) * g.spread; a5.normalize(); } shoot("P", b3, a5, g.sp * (g.n > 1 ? rr(0.9, 1.08) : 1), g.dmg * k * (P.mete > S.t ? 1.25 : 1), { pen: g.pen, life: g.range ? g.range / g.sp : 1.7, rail: g.charge ? k : 0, r: g.charge ? 1.6 : g.r || 0.9, u: g.u, tq: g.q }); }
+    P.shotN++; S.stat.shots += g.n; const rk = g.u === "ramp" ? 1 + 0.7 * (P.ramp = Math.min(1, (P.ramp || 0) + 0.035)) : 1; P.fireCd = g.cd / rk; addHeat(g.heat / rk); P.noise = (P.noise || 0) + (g.charge ? 3 : 1); ev("shot", { p: b3.clone(), d: d.clone(), gun: G.id, k, n: P.shotN - 1 });
   }
 
   // ———————————————— 玩家每帧 ————————————————

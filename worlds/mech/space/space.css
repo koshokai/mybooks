@@ -171,7 +171,7 @@ body:not([data-cue=""])[data-cue] :is(#tut, #big, #goal) { opacity: 0 !important
 body:not(.slim) #sCrew { height: auto; } @media (max-width: 759px) and (min-height: 561px) { .pc p { display: none; } .pc { min-height: 190px; } }
 
 /* 字幕坞：战斗里的所有文字都在画面最下边，一条一条往上排，不占中间，也不叠字 */
-#dock { left: 0; right: 0; bottom: calc(var(--b) + 46px); margin: 0 auto; width: min(640px, 46vw); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; pointer-events: none; text-align: center; }
+#dock { left: 0; right: 0; bottom: calc(var(--b) + 46px); margin: 0 auto; width: min(640px, 58vw); display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; pointer-events: none; text-align: center; }
 #dock > * { flex: none; max-width: 100%; animation: dkIn .22s both cubic-bezier(.2, .9, .2, 1); } #dock > :not(.on), body:not([data-mode="play"]) #dock { display: none; } @keyframes dkIn { from { opacity: 0; transform: translateY(10px); } }
 #tut { padding: 7px 18px; font-size: 15px; line-height: 1.45; background: rgba(5, 11, 18, .82); border-left: 3px solid var(--cy); border-right: 3px solid var(--cy); }
 #say { padding: 5px 34px; font-size: clamp(14px, 2.5vh, 17px); line-height: 1.5; text-shadow: 0 1px 3px #000; background: linear-gradient(90deg, transparent, rgba(4, 9, 16, .72) 12% 88%, transparent); } #say b { color: var(--w); margin-right: 10px; }

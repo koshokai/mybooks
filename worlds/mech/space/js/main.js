@@ -4,7 +4,7 @@ import { createPipeline, MOBILE } from "../../js/render.js";
 import { NEAR, loadModel } from "../../js/lan.js";
 import { createSound } from "./sound.js";
 import { createQuality } from "./quality.js";
-import { createSim, GUNS, PODS, MODS, DEX, DIFF } from "./sim.js";
+import { createSim, fitMain, GUNS, PODS, MODS, DEX, DIFF } from "./sim.js";
 import { Q, UNIQ, KIND, kindOf, roll, bounty, score, nameOf, statOf, scrap } from "./loot.js";
 import { createMission, STAGES, OPENING } from "./mission.js";
 import { createSky, createRocks, createDock, createDust, createPort, loadTextures, makeEnv, SUN, PLANET } from "./scene.js";
@@ -29,7 +29,7 @@ if (save.best && save.actMax < 2) save.actMax = 2; // 以前就打通第一幕�
 if (save.act !== ACT) save.act = ACT; const AR = ACT === 1 ? save : (save.ar[ACT] = Object.assign({ reach: 0, rank: [], best: null }, save.ar[ACT])); // 每一幕各记各的进度
 const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify(save)); } catch {} };
 /** 开哪台机体：和灯站篇共用一个存档键，在哪边选了另一边也是它 */
-let unit = valid((() => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return ""; } })());
+let unit = valid((() => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return ""; } })()); fitMain(unit);
 const LOCK = { rail: ["yuan", "gun"], pierce: ["bi", "pod"], emp: ["jing", "pod"], vector: ["ace", "mod"] }, open = (id) => !LOCK[id] || !!save.unl[id];
 const shell = (() => { try { return parent !== window && parent.__mechShell; } catch { return null; } })();
 
@@ -114,7 +114,7 @@ let warmT = 0, warmDue = false; /** 换了机体，会出场的队友也跟着�
 function warmUp() { if (!warmDue) return; warmDue = false; clearTimeout(warmT); try { view.warm(renderer); } catch (e) { console.warn(e); } }
 /** 换机体：存档、换模型、换手感；只在机库里换 */
 function setUnit(id) {
-  id = valid(id); if (mode !== "hub") hub(); if (id === unit && view.unit === id) return; unit = id; try { localStorage.setItem(KEY, JSON.stringify(id)); } catch {}
+  id = valid(id); if (mode !== "hub") hub(); if (id === unit && view.unit === id) return; unit = id; fitMain(id); try { localStorage.setItem(KEY, JSON.stringify(id)); } catch {}
   newSim(); S.place(0); if (ship) { M.deck(); shipHome(); } view.reset(); view.setUnit(id); view.on({ t: "form" }); comm(0); hubUI(); warmDue = true; clearTimeout(warmT); warmT = setTimeout(() => { if (mode === "hub") warmUp(); }, 420);
 }
 /** 换一幕：重新打开页面，只载入那一幕 */
@@ -188,7 +188,7 @@ const c1 = new V(), c2 = new V(); const at3 = (p, g = 1) => { c1.copy(p).sub(cam
 function onEv(e) {
   view.on(e);
   switch (e.t) {
-    case "shot": sfx({ pulse: "pulse", rail: "railgun", scatter: "scat", jet: "vulcan" }[e.gun] || "pulse", e.gun === "rail" ? 1 : e.gun === "scatter" ? 0.8 : 0.5); break; case "charge": sfx("chargeup", 0.5); break; case "eshot": sfx("eshot", 0.45, e.p); break;
+    case "shot": if (e.gun === "pulse" && audio.has("w_sui")) { if (unit === "ting") { const now = performance.now(); if (now - brT > 262) { brT = now; sfx("w_ting", 0.75); } brOn = 0.22; } else sfx(unit === "sui" ? "w_sui" : e.n % 2 ? "w_lan_b" : "w_lan", unit === "sui" ? 0.95 : 0.6); break; } sfx({ pulse: "pulse", rail: "railgun", scatter: "scat", jet: "vulcan" }[e.gun] || "pulse", e.gun === "rail" ? 1 : e.gun === "scatter" ? 0.8 : 0.5); break; case "charge": sfx("chargeup", 0.5); break; case "eshot": sfx("eshot", 0.45, e.p); break;
     case "dmg": hud.num(e); if (e.kind === "ally") break; if (e.kind === "gun") sfx(e.weak ? "hitw" : e.crit ? "hitc" : "hitm", e.crit ? 0.6 : e.weak ? 0.3 : 0.34); if (e.shield) sfx("block", 0.25, e.p); break; case "deflect": sfx("block", 0.8, e.p, 1.3); break;
     case "over": sfx("steam", 1); sfx("alarm", 0.35); toast("过热 · 三秒内不能开火和推进", "bad"); break; case "cooled": sfx("reload", 0.6); break; case "ventBad": sfx("alarm", 0.4); info.say = { s: e.late ? "按晚了，等它冷下来" : "按早了，等它冷下来", c: "#ff8a78", t: 1.2 }; break; case "ventNo": info.say = { s: e.k === "cd" ? `散热还要 ${e.left.toFixed(1)} 秒` : e.k === "over" ? `过热了，${e.left.toFixed(1)} 秒后恢复` : "还不热", c: "#9fd4e8", t: 0.8 }; break; case "vent": sfx("ventx", e.good ? 1 : 0.7); if (e.good) { sfx("good", 0.7); toast("完美散热", "ok"); } break; case "save": sfx("awaken", 0.5); toast("抢救成功", "ok"); break; case "ventBad": sfx("empty", 1); break;
     case "hurt": sfx("hurt", clamp(0.4 + e.d / 200, 0, 1)); hurts.push({ p: e.from, t: 1.1 }); if (hurts.length > 4) hurts.shift(); hud.flashWarn("dir", 1.1); if (MOBILE && navigator.vibrate) navigator.vibrate(clamp(e.d * 0.4, 12, 90)); break;
@@ -265,6 +265,7 @@ const aud = { on: false, v: 0, boost: false, jet: false, over: false, hp: 1, slo
 function heatUp(raw, on) { if ((inT -= raw) > 0) return; inT = 0.25; if (!on) { aud.inten = 0; return; } const P = S.P; let k = 0; for (const f of S.foes) { const d = f.p.distanceTo(P.p), w = d < 220 ? 1 : d < 700 ? 1 - (d - 220) / 480 : 0; k += w * (f.kind === "ace" ? 0.8 : f.T.small ? 0.09 : 0.4); } if (P.noise > 0) k += 0.25; if (hurts.length) k += 0.2; if (S.base && S.foes.length && S.base.hp < 50) k += 0.3; if (P.hp < P.max * 0.35 && S.foes.length) k += 0.25; if (P.ultT > 0) k = 1; aud.inten = S.foes.length ? clamp(k, 0.12, 1) : 0; }
 /** 技能拍子的操作提示；手机上顺便让该按的键亮起来 */
 const cue = (k) => (k === "dash" ? (dev() ? "点一下 " + KN.boost[dev()] : "右边快划一下") : k === "parry" ? kn("guard", 1) : k === "cut" ? "贴近，" + kn("melee", 1) + " 打断它" : "推进，往圈外飞");
+let brT = -1e9, brOn = 0; /* 加特林的连射声：一段一段接着放，停火收尾 */
 let accH = 0, lowT = 0, lowN = false; const info = { k: kn, cue, hurts: [], hide: false, next: "", link: true };
 let rdt = 0; /* 淡入淡出按真实时间走 */ function loop(now) { requestAnimationFrame(loop); const real = Math.max(0.001, (now - last) / 1000 || 0.016), raw = quality.pace(Math.min(0.1, real)); last = now; if (document.hidden) return; if (paused) { if (stale) { stale = false; PL.render(scene, camera, c1.copy(camera.position).addScaledVector(SUN, 4000)); } return; } if (save.gfx !== "sharp") quality.tick(real, mode !== "play" || (!S.cast && !S.foes.length)); rdt = Math.min(0.3, real); tickFrame(raw); rdt = 0; stale = false; } // 先换档再画：换档会清空画布，反过来就会闪一帧黑
 /** 第一次遇到一种技能：圈快合上时放慢，给你时间看清该按哪个键。破过一次招，或者看过三遍，就不再放慢 */
@@ -280,6 +281,7 @@ function tickFrame(raw) { if (mode === "play" && (gNt -= raw) <= 0) { gNt = 0.3;
   } else S.t += raw;
   if (ans !== ansT) { ans += clamp(ansT - ans, -raw * 0.17, raw * 0.17); sky.uAns.value = ans; } if (str.freeing && str.free.value < 3) str.free.value += raw * 0.22;
   // 提示逐条出，互不打断
+  if (brOn > 0 && (brOn -= raw) <= 0) { brT = -1e9; sfx("w_ting_end", 0.6); }
   if (hintT > 0) { hintT -= raw; if (hintT <= 0) $("#tut").classList.remove("on"); } else if (hintQ.length && mode === "play" && !cine) { const k = hintK = hintQ.shift(); $("#tut").innerHTML = HINT[k](); $("#tut").classList.add("on"); hintT = 6.5; } if (sayT > 0) { sayT -= raw; if (sayT <= 0) $("#say").classList.remove("on"); }
   // 画面
   let extra = null; if (mode === "hub" || mode === "story" || mode === "load") { orbit += raw * 0.05; const cw = mode === "hub" && drawer && tabK === "t1" && !armory.on; crewK += ((cw ? 1 : 0) - crewK) * Math.min(1, raw * 5); extra = (cam) => { const a = Math.sin(orbit) * 0.35 + 2.62, wide = cam.aspect > 1.2; if (ship) c1.set(Math.sin(a * 0.5 + 1.2) * 16 + 4, 26, 74).multiplyScalar((LOW.matches ? 0.62 : 0.74) * (1 - 0.36 * crewK)).add(P.p); else c1.set(Math.sin(a) * 33, 5, Math.cos(a) * 33).add(P.p); cam.position.copy(c1); c2.copy(P.p); c2.y += 0.5; cam.lookAt(c2); 
