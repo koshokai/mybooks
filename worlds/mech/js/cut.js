@@ -14,9 +14,9 @@ const small = () => matchMedia("(pointer: coarse)").matches || innerWidth < 1100
 /** 趁空闲先把门的图取好 */
 export const ready = () => { for (const s of DOOR) new Image().src = s; };
 /** 铺好目的地的画面再跳转。to 是网址；tr 翻译；replace 不留历史记录 */
-export async function cut(to, { tr = (s) => s, replace = false, ja = false } = {}) {
+export async function cut(to, { tr = (s) => s, replace = false } = {}) {
   off(); const a = +((/[?&]act=(\d)/.exec(to) || [])[1] || 0), el = document.createElement("div"); el.id = "cutx"; const st = document.createElement("style"); st.id = "cutc"; st.textContent = CSS; document.head.append(st);
-  if (a) { const c = CHAPS.find((q) => q.act === a), src = artOf(a), im = new Image(); im.src = src; await Promise.race([im.decode().catch(() => {}), new Promise((r) => setTimeout(r, 500))]); el.className = "sp"; el.style.backgroundImage = `url("${src}")`; el.innerHTML = `<div class="b"><small>${ja ? "移動中 · " : "正在前往 · "}${tr(c.label)}</small><h1>${tr(actOf(a).name)}</h1><div class="w"></div><p></p></div>`; back(`#04070c url("${src}") 50% 40% / cover no-repeat`); }
+  if (a) { const c = CHAPS.find((q) => q.act === a), src = artOf(a), im = new Image(); im.src = src; await Promise.race([im.decode().catch(() => {}), new Promise((r) => setTimeout(r, 500))]); el.className = "sp"; el.style.backgroundImage = `url("${src}")`; el.innerHTML = `<div class="b"><small>${tr("正在前往")} · ${tr(c.label)}</small><h1>${tr(actOf(a).name)}</h1><div class="w"></div><p></p></div>`; back(`#04070c url("${src}") 50% 40% / cover no-repeat`); }
   else { el.className = "hm"; for (const s of DOOR) { const i = document.createElement("i"); i.style.backgroundImage = `url("${s}")`; el.append(i); } const f = innerHeight, H = Math.max(f * 1.18, innerWidth * 0.47), w = (H * 950) / 863, y = (f - H) * 0.38, cx = innerWidth / 2; back(`#0b1119 url("${DOOR[0]}") ${cx - w}px ${y}px / auto ${H}px no-repeat`, `url("${DOOR[1]}") ${cx}px ${y}px / auto ${H}px no-repeat`); }
   document.body.append(el); void el.offsetWidth; el.classList.add("on"); if (a) try { sessionStorage.setItem(FLAG, "s"); } catch {}
   await new Promise((r) => setTimeout(r, 460)); replace ? location.replace(to) : (location.href = to); setTimeout(off, 9000);

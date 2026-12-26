@@ -21,6 +21,7 @@
   <link rel="stylesheet" href="css/hub.css" />
   <link rel="modulepreload" href="../../shared/vendor/three/three.module.min.js" />
   <script type="importmap">{"imports":{"three":"../../shared/vendor/three/three.module.min.js","three/addons/":"../../shared/vendor/three/addons/"}}</script>
+  <script src="js/lang.js"></script><!-- 选语言、取词典：要放在模块映射后面 -->
   <script src="../../shared/arcade.js"></script>
 </head>
 <body data-mode="load">
@@ -32,7 +33,6 @@
     <div class="gt-ft"><div class="gt-ld"><span id="ldT">正在连接长明号</span><b id="ldN">0%</b></div><button id="gtGo" tabindex="-1"><b>点击启动</b></button></div>
   </div>
 
-  <script>/* 日语版：载入画面先换好字，正文由 js/i18n.js 接手 */(function () { var q = /[?&]lang=(ja|zh)/.exec(location.search), l = null; try { l = localStorage.getItem("wx.mech.lang"); } catch (e) {} l = q ? q[1] : l || (/^ja/i.test(navigator.language || "") ? "ja" : "zh"); if (l !== "ja") return; document.documentElement.lang = "ja"; var k = document.createElement("link"); k.rel = "stylesheet"; k.href = "https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&display=swap"; document.head.append(k); })();</script>
   <script src="js/gate.js"></script>
 
   <div id="ui">
@@ -44,7 +44,7 @@
 
     <!-- 机库 -->
     <section id="hangar">
-      <header class="top"><a class="back" href="../../index.html"><svg viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7"/></svg>返回乐园</a><button class="back lang" id="bLang" lang="ja">日本語</button></header>
+      <header class="top"><a class="back" href="../../index.html"><svg viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7"/></svg>返回乐园</a><div id="langs" role="group" aria-label="Language"><button data-l="zh" lang="zh-CN">中文</button><button data-l="ja" lang="ja">日本語</button><button data-l="en" lang="en">English</button></div></header>
       <button id="comm" aria-label="队友通讯，点一下换一句"><i></i><span><b></b><em></em></span></button>
       <div class="ttl"><div class="an"><button id="wPrev" aria-label="上一颗星球"><svg viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7"/></svg></button><small id="wN"></small><button id="wNext" aria-label="下一颗星球"><svg viewBox="0 0 24 24"><path d="M10 5l7 7-7 7"/></svg></button></div><h1 id="lvT"></h1><p id="lvP"></p><ol id="track"></ol></div>
       <div class="side">
@@ -99,8 +99,8 @@
   <section id="pause" class="sheet"><div><h2>暂停</h2><p>机体自动悬停中。</p><button id="pGo" class="pri">继续</button><button id="pLgd">图解：标记和按键</button><button id="pRe">从本阶段重来</button><button id="pQuit">返回机库</button><a class="back" href="../../index.html">返回乐园</a></div></section>
 
   <script>
-    // 先让加载画面出来，再去下载三维部分
-    requestAnimationFrame(() => setTimeout(() => import("./js/main.js").catch((e) => { console.error(e); document.getElementById("ldT").textContent = "载入失败，请检查网络后刷新"; }), 30));
+    // 先让加载画面出来，再去下载三维部分（日文、英文先等词典；词典取不到也会放行）
+    requestAnimationFrame(() => setTimeout(() => { const L = window.mechLang; (L ? L.ready : Promise.resolve()).then(() => import("./js/main.js")).catch((e) => { console.error(e); document.getElementById("ldT").textContent = (L && L.words && L.words.fail) || "载入失败，请检查网络后刷新"; }); }, 30));
     if ("serviceWorker" in navigator && (location.protocol === "https:" || /[?&]sw\b/.test(location.search))) addEventListener("load", () => navigator.serviceWorker.register("../../sw.js", { scope: "../../" }).catch(() => {}));
   </script>
 </body>

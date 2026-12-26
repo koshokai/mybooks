@@ -5,6 +5,7 @@
   <title>潮心防线</title>
   <!-- 以前的「选关」网页。现在全部关卡都在主页的星图里，带上 ?all 就全部开放 -->
   <meta http-equiv="refresh" content="0; url=../?all" /><script>location.replace("../?all");</script>
+  <script src="../js/lang.js" data-shell></script>
 </head>
-<body style="background:#04070c;color:#e6f0f6;font:16px/1.7 system-ui,sans-serif;padding:24px"><a style="color:#7fe4ff" href="../?all">正在去星图，全部关卡都开放了</a></body>
+<body style="background:#04070c;color:#e6f0f6;font:16px/1.7 system-ui,sans-serif;padding:24px"><a style="color:#7fe4ff" href="../?all">正在去星图，全部关卡都开放了</a><script>window.mechLang && mechLang.words && (document.querySelector("a").textContent = mechLang.words.all);</script></body>
 </html>
