@@ -6,6 +6,7 @@ import { Hall, clamp, lerp, U } from "./hall.js";
 import { makeSnow } from "./stage.js";
 import { pre, rocks } from "./real.js";
 import { Pod, preFauna } from "./pod.js";
+import { isPhoto, prePhoto } from "./photofish.js";
 import { Crew, crewGeo, outline } from "./crew.js";
 import "./gem-shapes.js";
 import { CARPET, HOME as HOMELIST, HOVER, STATION, edge } from "./gem-map.js";
@@ -17,7 +18,7 @@ const CREW = ["cleaner", "fire", "banded", "camel", "sexy", "harle", "pistol", "
 const FEET = { cleaner: [0.26, -0.1, 0.14, 0.42, 0.17], fire: [0.26, -0.1, 0.14, 0.42, 0.17], banded: [0.3, -0.12, 0.2, 0.42, 0.2], camel: [0.22, -0.12, 0.11, 0.38, 0.15], sexy: [0.24, -0.1, 0.14, 0.32, 0.17], harle: [0.24, -0.12, 0.15, 0.38, 0.2], pistol: [0.26, -0.2, 0.12, 0.42, 0.15], mantis: [0.12, -0.3, 0.1, 0.5, 0.15], boxer: [0.12, -0.12, 0.4, 0.24, 0.42], porce: [0.1, -0.12, 0.3, 0.26, 0.38], arrow: [0.31, -0.31, 0.46, 0.3, 0.36], annae: [0.38, -0.44, 0.12, 0.5, 0.2], nembro: [0.38, -0.44, 0.08, 0.5, 0.14] }, SIDE = { boxer: 1, porce: 1, arrow: 1 }, SLUG = { annae: 1, nembro: 1 };
 
 export class GemHall extends Hall {
-  static pre() { return Promise.all([rocks(), pre("reefc", "reefn"), preFauna([...CREW, ...Object.keys(FISH)].map((k) => "gem/" + k))]); }
+  static pre() { return Promise.all([rocks(), pre("reefc", "reefn"), preFauna([...CREW, ...Object.keys(FISH).filter((k) => !isPhoto(k))].map((k) => "gem/" + k)), prePhoto(Object.keys(FISH))]); }
   constructor(ctx) {
     super(ctx, "gem"); this.name = "彩虾与蟹厅"; this.winW = 3.2; this.landH = 4.5; this.bloom = [0.34, 0.9]; this.vivid = 1.08; this.water = { ck: 1.0, cc: "#fff2d8", cc2: "#bfe6ff", surf: 30 }; this.tools = [{ id: "clean", n: "轻轻摸", i: "stroke" }, { id: "eyes", n: "小手电", i: "torch" }, { id: "snail", n: "带壳的贝", i: "snail" }];
     const s = this.scene, small = Math.min(innerWidth, innerHeight) < 700; this.small = small; s.fog = new THREE.Fog("#1a2f86", 10, 24); this.frame.bot.set("#5a4a9a"); this.frame.top.set("#7ab0e8");

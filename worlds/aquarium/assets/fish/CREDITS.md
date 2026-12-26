@@ -25,6 +25,11 @@
 | bluetang.webp | 黄尾副刺尾鱼（蓝吊） | 61253970 |
 | gramma.webp | 皇家丝鲈 | 71786120 |
 | clown.webp | 眼斑双锯鱼 | 243654403 |
+| mandarin.webp | 花斑连鳍䲗（麒麟鱼） | 472489749 |
+| firefish.webp | 丝鳍线塘鳢（雷达鱼） | 758918964 |
+| scad.webp | 竹荚鱼（照片是近亲太平洋竹荚鱼） | 144187521 |
+| buri.webp | 黄条鰤 | 112631078 |
+| mackerel.webp | 日本鲭 | 382789264 |
 
 `assets/ocean/grouper2.webp` 的鳞片取自 471818428、471818462（同样是 CC0）。
 `assets/ocean/*-b.webp`（鲨、鳐、翻车鱼）是本项目自己画的，没有用照片。

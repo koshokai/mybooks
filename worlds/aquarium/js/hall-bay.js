@@ -5,6 +5,7 @@ import { Hall, clamp, lerp, U, ZF } from "./hall.js";
 import { makeSnow, makeShafts } from "./stage.js";
 import { pre, rocks, tex } from "./real.js";
 import { Pod, preFauna } from "./pod.js";
+import { prePhoto } from "./photofish.js";
 import { School, FU } from "./schools.js";
 import "./bay-shapes.js";
 import { LANES, SURF, Breath, bell, dbell } from "./bay-map.js";
@@ -31,7 +32,7 @@ const ZONE = {
 const CALL = [{ t: "orca", k: 2, n: "远山的呼叫", say: "虎鲸一家有自己的叫法，隔很远也认得出彼此" }, { t: "dolphin", k: 0, n: "浪尖的哨音", say: "每只宽吻海豚都有自己专属的哨音，像名字一样" }, { t: "finless", k: 0, n: "年糕的滴答声", say: "江豚的声音太高，人耳听不见，这是放慢以后的样子" }, { t: "risso", k: 0, n: "灰海豚的嗒嗒声", say: "灰海豚用一串串短促的声音探路" }];
 
 export class BayHall extends Hall {
-  static pre() { return Promise.all([rocks(), pre("sandc", "sandn", "reefc", "reefn"), preFauna([...Object.keys(COUNT), "gullf", "gull", "small"].map((k) => "bay/" + k))]); }
+  static pre() { return Promise.all([rocks(), pre("sandc", "sandn", "reefc", "reefn"), preFauna([...Object.keys(COUNT), "gullf", "gull", "small"].map((k) => "bay/" + k)), prePhoto(Object.keys(FISH))]); }
   constructor(ctx) {
     super(ctx, "bay"); this.name = "鲸豚湾"; this.landH = 6.4; this.bloom = [0.28, 0.93]; this.vivid = 1.05; this.water = { ck: 3, cc: "#dcfaf2", surf: 5 };
     this.tools = [{ id: "ear", n: "听水", i: "ear" }, { id: "ring", n: "泡泡圈", i: "ring" }, { id: "weed", n: "海藻", i: "weed" }]; const s = this.scene, small = Math.min(innerWidth, innerHeight) < 700; this.small = small;
@@ -40,7 +41,7 @@ export class BayHall extends Hall {
     this.mir = { y: 5, k: 0.12 }; const q = small ? 0.62 : 0.85, opt = { q, mir: this.mir, mat: { hook: split, key: "bay" } }; this.pods = {}; for (const id in COUNT) this.pods[id] = new Pod(s, id, COUNT[id], opt); for (const id in this.pods) this.pods[id].L.forEach((b) => (b.size = this.pods[id].S.size * (1 - 0.05 * (this.pods[id].L.indexOf(b) % 3))));
     this.gulls = new Pod(s, "gullf", small ? 4 : 6, { q: 0.8, mat: { hook: split, key: "bay" } }); this.sit = new Pod(s, "gull", 1, { ...opt, q: 1 });
     this.S = Object.keys(TEAM).map((t) => { const T = TEAM[t], d = Math.random() < 0.5 ? 1 : -1; return { t, T, d, s: 0, lane: null, L: T.m.map(([id, i, gap, lat, up]) => ({ b: this.pods[id].L[i], id, t, gap, lat, up, mode: 0, jy: 0, dy: 0, was: 0, sp: Math.random() * 9 })) }; });
-    this.F = {}; const i = small ? 0 : 1, add = (id, o) => (this.F[id] = new School(s, id, { n: FISH[id][i], seed: id.length * 7 + id.charCodeAt(1), q: id === "seabream" || id === "knifejaw" || id === "buri" ? 1 : 0.8, ...o })); add("mackerel", { m: 0, met: 0.7, wv: 11 }); add("scad", { m: 0, met: 0.7, wv: 11 }); add("buri", { m: 0, met: 0.55, wv: 7 }); add("seabream", { m: 3, met: 0.35, wv: 5 }); add("knifejaw", { m: 3, met: 0.2, wv: 5.5 });
+    this.F = {}; const i = small ? 0 : 1, add = (id, o) => (this.F[id] = new School(s, id, { n: FISH[id][i], seed: id.length * 7 + id.charCodeAt(1), q: FISH[id][i] > 60 ? 0.5 : 1, ...o })); add("mackerel", { m: 0, met: 0.7, wv: 11 }); add("scad", { m: 0, met: 0.7, wv: 11 }); add("buri", { m: 0, met: 0.55, wv: 7 }); add("seabream", { m: 3, met: 0.35, wv: 5 }); add("knifejaw", { m: 3, met: 0.2, wv: 5.5 });
     this.cap = []; for (const e of this.S) for (const m of e.L) this.cap.push({ m, r: e.T.cap, a: new THREE.Vector4(0, -99, 0, 0.01), b: new THREE.Vector4(0, -99, 1, 0.01) });
     this.sets = {}; this.tm = 0; this.call = null; this.heard = 0; this.breathT = 0; this.rings = []; this.weeds = []; this.trail = []; this.extra = [new BubbleRing(s, _v.set(0, 2, 0), 0.4), new Weed(s, _v.set(0, 2, 0))]; this.early();
   }
