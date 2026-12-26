@@ -30,6 +30,8 @@
 | scad.webp | 竹荚鱼（照片是近亲太平洋竹荚鱼） | 144187521 |
 | buri.webp | 黄条鰤 | 112631078 |
 | mackerel.webp | 日本鲭 | 382789264 |
+| seabream.webp | 真鲷（照片是近亲澳洲真鲷） | 112979407 |
+| takanoha.webp | 花尾鹰䱵（尾鳍照片里没拍全，按同种照片补画） | 710860398 |
 
 `assets/ocean/grouper2.webp` 的鳞片取自 471818428、471818462（同样是 CC0）。
 `assets/ocean/*-b.webp`（鲨、鳐、翻车鱼）是本项目自己画的，没有用照片。

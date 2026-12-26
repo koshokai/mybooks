@@ -31,7 +31,7 @@ export default {
     { id: "scad", h: "bay", n: "竹荚鱼", l: "Trachurus japonicus", f: ["身体两侧各有一排硬硬的棱鳞，摸起来像小锯子。", "喜欢一大群在一起。"] },
     { id: "seabream", h: "bay", n: "真鲷", a: "也叫加吉鱼", l: "Pagrus major", f: ["桃红色的身子上，撒着一点点蓝色的亮斑。", "春天会游进濑户内海产卵，那时叫「樱鲷」。", "牙很结实，能咬开贝壳和虾蟹。"] },
     { id: "buri", h: "bay", n: "黄条鰤", a: "日本叫「平政」", l: "Seriola lalandi", f: ["小时候跟着漂在海面的海藻长大。", "身体中间有一条黄带子，尾巴也是黄的。", "游得很快，常常几条并排，绕着礁石转。"] },
-    { id: "knifejaw", h: "bay", n: "条石鲷", l: "Oplegnathus fasciatus", f: ["牙连成了鸟嘴的样子，能咬碎海胆和藤壶。", "小时候的黑条最清楚，雄鱼老了会慢慢变淡。", "很好奇，会凑到潜水的人跟前看。"] },
+    { id: "takanoha", h: "bay", n: "花尾鹰䱵", a: "也叫鹰羽鲷", l: "Goniistius zonatus", f: ["嘴唇厚厚的，贴着石头吸藻丛里的小虾小虫。", "胸鳍下面几根特别长，能撑在石头上歇着。", "尾巴上撒着白点，一眼就认得出来。"] },
     { id: "kelpw", h: "bay", n: "铜藻", l: "Sargassum horneri", f: ["一根主茎能长到好几米，叶子之间挂着小气囊，把它托向水面。", "春天是它最高的时候，许多小鱼在里面躲着长大。", "断开以后会一片片漂走，成了小鱼的船。"] },
   ],
   quiz: [
@@ -52,6 +52,6 @@ export default {
   icons: { ear: "M5 13a7 7 0 0 1 14 0|M5 13h3v6H6a1 1 0 0 1-1-1zM19 13h-3v6h2a1 1 0 0 0 1-1z", ring: "M12 5a7 7 0 1 0 0 14a7 7 0 0 0 0-14z|M12 8.500a3.500 3.500 0 1 0 0 7a3.500 3.500 0 0 0 0-7z|M19.500 4.500v.01M4 20v.01", weed: "M12 21c0-5 3-6 1-10s1-5 0-8|M12.600 16c-3 .3-5-1-6-3 3-.5 5 .6 6 3zM13.300 11c2.700.200 4.500-1 5.300-3-2.800-.4-4.600.8-5.300 3zM12.800 8c-2.200 0-3.700-1-4.300-2.700 2.200-.2 3.700.8 4.300 2.700z" },
   strip: (j, st, hall) => { if (j.k === "bay.listen") return hall.heard ? `听完了${["", "一", "两"][hall.heard] || "三"}位，还有${["", "两", "一"][hall.heard] || "一"}位在叫` : null; if (j.k === "bay.ring") return hall.popped ? `碰掉了${["", "一个", "两个"][hall.popped] || "三个"}，再画一个圈` : null; if (j.k === "bay.weed") return hall.worn ? `接住了${["", "一条", "两条"][hall.worn] || "三条"}，再甩一条` : null; return null; },
   thumb: async (id, objThumb) => { await import("./bay-shapes.js"); const { bigPic, fishPic, VIEW } = await import("./pics.js"); if (id === "kelpw") { const { kelpPic } = await import("./bay.js"); return objThumb("bay-kelp", kelpPic, { fw: 1.1, fh: 1.3, c: [0, 0.62, 0], elev: 0.1 }); }
-    Object.assign(VIEW, { orca: { fw: 1.1, fh: 0.72, rot: [0.1, 0.42, 0.04] }, gull: { fw: 1.15, fh: 0.8, c: [0, 0.03, 0], rot: [0.1, 0.4, 0] }, sealion: { fw: 1.15, fh: 0.7, rot: [0.2, 0.5, 0.06] } }); return ["mackerel", "scad", "seabream", "buri", "knifejaw"].includes(id) ? fishPic(id) : bigPic(id); },
+    Object.assign(VIEW, { orca: { fw: 1.1, fh: 0.72, rot: [0.1, 0.42, 0.04] }, gull: { fw: 1.15, fh: 0.8, c: [0, 0.03, 0], rot: [0.1, 0.4, 0] }, sealion: { fw: 1.15, fh: 0.7, rot: [0.2, 0.5, 0.06] } }); return ["mackerel", "scad", "seabream", "buri", "takanoha"].includes(id) ? fishPic(id) : bigPic(id); },
   shop: null,
 };
