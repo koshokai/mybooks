@@ -5,5 +5,6 @@ import bay from "./bay-data.js";
 import old from "./old-data.js";
 import gem from "./gem-data.js";
 import cave from "./cave-data.js";
-export const PLUGS = [cold, polar, bay, old, gem, cave].filter(Boolean);
+import deep from "./deep-data.js";
+export const PLUGS = [cold, polar, bay, old, gem, cave, deep].filter(Boolean);
 export const PLUG = Object.fromEntries(PLUGS.map((p) => [p.hall.id, p]));

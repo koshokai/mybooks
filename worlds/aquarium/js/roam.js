@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { Hall, clamp, lerp, U } from "./hall.js";
 import { Pod } from "./pod.js";
+import { Crew, outline } from "./crew.js";
 import { Lane } from "./lanes.js";
 import { FU } from "./schools.js";
 export { clamp, lerp, U };
@@ -23,6 +24,10 @@ export class Roam extends Hall {
   back(b, e) { if (!b.free) return; e.lane && (e.s = e.lane.near(b.pos.x, b.pos.z)); (b.p0 ||= new THREE.Vector3()).copy(b.pos); b.y0 = b.yaw; b.k0 = 1; b.free = false; }
   /** 趴在地上的一只（Pod 里的）：四个支点贴着地面 */
   lie(b, x, z, yaw, foot, h = 0, R = [[0.25, 0.12], [0.25, -0.12], [-0.2, 0.12], [-0.2, -0.12]]) { const G = this.G, c = Math.cos(yaw), s = -Math.sin(yaw), r = 0.22 * b.size, f = G.at(x + c * r, z + s * r), k = G.at(x - c * r, z - s * r), l = G.at(x - s * r * 0.6, z + c * r * 0.6), m = G.at(x + s * r * 0.6, z - c * r * 0.6); b.yaw = yaw; b.pitch = Math.atan((f - k) / (2 * r)); b.roll = -Math.atan((l - m) / (1.2 * r)); b.pos.set(x, Math.max(G.at(x, z), (f + k) / 2) + foot * b.size + h, z); let u = -9; for (const [i, j] of R) { b.point(i, -foot, j, _v); u = Math.max(u, G.at(_v.x, _v.z) - _v.y); } if (h < 0.05 && u > -9) b.pos.y += u + 0.004; }
+  /** 有腿的一种 */
+  bugs(id, n, o = {}) { return (this.crew[id] = new Crew(this.scene, id, n, { q: this.q, ...o })); }
+  /** 有腿的站在地上：按每只脚下的高度配一个平面，再整个抬到没有一只脚陷进去；影子跟着放 */
+  plant(b, x, z, yaw, up = 0) { const F = outline(b.id, this.q).feet, G = this.G, s = b.size, c = Math.cos(yaw), n = Math.sin(yaw), at = (p) => G.at(x + (p[0] * c + p[2] * n) * s, z + (p[2] * c - p[0] * n) * s); let mx = 0, mz = 0, mh = 0, k = F.length; for (const p of F) { mx += p[0] / k; mz += p[2] / k; mh += at(p) / k; } let xx = 0, zz = 0, xz = 0, xh = 0, zh = 0; for (const p of F) { const a = (p[0] - mx) * s, e = (p[2] - mz) * s, h = at(p) - mh; xx += a * a; zz += e * e; xz += a * e; xh += a * h; zh += e * h; } const D = xx * zz - xz * xz || 1, g = (xh * zz - zh * xz) / D, q = (zh * xx - xh * xz) / D, l = Math.hypot(g, 1, q); b.stand(yaw, (-g * c - q * n) / l, 1 / l, (g * n - q * c) / l); b.pos.set(x, 0, z); let u = -9; for (const p of F) { b.point(p[0], p[1], p[2], _w); u = Math.max(u, G.at(_w.x, _w.z) - _w.y); } b.pos.y = u + up; return b; }
   half(z) { const s = this.ctx.stage; return (s.win.hx * (s.dist + 2.6 - z)) / s.dist; }
   fogs(near, far, c) { const wd = this.ctx.stage.camera.position.z - 2.6, f = this.scene.fog; f.near = wd + near; f.far = wd + far; FU.uNF.value.set(f.near, f.far); FU.uFog.value.copy(c || f.color); }
   onEnter() { if (!this.warm) { this.warm = 1; this.compile(); } this.open && this.open(); }

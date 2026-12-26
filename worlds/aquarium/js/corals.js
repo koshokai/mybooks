@@ -42,7 +42,7 @@ export function sea(mat, { key = "s", bump = 0, bscale = 26, trans = 0, pale = n
       { float up = clamp(vCNy * 0.8 + 0.35, 0.0, 1.0); float ca = aqCaust(vCW.xz * 0.85 + vCW.y * vec2(0.42, 0.55), uTime * 0.45);
         totalEmissiveRadiance += uCaustCol * diffuseColor.rgb * ca * up * uCaustK * 0.5 * uDay * step(vCW.y, uSurf);
         float fr = 1.0 - abs(dot(normalize(normal), normalize(vViewPosition)));
-        vec3 fc = pow(diffuseColor.rgb, vec3(0.75)) * vec3(1.05, 1.15, 1.0);
+        diffuseColor.rgb = max(diffuseColor.rgb, 0.0); vec3 fc = pow(diffuseColor.rgb, vec3(0.75)) * vec3(1.05, 1.15, 1.0);
         totalEmissiveRadiance += fc * vB * (uFluo * 1.25 * (0.55 + 0.6 * fr + 0.5 * cup)) * (1.0 - uPale * 0.9);
         totalEmissiveRadiance += diffuseColor.rgb * ${trans.toFixed(2)} * (0.3 + 0.7 * fr) * uDay; }`);
   };
