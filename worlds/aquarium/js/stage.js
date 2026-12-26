@@ -14,7 +14,8 @@ THREE.ShaderChunk.fog_fragment = /* glsl */ `
   { float wk = 1.0 / max(fogFar - fogNear, 0.1), wd = max(vFogDepth - fogNear, 0.0) * wk;
     gl_FragColor.rgb = gl_FragColor.rgb * exp(-wd * vec3(1.5, 0.42, 0.3)) ;
     gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, 1.0 - exp(-pow(wd * 1.55, 1.25))); }
-#endif`;
+#endif
+  gl_FragColor = clamp(gl_FragColor, vec4(0.0), vec4(16.0, 16.0, 16.0, 1.0));`; // 细长三角形的边上，多重采样偶尔会算出大得离谱的一点，光晕会把它糊成一片白，这里先收住
 
 export const ZF = 2.6; // 观景窗玻璃所在的平面
 const vs = "varying vec2 vUv; varying vec3 vW; void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }";

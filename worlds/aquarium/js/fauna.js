@@ -55,8 +55,8 @@ export function eye(p, r, { sq = 0.55, nrm = [0.12, 0.1, 1], cell = 1 } = {}) {
 /** 贴在身体表面上的眼睛：给 x、y，自己算出 z */
 export function eyeOn(b, x, y, r, o = {}) { const s = (b.x0 - x) / b.bl, [cy, hu, hd, w, n] = b.st(s), k = Math.min(0.98, Math.abs((y - cy) / (y > cy ? hu : hd))), z = w * Math.pow(Math.max(0, 1 - Math.pow(k, n)), 1 / n); return eye([x, y, z - r * (o.sink ?? 0.18)], r, o); }
 /** 管子（尾鞭、触须、头鳍）：P 是折线点，r(s) 半径 */
-export function whip(id, P, r, { nu = 14, nv = 8, pair = 0, B = 2, cell = 1, A = (u) => u * u, flat = 1 } = {}) {
-  const f = curve(P.map((p, i) => [i / (P.length - 1), ...p])); return { id, nu, nv, pair, B, cell, loop: 1, A, pos(u, v) { const p = f(u), q = f(Math.min(1, u + 0.02)), o = f(Math.max(0, u - 0.02)), d = norm([q[0] - o[0], q[1] - o[1], q[2] - o[2]]), a = norm(cross(d, Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0])), b = cross(a, d), R = r(u), an = v * 6.283185, c = Math.cos(an) * R, s = Math.sin(an) * R * flat; return [p[0] + a[0] * c + b[0] * s, p[1] + a[1] * c + b[1] * s, p[2] + a[2] * c + b[2] * s]; } };
+export function whip(id, P, r, { nu = 14, nv = 8, pair = 0, B = 2, cell = 1, A = (u) => u * u, flat = 1, ref = null } = {}) {
+  const f = curve(P.map((p, i) => [i / (P.length - 1), ...p])); return { id, nu, nv, pair, B, cell, loop: 1, A, pos(u, v) { const p = f(u), q = f(Math.min(1, u + 0.02)), o = f(Math.max(0, u - 0.02)), d = norm([q[0] - o[0], q[1] - o[1], q[2] - o[2]]), a = norm(cross(d, ref || (Math.abs(d[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]))), b = cross(a, d), R = r(u), an = v * 6.283185, c = Math.cos(an) * R, s = Math.sin(an) * R * flat; return [p[0] + a[0] * c + b[0] * s, p[1] + a[1] * c + b[1] * s, p[2] + a[2] * c + b[2] * s]; } };
 }
 
 /* ---------------- 图集：身体占上面 64%，鳍和眼睛在下面 16 个格子里 ---------------- */
@@ -73,7 +73,7 @@ export function build(parts, { q = 1, ua = null } = {}) {
     const nu = Math.max(2, Math.round(p.nu * (p.id === "body" ? q : Math.min(1, q * 1.1)))), nv = Math.max(p.loop || p.wrap ? 4 : 1, Math.round(p.nv * q)), s0 = g.n, cols = p.id === "body" || p.half ? nv : nv + 1;
     for (let i = 0; i <= nu; i++) for (let j = 0; j < cols; j++) { const u = i / nu, v = j / nv, P = p.pos(u, v), t = uvOf(p, u, v), a = p.A ? p.A(u, v) : 0; g.v(P[0], P[1], P[2] * sd, W, 1, a, p.B || 0, ua ? ua[0] + t[0] * ua[2] : t[0], ua ? 1 - (ua[1] + (1 - t[1]) * ua[3]) : t[1]); if (J) { const j = p.j; j ? J.push(j.p[0], j.p[1], j.p[2] * sd, (j.ph || 0) + (sd < 0 ? j.alt ?? Math.PI : 0)) : J.push(0, 0, 0, 0); } }
     // 判断朝向：让法线朝外
-    const um = p.pos(0.5, 0.25), um2 = p.pos(0.52, 0.25), vm = p.pos(0.5, 0.27), n = cross([um2[0] - um[0], um2[1] - um[1], um2[2] - um[2]], [vm[0] - um[0], vm[1] - um[1], vm[2] - um[2]]), op = p.pos(0.5, 0.75), out = p.out ? p.out : p.sheet ? (p.pair ? [0, 0, 1] : [0, 0, 1]) : [um[0] - op[0], um[1] - op[1], um[2] - op[2]], fl = (n[0] * out[0] + n[1] * out[1] + n[2] * out[2] < 0) !== sd < 0;
+    const uc = p.uc ?? 0.5, um = p.pos(uc, 0.25), um2 = p.pos(uc + 0.02, 0.25), vm = p.pos(uc, 0.27), n = cross([um2[0] - um[0], um2[1] - um[1], um2[2] - um[2]], [vm[0] - um[0], vm[1] - um[1], vm[2] - um[2]]), op = p.pos(uc, 0.75), out = p.out ? p.out : p.sheet ? (p.pair ? [0, 0, 1] : [0, 0, 1]) : [um[0] - op[0], um[1] - op[1], um[2] - op[2]], fl = (n[0] * out[0] + n[1] * out[1] + n[2] * out[2] < 0) !== sd < 0;
     for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) { const a = s0 + i * cols + j, b = a + cols, a2 = s0 + i * cols + ((j + 1) % cols), b2 = a2 + cols; if (fl) g.q(a, a2, b2, b); else g.q(a, b, b2, a2); }
   }
   const o = g.build(); if (J) o.setAttribute("aJ", new THREE.Float32BufferAttribute(J, 4)); weld(o); return o;

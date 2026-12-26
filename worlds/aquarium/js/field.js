@@ -26,3 +26,8 @@ export class Relief {
   /** 半径 r 内表面的坡度 [∂y/∂x, ∂y/∂z] */
   slope(x, z, r = 0.2) { return [(this.at(x + r, z) - this.at(x - r, z)) / (2 * r), (this.at(x, z + r) - this.at(x, z - r)) / (2 * r)]; }
 }
+/** 脚下的影子：贴着地面的一小片柔和的暗 */
+export class Shadows { constructor(scene, n) { const g = new THREE.PlaneGeometry(2, 2); g.rotateX(-Math.PI / 2); this.m = new THREE.InstancedMesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, vertexShader: "varying vec2 vQ; void main(){ vQ = position.xz; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }", fragmentShader: "varying vec2 vQ; void main(){ float d = length(vQ); if (d > 1.0) discard; float a = 1.0 - smoothstep(0.0, 1.0, d); gl_FragColor = vec4(0.02, 0.012, 0.05, a * a * 0.62); }" }), n); this.m.frustumCulled = false; this.m.renderOrder = 1; this.m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.n = n; this.k = 0; this.x = V(0, 0, 0); this.z = V(0, 0, 0); this.M = new THREE.Matrix4(); scene.add(this.m); }
+  begin() { this.k = 0; } add(x, y, z, nx, ny, nz, yaw, a, b) { if (this.k >= this.n) return; const X = this.x.set(Math.cos(yaw), 0, -Math.sin(yaw)), N = _n.set(nx, ny, nz); X.addScaledVector(N, -X.dot(N)).normalize(); this.z.crossVectors(X, N); this.M.makeBasis(X.multiplyScalar(a), N, this.z.multiplyScalar(b)); this.M.setPosition(x + nx * 0.012, y + ny * 0.012, z + nz * 0.012); this.M.toArray(this.m.instanceMatrix.array, this.k++ * 16); }
+  end() { this.m.count = this.k; this.m.instanceMatrix.needsUpdate = true; } }
+const _n = V(0, 1, 0);
