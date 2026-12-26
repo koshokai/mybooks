@@ -1,11 +1,14 @@
 // 把照片印成一张可以留下来的卡片：App 里走系统分享，网页上能分享就分享，不能就存成文件
+import { LANG, t } from "./i18n.js";
+const F = (s) => `${s}px ${{ zh: '"Misaki Kai", "Kaiti SC", "KaiTi", "STKaiti"', ja: '"Misaki Pen", "Klee", "Hiragino Mincho ProN"', en: '"Misaki Pen EN", Georgia' }[LANG]}, serif`;
 const load = (u) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = u; });
 export async function card(u, title, sub) {
-  try { await document.fonts.load('40px "Misaki Kai"', title + sub + "海角水族馆"); } catch (e) {}
+  title = t(title); sub = t(sub); const mark = t("海角水族馆");
+  try { await document.fonts.load(F(40), title + sub + mark); } catch (e) {}
   const i = await load(u), W = 1080, M = 54, P = W - M * 2, c = document.createElement("canvas"); c.width = W; c.height = 1330; const g = c.getContext("2d");
   g.fillStyle = "#fbf8f0"; g.fillRect(0, 0, W, 1330); g.imageSmoothingQuality = "high"; g.drawImage(i, M, M, P, P); g.fillStyle = "#22313c"; g.textAlign = "center"; g.textBaseline = "middle";
-  let z = 50; const F = (s) => `${s}px "Misaki Kai", "Kaiti SC", "KaiTi", "STKaiti", serif`; do g.font = F(z); while (g.measureText(title).width > P && (z -= 2) > 26); g.fillText(title, W / 2, M + P + 82);
-  g.fillStyle = "#6b7883"; g.font = F(30); g.fillText(sub, W / 2, M + P + 146); g.font = F(26); g.fillStyle = "#9aa5ad"; g.fillText("海角水族馆", W / 2, M + P + 206); return c;
+  let z = 50; do g.font = F(z); while (g.measureText(title).width > P && (z -= 2) > 26); g.fillText(title, W / 2, M + P + 82);
+  g.fillStyle = "#6b7883"; g.font = F(30); g.fillText(sub, W / 2, M + P + 146); g.font = F(26); g.fillStyle = "#9aa5ad"; g.fillText(mark, W / 2, M + P + 206); return c;
 }
 /** 返回 "ok"、"no"（自己取消了）或 "file"（存成了文件） */
 export async function keep(u, title, sub) {

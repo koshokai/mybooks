@@ -1,6 +1,9 @@
 // 安静下来：和它们待一会儿。陪客人坐着也用这个；“歇一会儿”里可以跟水母呼吸、看着、写给大海、关灯睡觉
 import { WATCH, ITEM } from "./guests-data.js";
 import { gs } from "./guests.js";
+import { LANG } from "./i18n.js";
+/* 能打的电话：用哪种语言，哪个地方就排在最前面 */
+const LINES = [["zh", "12356", "中国大陆", "全国统一心理援助热线，接听时段各地不同"], ["ja", "0120-279-338", "日本", "よりそいホットライン，24 小时，可以选外语"], ["en", "988", "美国、加拿大", "988 生命线，24 小时，打电话或发短信都行"], ["uk", "116 123", "英国、爱尔兰", "Samaritans，24 小时，免费"]];
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), svg = (d) => `<svg viewBox="0 0 24 24">${d.split("|").map((q) => `<path d="${q}"/>`).join("")}</svg>`;
 const ZOOM = { polar: 1.12, rescue: 1.12, ocean: 1.16, bay: 1.1, old: 1.18 };
 
@@ -54,6 +57,6 @@ export function makeQuiet(A) {
     const b = A.sheet("写给大海", `<div class="sea"><textarea maxlength="300" rows="5" placeholder="想说什么都行，写给谁都行。" aria-label="写给大海"></textarea><p>不保存，也不会传到任何地方。放进海里，就没有了。</p><button class="btn">放进海里</button></div>`), t = b.querySelector("textarea");
     b.onclick = null; b.querySelector(".btn").onclick = async () => { const has = t.value.trim(); if (!has) { t.focus(); return A.toast("先写一两个字，哪怕只写“唉”"); } t.blur(); t.value = ""; A.closeSheet(); const el = document.createElement("div"); el.id = "float"; el.innerHTML = BOTTLE; body.append(el); body.classList.add("quiet"); audio.whoosh(); setTimeout(() => audio.pop(), 1300); await wait(5200); el.remove(); body.classList.remove("quiet"); gs(S()).sea = 1; K.save(); A.toast(`<b>漂远了</b><small>${m.sea}</small>`, 5200); A.back(); };
   }
-  function help() { const b = A.sheet("先跟一个人说", `<div class="helps"><p>如果已经难受很久了，或者冒出过伤害自己的念头，请现在就告诉一个你信得过的人，或者打个电话。</p><a href="tel:12356"><b>中国大陆 12356</b><small>全国统一心理援助热线，接听时段各地不同</small></a><a href="tel:0120279338"><b>日本 0120-279-338</b><small>よりそいホットライン，24 小时，可以选外语</small></a><p>在别的地方，或者情况紧急，请直接打当地的急救电话。</p><p>水族馆一直开着。只是有些时候，需要的是一个真的人。</p></div>`); b.onclick = null; }
+  function help() { const b = A.sheet("先跟一个人说", `<div class="helps"><p>如果已经难受很久了，或者冒出过伤害自己的念头，请现在就告诉一个你信得过的人，或者打个电话。</p>${LINES.sort((a, b) => (b[0] === LANG) - (a[0] === LANG)).map(([, n, w, d]) => `<a href="tel:${n.replace(/\D/g, "")}"><b>${w} <span translate="no">${n}</span></b><small>${d}</small></a>`).join("")}<p>在别的地方，或者情况紧急，请直接打当地的急救电话。</p><p>水族馆一直开着。只是有些时候，需要的是一个真的人。</p></div>`); b.onclick = null; }
   return { quiet, open, sit, bottle, ways: (id) => ways(MOODS.find((m) => m.id === id)), stop: () => run && run.stop(), get on() { return !!run; }, icon: (k) => svg(ITEM[k] || ITEM.star) };
 }

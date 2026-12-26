@@ -272,3 +272,13 @@ body::before { top: 0; transform: translateY(-100%); } body::after { bottom: 0; 
 .dock button.on { color: #22313c; background: #f7f0e1; box-shadow: 0 0 0 2px #ffd98a, 0 0 18px rgba(255, 217, 138, 0.45); } .dock button.lead:not(.on) { color: #4a2f06; background: linear-gradient(180deg, #ffe7ae, #ffca62); } .dock button:active, .ibtn:active { transform: scale(0.94); filter: brightness(1.2); }
 .ibtn.glass, .dust.glass { background: rgba(14, 58, 76, 0.82); border-color: rgba(168, 244, 238, 0.55); color: #fff; } .etabs button { color: #dff2f6; background: rgba(47, 154, 163, 0.35); }
 @media (max-width: 520px) { .dock { gap: 4px; } }
+
+/* 日语版、英语版的字体 */
+@font-face { font-family: "Misaki Mincho"; src: url("assets/font/misaki-mincho.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Misaki Roman"; src: url("assets/font/misaki-roman.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+html[lang="ja"] { --serif: "Misaki Mincho", "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif; }
+html[lang="en"] { --serif: "Misaki Roman", Georgia, "Times New Roman", serif; }
+html.tr body { visibility: hidden; }
+html[lang="ja"] .back b, html[lang="en"] .back b { display: none; } html[lang="en"] .dock button { letter-spacing: 0; }
+html[lang="en"] :is(.brand b, .cspec b, .cbody h4, .shead b, .scard b, .etabs button, .esel b, .mcard h2, .intro-sub, .intro-load, .themes h5, .tlist button) { letter-spacing: 0.03em; padding-left: 0; } html[lang="en"] .shead b { white-space: nowrap; } html[lang="en"] .etabs button, html[lang="en"] .tlist button { padding-left: 12px; }
+html[lang="ja"] :is(.shead b, .mcard h2, .themes h5, .cbody h4) { letter-spacing: 0.08em; }
