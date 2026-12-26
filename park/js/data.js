@@ -17,7 +17,7 @@ export const SPAWN = { x: 0, z: 157, yaw: 0 };
 export const ATTRACTIONS = [
   { id: "arcade", pic: ["worlds/arcade/shots/racing.webp", 0.6], ready: "game", a: 45, name: "霓虹游戏厅", sub: "WANXIANG ARCADE", glyph: "游", color: "#ff7ad9",
     href: "worlds/arcade/", desc: "五台原创游戏机：远征、竞速、星轨、暗域、星环列车，共用一个星尘账户。", foot: [22, 16], front: 0.6 },
-  { id: "aquarium", pic: ["hub/img/aquarium.webp", 0.35], a: 82, name: "海角水族馆", sub: "CAPE AQUARIUM", glyph: "鱼", color: "#5fd6c4",
+  { id: "aquarium", pic: ["hub/img/aquarium-2.webp", 0.35], a: 82, name: "海角水族馆", sub: "CAPE AQUARIUM", glyph: "鱼", color: "#5fd6c4",
     href: "worlds/aquarium/", desc: "有人饿了，有人想和你玩。去看看水母、珊瑚、海龟，还有住在极地厅的白鲸、北极熊和企鹅。", foot: [25, 16], front: 0.6 },
   { id: "cosmos", pic: ["hub/img/cosmos.webp", 0.5], a: 118, name: "星海天文台", sub: "STAR SEA OBSERVATORY", glyph: "星", color: "#86a8ff",
     href: "worlds/cosmos/", desc: "驾着探测船从地球出发，飞过行星、恒星、星云和黑洞，一直走到最初的光。", foot: [19, 20], front: 0.6 },
