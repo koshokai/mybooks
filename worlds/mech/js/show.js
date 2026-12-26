@@ -215,7 +215,7 @@ export function createShow({ sfx = () => {} } = {}) {
       push(node, ctl);
       (async () => {
         await T(1400);
-        for (const l of lines) { if (ctl.dead) return; const c = CAST[l.who] || CAST[BY_NAME[l.who]]; ln.firstElementChild.textContent = c ? c.name : l.who || ""; ln.lastElementChild.textContent = tr(l.text || ""); ln.classList.add("on"); await T((l.dur || 2.6 + len(l.text) * 0.13 * PACE) * 1000); ln.classList.remove("on"); await T(1100); }
+        for (const l of lines) { if (ctl.dead) return; const c = CAST[l.who] || CAST[BY_NAME[l.who]]; ln.firstElementChild.textContent = c ? c.name : l.who || ""; ln.lastElementChild.textContent = tr(l.text || ""); ln.classList.add("on"); await T((l.dur || 2.6 + len(l.text) * (EN ? 0.055 : 0.13)) * 1000); ln.classList.remove("on"); await T(1100); }
         if (ctl.dead) return;
         if (credits.length) { const rd = 9 + credits.length * 1.9; node.style.setProperty("--rd", rd + "s"); node.classList.add("roll"); await T(rd * 1000 - 600); }
         if (ctl.dead) return; if (!final) return done();

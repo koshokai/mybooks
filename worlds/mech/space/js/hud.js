@@ -2,7 +2,7 @@
 import { createDock } from "./dock.js";
 import { allyName } from "./cast.js";
 import { RAR, hue } from "../../js/gear.js";
-import { Vector3 as V } from "three"; import { t as T, JA } from "../../js/i18n.js";
+import { Vector3 as V } from "three"; import { t as T, t as tr, JA, EN } from "../../js/i18n.js";
 const $ = (s) => document.querySelector(s), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), TAU = Math.PI * 2;
 /** 颜色只有一套意思：红 = 敌军（框、箭头、血条），绿 = 友军，亮绿的＋ = 能修装甲的残骸，蓝 = 目的地和自己的瞄准，黄 = 可以读取的东西和提示 */
 const FIX = "#8dff7a", FOE = "#ff4a3a", FOET = "#ff8274";
@@ -75,7 +75,7 @@ export function createHud(S, camera) {
           if (!T.T.small) { const bw = 74 * u; g.fillStyle = "rgba(0,0,0,.55)"; g.fillRect(bx, by + 20 * u, bw, 4 * u); g.fillStyle = FOE; g.fillRect(bx, by + 20 * u, bw * T.hp / T.max, 4 * u); if (S.scanned[T.kind] || T.kind === "ace") { g.fillStyle = "rgba(0,0,0,.5)"; g.fillRect(bx, by + 27 * u, bw, 2.5 * u); g.fillStyle = T.heat > 70 ? WH : "#8a9aa8"; g.fillRect(bx, by + 27 * u, bw * clamp(T.heat / 100, 0, 1), 2.5 * u); }
             // 部位：选中的实心，打坏的划掉
             const R = P.q; T.parts.forEach((pt, i) => { if (!pt.r && pt.id !== "gun") return; const a = pj(S.partPos(T, pt, v)); if (a.behind || q < 26 * u) return; const sel = R && R.id === pt.id; g.globalAlpha = pt.off ? 0.35 : 1; g.strokeStyle = g.fillStyle = sel ? WH : "rgba(230,240,246,.55)"; g.lineWidth = 1.4 * u; dia(a.x, a.y, (sel ? 6 : 4) * u, sel && !pt.off); if (pt.max < 1e8 && !pt.off && pt.hp < pt.max) { g.lineWidth = 2 * u; arc(a.x, a.y, 9 * u, -Math.PI / 2, -Math.PI / 2 + TAU * pt.hp / pt.max); } }); g.globalAlpha = 1;
-            const row = by + 44 * u; let x = bx; T.parts.forEach((pt) => { const sel = R && R.id === pt.id; txt(pt.name, x, row, pt.off ? "rgba(200,210,220,.35)" : sel ? WH : "rgba(220,232,240,.6)", F(11, sel ? 700 : 500)); const m = g.measureText(pt.name).width; if (pt.off) { g.strokeStyle = "rgba(255,90,70,.8)"; g.lineWidth = 1.2 * u; line(x, row - 4 * u, x + m, row - 4 * u); } x += m + 9 * u; });
+            const row = by + 44 * u; let x = bx; T.parts.forEach((pt) => { const sel = R && R.id === pt.id; txt(pt.name, x, row, pt.off ? "rgba(200,210,220,.35)" : sel ? WH : "rgba(220,232,240,.6)", F(11, sel ? 700 : 500)); const m = g.measureText(EN ? tr(pt.name) : pt.name).width; if (pt.off) { g.strokeStyle = "rgba(255,90,70,.8)"; g.lineWidth = 1.2 * u; line(x, row - 4 * u, x + m, row - 4 * u); } x += m + 9 * u; });
             /* 目标的状态只写在底部，不压在它身上 */
             if (S.cast) {} else if (op) tip = S.canExec(T) ? [info.k("melee") + "处决", CY, -1, true] : ["破绽！全力打", WH, clamp(Math.max(T.open, T.stag) / 5, 0, 1)]; else if (T.kind === "rift" || T.kind === "heart") tip = [T.sealed ? "收光塔护着它 · 先拆塔" : "合拢着 · 等它张开再集中火力", WH]; else if (T.st === "deflect") tip = ["它在挡 · 先别打正面", RED]; else if (jam) tip = ["干扰中 · 手动瞄准", "#c9a4ff"]; else if (S.shieldUp(T) && v.copy(P.p).sub(T.p).normalize().dot(T.F) > 0.2) tip = ["盾面朝你 · 绕背", WH]; }
           g.globalAlpha = 1; if (P.hasLead && !jam) { const l = pj(P.lead); if (!l.behind) { g.strokeStyle = c; g.lineWidth = 1.6 * u; arc(l.x, l.y, 5 * u, 0, TAU); g.globalAlpha = 0.35; line(o.x, o.y, l.x, l.y); g.globalAlpha = 1; } } }
