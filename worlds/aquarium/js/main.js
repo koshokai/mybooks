@@ -114,10 +114,10 @@ const grain = new ShaderPass({
 });
 composer.addPass(grain);
 
-let maxPR = Math.min(2, window.devicePixelRatio || 1);
+let maxPR = (window.devicePixelRatio || 1) < 1.5 ? 1.5 : Math.min(2.5, window.devicePixelRatio);
 let curPR = 1, started = false, studioFish = null;
 const q = autoQuality({
-  id: "aquarium-fresh", maxPR,
+  id: "aquarium-fresh", maxPR, cap: 2.5,
   setPR: (pr) => { curPR = pr; renderer.setPixelRatio(pr); composer.setPixelRatio(pr); if (started) resize(); },
   setBloom: (on) => { bloom.enabled = on; },
 });

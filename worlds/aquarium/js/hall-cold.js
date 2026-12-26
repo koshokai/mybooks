@@ -51,7 +51,7 @@ export class ColdHall extends Hall {
     const bg = new Geo(); tube(bg, [V(-0.05, 0.03, 0), V(0, 0.045, 0.01), V(0.055, 0.028, 0)], (q) => 0.03 * Math.sin(0.5 + q * 2.2), (q) => L3(col("#d9b48e"), col("#b8743e"), q), { sides: 9, bump: 0.4 }); this.bitG = bg.build(); this.bitM = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.4, clearcoat: 0.4 });
   }
   /** 活动范围：龙虾在前面的沙地，各占半边；蟹在后面的坡上 */
-  roam(c) { const B = this.B, w = this.port ? 0.5 : 0.8; if (c.d.sp === "lobster") { const L = this.lobs[0] === c; return L ? [B.x0 + w + 0.1, -0.42, 0.95, 1.7] : [0.42, B.x1 - w - 0.1, 0.95, 1.7]; } return [Math.max(B.x0 + w, -4.6), Math.min(B.x1 - w, 4.6), -1.75, 0.35]; }
+  roam(c) { const B = this.B, w = this.port ? 0.5 : 0.8; if (c.d.sp === "lobster") { const L = this.lobs[0] === c; return L ? [B.x0 + w + 0.1, -1, 0.95, 1.7] : [0.55, B.x1 - w - 0.1, 0.95, 1.7]; } return [Math.max(B.x0 + w, -4.6), Math.min(B.x1 - w, 4.6), -1.75, 0.35]; }
   free(x, z, me) { for (const [ox, oz, r] of OBS) if (Math.hypot(x - ox, z - oz) < r + me.r * 0.7) return false; for (const o of this.list) if (o !== me && Math.hypot(x - o.pos.x, z - o.pos.z) < (o.r + me.r) * 0.95) return false; return true; }
   get lobs() { return this.list.filter((c) => c.d.sp === "lobster"); }
   sync() { const L = this.st.list; this.list = this.list.filter((c) => L.includes(c.d) || (c.dispose(), false)); for (const d of L) if (!this.list.some((c) => c.d === d)) { const c = new ColdCrab(d, this); this.list.push(c); this.seatOne(c); } for (const c of this.list) c.u.uSoft.value = d2(c.d.soft); this.endMolt(); }
@@ -64,7 +64,7 @@ export class ColdHall extends Hall {
   prepare(job) {
     const S = this.st; if (job === "temp") { S.set = 8.8; S.temp = 8.4; this.okT = 0; } if (job === "feed") { S.food = Math.min(S.food, 55); for (const c of this.list) c.full = 0; }
     if (job === "molt") { const L = this.list.filter((c) => !c.d.soft && c.d.sp !== "lobster"), c = L[(S.molts || 0) % L.length] || this.list[0]; if (this.cand) this.cand.u.uSeam.value = 0; this.cand = c; c.u.uSeam.value = 1; c.mode = "hold"; if (c.d.sp !== "lobster") c.pos.set(this.port ? 0.1 : 0.4, 0, 0.1); c.yaw = Math.PI / 2 + 0.5; c.first = 1; }
-    if (job === "part") { S.split = 0; const [a, b] = this.lobs; if (!a || !b) return; const x = this.port ? 0.66 : 0.78; a.pos.set(-x, 0, 1.35); b.pos.set(x, 0, 1.25); a.yaw = -0.12; b.yaw = Math.PI - 0.1; a.fa = -0.05; b.fa = Math.PI + 0.02; for (const c of [a, b]) { c.mode = "face"; c.first = 1; c.raise = 1; } }
+    if (job === "part") { S.split = 0; const [a, b] = this.lobs; if (!a || !b) return; a.pos.set(-1.14, 0, 1.35); b.pos.set(0.68, 0, 1.25); a.yaw = -0.12; b.yaw = Math.PI - 0.1; a.fa = -0.05; b.fa = Math.PI + 0.02; for (const c of [a, b]) { c.mode = "face"; c.first = 1; c.raise = 1; } }
   }
   onTool(id) { if (id === "feed" && !this.job("feed")) for (const c of this.list) c.full = 0; }
   near(x, y, r = 85, L = this.list) { let b = null, bd = r; for (const c of L) { const s = this.ctx.stage.screen(_v.copy(c.pos).add(_w.set(0, 0.18, 0))), d = Math.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; b = c; } } return b; }
@@ -87,9 +87,12 @@ export class ColdHall extends Hall {
     const S = this.st; this.fogTo(2.6, 15); S.temp = lerp(S.temp, S.set, 1 - Math.exp(-dt * 0.75)); if (this.job("temp")) { const ok = S.temp > 4 && S.temp < 6.05 && S.set >= 3.95 && S.set <= 6.05; this.okT = ok ? (this.okT || 0) + dt : 0; this.ctx.progress("cold.temp", clamp((8.4 - S.temp) / 3, 0, 0.8) + clamp(this.okT / 2, 0, 1) * 0.2); if (this.okT > 2) this.ctx.finish("cold.temp"); }
     for (const c of this.list) { if (c.tgt && c.mode !== "walk" && !c.eat) { const d = c.pos.distanceTo(_v.set(c.tgt.position.x, c.pos.y, c.tgt.position.z)); if (d > c.size * 0.75) c.goto(_v, null, true); } c.update(dt, t); }
     for (let i = this.bits.length - 1; i >= 0; i--) { const m = this.bits[i], q = m.userData, g = this.ground(m.position.x, m.position.z) + 0.03; if (m.position.y > g) { q.v = Math.min(0.9, q.v + dt * 1.4); m.position.y = Math.max(g, m.position.y - q.v * dt); m.rotation.z += dt * 0.8; continue; } const c = q.c; c.nip = 1; m.scale.multiplyScalar(Math.exp(-dt * 0.8)); if (m.scale.x < 0.45) { m.removeFromParent(); this.bits.splice(i, 1); c.tgt = null; c.full = 1; S.food = Math.min(100, S.food + 9); this.ctx.audio.happy(); this.ctx.sparks.bubbles(_v.copy(c.pos).add(_w.set(0, 0.3, 0)), 5); const L = this.list.filter((k) => k !== this.cand), n = L.filter((k) => k.full).length; this.ctx.progress("cold.feed", n / L.length); if (n >= L.length) this.ctx.finish("cold.feed"); } }
-    if (this.molt) this.moltStep(dt); const on = S.split && this.lobs.length > 1; this.wall.visible = on; if (on) { this.wy = Math.max(0, this.wy - dt * 2.6); this.wall.position.set(-0.13, this.ground(0, 1.2) - 0.05 + this.wy, 2.38); }
+    if (this.molt) this.moltStep(dt); const on = S.split && this.lobs.length > 1; this.wall.visible = on; if (on) { this.wy = Math.max(0, this.wy - dt * 2.6); this.wall.position.set(-0.13, this.ground(0, 1.2) - 0.05 + this.wy, 2.38); this.apart(); }
     if (this.job("part") && !S.split) for (const c of this.lobs) { c.raise = 0.8 + 0.2 * Math.sin(t * 0.9 + c.pos.x); }
   }
+  /** 隔着玻璃：钳子、触角、尾巴都不许伸过去 */
+  apart() { this.lobs.slice(0, 2).forEach((c, i) => { const sd = i ? 1 : -1, C = Math.cos(c.yaw), N = Math.sin(c.yaw); let k = 0; for (const [a, b] of reach(c)) { const x = c.pos.x + (a * C + b * N) * c.size, z = c.pos.z + (b * C - a * N) * c.size, w = -0.13 - (2.38 - z) * 0.1614; k = Math.max(k, sd < 0 ? x - w + 0.03 : w + 0.06 - x); } if (k > 0) { c.pos.x += sd * k; c.g.position.x = c.pos.x; } }); }
   gauges() { const S = this.st; return [["饱腹", S.food], ["水温", clamp(100 - Math.max(0, Math.abs(S.temp - 5) - 0.6) * 30, 5, 100), S.temp.toFixed(1) + "°C"]]; }
 }
+let RC = null; const reach = (c) => { if (RC) return RC; const P = c.g.children[0].geometry.attributes.position; RC = []; for (let k = 0; k < 36; k++) { const u = Math.cos(k * 0.17453), v = Math.sin(k * 0.17453); let m = -9, o = null; for (let i = 0; i < P.count; i++) { const d = P.getX(i) * u + P.getZ(i) * v; if (d > m) { m = d; o = [P.getX(i), P.getZ(i)]; } } RC.push(o); } return RC; }; // 龙虾俯视的外轮廓（连触角），从模型上量
 const d2 = (n) => (n ? 0.4 * n : 0), _v = new THREE.Vector3(), _w = new THREE.Vector3(); void ZF; void U; void COLD;
