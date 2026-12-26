@@ -21,15 +21,15 @@ const cache = new Map();
 function init() {
   if (R) return true;
   try {
-    const cv = document.createElement("canvas"); cv.width = 240; cv.height = 150;
+    const cv = document.createElement("canvas"); cv.width = 360; cv.height = 225;
     R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, preserveDrawingBuffer: true });
-    R.setPixelRatio(1); R.setSize(240, 150, false);
+    R.setPixelRatio(1); R.setSize(360, 225, false);
     R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.1;
     scene = new THREE.Scene();
     scene.add(new THREE.HemisphereLight(0xdff4ff, 0x40301c, 1.4));
     const d = new THREE.DirectionalLight(0xffffff, 2.4); d.position.set(1, 3, 4); scene.add(d);
     const b = new THREE.DirectionalLight(0x9fd8ff, 1.2); b.position.set(-2, 1, -3); scene.add(b);
-    cam = new THREE.PerspectiveCamera(30, 240 / 150, 0.01, 100);
+    cam = new THREE.PerspectiveCamera(30, 360 / 225, 0.01, 100);
     return true;
   } catch (e) { R = null; return false; }
 }

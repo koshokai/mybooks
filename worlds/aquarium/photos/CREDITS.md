@@ -4,18 +4,16 @@
 
 | 植物 | 文件 | 作者 | 授权 | 来源 |
 |---|---|---|---|---|
-| betta | `betta-1.jpg` | olmagon | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.zh-hans) | [iNaturalist #504514186](https://www.inaturalist.org/photos/504514186) |
-| betta | `betta-2.jpg` | M. B. | [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hans) | [iNaturalist #479354404](https://www.inaturalist.org/photos/479354404) |
-| betta | `betta-3.jpg` | Rony Ristow | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.zh-hans) | [iNaturalist #611637402](https://www.inaturalist.org/photos/611637402) |
+| betta | `betta-a.jpg` | 螯蝦 | [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hans) | [iNaturalist #28512993](https://www.inaturalist.org/photos/28512993) |
+| betta | `betta-b.jpg` | adamcvean | [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hans) | [iNaturalist #484104973](https://www.inaturalist.org/photos/484104973) |
+| betta | `betta-c.jpg` | 余世文 | [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hans) | [iNaturalist #470699473](https://www.inaturalist.org/photos/470699473) |
 | neon | `neon-1.jpg` | Tobias Dietrich | [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hans) | [iNaturalist #657161850](https://www.inaturalist.org/photos/657161850) |
 | neon | `neon-2.jpg` | Skyler Morison | [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hans) | [iNaturalist #184975040](https://www.inaturalist.org/photos/184975040) |
 | neon | `neon-3.jpg` | Gabriel | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.zh-hans) | [iNaturalist #617421399](https://www.inaturalist.org/photos/617421399) |
-| angel | `angel-1.jpg` | Diogo Luiz | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.zh-hans) | [iNaturalist #56729422](https://www.inaturalist.org/photos/56729422) |
-| angel | `angel-2.jpg` | olmagon | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.zh-hans) | [iNaturalist #504514565](https://www.inaturalist.org/photos/504514565) |
-| angel | `angel-3.jpg` | Sabarni Sarker | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.zh-hans) | [iNaturalist #327994958](https://www.inaturalist.org/photos/327994958) |
-| discus | `discus-1.jpg` | alessandradalia | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hans) | [iNaturalist #30063471](https://www.inaturalist.org/photos/30063471) |
-| discus | `discus-2.jpg` | Karim Haddad | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.zh-hans) | [iNaturalist #259369770](https://www.inaturalist.org/photos/259369770) |
-| discus | `discus-3.jpg` | alan_lagos | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.zh-hans) | [iNaturalist #35597606](https://www.inaturalist.org/photos/35597606) |
+| angel | `angel-a.jpg` | Victoria Zorko | [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hans) | [iNaturalist #764234743](https://www.inaturalist.org/photos/764234743) |
+| angel | `angel-b.jpg` | Leah | [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hans) | [iNaturalist #689026142](https://www.inaturalist.org/photos/689026142) |
+| angel | `angel-c.jpg` | dinomariobob | [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hans) | [iNaturalist #514216218](https://www.inaturalist.org/photos/514216218) |
+| discus | `discus-a.jpg` | Dennis White | [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hans) | [iNaturalist #31273754](https://www.inaturalist.org/photos/31273754) |
 | guppy | `guppy-1.jpg` | 葉子 | [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hans) | [iNaturalist #143147133](https://www.inaturalist.org/photos/143147133) |
 | goldfish | `goldfish-1.jpg` | Joshua Smith | [CC0](https://creativecommons.org/publicdomain/zero/1.0/deed.zh-hans) | [iNaturalist #347270084](https://www.inaturalist.org/photos/347270084) |
 | zebra | `zebra-1.jpg` | Nico Hernandez | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.zh-hans) | [iNaturalist #589683718](https://www.inaturalist.org/photos/589683718) |
