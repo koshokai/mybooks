@@ -111,7 +111,7 @@ html[lang="ja"] #posts p { font-size: 11.5px; } #posts b { color: var(--c); } #p
 .port #aset { top: calc(var(--t) + 164px); width: calc(100vw - 128px); grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; } .port #aset div { grid-template-columns: 1fr; gap: 3px; font-size: 11.5px; }
 
 html[lang="ja"] { --f: "Chakra Petch", "Noto Sans JP", "Hiragino Sans", "Yu Gothic", "Meiryo", sans-serif; }
- .back.lang { padding: 0 16px; border: 0; color: inherit; font-family: inherit; }
+
 /* 日文更长：提示条避开右侧按键，泵站标签不折行 */
 html[lang="ja"] #aset div { grid-template-columns: 72px 82px; } html[lang="ja"] #aset b { white-space: nowrap; font-size: 12px; } html[lang="ja"] .port #aset div { grid-template-columns: 1fr; }
 

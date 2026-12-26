@@ -4,7 +4,7 @@
  */
 import * as THREE from "three";
 import { SHADE } from "./rival.js";
-import { t as tr } from "./i18n.js";
+import { t as tr, PACE } from "./i18n.js";
 import { SITES } from "./far.js";
 import * as gear from "./gear.js";
 import { extend } from "./stages.js";
@@ -18,7 +18,7 @@ export function makeKit(G, hud) {
   const pl = G.pl, K = {
     G, say: (w, t) => G.say(w, t), goal: (a, b) => hud.goal(a, b), tut: (k) => hud.tut(k), wait: function* (n) { yield n; },
     /** 连续台词，等说完 */
-    *talk(L) { for (const [w, t0] of L) { const t = tr(t0); G.say(w, t); yield 1.5 + t.length * 0.105; } },
+    *talk(L) { for (const [w, t0] of L) { const t = tr(t0); G.say(w, t); yield 1.5 + t.length * 0.105 * PACE; } },
     /** 刷怪：type, 数量, {d 距离, a 相对镜头角度, w 扇面宽, at:[x,z], y, goal, elite, gap} */
     spawn(type, n = 1, o = {}) { if (n > 1 && type !== "limu") n = Math.min(TROOP.has(type) ? 3 : 9, Math.round(n * (type === "crab" || TROOP.has(type) ? (G.mass + 1) / 2 : G.mass))); for (let i = 0; i < n; i++) G.later(i * (o.gap ?? 0.35), () => { if (G.mode !== "play") return; const u = n > 1 ? i / (n - 1) - 0.5 : 0, c = o.at || [pl.p.x, pl.p.z], a = o.at ? (i / n) * 6.283 + R() : G.cam.yaw + (o.a || 0) + u * (o.w ?? 1.3), d = o.at ? (o.r ?? 26) : (o.d ?? (type === "wing" ? 300 : TROOP.has(type) ? 105 : type === "crab" || type === "limu" ? 125 : 175)), q = new V(c[0] + Math.sin(a) * d, 0, c[1] + Math.cos(a) * d), l = Math.hypot(q.x, q.z); if (l > G.R - 25 && type !== "wing") q.multiplyScalar((G.R - 25) / l); const fly = type === "jelly" || type === "ray" || type === "wing"; if (!fly) G.world.push(q, 9, 2); const y = fly ? o.y ?? (type === "wing" ? Math.max(70, pl.p.y) + R() * 40 : 48 + R() * 25) : type === "crab" ? -5 : 0, f = G.spawn(type, q.x, y, q.z, Math.atan2(pl.p.x - q.x, pl.p.z - q.z), { elite: o.elite || (G.mods.has("elite") && R() < 0.25) }); if (o.goal) f.goal = o.goal; if (!fly && !TROOP.has(type)) { G.fx.splash(new V(q.x, 0, q.z), 2.2); G.sfx("slam", q, 0.8); } }); K.pend = G.time + n * (o.gap ?? 0.35) + 0.1; },
     pend: 0,

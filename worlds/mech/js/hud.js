@@ -1,6 +1,6 @@
 /* 驾驶界面：全是 DOM / SVG，跟着画面每帧更新 */
 import * as THREE from "three";
-import { t as tr } from "./i18n.js";
+import { t as tr, PACE } from "./i18n.js";
 import { RAR, itemName, cls } from "./gear.js"; import { chips } from "./boss.js"; let sgT = 0;
 const $ = (s) => document.querySelector(s), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 export function createHud() {
@@ -16,7 +16,7 @@ export function createHud() {
     el, show(b) { el.hud.classList.toggle("on", b); },
     toast(s, d = 2.2) { el.toast.textContent = tr(s); el.toast.classList.add("on"); toastT = d; },
     warn(s) { el.warn.textContent = tr(s); el.warn.classList.remove("on"); void el.warn.offsetWidth; el.warn.classList.add("on"); warnT = 1.9; },
-    talk: null, say(n, s, d) { s = tr(s); if (H.talk) return H.talk(n, s, d); sayQ.push([n, s, d || 2.2 + s.length * 0.11]); if (sayQ.length > 3) sayQ.shift(); }, sayNow(n, s, d) { sayQ = []; sayT = 0; H.say(n, s, d); }, sayClear() { H.talkClear && H.talkClear(); sayQ = []; sayT = 0; el.say.classList.remove("on"); },
+    talk: null, say(n, s, d) { s = tr(s); if (H.talk) return H.talk(n, s, d); sayQ.push([n, s, d || 2.2 + s.length * 0.11 * PACE]); if (sayQ.length > 3) sayQ.shift(); }, sayNow(n, s, d) { sayQ = []; sayT = 0; H.say(n, s, d); }, sayClear() { H.talkClear && H.talkClear(); sayQ = []; sayT = 0; el.say.classList.remove("on"); },
     goal(a, b) { el.goal.innerHTML = `<b>${tr(a)}</b><span>${tr(b)}</span>`; el.goal.classList.remove("on"); void el.goal.offsetWidth; el.goal.classList.add("on"); },
     clear() { cuts = 0; el.big.classList.remove("on"); el.warn.classList.remove("on"); el.toast.classList.remove("on"); }, big(a, b, s) { el.big.classList.toggle("sm", !!s); el.big.innerHTML = `<b>${tr(a)}</b><span>${tr(b || "")}</span>`; el.big.classList.remove("on"); void el.big.offsetWidth; el.big.classList.add("on"); },
     cut(s) { el.cutB.textContent = tr(s || "潮涌"); el.cut.classList.remove("on"); el.cut.classList.toggle("sm", (cuts = cutG === s ? cuts + 1 : 1) > 1); cutG = s; void el.cut.offsetWidth; el.cut.classList.add("on"); },

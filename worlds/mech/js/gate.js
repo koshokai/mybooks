@@ -3,14 +3,13 @@
  * 普通脚本，先于模块执行。main.js 用 __gate.p(0..1) 报进度，__gate.ready() 等玩家点启动，__gate.open() 开门。
  */
 (function () {
-  var ja = document.documentElement.lang === "ja", $ = function (s) { return document.querySelector(s); }, G = $("#load"), say = $("#gtSay"), go = $("#gtGo"), pct = $("#ldN"), i = -1, timer = 0, stopped = false, t0 = performance.now();
+  var $ = function (s) { return document.querySelector(s); }, G = $("#load"), say = $("#gtSay"), go = $("#gtGo"), pct = $("#ldN"), i = -1, timer = 0, stopped = false, t0 = performance.now();
   var RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  var T = ja ? { t: "潮心防衛線", go: "タップして起動", key: "クリック / Enter で起動", ld: "長明号に接続中", L: ["四十年前、帰灯号が遠い宇宙から帰ってきた。", "帰り道に七つの灯台ステーションを残した。<br>どの灯にも「潮心」のかけらが燃えている。", "潮心を追いつづけるものがいる。名は「蝕」。<br>灯があるかぎり、蝕は灯のまわりを回り、地球を見つけられない。", "その灯が、ひとつずつ消えはじめた。", "三機の機体。三人のパイロット。七つの星。", "灯を、もう一度ともせ。"] }
-    : { t: "潮心防线", go: "点击启动", key: "点击 / 按 Enter 启动", ld: "正在连接长明号", L: ["四十年前，归灯号从很远的地方回来。", "它在路上留下七座灯站，<br>每座灯里，都烧着一小片「潮心」。", "有个东西一直在追潮心，我们叫它「蚀」。<br>灯亮着，它就围着灯转，找不到地球。", "现在，灯一盏一盏地灭了。", "三台机甲，三个驾驶员，七颗星球。", "去把灯，点回来。"] };
-  var title = '<b class="gt-t">' + T.t + '</b><small>TIDE HEART</small>', touch = matchMedia("(hover: none) and (pointer: coarse)").matches;
+  var W = window.mechLang && mechLang.words, T = W ? W.gate : { t: "潮心防线", sub: "TIDE HEART", ms: 95, go: "点击启动", key: "点击 / 按 Enter 启动", ld: "正在连接长明号", L: ["四十年前，归灯号从很远的地方回来。", "它在路上留下七座灯站，<br>每座灯里，都烧着一小片「潮心」。", "有个东西一直在追潮心，我们叫它「蚀」。<br>灯亮着，它就围着灯转，找不到地球。", "现在，灯一盏一盏地灭了。", "三台机甲，三个驾驶员，七颗星球。", "去把灯，点回来。"] }; // 其他语言的在 lang.js；ms = 每个字停多久
+  var title = '<b class="gt-t">' + T.t + '</b><small>' + T.sub + '</small>', touch = matchMedia("(hover: none) and (pointer: coarse)").matches;
   $("#ldT").textContent = T.ld; go.querySelector("b").textContent = touch ? T.go : T.key;
   function show(h) { say.classList.remove("on"); timer = setTimeout(function () { say.innerHTML = h; void say.offsetWidth; say.classList.add("on"); }, i < 0 ? 0 : 420); }
-  function next() { if (stopped) return; if (i < 0) show(title); else if (i < T.L.length) show("<p>" + T.L[i] + "</p>"); else { show(title); i = 99; return; } var h = i < 0 ? "" : T.L[i]; i++; setTimeout(next, i === 0 ? 2300 : 1900 + h.replace(/<br>/, "").length * (ja ? 78 : 95)); }
+  function next() { if (stopped) return; if (i < 0) show(title); else if (i < T.L.length) show("<p>" + T.L[i] + "</p>"); else { show(title); i = 99; return; } var h = i < 0 ? "" : T.L[i]; i++; setTimeout(next, i === 0 ? 2300 : 1900 + h.replace(/<br>/, "").length * T.ms); }
   next();
   var g = { v: 0, p: function (k) { if (k < g.v) return; g.v = k; G.style.setProperty("--p", k); pct.textContent = Math.round(k * 100) + "%"; } };
   /** quick：从太空回来，载完直接开门，不用再点 */
