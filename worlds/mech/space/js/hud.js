@@ -21,7 +21,7 @@ export function createHud(S, camera) {
   const brk = (x, y, s, l) => { for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) line(x + a * s, y + b * (s - l), x + a * s, y + b * s, x + a * (s - l), y + b * s); };
   /** 敌军的框：先描一层深色，背景再红也看得清 */
   const frame = (x, y, s, l, c, wd) => { const a = g.globalAlpha; g.strokeStyle = "rgba(3,6,10,.7)"; g.lineWidth = wd + 2.4 * u; g.globalAlpha = a * 0.8; brk(x, y, s, l); g.globalAlpha = a; g.strokeStyle = c; g.lineWidth = wd; brk(x, y, s, l); };
-  const NAMES = { rift: "蚀隙", mote: "蜂", wing: "蚀翼", bi: "壁", yuan: "远星", jing: "静噪", ace: "蚀影", drone: "夜鹭", tower: "收光塔", heart: "炉芯" }, OP = { vent: "过热", hit: "失衡" };
+  const NAMES = { rift: "蚀隙", mote: "蜂", wing: "蚀翼", bi: "壁", duan: "断锋", yuan: "远星", jing: "静噪", ace: "蚀影", drone: "夜鹭", tower: "收光塔", heart: "炉芯" }, OP = { vent: "过热", hit: "失衡" };
   /** 画面外的东西：贴着一个椭圆边画箭头；带字的互相让开，不叠在一起 */
   const eds = [];
   function edge(p, c, label, size = 9) { v.copy(p).applyMatrix4(camera.matrixWorldInverse); let x = v.x, y = -v.y; if (v.z > 0 && Math.abs(x) + Math.abs(y) < 1e-3) y = 1; const l = Math.hypot(x, y) || 1; x /= l; y /= l; const a = Math.atan2(y, x), RX = Math.min(w * 0.36, h * (S.o.touch ? 0.46 : 0.62)); let X, Y, b = a; for (let i = 0; i < 9; i++) { b = a + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.13; X = w / 2 + Math.cos(b) * RX; Y = h / 2 + Math.sin(b) * h * 0.36; if (!label || !eds.some((q) => Math.abs(q[0] - X) < 46 * u && Math.abs(q[1] - Y) < 17 * u)) break; } if (label) eds.push([X, Y]); x = Math.cos(b); y = Math.sin(b); g.save(); g.translate(X, Y); g.rotate(a); g.fillStyle = c; g.beginPath(); g.moveTo(size * u, 0); g.lineTo(-size * 0.7 * u, size * 0.72 * u); g.lineTo(-size * 0.3 * u, 0); g.lineTo(-size * 0.7 * u, -size * 0.72 * u); g.fill(); g.restore(); if (label) txt(label, X - x * 22 * u, Y - y * 20 * u + 4 * u, c, F(11), "center"); }
@@ -98,7 +98,7 @@ export function createHud(S, camera) {
       const sn = !cs && S.foes.find((f) => f.st === "charge"), lu = !cs && S.foes.find((f) => (f.st === "lungeT" || f.st === "rushT" || f.st === "lunge") && f.p.distanceTo(P.p) < 300), pulse = (c) => { g.strokeStyle = c; g.lineWidth = 6 * u; g.globalAlpha = bl(20) ? 0.95 : 0.4; arc(cx, cy, 98 * u, 0, TAU); g.globalAlpha = 1; };
       if (info.say && info.say.t > 0) info.say.t -= dt; let al = null;
       if (sn && P.warn > 0) { al = sn.locked ? ["闪！", RED, -1, true] : ["被狙击锁定 · 找掩体", RED, sn.front]; if (sn.locked) pulse(RED); }
-      else if (lu) { const go = lu.st === "lunge"; al = go ? ["现在！举盾", AM, -1, true] : [lu.kind === "bi" ? "冲撞 · 闪开或弹反" : "突进 · 准备弹反", AM]; if (go) pulse(AM); }
+      else if (lu) { const go = lu.st === "lunge"; al = go ? ["现在！举盾", AM, -1, true] : [lu.kind === "bi" ? "冲撞 · 闪开或弹反" : lu.kind === "duan" ? "要砍过来了 · 举盾或闪开" : "突进 · 准备弹反", AM]; if (go) pulse(AM); }
       else if (P.out > 0 && !S.travel) al = ["离开战区 · 掉头", AM]; else if (info.say && info.say.t > 0) al = [info.say.s, info.say.c]; else if (tip && !cs) al = tip;
       dk.alert(...(al || [""]));
       for (const m of S.missiles) if (m.own === "F" && m.tgt === P) { const d = m.p.distanceTo(P.p); if (d < 420) { const o = pj(m.p); if (onScr(o)) { g.strokeStyle = RED; g.lineWidth = 1.6 * u; dia(o.x, o.y, 7 * u); } else edge(m.p, bl(18) ? RED : WH, "弹", 8); } }

@@ -88,6 +88,12 @@ let LIT = null; const steel = () => { if (LIT) return LIT; LIT = new THREE.MeshS
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(roughness + (gW - 0.5) * 0.45, 0.15, 0.9);"); };
   LIT.customProgramCacheKey = () => "wx-arms"; return LIT; };
 export const kit = (k, col) => { const g = k.build(col); for (const m of g.children) if (m.name !== "glow") { m.material.dispose(); m.material = steel(); } return g; };
+/** 拆船刀（两个游戏的剑机都用它）：厚背、单刃、刃口烧红。朝 −Y，原点在握把 */
+let SWORD = null;
+export const sword = () => {
+  if (!SWORD) { const D = [0.07, 0.075, 0.085], M = [0.2, 0.205, 0.22], O = [0.42, 0.14, 0.05], k = new Kit3(); k.loft([[-1.9, 0.42, 0.42], [0.5, 0.42, 0.46]], D, { axis: "y" }).loft([[-2.3, 0.62, 0.62], [-1.8, 0.5, 0.5]], O, { axis: "y" }).loft([[0.4, 0.72, 2.1], [0.95, 0.6, 1.9]], O, { axis: "y" }).loft([[0.9, 0.42, 1.5, 0, 0.1], [7.6, 0.36, 1.9, 0, 0.22], [9.4, 0.2, 0.5, 0, 0.85]], M, { axis: "y", c: 0.12 }).loft([[2.2, 0.5, 0.42, 0, -0.62], [6.9, 0.46, 0.42, 0, -0.62]], D, { axis: "y" }).loft([[1.0, 0.16, 0.3, 0, 0.98], [7.6, 0.14, 0.34, 0, 1.28], [9.5, 0.04, 0.1, 0, 1.12]], [1, 1, 1], { axis: "y", glow: true, c: 0.1 }); SWORD = k; }
+  return kit(SWORD, [1.5, 0.3, 0.12]);
+};
 function model(s, key) { const D = key === "stock" ? STOCK : (s === "blade" ? BLADES : GUNS)[key]; const k = new Kit3(); D.mk(k); D === STOCK || (s === "blade" && key === "2.1") || dress(k, s, D); const g = kit(k, D.col); if (D.orbit) { const o = new Kit3(); D.orbit(o); const q = kit(o, D.col); if (s === "blade" && key === "3.0") q.position.y = -0.9; q.name = "orbit"; g.add(q); } if (D.rot) { const o = new Kit3(); D.rot(o); const q = kit(o, D.col); q.position.set(...(D.rc || [0, 0, 0])); q.name = "rot"; g.add(q); } return g; }
 /** 这台机体的模型自己带不带枪 */
 const armless = (rig) => { const g = rig._g0 || rig.mesh.geometry, u = g.userData; if (u.armless == null) { const i = rig.mesh.skeleton.bones.findIndex((b) => b.name === "rifle"), S = g.attributes.skinIndex.array; let n = 0; if (i >= 0) for (let j = 0; j < S.length; j += 4) if (S[j] === i) { n++; break; } u.armless = i >= 0 && !n; } return u.armless; };

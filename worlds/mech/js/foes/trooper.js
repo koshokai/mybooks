@@ -10,7 +10,7 @@ import * as THREE from "three";
 import { Foe, register } from "../foes.js";
 import { createRig } from "../lan.js";
 import { createAnimator } from "../anim.js";
-import { Kit3, kit, strip } from "../arms.js";
+import { Kit3, kit, strip, sword } from "../arms.js";
 
 const V = THREE.Vector3, PI = Math.PI, R = Math.random, rr = (a, b) => a + (b - a) * R(), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), ex = (dt, k) => 1 - Math.exp(-dt * k);
 const wrap = (a) => ((((a + PI) % (2 * PI)) + 2 * PI) % (2 * PI)) - PI;
@@ -27,13 +27,6 @@ const KIT = {
   shield: { run: 21, near: 24, far: 54, wind: 0.85, dash: 0.5, reach: 66, dmg: 74, kb: 1.5, moves: ["slash1", "slash2"], block: 0.25, tough: 0.5, rec: 1.35, lane: 8 },
   gunner: { run: 30, near: 84, far: 150, wind: 0.95, dmg: 26, block: 1, tough: 0.3, rec: 0.7, sp: 235 },
 };
-/** 拆船刀：厚背、单刃、刃口烧红。朝 −Y，原点在握把 */
-let SWORD = null;
-const sword = () => {
-  if (!SWORD) { const D = [0.07, 0.075, 0.085], M = [0.2, 0.205, 0.22], O = [0.42, 0.14, 0.05], k = new Kit3(); k.loft([[-1.9, 0.42, 0.42], [0.5, 0.42, 0.46]], D, { axis: "y" }).loft([[-2.3, 0.62, 0.62], [-1.8, 0.5, 0.5]], O, { axis: "y" }).loft([[0.4, 0.72, 2.1], [0.95, 0.6, 1.9]], O, { axis: "y" }).loft([[0.9, 0.42, 1.5, 0, 0.1], [7.6, 0.36, 1.9, 0, 0.22], [9.4, 0.2, 0.5, 0, 0.85]], M, { axis: "y", c: 0.12 }).loft([[2.2, 0.5, 0.42, 0, -0.62], [6.9, 0.46, 0.42, 0, -0.62]], D, { axis: "y" }).loft([[1.0, 0.16, 0.3, 0, 0.98], [7.6, 0.14, 0.34, 0, 1.28], [9.5, 0.04, 0.1, 0, 1.12]], [1, 1, 1], { axis: "y", glow: true, c: 0.1 }); SWORD = k; }
-  return kit(SWORD, [1.5, 0.3, 0.12]);
-};
-
 /** 塔盾：半人高的厚钢板，中间一道发红的观察缝。背面朝 −Z，原点在握把 */
 let SHIELD = null;
 const tower = () => {

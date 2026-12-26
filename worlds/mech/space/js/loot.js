@@ -24,7 +24,7 @@ export function make(R, kind, q, mk, gun) {
 }
 /** 掷一件。luck：王牌和高难度更高；from：从谁身上掉的（盾卫多掉装甲，狙击机多掉枪，干扰机多掉反应炉）；st = { n 掉过几件, pity 多久没出神级, mk 型号 }，会被改写 */
 export const PITY = 40; // 连着这么多件没出神级，下一件必出
-const FROM = { bi: "armor", yuan: "gun", jing: "core" }, any = (R, L) => L[(R() * L.length) | 0], GL = ["pulse", "rail", "scatter"];
+const FROM = { bi: "armor", duan: "thr", yuan: "gun", jing: "core" }, any = (R, L) => L[(R() * L.length) | 0], GL = ["pulse", "rail", "scatter"];
 export function roll(R, gun, luck, st, from) {
   const r = R(), g = 0.02 * luck, p = 0.24 * luck; let q = r < g ? 3 : r < g + p ? 2 : 1; if (!st.n) q = Math.max(q, 2); if (st.pity >= PITY) q = 3; st.n = (st.n || 0) + 1; st.pity = q === 3 ? 0 : (st.pity || 0) + 1;
   const kind = R() < 0.5 && FROM[from] ? FROM[from] : any(R, ["gun", "armor", "thr", "core"]); return make(R, kind, q, st.mk || 1, R() > 0.7 ? any(R, GL) : gun);
