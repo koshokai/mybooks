@@ -23,7 +23,7 @@
 | mahi.webp | 鲯鳅 | 254881508 |
 | yellowtang.webp | 黄高鳍刺尾鱼 | 349705703 |
 | bluetang.webp | 黄尾副刺尾鱼（蓝吊） | 61253970 |
-| gramma.webp | 皇家丝鲈 | 71786120 |
+| gramma.webp | 皇家丝鲈（背鳍、尾鳍照片里没拍全，补画） | 71786120 |
 | clown.webp | 眼斑双锯鱼 | 243654403 |
 | mandarin.webp | 花斑连鳍䲗（麒麟鱼） | 472489749 |
 | firefish.webp | 丝鳍线塘鳢（雷达鱼） | 758918964 |
