@@ -44,6 +44,7 @@ class Trooper extends Foe {
   }
   upd() { const k = this.k; this.w[0].set(this.p.x, this.p.y + 10 * k, this.p.z); this.w[1].set(this.p.x, this.p.y + 15.6 * k, this.p.z); this.w[2].set(this.p.x, this.p.y + 4.5 * k, this.p.z); }
   go(s) { this.st = s; this.stT = 0; this.did = 0; }
+  get duel() { return true; } /* 会近身对砍的敌人：锁定和挥刀都优先找它 */
   open() { return this.st === "rec" || this.st === "stag" || this.st === "dash"; }
   stagger(t = 1.5) { this.bal = 0; this.wear = 0; this.stagT = t; this.go("stag"); this.an.stop(); this.an.hurt(1.7, 0, 1); this.G.fx.ball(this.w[0], 2, 16, 0.3, [2, 1.3, 0.6], 0.85); this.G.sfx("break", this.p, 0.8); }
   damage(d, p, dir, melee) {
