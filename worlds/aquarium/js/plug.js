@@ -3,5 +3,6 @@ import cold from "./cold-data.js";
 import polar from "./polar-data.js";
 import bay from "./bay-data.js";
 import old from "./old-data.js";
-export const PLUGS = [cold, polar, bay, old].filter(Boolean);
+import gem from "./gem-data.js";
+export const PLUGS = [cold, polar, bay, old, gem].filter(Boolean);
 export const PLUG = Object.fromEntries(PLUGS.map((p) => [p.hall.id, p]));
