@@ -16,8 +16,8 @@ import { RU, WET, boughAt, branch, perchAt, stage as build, world } from "./rive
 import { Bait, Flutter, Fruits, Rain, Rings, lift } from "./river-toys.js";
 
 const FISH = {
-  arowana: { n: [1, 2], v: 0.42, st: 0.72, roll: 0.12, gap: "even", amp: 0.8, bob: 0.02 }, tambaqui: { n: [3, 4], v: 0.4, st: 0.66, roll: 0.12, gap: 1.3, amp: 0.8, bob: 0.03 }, piranha: { n: [4, 7], v: 0.42, st: 0.62, roll: 0.12, gap: 0.66, lat: [0, 0.16, -0.14, 0.06], up: [0, 0.1, -0.08, 0.14, 0.02], amp: 0.8, bob: 0.02 }, oscar: { n: [2, 3], v: 0.13, st: 0.5, roll: 0.08, gap: "even", amp: 0.7, bob: 0.03 },
-  redtail: { n: [1, 1], v: 0.36, st: 0.62, roll: 0.05, amp: 0.8, gnd: 0.165 }, eleceel: { n: [1, 1], v: 0.24, st: 0.16, roll: 0.02, amp: 1, bob: 0.02 }, discusf: { n: [2, 4], v: 0.12, st: 0.42, roll: 0.05, gap: "even", up: [0, 0.07, -0.06], amp: 0.7, bob: 0.03 }, altum: { n: [2, 3], v: 0.1, st: 0.4, roll: 0.05, gap: "even", up: [0, 0.05, -0.04], amp: 0.7, bob: 0.03 },
+  arowana: { n: [1, 2], v: 0.42, st: 0.72, roll: 0.12, gap: "even", amp: 0.8, bob: 0.02 }, tambaqui: { n: [3, 4], v: 0.4, st: 0.66, roll: 0.12, gap: 1.3, amp: 0.8, bob: 0.03 }, piranha: { n: [4, 7], v: 0.42, st: 0.62, roll: 0.12, gap: 0.66, lat: [0, 0.16, -0.14, 0.06], up: [0, 0.1, -0.08, 0.14, 0.02], amp: 0.8, bob: 0.02 }, oscar: { n: [2, 3], v: 0.13, st: 0.5, roll: 0.08, side: 0.82, low: 0.1, amp: 0.7, bob: 0.03 },
+  redtail: { n: [1, 1], v: 0.36, st: 0.62, roll: 0.05, amp: 0.8, gnd: 0.165 }, eleceel: { n: [1, 1], v: 0.24, st: 0.16, roll: 0.02, amp: 1, bob: 0.02 }, discusf: { n: [2, 4], v: 0.12, st: 0.42, roll: 0.05, side: 0.8, low: 0.13, up: [0, 0.07, -0.06], amp: 0.7, bob: 0.03 }, altum: { n: [2, 3], v: 0.1, st: 0.4, roll: 0.05, side: 0.8, low: 0.15, up: [0, 0.05, -0.04], amp: 0.7, bob: 0.03 },
 };
 /* 浮上来换气的：v 速度，st 摆一下尾巴走几个身长，top 换气时身子中线离水面多高 */
 const BREATH = { boto: { n: [2, 2], v: 0.92, st: 0.7, roll: 0.3, top: -0.05, k: 0.75, size: [1, 0.84] }, arapaima: { n: [1, 1], v: 0.6, st: 0.72, roll: 0.1, top: -0.13, k: 0.42, size: [1] } };
