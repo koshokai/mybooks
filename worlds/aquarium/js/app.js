@@ -54,7 +54,7 @@ async function pic(id) {
   } catch (e) { console.warn("缩略图", id, e.message); }
   return (picCache[id] = u);
 }
-const fillPics = async (root) => { for (const im of root.querySelectorAll("img[data-p]")) { const id = im.dataset.p; im.removeAttribute("data-p"); const u = await pic(id); if (u) im.src = u; await wait(0); if (!im.isConnected && !u) break; } };
+/* 先画眼前看得见的，翻到哪儿画到哪儿 */ const fillPics = async (root) => { const Q = [...root.querySelectorAll("img[data-p]")]; while (Q.length) { let k = Q.findIndex((e) => { const b = e.getBoundingClientRect(); return b.bottom > 0 && b.top < innerHeight && b.height; }); if (k < 0) k = 0; const im = Q.splice(k, 1)[0], id = im.dataset.p; if (!id) continue; im.removeAttribute("data-p"); const u = await pic(id); if (u) im.src = u; await wait(0); if (!im.isConnected) break; } };
 const BLANK = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
 const img = (id) => `<img alt="" src="${BLANK}" data-p="${id}">`;
 

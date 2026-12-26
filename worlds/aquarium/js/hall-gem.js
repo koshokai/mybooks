@@ -106,7 +106,7 @@ export class GemHall extends Hall {
   gauges() { return [["小住客", 100, "都贴着玻璃住"], ["眼睛", 100, "晚上会发亮"]]; }
 }
 /* 灯打得近，浅色的压一压，花纹才不会发白 */
-const TONE = { mandarin: 0.5, goby: 0.72, firefish: 0.8, imper: 0.75, cleaner: 0.82, banded: 0.82, porce: 0.68, boxer: 0.85, annae: 0.8, mantis: 0.88 };
+const TONE = { mandarin: 0.6, goby: 0.72, firefish: 0.8, imper: 0.75, cleaner: 0.82, banded: 0.82, porce: 0.68, boxer: 0.85, annae: 0.8, mantis: 0.88 };
 const XA = new THREE.Vector3(1, 0, 0), CN = ["", "一", "两", "三", "四", "五"], TIPS = { clean: "顺着鱼身，慢慢地摸", eyes: "按住，把光圈移到暗处", snail: "按住带壳的贝，慢慢往下放" }; let SG = null, SM = null;
 const HOMES = (k) => [...HOMELIST[k].map((h) => h[0]).filter((h) => h !== "mandarin"), ...CARPET[k].on.map((h) => h[0])];
 /** 眼睛在身上的位置：量模型上眼睛那一部分的中心 */
