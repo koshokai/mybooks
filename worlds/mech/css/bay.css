@@ -74,3 +74,5 @@ html[lang="en"] #bay :is(.grid, .sgs) { grid-auto-rows: max-content; } html[lang
 @media (max-width: 760px) and (orientation: landscape) { html[lang="en"] #bay .act button { padding: 3px 7px; } html[lang="en"] #bay .slot b { font-size: 12.5px; } html[lang="en"] #bay .menu small { font-size: 10.5px; } }
 /* 英文地名长：折两行，底边不动 */
 html[lang="en"] #marks div > span { transform: translate(-50%, calc(-100% + 16px)); } html[lang="en"] #marks div b { white-space: normal; width: max-content; max-width: 92px; margin: 0 auto; line-height: 1.1; }
+/* 格子一排一排摆实：列表矮的时候只滚动，不把行压扁叠起来 */
+#bay .lst.grid { grid-auto-rows: max-content; align-content: start; } #bay .lst.grid .gi { min-height: 78px; }

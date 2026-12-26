@@ -3,7 +3,7 @@
  * pickEvent 在空降前决定（要先把用到的模型载好），runEvent 由 main.js 的 story 调用。
  */
 import * as THREE from "three";
-import { t as tr, EN } from "./i18n.js";
+import { t as tr } from "./i18n.js";
 const V = THREE.Vector3, R = Math.random, rr = (a, b) => a + (b - a) * R(), any = (L) => L[Math.floor(R() * L.length)];
 /** 有剧情转折、不该被打断的关：第一颗星球的前两关、所有灯站关、归墟的头尾 */
 const QUIET = (c) => c.boss || c.id <= 2 || c.id === 31 || c.id === 33;
@@ -50,7 +50,7 @@ const EV = {
   shadow: { name: "蚀影路过", w: 4, need: ["rival"], *run(K, c) { K.say("xi", any(["有东西在模仿你的航线……是蚀影，它找上你了！", "单机，高速，正对着你。那是蚀影。"])); yield 1; yield* K.rival("lan", { hpK: 0.45 + c.threat * 0.05, d: 130, goal: ["击败蚀影", "它学的是你的打法：等它收招再还手"] }); K.prize(K.G.pl.p, 1); K.heal(0.25); return 1; } },
 };
 let last = "";
-const is = (c, ty) => c.type === ty || (EN && c.type === tr(ty)); // 英文版里关卡类型已经翻成英文
+const is = (c, ty) => c.type === ty || c.type === tr(ty); // 日文、英文版里关卡类型已经翻过了
 /** 这次出击会遇到什么：{ id, at（插在第几段之前）, need } */
 export function pickEvent(c, want) {
   if (want && EV[want]) return { id: want, at: c.stages.length > 1 ? 1 : 0, need: EV[want].need || [] }; if (!c || QUIET(c)) return null; const air = is(c, "空战"), L = Object.keys(EV).filter((k) => c.w >= EV[k].w && k !== last && (!air || ["courier", "beacon", "shadow"].includes(k)) && !(k === "courier" && is(c, "追击")) && !(k === "hatch" && is(c, "拆巢")) && !(k === "beacon" && is(c, "竞速")) && !(k === "bounty" && is(c, "猎杀")) && !(k === "shadow" && (/决斗/.test(c.type) || is(c, "决斗"))));
