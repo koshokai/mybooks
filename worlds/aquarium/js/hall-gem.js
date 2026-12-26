@@ -103,7 +103,7 @@ export class GemHall extends Hall {
     for (const id in this.crew) for (const b of this.crew[id].L) if (b.on) for (const [f, r] of SIDE[id] ? [[0.05, 0.26]] : id === "mantis" ? [[0.32, 0.12], [0.1, 0.1], [-0.12, 0.1], [-0.35, 0.09]] : [[0.24, 0.15], [-0.02, 0.17], [-0.28, 0.14]]) { b.point(f, 0.02, 0, _v); if (id === "mantis" && (_v.x - this.G.hole.mantis.x) * this.G.hole.mantis.d < 0) continue; hit(id, _v, r * b.size, 9, 0.7); }
     for (const id in this.pods) for (const b of this.pods[id].L) if (b.on) for (const [f, r] of id === "imper" ? [[0.15, 0.26], [-0.2, 0.2]] : [[0.3, 0.11], [0.02, 0.13], [-0.28, 0.12]]) { b.point(f, 0, 0, _v); hit(id === "imper" ? "emperor" : id, _v, r * b.size, 9, 0.7); }
     if (wk < 1 && (!best || bs > 0.5)) return "worm"; if (!best || bs > 0.62) { const c = this.G.carpet; for (const [u, w] of [[-0.75, 0.3], [-0.35, 0.65], [0.1, 0.8], [0.5, 0.65], [0.85, 0.2], [0, 0]]) { _v.set(c.cx + u * c.rx, 0, c.cz + w * c.rz); _v.y = c.top(_v.x, _v.z); hit("carpet", _v, 0.17, 6, 0.85); } for (const m of this.G.marks) hit(m[0], _v.set(m[1], m[2], m[3]), m[4], 3, 0.95); } return best; }
-  gauges() { return [["小住客", 100, "都贴着玻璃住"], ["眼睛", 100, "晚上会发亮"]]; }
+  gauges() { return [["小住客", 100, "近近地看"], ["眼睛", 100, "夜里发亮"]]; }
 }
 /* 灯打得近，浅色的压一压，花纹才不会发白 */
 const TONE = { mandarin: 0.6, goby: 0.72, firefish: 0.8, imper: 0.75, cleaner: 0.82, banded: 0.82, porce: 0.68, boxer: 0.85, annae: 0.8, mantis: 0.88 };
