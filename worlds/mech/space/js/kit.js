@@ -26,7 +26,8 @@ export function kit(plain = false) {
     /** 机体：装甲、减伤、护盾、速度、散热、充能；六件神级的特性在 sim.js 里各有落处 */
     body() { const df = Math.min(48, t.def), sp = Math.min(45, t.spd); return { hp: soft(t.hp), res: 1 - Math.min(0.36, (df / 100) * 0.75), blk: 1 + df / 90, spd: soft(sp, 0.7), dh: 1 - sp / 160, dc: 1 - sp / 180, cool: soft(t.as, 0.45, 1.4), hot: soft(t.as, 0.35, 1.35), ult: soft(t.tide, 0.7), last: uq.has("armor"), trail: uq.has("drive"), chain: uq.has("core"), wave: uq.has("blade") }; },
     wing: Math.min(5, Math.round(L("jet") * 0.65)), bay: L("jet") >> 2, bayGun: L("jet") * 0.4,
-    /** 装备越好，敌人也结实一点点（和地面同一个幅度） */
+    /** 装备越好，敌人也结实一点点（和地面同一个幅度）；强敌和首领跟得更紧，不然带着一身传奇来，十几秒就倒了 */
     foe: 1 + (all * soft(t.gun) * Math.min(1.25, as) - 1) * 0.35,
+    elite: 1 + (all * soft(t.gun) * as * (1 + Math.min(0.45, t.crit / 100) * 0.8) * (0.65 + 0.35 * soft(t.mD, 0.7)) - 1) * 0.8,
   };
 }
