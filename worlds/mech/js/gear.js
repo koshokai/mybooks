@@ -5,8 +5,9 @@
  * derive(u)：把改装和装备的加成乘进机体数值，战斗代码只认这一份。太空战场读的也是这份存档（换算见 space/js/kit.js）
  */
 import { look, shape } from "./arms.js";
+import { SIG, SIGAT, WAKE } from "./boss.js";
 const KEY = "wx.mech.gear", R = Math.random, rr = (a, b) => a + (b - a) * R();
-const fresh = () => ({ gold: 0, up: {}, eq: {}, bag: [], id: 1, found: 0, parts: 0, sl: 0, se: 0, cap: 24, pl: 0, pe: 0, auto: 0, pod: "swarm", mod: "mirror", unl: {}, want: "", abs: 0 });
+const fresh = () => ({ gold: 0, up: {}, eq: {}, bag: [], id: 1, found: 0, parts: 0, sl: 0, se: 0, cap: 24, pl: 0, pe: 0, auto: 0, pod: "swarm", mod: "mirror", unl: {}, want: "", abs: 0, bx: {} });
 let S = fresh(); try { S = { ...fresh(), ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 
@@ -62,23 +63,39 @@ function make(lv, r, s) {
   s.main.forEach((k, i) => aff.push([k, val(k, i ? 1.2 : 1.9)])); const pool = Object.keys(AFF).filter((k) => !used.has(k)); for (let i = 0; i < r; i++) aff.push(((k) => [k, val(k)])(pool.splice(Math.floor(R() * pool.length), 1)[0]));
   return { id: S.id++, s: s.id, r, lv, e: 0, a: aff, v: r && (s.id === "blade" || s.id === "gun") ? Math.floor(R() * 2) : 0 };
 }
+/** 首领专属：第一次打倒必掉；之后四成（深渊六成），连着两次没掉，第三次必掉。规则见 boss.js，次数记在 S.bx */
+const book = (x) => ((S.bx ||= {})[x] ||= { n: 0, m: 0 }), SURE = 3;
+export const SIGP = [0.4, 0.6], sigGot = (x) => ((S.bx || {})[x] || {}).n || 0, sigNeed = (x) => { const q = (S.bx || {})[x]; return q && q.n ? SURE - q.m : 1; };
+export function makeSig(x, lv, r = 2) { const D = SIG[x], s = slot(D.s), it = make(lv, r, s), val = (k, m) => +(AFF[k][1] * m * rr(0.9, 1.15) * (1 + 0.5 * r) * (1 + 0.07 * lv)).toFixed(k === "reg" ? 2 : 1), n = s.main.length; it.a = [...it.a.slice(0, n), ...D.aff.map((k) => [k, val(k, 1)]), ...it.a.slice(n).filter(([k]) => !D.aff.includes(k)).slice(0, r - 2)]; it.v = 0; it.x = x; it.w = 1; return it; }
+/** 首领倒下时掷一次：掉了返回装备（捡到手才算数），没掉返回 null 并记一次 */
+export function rollSig(x, lv, deep) { const q = book(x); if (q.n && q.m < SURE - 1 && R() >= SIGP[deep ? 1 : 0]) { q.m++; save(); return null; } return makeSig(x, lv, deep && R() < 0.05 ? 3 : 2); }
+/** 光柱颜色、文字颜色、名头：首领专属有自己的一套 */
+export const SIGC = "#f6ecd0", rgbOf = (it) => (it.x ? SIG[it.x].rgb : RAR[it.r].rgb), hue = (it) => (it.x ? SIGC : RAR[it.r].col), cls = (it) => "r" + it.r + (it.x ? " rx" : ""), rank = (it) => it.r + (it.x ? 4 : 0);
+export const sigAt = (key) => SIGAT[key] || null;
+/** 觉醒：吃掉一件同名的，特性升一级（最高三级）；强化、等级都取高的那件 */
+export const feed = (it) => (it.x && (it.w || 1) < WAKE ? all(it.s).filter((q) => q !== it && q.x === it.x && !q.k && !q.pin && q.r <= it.r).sort((a, b) => a.r - b.r || power(a) - power(b))[0] : null) || null;
+const grow = (it, lv) => { if (lv <= it.lv) return; const k = (1 + 0.07 * lv) / (1 + 0.07 * it.lv); it.a = it.a.map(([q, v]) => [q, +(v * k).toFixed(q === "reg" ? 2 : 1)]); it.lv = lv; };
+export function wake(it) { const f = feed(it); if (!f) return false; it.w = Math.min(WAKE, (it.w || 1) + (f.w || 1)); it.e = Math.max(it.e, f.e); grow(it, f.lv); if (S.eq[it.s] === f) { S.eq[it.s] = it; S.bag = S.bag.filter((q) => q !== it); } else S.bag = S.bag.filter((q) => q !== f); save(); return true; }
+/** 淬炼：觉醒满三级的专属，花神级碎片升成神级（带上这个部位的神级特性） */
+export const TEMPER = 30, canTemper = (it) => !!it.x && it.r === 2 && (it.w || 1) >= WAKE;
+export function temper(it) { if (!canTemper(it) || S.se < TEMPER) return false; S.se -= TEMPER; it.a = it.a.map(([q, v]) => [q, +(v * 1.25).toFixed(q === "reg" ? 2 : 1)]); it.r = 3; const x = make(it.lv, 3, slot(it.s)).a.find(([k]) => !it.a.some((q) => q[0] === k)); if (x) it.a.push(x); save(); return true; }
 /** 战力：给「更强」箭头和一键装备用 */
 export const W = { dmg: 3, gun: 1.5, blade: 1.5, as: 2, spd: 1.8, hp: 1.4, def: 2.4, reg: 30, crit: 1.6, mD: 0.9, mT: 0.5, mR: 0.6, gold: 0.3, tide: 0.6 };
-export const power = (it, e = it ? it.e : 0) => (it ? Math.round(it.a.reduce((n, [k, v]) => n + v * W[k], 0) * (1 + e * 0.08) + (it.r === 3 ? 14 : 0)) : 0);
+export const power = (it, e = it ? it.e : 0) => (it ? Math.round(it.a.reduce((n, [k, v]) => n + v * W[k], 0) * (1 + e * 0.08) + (it.r === 3 ? 14 : 0) + (it.x ? 6 + 8 * (it.w || 1) : 0)) : 0);
 export const totalPower = () => SLOTS.reduce((n, s) => n + power(S.eq[s.id]), 0) + Object.values(S.up).reduce((n, v) => n + v * 9, 0);
 /** 收进背包：满了先分解最弱的低阶件腾位置，腾不出来就分解新捡到的 */
 export function take(it) {
-  S.found++; const cur = S.eq[it.s], better = power(it) > power(cur); if (!cur) { S.eq[it.s] = it; save(); return { better: true, on: true }; }
+  S.found++; if (it.x) { const q = book(it.x); q.n++; q.m = 0; } const cur = S.eq[it.s], better = power(it) > power(cur); if (!cur) { S.eq[it.s] = it; save(); return { better: true, on: true }; }
   if (S.auto > it.r && !better) { const g = gain(it); save(); return { better, broke: g }; }
-  let full = null; if (S.bag.length >= S.cap) { const w = S.bag.filter((x) => !x.k && x.r <= Math.min(1, it.r)).sort((a, b) => a.r - b.r || power(a) - power(b))[0]; if (w && (w.r < it.r || power(w) < power(it))) { S.bag.splice(S.bag.indexOf(w), 1); full = gain(w); } else { full = gain(it); save(); return { better, broke: full, full: true }; } }
+  let full = null; if (S.bag.length >= S.cap && !it.x) { /* 首领专属不会因为背包满了被拆掉 */ const w = S.bag.filter((x) => !x.k && !x.x && x.r <= Math.min(1, it.r)).sort((a, b) => a.r - b.r || power(a) - power(b))[0]; if (w && (w.r < it.r || power(w) < power(it))) { S.bag.splice(S.bag.indexOf(w), 1); full = gain(w); } else { full = gain(it); save(); return { better, broke: full, full: true }; } }
   S.bag.push(it); save(); return { better, full: !!full };
 }
 /** 分解：普通 / 稀有出零件（稀有带传奇碎片），传奇出传奇碎片，神级出神级碎片；强化花掉的零件退一半 */
-export const yields = (it) => ({ parts: [6, 16, 40, 90][it.r] + it.e * (it.e + 1) * (it.r + 1), sl: [0, 1, 12, 0][it.r], se: [0, 0, 1, 14][it.r] });
+export const yields = (it) => ({ parts: [6, 16, 40, 90][it.r] + it.e * (it.e + 1) * (it.r + 1), sl: [0, 1, 12, 0][it.r] + (it.x ? ((it.w || 1) - 1) * 12 : 0), se: [0, 0, 1, 14][it.r] });
 const gain = (it) => { const y = yields(it); S.parts += y.parts; S.sl += y.sl; S.se += y.se; return y; };
 export function breakDown(id) { const i = S.bag.findIndex((x) => x.id === id); if (i < 0 || S.bag[i].k) return null; const y = gain(S.bag.splice(i, 1)[0]); save(); return y; }
-/** 批量分解：品质不高于 r、没上锁、不比身上的强 */
-export function breakAll(r = 1) { let n = 0; const t = { parts: 0, sl: 0, se: 0 }; S.bag = S.bag.filter((x) => { if (x.k || x.r > r || power(x) > power(S.eq[x.s])) return true; const y = gain(x); n++; for (const k in t) t[k] += y[k]; return false; }); save(); return { n, ...t }; }
+/** 批量分解：品质不高于 r、没上锁、不是首领专属、不比身上的强 */
+export function breakAll(r = 1) { let n = 0; const t = { parts: 0, sl: 0, se: 0 }; S.bag = S.bag.filter((x) => { if (x.k || x.x || x.r > r || power(x) > power(S.eq[x.s])) return true; const y = gain(x); n++; for (const k in t) t[k] += y[k]; return false; }); save(); return { n, ...t }; }
 export const mats = () => ({ parts: S.parts, sl: S.sl, se: S.se }), cap = () => S.cap, CAPMAX = 60, capCost = () => 200 + ((S.cap - 24) / 6) * 250, auto = () => S.auto;
 export function expand() { const c = capCost(); if (S.cap >= CAPMAX || S.gold < c) return false; S.gold -= c; S.cap += 6; save(); return true; }
 export function setAuto(n) { S.auto = n; save(); }
@@ -88,23 +105,25 @@ export function swap(k) { const [f, n] = SWAP[k]; if (S[f] < n) return false; S[
 export function forge(r, sl, lv) { const [f, n] = FORGE[r]; if (S[f] < n) return null; if (S.bag.length >= S.cap && S.eq[sl]) return "full"; S[f] -= n; const it = make(lv, r, slot(sl)); if (S.eq[sl]) S.bag.push(it); else S.eq[sl] = it; save(); return it; }
 /** 重铸：传奇、神级的副词条重掷一次 */
 export const reCost = (it) => (it.r === 3 ? ["se", 2] : ["sl", 4]);
-export function reforge(it) { if (it.r < 2) return false; const [f, n] = reCost(it); if (S[f] < n) return false; S[f] -= n; const m = slot(it.s).main.length, x = make(it.lv, it.r, slot(it.s)); it.a = [...it.a.slice(0, m), ...x.a.slice(m)]; save(); return true; }
+export function reforge(it) { if (it.r < 2) return false; const [f, n] = reCost(it); if (S[f] < n) return false; S[f] -= n; const m = slot(it.s).main.length, x = it.x ? makeSig(it.x, it.lv, it.r) : make(it.lv, it.r, slot(it.s)); it.a = [...it.a.slice(0, m), ...x.a.slice(m)]; save(); return true; }
+/** 固定在身上：一键装最强不换下它 */
+export const pin = (it) => { it.pin = it.pin ? 0 : 1; save(); };
 export const lock = (it) => { it.k = it.k ? 0 : 1; save(); };
 export const level = () => S.lv || 1; export function seen(lv) { if (lv > (S.lv || 1)) { S.lv = lv; save(); } }
-export function equip(id) { const i = S.bag.findIndex((x) => x.id === id); if (i < 0) return; const it = S.bag.splice(i, 1)[0], old = S.eq[it.s]; S.eq[it.s] = it; if (old) S.bag.push(old); save(); }
+export function equip(id) { const i = S.bag.findIndex((x) => x.id === id); if (i < 0) return; const it = S.bag.splice(i, 1)[0], old = S.eq[it.s]; S.eq[it.s] = it; if (old) { delete old.pin; S.bag.push(old); } save(); }
 const all = (sl) => [S.eq[sl], ...S.bag.filter((x) => x.s === sl)].filter(Boolean);
 /** 强化能搬：同一个部位里等级最高的那件，把等级换给 it（两件对调，不花东西）。搬不动返回 null */
 export function heir(it) { const f = all(it.s).filter((x) => x !== it).sort((a, b) => b.e - a.e)[0]; return f && f.e > it.e ? { from: f, e: f.e, p: power(it, f.e) } : null; }
 export function inherit(it) { const h = heir(it); if (!h) return null; h.from.e = it.e; it.e = h.e; save(); return h; }
 /** 一个部位里最强的那件：把强化搬过去之后比。返回 { it, p } */
 export function top(sl) { let b = null; for (const it of all(sl)) { const h = heir(it), p = h ? h.p : power(it); if (!b || p > b.p || (p === b.p && it === S.eq[sl])) b = { it, p, h }; } return b; }
-export const better = (sl) => { const b = top(sl); return !!b && b.p > power(S.eq[sl]); };
+export const better = (sl) => { if (S.eq[sl] && S.eq[sl].pin) return false; const b = top(sl); return !!b && b.p > power(S.eq[sl]); };
 /** 一键装最强：每个部位都换上最强的，强化跟着搬过去。返回换了哪些 */
 export function best() { const L = []; for (const s of SLOTS) { if (!better(s.id)) continue; const b = top(s.id), old = S.eq[s.id], p0 = power(old); if (b.h) inherit(b.it); if (b.it !== old) equip(b.it.id); L.push({ s: s.id, it: b.it, d: power(b.it) - p0, h: !!b.h }); } save(); return L; }
 /** 三合一：三件同品质的合成一件高一档的；同一个部位就还是那个部位。身上的、上锁的不算 */
 export const fuseCost = (r) => [{ parts: 10 }, { parts: 40 }, { parts: 90, se: 10 }][r];
-export const fusable = (r) => S.bag.filter((x) => x.r === r && !x.k).sort((a, b) => power(a) - power(b));
-export function fuse(ids) { const L = ids.map((i) => S.bag.find((x) => x.id === i)); if (L.length !== 3 || L.some((x) => !x || x.k || x.r !== L[0].r) || L[0].r > 2) return null; const c = fuseCost(L[0].r); for (const k in c) if (S[k] < c[k]) return null; for (const k in c) S[k] -= c[k]; const same = L.every((x) => x.s === L[0].s), it = make(Math.max(...L.map((x) => x.lv)), L[0].r + 1, same ? slot(L[0].s) : SLOTS[Math.floor(R() * SLOTS.length)]); it.e = Math.max(...L.map((x) => x.e)); S.bag = S.bag.filter((x) => !L.includes(x)); S.bag.push(it); save(); return it; }
+export const fusable = (r) => S.bag.filter((x) => x.r === r && !x.k && !x.x).sort((a, b) => power(a) - power(b));
+export function fuse(ids) { const L = ids.map((i) => S.bag.find((x) => x.id === i)); if (L.length !== 3 || L.some((x) => !x || x.k || x.x || x.r !== L[0].r) || L[0].r > 2) return null; const c = fuseCost(L[0].r); for (const k in c) if (S[k] < c[k]) return null; for (const k in c) S[k] -= c[k]; const same = L.every((x) => x.s === L[0].s), it = make(Math.max(...L.map((x) => x.lv)), L[0].r + 1, same ? slot(L[0].s) : SLOTS[Math.floor(R() * SLOTS.length)]); it.e = Math.max(...L.map((x) => x.e)); S.bag = S.bag.filter((x) => !L.includes(x)); S.bag.push(it); save(); return it; }
 /** 升阶：把旧装备的等级提到现在打到的地方，词条按比例变大 */
 export const liftCost = (it) => { const d = Math.max(0, level() - it.lv); return { d, gold: 60 * d * (it.r + 1), parts: 6 * d * (it.r + 1) }; };
 export function lift(it) { const c = liftCost(it); if (!c.d || S.gold < c.gold || S.parts < c.parts) return false; S.gold -= c.gold; S.parts -= c.parts; const k = (1 + 0.07 * (it.lv + c.d)) / (1 + 0.07 * it.lv); it.a = it.a.map(([q, v]) => [q, +(v * k).toFixed(q === "reg" ? 2 : 1)]); it.lv += c.d; save(); return true; }
@@ -112,20 +131,20 @@ export const enhCost = (it) => Math.round((45 * (1 + it.r * 0.8) * 1.38 ** it.e)
 export const enhParts = (it) => (it.e + 1) * (it.r + 1) * 2;
 export function enhance(it) { const c = enhCost(it), n = enhParts(it); if (it.e >= ENH || S.gold < c || S.parts < n) return false; S.gold -= c; S.parts -= n; it.e++; save(); return true; }
 export const find = (id) => S.bag.find((x) => x.id === id) || Object.values(S.eq).find((x) => x && x.id === id);
-export const itemName = (it) => { const D = look(it); return D ? D.name : slot(it.s).names[it.r]; };
+export const itemName = (it) => { const D = look(it); return it.x ? SIG[it.x].name : D ? D.name : slot(it.s).names[it.r]; };
 
 /** 共振：身上传奇以上的件数达到 2 / 4 / 6 时生效；六件全是神级 = 潮神 */
 export const SETS = [{ n: 2, d: "共振 2 件：全部伤害 +8%", a: { dmg: 8 } }, { n: 4, d: "共振 4 件：装甲 +10%，释放速度 +8%", a: { hp: 10, as: 8 } }, { n: 6, d: "共振 6 件：移动速度 +8%，暴击率 +8%", a: { spd: 8, crit: 8 } }, { n: 6, e: 1, d: "潮神（六件神级）：全部伤害 +25%，机体泛起潮光", a: { dmg: 25 } }];
 export const setOn = (s) => SLOTS.filter((q) => S.eq[q.id] && S.eq[q.id].r >= (s.e ? 3 : 2)).length >= s.n;
 /** 总加成（百分比之和） */
-export function sum() { const t = {}; for (const k in AFF) t[k] = 0; const uq = new Set(); for (const s of SLOTS) { const it = S.eq[s.id]; if (!it) continue; for (const [k, v] of it.a) t[k] += v * (1 + it.e * 0.08); if (it.r === 3) uq.add(s.id); }
+export function sum() { const t = {}; for (const k in AFF) t[k] = 0; const uq = new Set(), sg = {}; for (const s of SLOTS) { const it = S.eq[s.id]; if (!it) continue; if (it.x) sg[it.x] = it.w || 1; for (const [k, v] of it.a) t[k] += v * (1 + it.e * 0.08); if (it.r === 3) uq.add(s.id); }
   for (const s of SETS) if (setOn(s)) for (const k in s.a) t[k] += s.a[k];
-  const u = upLv; t.gun += u("gun") * 8; t.blade += u("blade") * 8; t.as += u("as") * 3; t.spd += u("spd") * 3; t.hp += u("hp") * 8; t.def += u("def") * 3; t.reg += u("reg") * 0.4; t.mD += u("mD") * 14; t.mT += u("mT") * 14; t.mR += u("mR") * 12; return { t, uq }; }
+  const u = upLv; t.gun += u("gun") * 8; t.blade += u("blade") * 8; t.as += u("as") * 3; t.spd += u("spd") * 3; t.hp += u("hp") * 8; t.def += u("def") * 3; t.reg += u("reg") * 0.4; t.mD += u("mD") * 14; t.mT += u("mT") * 14; t.mR += u("mR") * 12; return { t, uq, sg }; }
 export function derive(u) {
-  const { t, uq } = sum(), p = (k, cap = 999) => 1 + Math.min(cap, t[k]) / 100, as = p("as", 90), all = p("dmg"), sp = p("spd", 45);
+  const { t, uq, sg } = sum(), p = (k, cap = 999) => 1 + Math.min(cap, t[k]) / 100, as = p("as", 90), all = p("dmg"), sp = p("spd", 45);
   const D = S.eq.gun && look(S.eq.gun), F = fitted(), ml = upLv("mod"), pz = F.pod === "pierce", em = F.pod === "emp", fin = F.mod === "fin", vec = F.mod === "vector";
   return { ...u, pod: F.pod, mod: F.mod, parryK: F.mod === "mirror" ? 1.35 + 0.12 * ml : 1, reflK: F.mod === "mirror" ? 1.5 + 0.2 * ml : 1, blockK: vec ? 1.3 + 0.08 * ml : 1, base: u, hp: Math.round(u.hp * p("hp") * (fin ? 0.92 + 0.02 * ml : 1)), armor: u.armor * (1 - Math.min(0.6, (t.def / 100) * 0.9)), speed: u.speed * sp, dash: u.dash * (1 + (sp - 1) * 0.6) * (vec ? 1.18 + 0.05 * ml : 1), melee: u.melee * p("blade"), rate: u.rate * as, asK: as, tideK: u.tideK * p("tide"), gun: shape({ ...u.gun, dmg: u.gun.dmg * p("gun"), cd: u.gun.cd / as, reload: u.gun.reload / as, pierce: uq.has("gun") }, u.gun, D), arms: { blade: S.eq.blade, gun: S.eq.gun }, gunK: p("gun"), skill: { ...u.skill, cd: (u.skill.cd / as) * (fin ? 0.8 - 0.05 * ml : 1) },
-    all, reg: t.reg, crit: 0.04 + t.crit / 100, goldK: p("gold"), uq, blade: S.eq.blade ? S.eq.blade.r : 0, god: setOn(SETS[3]), jetK: 1 + upLv("jet") * 0.06, ms: { n: pz ? 2 + (upLv("mN") >> 2) : em ? 3 + (upLv("mN") >> 1) : 4 + upLv("mN"), turn: 1.7 * p("mT") * (pz ? 0.85 : 1), range: 2000 * p("mR") * (pz ? 1.3 : 1), dmg: 70 * p("mD") * (pz ? 3 : em ? 0.45 : 1), cd: (2.4 * (pz ? 1.15 : 1)) / (1 + upLv("mC") * 0.15), emp: em ? 1 : 0, pz: pz ? 1 : 0 } };
+    all, reg: t.reg, crit: 0.04 + t.crit / 100, goldK: p("gold"), uq, sg, blade: S.eq.blade ? S.eq.blade.r : 0, god: setOn(SETS[3]), jetK: 1 + upLv("jet") * 0.06, ms: { n: pz ? 2 + (upLv("mN") >> 2) : em ? 3 + (upLv("mN") >> 1) : 4 + upLv("mN"), turn: 1.7 * p("mT") * (pz ? 0.85 : 1), range: 2000 * p("mR") * (pz ? 1.3 : 1), dmg: 70 * p("mD") * (pz ? 3 : em ? 0.45 : 1), cd: (2.4 * (pz ? 1.15 : 1)) / (1 + upLv("mC") * 0.15), emp: em ? 1 : 0, pz: pz ? 1 : 0 } };
 }
 /** 敌人跟着变结实的幅度：只跟上一小部分，装备越好打得越痛快 */
 export const foeScale = () => 1 + (Math.max(1, sum().t.dmg / 100 + 1 + (sum().t.gun + sum().t.blade) / 200) - 1) * 0.35;

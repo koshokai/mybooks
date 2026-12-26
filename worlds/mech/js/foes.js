@@ -22,7 +22,7 @@ export class Foe {
   /** 返回被打中的球（下标）或 -1 */
   hitSeg(a, b, r = 0) { let best = -1, bt = 2; t1.subVectors(b, a); const l2 = Math.max(1e-6, t1.lengthSq()); for (let i = 0; i < this.w.length; i++) { const s = this.spheres[i]; if (s.off) continue; const t = clamp(t2.subVectors(this.w[i], a).dot(t1) / l2, 0, 1); if (t3.copy(a).addScaledVector(t1, t).distanceTo(this.w[i]) < s.r * this.k + r && t < bt) { bt = t; best = i; } } this.ht = bt; return best; }
   damage(d, p, dir, melee) {
-    if (!this.on || this.dead) return 0; const G = this.G; if (d < 5000) { d *= G.dmgK * G.dealK; if (R() < G.crit) { d *= 1.8; this.crit = 1; } } this.hp -= d; this.fl = melee ? 0.9 : 0.35; if (dir) { this.kx += dir.x * d * this.o.kb; this.kz += dir.z * d * this.o.kb; }
+    if (!this.on || this.dead) return 0; const G = this.G; if (d < 5000) { d *= G.dmgK * G.dealK * G.X.out(); if (R() < G.crit) { d *= 1.8; this.crit = 1; } } this.hp -= d; this.fl = melee ? 0.9 : 0.35; if (dir) { this.kx += dir.x * d * this.o.kb; this.kz += dir.z * d * this.o.kb; }
     if (this.hp <= 0) { this.hp = 0; this.dead = true; this.die(melee); } return d;
   }
   base(dt) { this.t += dt; this.stT += dt; this.cd -= dt * ((this.G.aggr || 1) - 1); this.fl = Math.max(0, this.fl - dt * 5); this.rig.shared.uFlash.value = Math.min(this.big ? 0.16 : 0.42, this.fl); this.p.x += this.kx * dt; this.p.z += this.kz * dt; this.kx *= Math.exp(-dt * 6); this.kz *= Math.exp(-dt * 6); }

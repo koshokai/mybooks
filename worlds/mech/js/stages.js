@@ -103,7 +103,7 @@ export function extend(K, hud) {
 
   /** 大型头目：放大的精英，有登场镜头和血条；血到 2/3、1/3 时叫人 */
   K.king = function* (type, name, o = {}) {
-    const a = G.cam.yaw, q = K.spot(pl.p.x + Math.sin(a) * (o.d || 95), pl.p.z + Math.cos(a) * (o.d || 95), 22), f = G.spawn(type, q.x, type === "crab" ? -14 : 0, q.z, Math.atan2(pl.p.x - q.x, pl.p.z - q.z), { elite: true, name, hpK: o.hpK || 5, k: o.k || 2.1 }); f.prize = 1; G.rival = f; yield 0; G.kingIntro(f, name, o.sub || ""); yield 0; while (G.mode !== "play") yield 0; G.rival = f; if (o.goal) K.goal(...o.goal); if (o.heat) K.heat(...o.heat); let ph = 0;
+    const a = G.cam.yaw, q = K.spot(pl.p.x + Math.sin(a) * (o.d || 95), pl.p.z + Math.cos(a) * (o.d || 95), 22), f = G.spawn(type, q.x, type === "crab" ? -14 : 0, q.z, Math.atan2(pl.p.x - q.x, pl.p.z - q.z), { elite: true, name, hpK: o.hpK || 5, k: o.k || 2.1, sig: o.sig }); f.prize = 1; G.rival = f; yield 0; G.kingIntro(f, name, o.sub || ""); yield 0; while (G.mode !== "play") yield 0; G.rival = f; if (o.goal) K.goal(...o.goal); if (o.heat) K.heat(...o.heat); let ph = 0;
     while (f.on && !f.dead) { const k = f.hp / f.max; if (ph < 2 && k < [0.66, 0.33][ph]) { ph++; o.on && o.on(ph, f); } yield 0; } G.rival = null; K.cool(); yield 1.4;
   };
   return K;

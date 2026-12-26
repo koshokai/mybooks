@@ -9,10 +9,10 @@ export const LV = { easy: 0, normal: 1, hard: 2 }, DID = ["easy", "normal", "har
 
 /** 当前这身装备。plain = 入学、测试用的出厂状态 */
 export function kit(plain = false) {
-  const { t, uq } = plain ? { t: new Proxy({}, { get: () => 0 }), uq: new Set() } : gear.sum(), F = plain ? { pod: "swarm", mod: "mirror" } : gear.fitted(), L = (k) => (plain ? 0 : up(k)), it = plain ? null : gear.equipped("gun"), blade = plain ? null : gear.equipped("blade"), D = it && look(it);
+  const { t, uq, sg } = plain ? { t: new Proxy({}, { get: () => 0 }), uq: new Set(), sg: {} } : gear.sum(), F = plain ? { pod: "swarm", mod: "mirror" } : gear.fitted(), L = (k) => (plain ? 0 : up(k)), it = plain ? null : gear.equipped("gun"), blade = plain ? null : gear.equipped("blade"), D = it && look(it);
   const all = soft(t.dmg), as = soft(t.as, 0.5, 1.5);
   return {
-    pod: F.pod, mod: F.mod, uq, it, blade, dmg: all, gunK: all * soft(t.gun), as, crit: Math.min(0.45, t.crit / 100), mel: all * soft(t.blade), reg: Math.min(1.6, t.reg) * 0.5, D,
+    pod: F.pod, mod: F.mod, uq, sg, it, blade, dmg: all, gunK: all * soft(t.gun), as, crit: Math.min(0.45, t.crit / 100), mel: all * soft(t.blade), reg: Math.min(1.6, t.reg) * 0.5, D,
     /** 主武器：底子是这台机体自己的枪，缴获的枪决定怎么打（散射、双管、贯穿、转轮、追踪、重炮） */
     gun(base) {
       const g = { ...base, id: "pulse", q: it ? it.r : 0, col: D ? D.col.map((q) => q * 2.4) : null, thru: uq.has("gun") ? 1 : 0 }, f = (D && D.f) || {}; g.dmg *= this.gunK * (f.dmg || 1); g.cd = (g.cd * (f.cd || 1)) / as; g.heat = (g.heat * (f.cd || 1)) / as; g.sp *= Math.min(1.6, f.sp || 1); g.n *= f.n || 1; if (f.fan) g.spread = Math.max(g.spread, f.fan * 0.3); if (f.spread) g.spread *= 1 + (f.spread - 1) * 0.35;
