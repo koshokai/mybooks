@@ -17,7 +17,7 @@ import { CAST, WHALE, TURTLE, COUNT, ZONE, NAP, SP } from "./ocean-cast.js";
 
 export const VISIT = [{ id: "w1", t: "whale", n: "满天星", no: 1 }, { id: "m1", t: "manta", n: "披风", no: 1 }, { id: "w2", t: "whale", n: "银河", no: 2 }, { id: "m2", t: "manta", n: "墨点", no: 2 }, { id: "w3", t: "whale", n: "小满月", no: 3 }, { id: "m3", t: "manta", n: "夜航", no: 3 }];
 const RUN = ["fusilier", "barracuda", "trigger", "batfish", "banner", "emperor"], NOOK = ["anthias", "anthiasm", "chromis"], MANY = ["sardine", "fusilier", "bigeye", "anthias", "chromis"], SHOW = ["whale", "manta"], LESS = [1, 1, 0.85, 0.7, 0.55, 0.45, 0.4];
-const _v = new THREE.Vector3(), _m = new THREE.Vector3(), _o = { x: 0, y: 0, z: 0, tx: 1, ty: 0, tz: 0, k: 0 }, TAU = Math.PI * 2, FOG = "#0f66b2";
+const _v = new THREE.Vector3(), _m = new THREE.Vector3(), _w = new THREE.Vector3(), _o = { x: 0, y: 0, z: 0, tx: 1, ty: 0, tz: 0, k: 0 }, TAU = Math.PI * 2, FOG = "#0f66b2";
 /** 深处的水：上亮下深，太阳在左上方，光一束束散下来 */
 function deep(scene) {
   const u = { uTime: U.uTime, uFog: { value: new THREE.Color(FOG) }, uTop: { value: new THREE.Color("#7fe0ff") }, uBot: { value: new THREE.Color("#06305f") } };
@@ -73,11 +73,13 @@ export class OceanHall extends Hall {
   body(t) { return t === "whale" ? this.whale : this.pods.manta.L[0]; }
   who(id) { if (id === "ttg") return this.tt; for (const t of SHOW) if (this.vis[t].id === id) return this.body(t); return null; }
   come(id) { if (id === "ttg") { this.ts.s = this.ts.lane.near(0, 0); return; } const v = VISIT.find((q) => q.id === id); if (v) { this.swap(v.t, v); this.toFront(v.t, 0.55); } }
+  /** 真的在窗里：不算窗框外面，也不算被上方字条、旁边工具栏盖住的地方 */
+  inWin(s) { const st = this.ctx.stage, W = st.win, I = st.inset, a = st.screen(_w.set(W.x0, W.y1, ZF)), b = st.screen(_w.set(W.x1, W.y0, ZF)); return s.ok && s.x > Math.max(a.x, I.l) + 14 && s.x < Math.min(b.x, innerWidth - I.r) - 14 && s.y > Math.max(a.y, I.t) + 6 && s.y < Math.min(b.y, innerHeight - I.b) - 6; }
   /** 识别照对准谁：窗里看得见的、还没见过的优先 */
-  aim() { let b = null, bs = -1e9; for (const t of SHOW) { const a = this.body(t), p = a.mark ? a.mark(_m) : a.point(0.02, -0.02, 0, _m), s = this.ctx.stage.screen(p), on = s.ok && s.x > 10 && s.x < innerWidth - 10, sc = (on ? 100 : 0) + (this.st.photos.includes(this.vis[t].id) ? 0 : 30) + p.z; if (sc > bs) { bs = sc; b = t; } } return b; }
+  aim() { let b = null, bs = -1e9; for (const t of SHOW) { const a = this.body(t), p = a.mark ? a.mark(_m) : a.point(0.02, -0.02, 0, _m), s = this.ctx.stage.screen(p), on = this.inWin(s), sc = (on ? 100 : 0) + (this.st.photos.includes(this.vis[t].id) ? 0 : 30) + p.z; if (sc > bs) { bs = sc; b = t; } } return b; }
   target() { const a = this.body(this.aim()); return a.mark ? a.mark(_m) : a.point(0.02, -0.02, 0, _m); }
   tap(x, y) { const ctx = this.ctx; if (this.tool === "net") { let b = null, bd = 60; for (const m of this.bags) { const s = ctx.stage.screen(m.position), d = Math.hypot(s.x - x, s.y - y); if (d < bd) { bd = d; b = m; } } if (b) { this.bags.splice(this.bags.indexOf(b), 1); ctx.sparks.bubbles(b.position, 12); ctx.sparks.stars(b.position, 8); b.removeFromParent(); b.geometry.dispose(); ctx.audio.pop(); ctx.progress("ocean.net", 1 - this.bags.length / (this.b0 || 1)); if (!this.bags.length) ctx.finish("ocean.net"); } else ctx.hint("点漂在水里的塑料袋"); return true; }
-    if (this.tool === "photo") { if (this.cd > 0) return true; this.cd = 1; const v = this.vis[this.aim()], m = this.target(), s = ctx.stage.screen(m), d = Math.hypot(s.x - x, s.y - y), vis = s.x > 10 && s.x < innerWidth - 10, ok = vis && d < (ctx.stage.port ? 62 : 58); ctx.snap(x, y, ok ? v : null, !vis ? "它还没游到窗前，等一等" : "偏了一点，对准圆圈再按"); if (ok) { if (!this.st.photos.includes(v.id)) this.st.photos.push(v.id); ctx.finish("ocean.photo"); } return true; }
+    if (this.tool === "photo") { if (this.cd > 0) return true; this.cd = 1; const v = this.vis[this.aim()], m = this.target(), s = ctx.stage.screen(m), d = Math.hypot(s.x - x, s.y - y), vis = this.inWin(s), ok = vis && d < (ctx.stage.port ? 62 : 58); ctx.snap(x, y, ok ? v : null, !vis ? "它还没游到窗前，等一等" : "偏了一点，对准圆圈再按"); if (ok) { if (!this.st.photos.includes(v.id)) this.st.photos.push(v.id); ctx.finish("ocean.photo"); } return true; }
     if (!this.tool) { const id = this.pick(x, y); if (id) { ctx.card(SP[id] || id); return true; } } }
   /** 点到了谁：大动物按身体上几个点算，小鱼按离手指最近的那一条算；近的挡住远的 */
   pick(x, y) {
@@ -107,7 +109,7 @@ export class OceanHall extends Hall {
       c.a.set(o.pos.x + dx * f, o.pos.y + dy * f + (W ? 0.25 : 0), o.pos.z + dz * f, c.r * z); c.b.set(o.pos.x - dx * k + Math.sin(o.yaw) * q, o.pos.y - dy * k, o.pos.z - dz * k + Math.cos(o.yaw) * q, c.r * z * c.k); }
     this.shoal(dt, t);
     for (const m of this.bags) { m.position.x += Math.sin(t * 0.3 + m.userData.s) * 0.1 * dt; m.position.y += Math.sin(t * 0.5 + m.userData.s) * 0.09 * dt; m.rotation.set(Math.sin(t * 0.4 + m.userData.s) * 0.5, t * 0.2 + m.userData.s, Math.sin(t * 0.33 + m.userData.s) * 0.6); }
-    if (this.tool === "photo") { const k = this.aim(); this.ctx.reticle(this.ctx.stage.screen(this.target()), this.vis[k]); }
+    if (this.tool === "photo") { const k = this.aim(), s = this.ctx.stage.screen(this.target()); this.ctx.reticle(this.inWin(s) ? s : null, this.vis[k]); }
   }
   /** 接下来四秒多里，翻跟头要用的那一圈水有没有别的大家伙经过 */
   room(e) { for (let k = 0; k < 7; k++) { const T = k * 0.75, q = e.lane.at(e.s + e.d * e.c.v * T, e.d, _o), x = q.x, y = q.y + 0.5, z = q.z; for (const f of this.S) { if (f === e) continue; for (let i = 0; i < f.p.L.length; i++) { f.lane.at(f.s - f.d * (f.c.gap ? f.c.gap[i] : 0) + f.d * f.c.v * T, f.d, _o); if (Math.hypot(_o.x - x, _o.y - y, _o.z - z) < 2.6 + f.p.L[i].size * 0.6) return false; } } this.ws.lane.at(this.ws.s + this.ws.d * WHALE.v * T, this.ws.d, _o); if (Math.hypot(_o.x - x, _o.z - z) < 6.5) return false; this.ts.lane.at(this.ts.s + this.ts.d * TURTLE.v * T, this.ts.d, _o); if (Math.hypot(_o.x - x, _o.y - y, _o.z - z) < 3.2) return false; } return true; }
