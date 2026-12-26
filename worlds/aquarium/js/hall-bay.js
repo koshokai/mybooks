@@ -33,7 +33,7 @@ const CALL = [{ t: "orca", k: 2, n: "远山的呼叫", say: "虎鲸一家有自�
 export class BayHall extends Hall {
   static pre() { return Promise.all([rocks(), pre("sandc", "sandn", "reefc", "reefn"), preFauna([...Object.keys(COUNT), "gullf", "gull", "small"].map((k) => "bay/" + k))]); }
   constructor(ctx) {
-    super(ctx, "bay"); this.name = "鲸豚湾"; this.landH = 6.4; this.bloom = [0.28, 0.93]; this.water = { ck: 3, cc: "#dcfaf2", surf: 5 };
+    super(ctx, "bay"); this.name = "鲸豚湾"; this.landH = 6.4; this.bloom = [0.28, 0.93]; this.vivid = 1.05; this.water = { ck: 3, cc: "#dcfaf2", surf: 5 };
     this.tools = [{ id: "ear", n: "听水", i: "ear" }, { id: "ring", n: "泡泡圈", i: "ring" }, { id: "weed", n: "海藻", i: "weed" }]; const s = this.scene, small = Math.min(innerWidth, innerHeight) < 700; this.small = small;
     this.fc = BU.uFog.value; s.fog = new THREE.Fog(this.fc, 12, 46); this.frame.bot.set("#12707f"); this.frame.top.set("#9fdce4"); this.lights({ sun: 2.8, sunC: "#fff8ec", sky: "#a9ecf0", gnd: "#4f9aa4", hemi: 1.15, front: 0.6, frontC: "#c4ecf0", pos: [-3, 14, 4] });
     world(s); makeShafts(s, { z: 0.6, col: "#c8fff4", k: 0.03 }); makeSnow(s, small ? 160 : 260, { a: 0.24, box: [18, 4.2, 9], size: 0.02, col: "#d8fff6" }); this.spray = new Spray(s);

@@ -85,4 +85,6 @@ export function reef(kind, q = 1) {
   return { grp, top, over, heads, balls, spots };
 }
 /** 单独一株，给图鉴拍照用 */
+/** 别的厅也能种这些珊瑚：L = [[种类, 矩阵, 颜色], …] → 一个珊瑚网格、一个柳珊瑚扇网格 */
+export function garden(L) { const co = new Merge(), fa = new Merge(), vs = variants(), mt = mats(), out = []; L.forEach(([t, m, c], i) => (t === "fan" ? fa : co).add(vs[t][i % vs[t].length], m, col(c))); for (const [M, k] of [[co, mt.coral], [fa, mt.fan]]) if (M.L.length) { const o = new THREE.Mesh(M.build(), k); o.frustumCulled = false; o.userData.kind = "coral"; out.push(o); } return out; }
 export function bit(kind, c) { const M = new Merge(), g = variants()[kind][0]; g.computeBoundingBox(); const b = g.boundingBox, s = 1 / Math.max(b.max.x - b.min.x, b.max.y - b.min.y); M.add(g, new THREE.Matrix4().makeScale(s, s, s).setPosition((-s * (b.min.x + b.max.x)) / 2, (-s * (b.min.y + b.max.y)) / 2, 0), col(c)); return new THREE.Mesh(M.build(), new THREE.MeshPhysicalMaterial({ vertexColors: true, map: polyps(), roughness: 0.65, clearcoat: 0.2, side: THREE.DoubleSide })); }
