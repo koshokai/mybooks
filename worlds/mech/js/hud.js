@@ -20,6 +20,7 @@ export function createHud() {
     goal(a, b) { el.goal.innerHTML = `<b>${tr(a)}</b><span>${tr(b)}</span>`; el.goal.classList.remove("on"); void el.goal.offsetWidth; el.goal.classList.add("on"); },
     clear() { cuts = 0; el.big.classList.remove("on"); el.warn.classList.remove("on"); el.toast.classList.remove("on"); }, big(a, b, s) { el.big.classList.toggle("sm", !!s); el.big.innerHTML = `<b>${tr(a)}</b><span>${tr(b || "")}</span>`; el.big.classList.remove("on"); void el.big.offsetWidth; el.big.classList.add("on"); },
     cut(s) { el.cutB.textContent = tr(s || "潮涌"); el.cut.classList.remove("on"); el.cut.classList.toggle("sm", (cuts = cutG === s ? cuts + 1 : 1) > 1); cutG = s; void el.cut.offsetWidth; el.cut.classList.add("on"); },
+    stage(b) { document.body.classList.toggle("ultra", b); H.talkHold && H.talkHold(b); }, /* 大招演出：按键和提示让开 */
     boss(b) { el.boss.classList.toggle("on", !!b); if (b) el.bossN.textContent = tr((b.opt && b.opt.name) || b.name); }, lock(b) { el.lock.classList.toggle("act", b); }, view(f) { document.body.classList.toggle("fp", f); el.view.classList.toggle("act", f); },
     damage(p, n, big) { const q = nums[nc]; nc = (nc + 1) % nums.length; q.t = 0; q.p.copy(p); q.x = (Math.random() - 0.5) * 46; q.d.textContent = n; q.d.className = big ? "b" : ""; },
     threat(p, o) { el.threat.style.transform = `rotate(${(-(Math.atan2(o.x - p.x, o.z - p.z) - camYaw) * 180) / Math.PI}deg)`; el.threat.classList.remove("on"); void el.threat.offsetWidth; el.threat.classList.add("on"); },

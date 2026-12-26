@@ -45,9 +45,9 @@ export function createPipeline(canvas) {
     t: { value: null }, tB: { value: null }, tR: { value: null }, uBloom: { value: 0.55 }, uExp: { value: 1 }, uTime: { value: 0 }, uAsp: { value: 1 },
     uSpeed: { value: 0 }, uRadial: { value: 0 }, uC: { value: new THREE.Vector2(0.5, 0.5) }, uImpact: { value: 0 }, uImpCol: { value: new THREE.Color(0.02, 0.05, 0.10) }, uImpHi: { value: new THREE.Color(1, 0.98, 0.92) },
     uCA: { value: 0 }, uBars: { value: 0 }, uFade: { value: 1 }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uHurt: { value: 0 }, uSat: { value: 1.08 }, uCool: { value: 1 },
-    uMono: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) }, uDuo: { value: 0 }, uGrain: { value: 0.009 }, uDith: { value: 0 },
+    uDim: { value: 0 }, uMono: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) }, uDuo: { value: 0 }, uGrain: { value: 0.009 }, uDith: { value: 0 },
   };
-  const mFin = mat(`varying vec2 vUv; uniform sampler2D t, tB, tR; uniform float uBloom, uExp, uTime, uAsp, uSpeed, uRadial, uImpact, uCA, uBars, uFade, uHurt, uSat, uCool, uMono, uDuo, uGrain, uDith; uniform vec3 uTint; uniform vec2 uC; uniform vec3 uImpCol, uImpHi; uniform vec4 uFlash;
+  const mFin = mat(`varying vec2 vUv; uniform sampler2D t, tB, tR; uniform float uBloom, uExp, uTime, uAsp, uSpeed, uRadial, uImpact, uCA, uBars, uFade, uHurt, uSat, uCool, uMono, uDuo, uGrain, uDith, uDim; uniform vec3 uTint; uniform vec2 uC; uniform vec3 uImpCol, uImpHi; uniform vec4 uFlash;
     float h1(float n){ return fract(sin(n * 127.1) * 43758.5453); }
     vec3 g(vec2 p){ vec3 c = texture2D(t, p).rgb; if (!(abs(c.r) + abs(c.g) + abs(c.b) < 1e4)) c = vec3(0.0); return clamp(c, 0.0, 40.0); }
     vec3 aces(vec3 v){ v = mat3(0.59719,0.07600,0.02840,0.35458,0.90834,0.13383,0.04823,0.01566,0.83777) * v; vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return clamp(mat3(1.60475,-0.10208,-0.00327,-0.53108,1.10813,-0.07276,-0.07367,-0.00605,1.07602) * (a / b), 0.0, 1.0); }
@@ -58,7 +58,9 @@ export function createPipeline(canvas) {
         for (int i = 0; i < 7; i++) { float k = float(i) / 7.0; vec2 q = uC + d * (1.0 - r * 0.16 * k); c.r += g(q + d * uCA * 0.02).r; c.g += g(q).g; c.b += g(q - d * uCA * 0.02).b; }
         c /= 7.0;
       } else c = g(vUv);
-      vec3 bl = texture2D(tB, vUv).rgb; c += bl * uBloom + texture2D(tR, vUv).rgb;
+      vec3 bl = texture2D(tB, vUv).rgb; float ry = 1.0;
+      if (uDim > 0.001) { /* 大招：四周压暗，只留发光的东西 */ float hi = max(c.r, max(c.g, c.b)); c *= mix(1.0, mix(0.32, 0.66, smoothstep(1.2, 3.6, hi)), uDim); bl *= 1.0 - 0.38 * uDim; ry = 1.0 - 0.75 * uDim; }
+      c += bl * uBloom + texture2D(tR, vUv).rgb * ry;
       c *= uExp;
       float l0 = dot(c, vec3(0.2126, 0.7152, 0.0722));
       c = mix(c, c * mix(vec3(0.84, 0.98, 1.20), vec3(1.06, 1.0, 0.93), smoothstep(0.0, 0.55, l0)), uCool);

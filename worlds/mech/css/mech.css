@@ -122,3 +122,6 @@ html[lang="ja"] #aset div { grid-template-columns: 72px 82px; } html[lang="ja"] 
 .touch:not(.port) #combo { top: max(30%, calc(var(--t) + 128px)); right: 26.5%; } .touch:not(.port) #combo b { font-size: 38px; }
 .touch:not(.port) #streak { top: calc(max(30%, calc(var(--t) + 128px)) + 48px); right: 26.5%; text-align: right; } .touch:not(.port) #streak b { font-size: 22px; } .touch:not(.port) #streak em { font-size: 15px; }
 @media (max-width: 760px) and (orientation: landscape) { .touch:not(.port) #combo, .touch:not(.port) #streak { right: 37%; } .touch:not(.port) #combo b { font-size: 30px; } .touch:not(.port) #combo { font-size: 14px; } .touch:not(.port) #streak { top: calc(max(30%, calc(var(--t) + 128px)) + 38px); } }
+/* 潮涌演出的三秒：按键、提示、名牌先让开，只留画面、台词和首领血条 */
+#hud > :is(.st, .rd, .pads, .sys, #goal, #mag, #aset) { transition: opacity .28s; }
+.ultra #hud > :not(#boss, #dock), .ultra :is(#way, #threat, #dock #tut, #dock #toast) { opacity: 0 !important; }

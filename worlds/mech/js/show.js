@@ -150,19 +150,21 @@ export function createShow({ sfx = () => {} } = {}) {
   const tkWrap = el('<div class="sw-talk" aria-live="polite"><div class="tk"><div class="tk-pt sw-face"></div><div class="tk-bd"><div class="tk-nm"><b></b><span class="sw-m"></span></div><p class="tk-tx"></p></div></div></div>');
   (document.getElementById("dock") || root).append(tkWrap); /* 通讯也排进底部字幕坞 */
   const tk = tkWrap.firstElementChild, tkPt = tk.querySelector(".tk-pt"), tkNm = tk.querySelector(".tk-nm b"), tkRole = tk.querySelector(".tk-nm span"), tkTx = tk.querySelector(".tk-tx"), tkFaces = {};
-  let tq = [], tOn = false, tT = 0, tS = 0, tY = 0, tFace = null;
+  let tq = [], tOn = false, tT = 0, tS = 0, tY = 0, tFace = null, cur = null, held = false, t0 = 0;
   const tStop = () => { clearTimeout(tT); clearTimeout(tS); clearInterval(tY); if (tFace) tFace.classList.remove("pt-speak"); };
   function tNext() {
-    tStop(); const l = tq.shift(); if (!l) { tOn = false; tk.classList.remove("on"); return; } tOn = true;
+    tStop(); if (held) return; const l = (cur = tq.shift()); t0 = performance.now(); if (!l) { tOn = false; tk.classList.remove("on"); return; } tOn = true;
     l.text = tr(l.text || ""); if (!l.mood) l.mood = SMILE.test(l.text) ? "smile" : /！|ッ/.test(l.text) ? "shout" : undefined; const id = CAST[l.who] ? l.who : BY_NAME[l.who], c = CAST[id], chars = [...String(l.text || "")], step = RM() ? 0 : 26, typing = chars.length * step;
     tk.style.setProperty("--ac", c ? c.ac : "#e8eef0"); tk.classList.toggle("np", !c); tkNm.textContent = c ? c.name : String(l.who || ""); tkRole.textContent = c ? c.role : "";
     if (c) { tFace = tkFaces[id] = tkFaces[id] || makePortrait(id, { size: "100%", crop: "face" }); tFace.setMood(l.mood === "talk" ? "calm" : l.mood); if (tkPt.firstChild !== tFace) tkPt.replaceChildren(tFace); if (typing && l.mood !== "hurt") { tFace.classList.add("pt-speak"); tS = setTimeout(() => tFace.classList.remove("pt-speak"), typing); } } else tFace = null;
     tkTx.innerHTML = chars.map((ch, i) => `<span style="animation-delay:${i * step}ms">${esc(ch)}</span>`).join(""); tk.classList.add("on");
     if (typing) { let n = 0; const max = Math.ceil(typing / 80); snd("type"); tY = setInterval(() => { if (++n >= max) clearInterval(tY); else snd("type"); }, 80); }
-    tT = setTimeout(tNext, Math.max(typing + 1100, (l.dur || 2.2 + chars.length * 0.11) * 1000));
+    tT = setTimeout(tNext, (l.ms = Math.max(typing + 1100, (l.dur || 2.2 + chars.length * 0.11) * 1000)));
   }
   function talk(who, text, { dur, mood } = {}) { tq.push({ who, text, dur, mood }); if (tq.length > 4) tq.shift(); if (!tOn) { tOn = true; ready.then(tNext); } }
-  function clearTalk() { tq = []; tStop(); tOn = false; tk.classList.remove("on"); }
+  /** 大招演出时先不说话：没说完的那句留着，放完了重新说 */
+  function holdTalk(b) { if (b === held) return; held = b; if (b) { if (tOn && cur && performance.now() - t0 < cur.ms * 0.7) tq.unshift(cur); tStop(); tk.classList.remove("on"); } else if (tq.length) { tOn = true; ready.then(tNext); } else tOn = false; }
+  function clearTalk() { tq = []; cur = null; tStop(); tOn = false; tk.classList.remove("on"); }
 
   // ── 限制器解除 ──
   function unlock(o = {}) {
@@ -222,7 +224,7 @@ export function createShow({ sfx = () => {} } = {}) {
   }
 
   return {
-    el: root, ready, portrait: (id, o) => makePortrait(id, o), card, logo, select, brief, talk, clearTalk, unlock, result, ending, nav,
+    el: root, ready, portrait: (id, o) => makePortrait(id, o), card, logo, select, brief, talk, clearTalk, holdTalk, unlock, result, ending, nav,
     get busy() { return stack.length > 0; },
   };
 }

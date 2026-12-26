@@ -49,7 +49,7 @@ const P = createPipeline(canvas), { renderer, tier, fin } = P, W = L.createWorld
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(50, 1, 0.5, 4200), audio = createAudio(), hud = createHud(), input = createInput($("#ui"), canvas);
 const sun = new THREE.DirectionalLight(0xffa866, 4.5), rimL = new THREE.DirectionalLight(0x7fb0ff, 1.2), flash = new THREE.PointLight(0xffffff, 0, 90, 1.6); sun.castShadow = true; sun.shadow.mapSize.set(tier.shadow, tier.shadow); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.06; Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 220 }); scene.add(sun, sun.target, rimL, rimL.target, flash);
 const mirror = L.createMirror(renderer, tier.mirror), hangarG = new THREE.Group(), cityG = new THREE.Group(); scene.add(hangarG, cityG); cityG.visible = false;
-const show = createShow({ sfx: (n) => audio.play({ card: "card", type: "type", ui: "ui", unlock: "unlock", mission: "mission" }[n] || n, n === "type" ? 0.35 : 0.8, 0, 1) }); hud.talk = (w, t, d) => show.talk(w, t, { dur: d }); hud.talkClear = () => show.clearTalk();
+const show = createShow({ sfx: (n) => audio.play({ card: "card", type: "type", ui: "ui", unlock: "unlock", mission: "mission" }[n] || n, n === "type" ? 0.35 : 0.8, 0, 1) }); hud.talk = (w, t, d) => show.talk(w, t, { dur: d }); hud.talkHold = show.holdTalk; hud.talkClear = () => show.clearTalk();
 let H, planets, water, floorGloss, ripples, rig, anim, fx, G, sky, envs = {}, wx, U = UNITS[0], K, far = null, shop, run = { ch: null, sea: false, stage: 0, tries: 0 }, mode = "load", time = 0, cine = null, sceneName = "hangar", paint = PAINTS[0], quality, prScale = 1, paused = false;
 
 // ———————————————— 载入 ————————————————
