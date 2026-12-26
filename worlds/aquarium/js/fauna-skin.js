@@ -138,11 +138,11 @@ export const SKIN = {
     };
   },
   bluespot() {
-    const a = col("#a87f3c"), b = col("#6f5326"), o = col("#8f7a3a"), el = col("#0f6fe0"), wh = col("#e9e2cf");
+    const a = col("#8a6224"), b = col("#533a14"), o = col("#74602a"), el = col("#0a5cf4"), wh = col("#e9e2cf");
     return (q, u, w, p) => {
       const n = F(p[0] * 7, p[1] * 7, p[2] * 7, 4, 103), nf = N(p[0] * 70, p[1] * 70, p[2] * 70, 6), z = Math.abs(p[2]); let c = L3(a, b, 0.4 + n * 0.9); c = L3(c, o, 0.35);
       if (q.id === "bot") return { c: mk(L3(wh, a, smooth(0.28, 0.36, z) * 0.4), 1 + 0.1 * nf) }; if (q.id === "tail") { const an = Math.abs(Math.cos(w * 6.283)); c = L3(c, el, smooth(0.6, 0.8, an) * smooth(0.02, 0.1, u)); return { c: mk(c, 1 + 0.2 * nf) }; } if (q.id === "tfin") return { c: L3(b, el, 0.15) };
-      const [d, id] = spots(p[0] + 0.005 * nf, z + 0.005 * nf, 17, 19, 0.17, 0.36, 0.8, 0.12), k = smooth(1, 0.8, d); c = L3(c, mk(b, 0.6), smooth(1.35, 1.05, d) * 0.45); c = L3(c, mk(el, 0.85 + 0.5 * id), k); return { c: mk(c, 1 + 0.18 * nf) };
+      const [d, id] = spots(p[0] + 0.005 * nf, z + 0.005 * nf, 15, 19, 0.22, 0.42, 0.85, 0.12), k = smooth(1, 0.8, d); c = L3(c, mk(b, 0.6), smooth(1.35, 1.05, d) * 0.45); c = L3(c, mk(el, 0.85 + 0.5 * id), k); return { c: mk(c, 1 + 0.18 * nf) };
     };
   },
   /* 蝠鲼：背黑，肩上两片浅色斜斑拼成「丫」字；腹白，每一只的斑点都不一样（variant） */
