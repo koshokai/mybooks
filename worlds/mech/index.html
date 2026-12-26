@@ -54,7 +54,7 @@
       <aside id="more" hidden><header><b>更多</b><button id="moX" aria-label="收起"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
         <h3>涂装<span class="dust">✦ <i id="dustN">0</i></span></h3><div class="paints" id="paints"></div>
         <h3>看一看</h3><div class="views" id="views" role="group" aria-label="查看部位"><button data-v="all">全身</button><button data-v="head">头部</button><button data-v="arm">武器</button><button data-v="wing">背部</button><button data-v="leg">腿部</button></div>
-        <h3>其他出击</h3><div class="mo2"><button id="bEnd"><b>巡灯</b><span id="best"></span></button><button id="bFree"><b>自由漫游</b><span>到点亮的星球随便飞</span></button></div></aside>
+        <h3>其他出击</h3><div class="mo2"><button id="bSch"><b>入学</b><span>九十秒，从走路学到变形</span></button><button id="bLgd"><b>图解</b><span>每个标记、每个键是什么</span></button><button id="bEnd"><b>巡灯</b><span id="best"></span></button><button id="bFree"><b>自由漫游</b><span>到点亮的星球随便飞</span></button></div></aside>
     </section>
 
     <!-- 驾驶界面 -->
@@ -85,7 +85,7 @@
         <button class="b skill" id="bSkill" data-b="skill"><svg viewBox="0 0 24 24"><path d="M4 18 12 4l8 14M8 18l4-7 4 7"/></svg><span>技能</span><em></em></button>
         <button class="b guard" id="bGuard" data-b="guard"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/></svg><span>护盾</span></button>
       </div>
-      <div class="tools"><button id="bLock" data-b="lock" title="锁定辅助（R / Tab / 中键）">锁定</button><button id="bView" data-b="view" title="驾驶舱视角（V）">视角</button></div>
+      <div class="tools"><button id="bLock" data-b="lock" title="锁定辅助（Tab / 中键）">锁定</button><button id="bView" data-b="view" title="驾驶舱视角（V）">视角</button></div>
       <div class="keys" aria-hidden="true"><span><kbd>W A S D</kbd>移动</span><span><kbd>左键</kbd>射击</span><span><kbd>右键 / F</kbd>潮刃</span><span><kbd>空格</kbd>跳跃 · 悬停</span><span><kbd>Shift</kbd>推进</span><span><kbd>X</kbd>导弹</span><span><kbd>G</kbd>变形</span><span><kbd>E</kbd>技能</span><span><kbd>C</kbd>护盾</span><span><kbd>Q</kbd>潮涌</span><span><kbd>V</kbd>驾驶舱</span></div>
     </section>
 
@@ -96,7 +96,7 @@
     <div class="sys"><button id="bMute" aria-label="声音开关"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/><path class="m" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></svg></button><button id="bPause" aria-label="暂停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
   </div>
 
-  <section id="pause" class="sheet"><div><h2>暂停</h2><p>机体自动悬停中。</p><button id="pGo" class="pri">继续</button><button id="pRe">从本阶段重来</button><button id="pQuit">返回机库</button><a class="back" href="../../index.html">返回乐园</a></div></section>
+  <section id="pause" class="sheet"><div><h2>暂停</h2><p>机体自动悬停中。</p><button id="pGo" class="pri">继续</button><button id="pLgd">图解：标记和按键</button><button id="pRe">从本阶段重来</button><button id="pQuit">返回机库</button><a class="back" href="../../index.html">返回乐园</a></div></section>
 
   <script>
     // 先让加载画面出来，再去下载三维部分

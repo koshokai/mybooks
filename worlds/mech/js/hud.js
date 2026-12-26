@@ -26,13 +26,13 @@ export function createHud() {
     streak(n, w) { if (w) stW = w; if (n < 10) stW = ""; if (n > 2) { el.streak.innerHTML = `${tr("连破")} <b>${n}</b>${stW ? `<em>${tr(stW)}</em>` : ""}`; el.streak.className = "on" + (n >= 50 ? " s3" : n >= 25 ? " s2" : n >= 10 ? " s1" : ""); void el.streak.offsetWidth; el.streak.classList.add("p"); } else el.streak.className = ""; },
     hurtDir(a) { hurtT = 0.7; el.hurt.style.transform = `rotate(${(-a * 180) / Math.PI}deg)`; },
     hint(s) { s ? hintQ.push(s) : ((hintQ.length = 0), (hintT = 0)); },
-    tut(k) { if (seen[k]) return; hintT = 0; seen[k] = 1; tut = k; tutT = 0; el.tut.textContent = tr(TUT[k][0][touch() ? 0 : 1]); el.tut.classList.add("on"); }, tutReset() { tut = null; hintT = 0; hintQ.length = 0; el.tut.classList.remove("on"); for (const k in seen) delete seen[k]; },
+    learned(L) { for (const k of L) seen[k] = 1; }, tut(k) { if (seen[k]) return; hintT = 0; seen[k] = 1; tut = k; tutT = 0; el.tut.textContent = tr(TUT[k][0][touch() ? 0 : 1]); el.tut.classList.add("on"); }, tutReset() { tut = null; hintT = 0; hintQ.length = 0; el.tut.classList.remove("on"); for (const k in seen) delete seen[k]; },
     update(dt, G, C) {
       const p = G.pl; camYaw = G.cam.yaw; if ((toastT -= dt) <= 0) el.toast.classList.remove("on"); if ((warnT -= dt) <= 0) el.warn.classList.remove("on");
       if ((sayT -= dt) <= 0) { if (sayQ.length) { const [n, s, d] = sayQ.shift(); el.sayN.textContent = n; el.sayT.textContent = s; el.say.classList.add("on"); sayT = d; } else el.say.classList.remove("on"); }
       if (hintT > 0) { if ((hintT -= dt) <= 0 && !tut) el.tut.classList.remove("on"); } else if (!tut && hintQ.length) { el.tut.textContent = tr(hintQ.shift()); el.tut.classList.add("on"); hintT = 7; }
       if (tut) { tutT += dt; if ((TUT[tut][1](G) && tutT > 0.8) || tutT > 14) { const n = TUT[tut][2]; tut = null; el.tut.classList.remove("on"); if (n) setTimeout(() => G.mode === "play" && H.tut(n), 500); } }
-      if (p.tide >= 100 && !G.free) H.tut("tide");
+      if (p.tide >= 100 && !G.free && !G.school) H.tut("tide");
       const U = G.U; set("hp", Math.round(p.hp) + p.max / 1e5, (n) => { n = Math.round(p.hp); el.hp.style.transform = `scaleX(${n / p.max})`; el.hpN.textContent = n; el.hud.classList.toggle("low", n < p.max * 0.3); }); set("aw", p.awake > 0, (b) => el.hud.classList.toggle("awake", b));
       const sk = G.has("skill"), nx = U.skill.charges || 1; set("skv", sk, (b) => el.skill.classList.toggle("no", !b)); set("gdv", G.has("guard"), (b) => el.guard.classList.toggle("no", !b)); if (sk) { set("skc", p.skN >= nx ? 1 : Math.round((1 - p.skCd / U.skill.cd) * 60) / 60, (k) => el.skill.style.setProperty("--k", k)); set("skn", p.skN, (n) => { el.skill.classList.toggle("rdy", n > 0); el.skillE.textContent = nx > 1 ? n : ""; }); }
       H.arms(dt, G, C, p, U);
