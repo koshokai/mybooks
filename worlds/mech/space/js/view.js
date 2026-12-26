@@ -9,6 +9,7 @@ import { createFX } from "../../js/fx.js";
 import { Kit3, strip, sword } from "../../js/arms.js";
 import { createArsenal } from "./arsenal.js";
 import { createFire, outfit } from "../../js/firepower.js";
+import { createUltra, stage, LEN as ULEN } from "../../js/ultra.js";
 
 const V = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, ex = (dt, k) => 1 - Math.exp(-dt * k), Rn = Math.random, rr = (a, b) => a + (b - a) * Rn();
 const PAINT = { // 蚀的涂装：同族的暗红，三台各有侧重
@@ -168,12 +169,21 @@ export function createView({ scene, camera, tier, models, sun, fin, unit = "lan"
     const jk = VU.jetK, sp = P.v.length(), c = pj.glowColor, w = (P.boost ? 2.2 : 1.3) * jk[0]; for (const s of JS ? [1, -1, 2, -2] : [1, -1]) { if (JS) a1.set(Math.sign(s) * (Math.abs(s) > 1 ? 1.72 : 1.6), Math.abs(s) > 1 ? 1.32 : -1.14, Math.abs(s) > 1 ? -8.64 : -11); else a1.set(s * 2.2, 0.2, -10.5); a1.set(a1.x * jk[0], a1.y * jk[1], a1.z * jk[2]).applyQuaternion(q1).add(P.p); a2.copy(a1).addScaledVector(P.F, -(7 + sp * (P.boost ? 0.12 : 0.06)) * rr(0.85, 1.15)); if (me.unit === "lan") fx.line(a1, a2, w, 0.15, c.r * 2 + 0.6, c.g * 2 + 1.2, c.b * 2 + 1.4, 0); else fx.line(a1, a2, w, 0.15, c.r * 2.8 + 0.3, c.g * 2.8 + 0.3, c.b * 2.8 + 0.3, 0); if (JS) a1.set(Math.sign(s) * 15.5 * jk[0], 0.42, -9.8 * jk[2]); else a1.set(s * 11, 0, -4); a1.applyQuaternion(q1).add(P.p); if (sp > 200 && Math.abs(s) === 1) fx.line(a1, a2.copy(a1).addScaledVector(P.v, -0.07), 0.25, 0.02, 0.5, 0.8, 0.9, 0); }
     for (let i = 0; i < 14; i++) fx.setPlume(i, M, 0, 0, 0); fx.bladeOn = false; pj.setGlow(P.over > 0 ? 0.2 : P.boost ? 1.6 : 1); near = 0;
   }
+  // ———— 潮涌：镜头钉住，三台各一套（js/ultra.js，和地面同一份）————
+  const ULT = createUltra({ fx, low: tier.name === "low" }), UH = {
+    sfx: (n, p) => api.usfx && api.usfx(n, p), shake() { }, muzzle: (out) => arms.muzzle(out), back: (s, out) => out.copy(P.p).addScaledVector(P.X, -s * 4.6).addScaledVector(P.U, 8).addScaledVector(P.F, -3),
+    shot(d) { uN++; arms.shot(S, { p: arms.muzzle(new V()), d, gun: "pulse", k: 1, n: uN }); me.anim.recoil(0.5); },
+    fin() { shake = uSh = 0.95; fin.uCA.value = 0.6; api.usfx && api.usfx("fin"); },
+  }; let US = null, uk = 0, uSh = 0, uN = 0; const uQ = new THREE.Quaternion();
+  function ultOn(e) { ULT.start(e); US = stage(e.fr, e.A.map((q) => q.get(new V())), (p, d, l) => { const h = S.W.seg(p, a4.copy(p).addScaledVector(d, l), 2); return h <= 1 ? h * l : l + 1; }, { id: e.id, port: camera.aspect < 1 }); uSh = 0; shake = 0; if (e.id === "lan") me.anim.play("tide"); }
+  function ultOff() { if (ULT.on) ULT.stop(); if (me.anim.st.move === "tide" && !(P.ultT > 0)) me.anim.stop && me.anim.stop(); fin.uDim.value = 0; }
+  function ultTick(dt) { if (!ULT.on) return; if (!(P.ultT > 0)) return ultOff(); ULT.step(ULEN - P.ultT, dt, UH); fin.uDim.value = ULT.dim * 0.6; } // 太空本来就暗，压一点就够
   function drawPlayer(dt, t) {
     jm += ((P.jet ? 1 : 0) - jm) * ex(dt, 7); if (Math.abs(jm - (P.jet ? 1 : 0)) < 0.01) jm = P.jet ? 1 : 0; const isJ = jm >= 0.5; pj.group.visible = isJ; me.rig.group.visible = !isJ; if (isJ) { wf = 0; return drawJet(dt, t); } { const k = clamp(1.3 - jm * 1.5, 0.25, 1); me.rig.group.scale.set(k * VU.k[0], k * VU.k[1], k * VU.k[2]); }
-    const o = me, st = o.anim.st, E = P.exec, slash = P.mel || E, bo = P.boost && !P.mel; const aim = !slash && !P.guard && P.over <= 0 ? 1 : 0; const dir = (P.vd = P.vd || new V()); if (P.hasLead) dir.copy(P.lead).sub(P.p).normalize(); else dir.copy(P.F); // 自动跟枪时枪口指着目标
-    pose(o, P, dt, { crouch: P.crouch || 0, grounded: !!P.crouch, aim: aim && !P.quiet && (P.noise > 0 || P.charge > 0 || !bo) ? 1 : 0, aimDir: dir, blade: slash ? 1 : 0, guard: P.guard ? 1 : 0, spread: P.over > 0 || P.vent > 0 ? 1.3 : bo ? 0.9 : 0.35, dive: bo && P.noise <= 0 && !P.charge ? 1 : 0, moveRate: P.mel ? MU.rate : 1.15 }); if (fold) { wf = P.jet ? Math.max(0, 1 - jm * 2) : wf + (1 - wf) * ex(dt, 5.5); foldWings(o.rig, wf); o.rig.group.updateMatrixWorld(true); }
+    const o = me, st = o.anim.st, E = P.exec, slash = P.mel || E, bo = P.boost && !P.mel, ut = P.ultT > 0; const aim = ut ? (ULT.aiming ? 1 : 0) : !slash && !P.guard && P.over <= 0 ? 1 : 0; const dir = (P.vd = P.vd || new V()); if (ut) dir.copy(ULT.aim); else if (P.hasLead) dir.copy(P.lead).sub(P.p).normalize(); else dir.copy(P.F); // 自动跟枪时枪口指着目标
+    pose(o, P, dt, { crouch: P.crouch || 0, grounded: !!P.crouch, aim: ut ? aim : aim && !P.quiet && (P.noise > 0 || P.charge > 0 || !bo) ? 1 : 0, aimDir: dir, blade: slash ? 1 : 0, guard: P.guard ? 1 : 0, spread: ut || P.over > 0 || P.vent > 0 ? 1.3 : bo ? 0.9 : 0.35, dive: bo && P.noise <= 0 && !P.charge ? 1 : 0, moveRate: P.mel ? MU.rate : 1.15 }); if (fold) { wf = P.jet ? Math.max(0, 1 - jm * 2) : wf + (1 - wf) * ex(dt, 5.5); foldWings(o.rig, wf); o.rig.group.updateMatrixWorld(true); }
     if (P.dashT > 0 && P.dd) { const k = P.dashT / 0.26; for (const [x, y] of [[4.5, 5], [-4.5, 5], [2, -6], [-2, -6], [0, 0]]) { a1.copy(P.p).addScaledVector(P.X, x).addScaledVector(P.U, y).addScaledVector(P.dd, -4); a2.copy(a1).addScaledVector(P.dd, -(10 + 22 * k)); fx.line(a1, a2, 0.32, 0.03, tc[0] * 0.35 * k, tc[1] * 0.33 * k, tc[2] * 0.35 * k); } } // 闪避拖尾
-    arms.update(S, dt, t, dir, true);
+    arms.update(S, dt, t, dir, !ut);
     let push = P.over > 0 ? 0.12 : P.dashT > 0 ? 2.0 : P.boost ? 1.6 : clamp(P.v.length() / 110, 0.18, 0.72); NZ.forEach((n, i) => { const k = n.w[0] ? push * n.w[0] : P.dashT > 0 && P.dd ? clamp(-n.x * P.dd.dot(P.X), 0, 1) * 1.3 : 0; if (!(n.k >= 0)) n.k = 0; n.k += (k - n.k) * ex(dt, k > n.k ? 26 : 9); if (n.k > 0.03 && i < 14) { M.multiplyMatrices(n.b.matrixWorld, n.m); fx.setPlume(i, M, n.r * (1.25 + 0.45 * Math.max(0, n.k - 0.7)), n.l * (0.5 + 1.1 * n.k), Math.min(1.3, n.k)); } else if (i < 14) fx.setPlume(i, M, 0, 0, 0); });
     const B = o.rig.bones.blade; fx.bladeOn = !!slash; if (slash) { B.localToWorld(a1.set(0, -0.6, 0)); B.localToWorld(a2.set(0, bLen, 0)); fx.bladePush(a1, a2, P.p); if (me.unit === "sui") { a1.lerp(a2, 0.72); fx.line(a1, a2, 1.7, 1.7, tc[0] * 0.6, tc[1] * 0.6, tc[2] * 0.6); } else fx.line(a1, a2, 0.95, 0.6, tc[0], tc[1], tc[2]); }
     if (P.over > 0 || P.vent > 0) for (let i = 0; i < 2; i++) if (Rn() < dt * 50) { const s = Rn() < 0.5 ? 1 : -1; a1.copy(P.p).addScaledVector(P.X, 4 * s).addScaledVector(P.U, rr(1, 6)); fx.emit(a1.x, a1.y, a1.z, P.v.x * 0.7 + P.X.x * s * 32, P.v.y * 0.7 + rr(4, 14), P.v.z * 0.7 + P.X.z * s * 32, 0.6, 0.9, 5, T.MIST, 1.3, 1.25, 1.25); }
@@ -207,6 +217,8 @@ export function createView({ scene, camera, tier, models, sun, fin, unit = "lan"
       a1.copy(P.F).negate(); a2.copy(P.X).negate(); M.makeBasis(a2, P.U, a1); camera.quaternion.setFromRotationMatrix(M); roll += (clamp(P.v.dot(P.X) * 0.00055, -0.085, 0.085) - roll) * ex(raw, 3.5); camera.quaternion.multiply(q1.setFromAxisAngle(a1.set(0, 0, 1), roll));
       const tf = P.jet ? (P.boost ? 80 : 68) : P.zoom ? 34 : 58 + (P.dashT > 0 ? 12 : P.boost ? 8 : 0); fov += (tf - fov) * ex(raw, P.dashT > 0 ? 16 : 8);
     }
+    // 大招：镜头滑到一个位置就钉住，放完再滑回来；只有收尾那一下会震
+    if (US) { const on = P.ultT > 0 && ULT.on; uk = clamp(uk + raw / (on ? 0.5 : -0.6), 0, 1); if (!on && uk <= 0) US = null; else { const k = uk * uk * (3 - 2 * uk); camera.position.lerp(US.p, k); M.lookAt(a1.set(0, 0, 0), US.d, a2.set(0, 1, 0)); uQ.setFromRotationMatrix(M); camera.quaternion.slerp(uQ, k); fov += (US.fov - fov) * k; uSh *= Math.exp(-raw * 7); if (on) { shake = Math.min(shake, uSh); fin.uRadial.value = Math.min(fin.uRadial.value, 0.3); fin.uImpact.value = 0; } } }
     if (extra) { extra(camera, raw); if (extra.fov) fov = extra.fov; }
     shake *= Math.exp(-raw * 7); if (shake > 0.004) { camera.rotateX(rr(-1, 1) * shake * 0.02); camera.rotateY(rr(-1, 1) * shake * 0.02); camera.position.add(a1.set(rr(-1, 1), rr(-1, 1), rr(-1, 1)).multiplyScalar(shake * 0.5)); }
     camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); me.rig.group.visible = E || camera.position.distanceTo(P.p) > 13;
@@ -217,7 +229,7 @@ export function createView({ scene, camera, tier, models, sun, fin, unit = "lan"
     fx, me, light, boom, spark, get shake() { return shake; }, addShake(k) { shake = Math.min(2.2, shake + k); }, muzzle, pool,
     /** 开场预热：把所有会出现的机体先建好、编译好着色器，免得第一次出场时卡一下 */
     warm(renderer) { for (const k in pool) { const n = TEAM[k] ? (k === me.unit || (k === "lan" && me.unit === "lan") ? 0 : k === "ting" || me.unit === "ting" && k === "lan" ? 1 : 2) : k === "jing" ? 1 : 2; while (pool[k].length < n) pool[k].push(TEAM[k] ? mkAlly(k) : mkFoe(k)); } const L = [pj]; allRigs((o) => L.push(o)); for (const o of L) (o.rig ? o.rig.group : o.group).visible = true; shM.visible = true; for (const m of rfs) m.visible = true; arms.warm(true); arms.update(S || { P: { heat: 0, charge: 0 }, G: { id: "pulse", q: 3 } }, 0, 0, a1.set(0, 0, 1), false); try { renderer.compile(scene, camera); for (const o of L) (o.rig || o).group.traverse((m) => { for (const q of [].concat(m.material || [])) for (const n in q) if (q[n] && q[n].isTexture) renderer.initTexture(q[n]); }); } catch (e) { } arms.warm(false); for (const o of L) (o.rig ? o.rig.group : o.group).visible = false; },
-    reset() { arcs.length = 0; arms.reset(); trc.length = 0; shK = 0; for (const h of shH) h.w = -9; for (const m of rfs) m.visible = false; allRigs((o) => show(o, false)); for (const w of S.wrecks) w.vis = null; later.length = 0; beams.length = 0; camInit = 0; P.prevP = null; me.anim.reset(); fx.bladeClear(); for (const d of D) d.on = 0; for (let i = 0; i < DN; i++) deb.setMatrixAt(i, Z); },
+    reset() { US = null; uk = 0; ultOff(); arcs.length = 0; arms.reset(); trc.length = 0; shK = 0; for (const h of shH) h.w = -9; for (const m of rfs) m.visible = false; allRigs((o) => show(o, false)); for (const w of S.wrecks) w.vis = null; later.length = 0; beams.length = 0; camInit = 0; P.prevP = null; me.anim.reset(); fx.bladeClear(); for (const d of D) d.on = 0; for (let i = 0; i < DN; i++) deb.setMatrixAt(i, Z); },
     /** 内核事件 → 特效（声音和界面在 main.js） */
     on(e) {
       const g = me.rig.glowColor; switch (e.t) {
@@ -226,11 +238,11 @@ export function createView({ scene, camera, tier, models, sun, fin, unit = "lan"
         case "breach": fx.flash(e.p, [3, 1.4, 0.5], 60, 0.4, 1.5); spark(e.p, 16, 90, [4, 2, 0.8]); break;
         case "wshot": arms.wingShot(e.p, P); break;
         case "chain": if (arcs.length < 12) arcs.push({ a: e.a, b: e.b, t: 0.12 }); break; case "drop": { const c = QC[e.it.r]; fx.flash(e.p, [c[0] * 0.7, c[1] * 0.7, c[2] * 0.7], e.it.r === 3 ? 120 : 60, 0.6, 1.2); break; } case "loot": { const c = QC[e.it.r]; fx.flash(P.p, [c[0] * 0.4, c[1] * 0.4, c[2] * 0.4], 50, 0.35, 0.8); break; }
-        case "ult": fx.flash(P.p, [1.2, 2.2, 3.5], 90, 0.5, 1.2); shake += 0.6; break; case "ultShot": fx.flash(e.p, [3, 1.8, 0.6], 20, 0.1, 0.5); fx.emit(e.p.x, e.p.y, e.p.z, P.v.x, P.v.y, P.v.z, 0.25, 3, 1, T.SMOKE, 0.7, 0.6, 0.5); break;
+        case "ult": ultOn(e); break;
         case "wshot": fx.emit(e.p.x, e.p.y, e.p.z, P.v.x, P.v.y, P.v.z, 0.05, 1.8, 1, T.STAR, 2.4, 3.2, 4); fx.flash(e.p, [0.5, 0.8, 1], 14, 0.06, 0.2); break;
         case "shot": if (e.gun === "jet") { fx.emit(e.p.x, e.p.y, e.p.z, P.v.x, P.v.y, P.v.z, 0.06, 2.2, 1, T.STAR, 2, 4, 4); break; } arms.shot(S, e); { const w = arms.main; if (w) { me.anim.recoil(w.id === "sui" ? 3.2 : w.id === "ting" ? 0.5 : 0.9, w.id === "lan" ? (e.n % 2 ? 1 : -1) : 0); if (w.id === "sui") shake += 0.2; else if (w.id === "ting") shake = Math.max(shake, 0.06); } else me.anim.recoil(e.gun === "pulse" ? 0.8 : 2.4); } if (e.gun !== "pulse") shake += e.gun === "rail" ? 0.5 * e.k : 0.22; break;
         case "eshot": fx.emit(e.p.x, e.p.y, e.p.z, 0, 0, 0, 0.09, 3.2, 1, T.STAR, 5, 1.6, 0.5); break;
-        case "dmg": if (e.kind === "gun" && !e.shield && !P.jet) arms.hit(S, e); if (e.kind !== "melee" || e.shield) fx.emit(e.p.x, e.p.y, e.p.z, 0, 0, 0, 0.1, e.crit ? 5 : e.weak ? 1.4 : 2.6, 1, T.STAR, e.weak ? 2 : 3, e.weak ? 1.6 : 2.6, e.weak ? 1.2 : 1.6); spark(e.p, e.crit ? 10 : e.weak ? 3 : 5, e.weak ? 60 : 44, e.weak ? [3, 2.6, 2] : [4.4, 2.2, 0.8], null, 0.4); break;
+        case "dmg": if (e.kind === "ult") break; if (e.kind === "gun" && !e.shield && !P.jet) arms.hit(S, e); if (e.kind !== "melee" || e.shield) fx.emit(e.p.x, e.p.y, e.p.z, 0, 0, 0, 0.1, e.crit ? 5 : e.weak ? 1.4 : 2.6, 1, T.STAR, e.weak ? 2 : 3, e.weak ? 1.6 : 2.6, e.weak ? 1.2 : 1.6); spark(e.p, e.crit ? 10 : e.weak ? 3 : 5, e.weak ? 60 : 44, e.weak ? [3, 2.6, 2] : [4.4, 2.2, 0.8], null, 0.4); break;
         case "spark": spark(e.p, 4, 34, [3, 2.2, 1.4], e.n, 0.35); fx.emit(e.p.x, e.p.y, e.p.z, e.n.x * 6, e.n.y * 6, e.n.z * 6, 0.9, 0.8, 4, T.SMOKE, 0.4, 0.37, 0.34); break;
         case "deflect": fx.emit(e.p.x, e.p.y, e.p.z, 0, 0, 0, 0.14, 4.4, 1, T.STAR, 5, 1.8, 0.8); spark(e.p, 5, 70, [5, 2, 0.8], null, 0.4); break;
         case "pop": boom(e.p, (e.emp ? 0.7 : 0.55) * clamp(e.p.distanceTo(P.p) / 400, 1, 2), { fire: 0.5, col: e.emp ? [0.7, 0.3, 1.6] : undefined }); break;
@@ -273,7 +285,7 @@ export function createView({ scene, camera, tier, models, sun, fin, unit = "lan"
     },
     update(dt, raw, t, extra) {
       fx.lineReset(); for (const k in swarm) swarm[k].m.count = 0; for (let i = later.length - 1; i >= 0; i--) if ((later[i].t -= dt) <= 0) { later[i].fn(); later.splice(i, 1); }
-      cam(dt, raw, extra); drawPlayer(dt, t); drawShield(dt, t); drawCiws(dt); rfN = 0; for (const m of rfs) m.visible = false; allRigs((o) => show(o, false)); for (const f of S.foes) drawFoe(f, dt, t); for (const f of S.calm) drawFoe(f, dt, t); jets.count = 0; for (const a of S.allies) drawAlly(a, dt, t); jets.visible = jets.count > 0; jets.instanceMatrix.needsUpdate = true; drawWrecks(dt, t); drawDrops(dt, t); drawOrd(dt); for (const k in swarm) { swarm[k].m.visible = swarm[k].m.count > 0; swarm[k].m.instanceMatrix.needsUpdate = true; }
+      cam(dt, raw, extra); drawPlayer(dt, t); drawShield(dt, t); drawCiws(dt); rfN = 0; for (const m of rfs) m.visible = false; allRigs((o) => show(o, false)); for (const f of S.foes) drawFoe(f, dt, t); for (const f of S.calm) drawFoe(f, dt, t); jets.count = 0; for (const a of S.allies) drawAlly(a, dt, t); jets.visible = jets.count > 0; jets.instanceMatrix.needsUpdate = true; drawWrecks(dt, t); drawDrops(dt, t); drawOrd(dt); ultTick(dt); for (const k in swarm) { swarm[k].m.visible = swarm[k].m.count > 0; swarm[k].m.instanceMatrix.needsUpdate = true; }
       sun.target.position.copy(P.p); sun.position.copy(P.p).addScaledVector(api.sunDir, 90); fx.update(dt, t);
     }, sunDir: new V(0, 1, 0),
   };
