@@ -76,7 +76,7 @@ export function extend(K, hud) {
     G.way = null; G.marks = null;
   };
   /** 有名有姓的精英，打掉必掉一件装备 */
-  K.wanted = (type, name, x, z, o = {}) => { const q = K.spot(x, z, 14), fly = type === "ray" || type === "jelly", f = G.spawn(type, q.x, fly ? 30 : 0, q.z, R() * 6, { elite: true, name, hpK: o.hpK || 1.5, k: ["crab", "limu"].includes(type) ? 1.25 : 1 }); f.prize = 1; return f; };
+  K.wanted = (type, name, x, z, o = {}) => { const q = K.spot(x, z, 14), fly = type === "ray" || type === "jelly", f = G.spawn(type, q.x, fly ? 30 : 0, q.z, R() * 6, { elite: true, name, hpK: o.hpK || 1.5, k: ["crab", "limu"].includes(type) ? 1.25 : ["blade", "shield", "gunner"].includes(type) ? 1.14 : 1 }); f.prize = 1; return f; };
   K.prize = (p, min = 1) => { const q = new V(p.x, p.y + 9, p.z); G.heat.coins(q, 6, 10 * (3 + G.loot.lv)); G.loot.drop(q, gear.roll(G.loot.lv, 1.4, min)); };
 
   /** 据守：放几台设施，按轮进攻。need = 至少保住几台 */

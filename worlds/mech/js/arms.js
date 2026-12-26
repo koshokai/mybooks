@@ -49,7 +49,7 @@ export const GUNS = {
 export const look = (it) => (it.s === "blade" ? BLADES : it.s === "gun" ? GUNS : {})[it.r + "." + (it.v || 0)];
 
 /** 去掉模型自带的枪或刀（只改索引，几何共用） */
-function strip(rig, gun, blade) {
+export function strip(rig, gun, blade) {
   const g0 = (rig._g0 = rig._g0 || rig.mesh.geometry), key = (gun ? "g" : "") + (blade ? "b" : ""); if (!key) { rig.mesh.geometry = g0; return; } const C = (g0.userData.strip = g0.userData.strip || {}); if (!C[key]) { const sk = rig.mesh.skeleton.bones, bi = [gun && "rifle", blade && "blade"].filter(Boolean).map((n) => sk.findIndex((b) => b.name === n)), I = g0.index.array, S = g0.attributes.skinIndex.array, out = [], g = new THREE.BufferGeometry(); for (const n in g0.attributes) g.setAttribute(n, g0.attributes[n]); for (const q of g0.groups) { const s = out.length; for (let t = q.start; t < q.start + q.count; t += 3) if (!bi.includes(S[I[t] * 4])) out.push(I[t], I[t + 1], I[t + 2]); g.addGroup(s, out.length - s, q.materialIndex); } g.setIndex(new THREE.BufferAttribute(new Uint32Array(out), 1)); g.boundingSphere = g0.boundingSphere; C[key] = g; } rig.mesh.geometry = C[key];
 }
 const cache = {};

@@ -5,7 +5,7 @@ import * as THREE from "three";
 import * as gear from "./gear.js";
 const V = THREE.Vector3, R = Math.random, rr = (a, b) => a + (b - a) * R(), a1 = new V(), a2 = new V(), ex = (dt, k) => 1 - Math.exp(-dt * k);
 // 类型: [金币, 掉装备概率, 件数, 保底品质]
-const TB = { gnat: [2, 0.007], jelly: [14, 0.10], urchin: [8, 0.05], crab: [30, 0.2], ray: [28, 0.18], limu: [52, 0.32], pylon: [60, 0.34], wing: [36, 0.2], rival: [280, 1, 2, 1], boss: [500, 1, 3, 1], eel: [650, 1, 3, 1], maw: [1000, 1, 4, 2] };
+const TB = { gnat: [2, 0.007], jelly: [14, 0.10], urchin: [8, 0.05], crab: [30, 0.2], ray: [28, 0.18], limu: [52, 0.32], blade: [34, 0.22], shield: [46, 0.28], gunner: [34, 0.22], pylon: [60, 0.34], wing: [36, 0.2], rival: [280, 1, 2, 1], boss: [500, 1, 3, 1], eel: [650, 1, 3, 1], maw: [1000, 1, 4, 2] };
 export function createLoot(G, { fx, hud, snd }) {
   const drops = []; const K = {
     gold: 0, items: [], broke: { parts: 0, sl: 0, se: 0 }, lv: 1, luck: 1,

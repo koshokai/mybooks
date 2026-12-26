@@ -7,12 +7,12 @@ import { t as tr } from "./i18n.js";
 const V = THREE.Vector3, R = Math.random, rr = (a, b) => a + (b - a) * R(), any = (L) => L[Math.floor(R() * L.length)];
 /** 有剧情转折、不该被打断的关：第一颗星球的前两关、所有灯站关、归墟的头尾 */
 const QUIET = (c) => c.boss || c.id <= 2 || c.id === 31 || c.id === 33;
-const NAMES = { crab: ["碎壳者", "老锈", "推土机"], limu: ["独角", "犁地的", "撞门者"], ray: ["剪刀手", "黑鸢", "割风"], urchin: ["铁刺猬", "闷雷"] };
+const NAMES = { crab: ["碎壳者", "老锈", "推土机"], limu: ["独角", "犁地的", "撞门者"], ray: ["剪刀手", "黑鸢", "割风"], urchin: ["铁刺猬", "闷雷"], blade: ["断桅", "磨刀的", "卸船人"], shield: ["老闸门", "堵路的"], gunner: ["冷枪", "数星星的"] };
 
 const EV = {
   /** 赏金目标：有名字的精英带着护卫 */
   bounty: { name: "赏金目标", w: 1, *run(K, c, ahead) {
-    const G = K.G, ty = any(["crab", "limu", "ray"].filter((q) => c.foes.includes(q)).concat(c.foes.includes("crab") ? [] : ["urchin"])), nm = any(NAMES[ty]), [x, z] = ahead(130);
+    const G = K.G, ty = any(["crab", "limu", "ray", "blade", "blade", "shield", "gunner"].filter((q) => c.foes.includes(q)).concat(c.foes.includes("crab") ? [] : ["urchin"])), nm = any(NAMES[ty]), [x, z] = ahead(130);
     K.say("xi", any(["等一下，前面有个挂了名的。赏金单上有它。", "雷达上那个大的，我认得。它拆过两艘补给船。"])); G.sfx("alarm", null, 0.5); const f = K.wanted(ty, nm, x, z, { hpK: 2.4 + c.threat * 0.35 }); K.heat(6 + c.threat, 0.3); K.spawn(any(["jelly", "urchin"]), 3 + (c.threat >> 1), { d: 120, w: 1.6 });
     yield* K.raze(`${tr("赏金目标")} · ${tr(nm)}`, [f], { gap: 13, waves: [() => K.spawn("urchin", 4, { d: 110, a: 2 }), () => K.spawn("jelly", 4, { a: -1.6 })] }); K.prize(f.p, 1); return 1;
   } },

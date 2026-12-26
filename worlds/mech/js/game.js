@@ -56,7 +56,7 @@ export function createGame(E) { // E: scene, camera, fx, rig, anim, hud, audio, 
   const pool = {}, timers = [], shots = [], eshots = [], mortars = [], missiles = [], lances = [], waves = [], pp = [], bolts = [];
   const snd = (a, b) => (E.audio.has && !E.audio.has(a) ? b || a : a);
   const J = (G.J = createJet(G, { fx, hud, input, fin, snd })), salvo = (G.salvo = createSalvo(G, { fx, hud, input, snd, trail })), loot = (G.loot = createLoot(G, { fx, hud, snd }));
-  G.animMove = () => anim.st.move; G.animStop = () => anim.stop(); G.flap = (k) => anim.flap(k); G.wing = (s, o) => rig.bones["wing." + (s > 0 ? "L" : "R")].localToWorld(o);
+  G.animMove = () => anim.st.move; /* 正在挥刀：敌人的刀砍过来时算拼刀 */ G.slashing = () => { const m = anim.st.move, D = m && MOVES[m]; return !!D && !!D.hit && anim.st.mt < D.hit[1] + 0.06; }; G.animStop = () => anim.stop(); G.flap = (k) => anim.flap(k); G.wing = (s, o) => rig.bones["wing." + (s > 0 ? "L" : "R")].localToWorld(o);
   G.shot = (p, d, g, dmg) => shots.push({ p: p.clone(), v: d.clone().multiplyScalar(g.sp), t: 0, T: G.target, g, dmg });
   /** 甩掉附近的来袭导弹 */
   G.shed = (r) => { let n = 0; for (const m of missiles) if (!m.lost && m.p.distanceTo(pl.p) < r) { m.lost = 1; n++; } if (n) hud.toast("甩掉导弹", 0.8); };
@@ -95,7 +95,7 @@ export function createGame(E) { // E: scene, camera, fx, rig, anim, hud, audio, 
   G.onBreak = (b) => { hud.big("破防", "趁现在，全力输出"); G.slow(0.25, 0.55); fin.uImpact.value = 1; G.sfx("break", null, 1); pl.tide = Math.min(100, pl.tide + 25); };
   G.onBossDown = (b) => E.finisher(b);
 
-  G.spawn = (type, x, y, z, yaw, opt) => { if (!SPECS[type] || (!SPECS[type].free && !E.models[SPECS[type].model || type])) type = { ray: "jelly", urchin: "jelly", limu: "crab", pylon: "crab", eel: "boss", maw: "boss" }[type] || "jelly"; const L = pool[type] || (pool[type] = []); let f = L.find((q) => !q.on); if (!f) { f = makeFoe(G, type, E.models[SPECS[type].model || type]); L.push(f); G.foes.push(f); } f.goal = null; f.agg = 0; f.passive = false; f.stun = f.bal = 0; f.prio = 0; f.inc = 0; f.spawn(x, y, z, yaw, opt); f.hpO = f.hp; return f; };
+  G.spawn = (type, x, y, z, yaw, opt) => { if (!SPECS[type] || (!SPECS[type].free && !E.models[SPECS[type].model || type])) type = { ray: "jelly", urchin: "jelly", limu: "crab", pylon: "crab", eel: "boss", maw: "boss", blade: "crab", shield: "limu", gunner: "ray" }[type] || "jelly"; const L = pool[type] || (pool[type] = []); let f = L.find((q) => !q.on); if (!f) { f = makeFoe(G, type, E.models[SPECS[type].model || type]); L.push(f); G.foes.push(f); } f.goal = null; f.agg = 0; f.passive = false; f.stun = f.bal = 0; f.prio = 0; f.inc = 0; f.spawn(x, y, z, yaw, opt); f.hpO = f.hp; return f; };
   G.warm = () => { for (const t in SPECS) if (!(pool[t] && pool[t].length)) { if (t === "rival" ? !Object.values(SHADE).some((k) => E.models[k]) : !SPECS[t].free && !E.models[SPECS[t].model || t]) continue; const f = G.spawn(t, 0, -200, 0); f.upd(); } };
   G.clear = () => { for (const f of G.foes) f.gone(); for (const l of [shots, eshots, mortars, missiles, lances, waves, timers, pp, bolts, G.assets, G.zones]) l.length = 0; heat.clear(); J.off(); salvo.reset(); loot.list.length = 0; G.onClear && G.onClear(); G.rival = null; G.way = null; G.marks = null; G.alT = 0; pl.ult = 0; pl.chg = 0; pl.awake = 0; pl.guard = 0; G.target = null; G.boss = null; script = null; slow.t = 0; hud.boss(null); };
 
