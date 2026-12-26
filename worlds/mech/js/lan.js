@@ -16,7 +16,7 @@ export const PAINTS = [
   { id: "liujin", name: "鎏金", sub: "全机镀金", A: 0xd79a2c, A2: 0xb97a1c, B: 0x1a1410, C: 0xf5f0e6, G: 0xffd27a, cost: 300, metal: 0.95 },
 ];
 
-/** 被蚀占住的采掘机械：黑铁、暗红、血橙的光（和星际篇的敌人同一族） */
+/** 被蚀占住的采掘机械：黑铁、暗红、血橙的光（和太空的敌人同一族） */
 export const RUST = { A: 0x24262c, A2: 0x561c14, B: 0x101115, C: 0x8f3a1a, G: 0xff3e18 };
 /** 雕刻机体贴图里的原厂颜色（sRGB）：主装甲 / 副装甲 / 点缀。换涂装时按这三个颜色找到对应的甲片再改色，磨损和拼缝都留着 */
 const REF = { xluan2: [0xc3c8cd, 0x2f3f60, 0xe8912c], xsui2: [0x5f4c3a, 0x3f4042, 0xb8443a], xye: [0x76776b, 0x5e5f54, 0xcba230] }; REF.xjluan = REF.xluan2;

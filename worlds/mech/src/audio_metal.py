@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # 地面版配乐：重金属 —— 降调失真吉他、双踩、切分重复乐句。纯 numpy 合成（原创），乐器和环形混音沿用 audio_space.py。
 #   python3 src/audio_metal.py [--out DIR] [battle boss final]   → battle.mp3 boss.mp3 final.mp3
-# 三首共用星际篇的上行动机「0-2-4 | 3-4-6-7」，只在副歌出现；其余时间让 riff 说话。
+# 三首共用太空战场的上行动机「0-2-4 | 3-4-6-7」，只在副歌出现；其余时间让 riff 说话。
 import sys, os, time
 sys.argv, AV = sys.argv[:1], sys.argv[1:]
 import numpy as np, audio_space as A

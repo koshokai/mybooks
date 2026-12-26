@@ -137,7 +137,9 @@ export function absorb() {
   while (S.cap < S.bag.length && S.cap < CAPMAX) S.cap += 6; if (S.bag.length > S.cap) { const L = S.bag.filter((x) => !x.k).sort((a, b) => a.r - b.r || power(a) - power(b)).slice(0, S.bag.length - S.cap); for (const x of L) gain(x); S.bag = S.bag.filter((x) => !L.includes(x)); }
   S.parts += Math.round(num(o.parts) * 6); S.gold += Math.round(num(o.parts) * 25); S.sl += Math.round(num(o.wick) * 6);
   up("mN", num(m.n) * 2, 8); up("mD", num(m.d) * 1.6, 8); up("mT", num(m.g) * 2, 8); up("mR", num(m.g) * 2, 8); up("jet", num(o.wing) + num(o.bay) + num(o.bayGun), 8); up("gun", Math.max(0, ...Object.values(o.gl || {}).map(num)) * 2, 10); up("mod", Math.max(0, ...Object.values(o.ml || {}).map(num)), 3);
-  for (const k of ["pierce", "emp", "vector"]) if ((o.unl || {})[k]) S.unl[k] = 1; if (has(o.pod)) S.pod = o.pod; if (has(o.mod)) S.mod = o.mod; save(); return { n };
+  for (const k of ["pierce", "emp", "vector"]) if ((o.unl || {})[k]) S.unl[k] = 1; if (has(o.pod)) S.pod = o.pod; if (has(o.mod)) S.mod = o.mod; S.told = n + 1; save(); return { n };
 }
 export const _reset = () => { S = fresh(); save(); }, _state = () => S;
 export const moved = absorb();
+/** 搬家以后第一次回到主页，说一声：返回搬过来几件（没搬过是 -1），只说一次 */
+export function told() { const n = S.told ? S.told - 1 : -1; if (S.told) { delete S.told; save(); } return n; }

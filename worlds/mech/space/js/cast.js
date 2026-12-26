@@ -5,7 +5,7 @@
  */
 import { UNITS } from "../../js/units.js";
 
-/** 地面版（灯站篇）的存档键：两边共用，在哪边选了另一边也是它 */
+/** 存档键：地面和太空共用 */
 export const KEY = "wx.mech.unit";
 const U = Object.fromEntries(UNITS.map((u) => [u.id, u])), FACT = { id: "luan", A: 0xc6c5be, A2: 0x7d838b, B: 0x2c3037, C: 0xe08a1e, G: 0x66dcff, metal: 0, fac: "xluan2" };
 /*

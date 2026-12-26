@@ -55,7 +55,7 @@ let H, planets, water, floorGloss, ripples, rig, anim, fx, G, sky, envs = {}, wx
 const BOOT = 8, gate = window.__gate, shell = (() => { try { return parent !== window && parent.__mechShell; } catch { return null; } })(); let done = 0, gated = 0; const tick = () => { done++; gate.p(Math.min(0.99, done / BOOT)); };
 /** 载入完：门后先画几帧把着色器编好，然后停下等玩家点启动；点火、开门，镜头从远处推进机库 */
 async function openGate() {
-  const back = qs.has("back"), go = nodeOf(qs.get("sortie")), then = () => { if (go && CP.st[go.key].open) sortie(go); else if (qs.has("bay")) openShop(); }; if (TEST && !/[?&]gate/.test(location.search)) { gate.skip(); setTimeout(then, 60); return; } gated = 1; document.body.classList.add("gated");
+  const back = qs.has("back"), go = nodeOf(qs.get("sortie")), then = () => { const mv = gear.told(); if (mv >= 0) setTimeout(() => hud.toast(tr(mv ? `地面和太空合成一个游戏了。太空的 ${mv} 件装备已经搬进同一个背包` : "地面和太空合成一个游戏了。太空的强化和零件已经搬过来"), 5.5), 900); if (go && CP.st[go.key].open) sortie(go); else if (qs.has("bay")) openShop(); }; if (TEST && !/[?&]gate/.test(location.search)) { gate.skip(); setTimeout(then, 60); return; } gated = 1; document.body.classList.add("gated");
   await gate.ready(back); audio.unlock(); shell && !back && shell.full(); audio.play("chargeup", 0.8); audio.play("alarm", 0.25);
   await gate.open((n) => { if (n === 1) return audio.play("boot", 0.9); gated = 0; orbit.yaw = 1.15; orbit.dist = 58; audio.play("door", 1); audio.play("steam", 0.8); audio.play("tide", 0.5); }); document.body.classList.remove("gated"); then();
 }

@@ -1,4 +1,4 @@
-/* 演出层（标题卡 / 机体选择 / 简报 / 无线电 / 结算 / 片尾）。只用 transform 与 opacity 做动画。版式跟着星际篇 */
+/* 演出层（标题卡 / 机体选择 / 简报 / 无线电 / 结算 / 片尾）。只用 transform 与 opacity 做动画。版式和太空战场一致 */
 
 #show { position: fixed; inset: 0; z-index: 40; pointer-events: none; overflow: hidden; color: var(--moon); font-family: var(--sw-f); font-size: 15px; line-height: 1.5; -webkit-user-select: none; user-select: none; text-align: left;
   --ink: #04070c; --moon: #eef6f8; --sig: #ffb84a; --tide: #63dcff; --ac: #ffb84a; --dim: rgba(214, 232, 242, .66); --hair: rgba(207, 239, 255, .16);

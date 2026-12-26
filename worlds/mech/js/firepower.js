@@ -1,5 +1,5 @@
 /*
- * 三台机体的主武器：造型、持法、开火效果。灯站篇和星际篇共用这一份。全部用代码造型，原创。
+ * 三台机体的主武器：造型、持法、开火效果。地面和太空共用这一份。全部用代码造型，原创。
  *   澜 —— 双枪。一手一把光束短枪，左右交替；蓝白色的光针，命中炸开一圈电光
  *   燧 —— 重炮。双手端着，一发一发地打；炮口喷火、炮管后坐、落点炸开一团火
  *   霆 —— 超级加特林。双手端着八管转轮，弹链从背后的弹鼓喂进来；曳光成流、弹壳横飞、枪管烧红
@@ -55,7 +55,7 @@ const GA = 2.0, gat = {
   },
   heat(k) { for (let i = 0; i < 8; i++) { const a = i * 0.7854, x = Math.cos(a) * 0.98, y = Math.sin(a) * 0.98; k.loft([[7.6, 0.02, 0.02, x, y], [10.2, 0.54, 0.54, x, y], [13.62, 0.68, 0.68, x, y]], ON, { glow: true, c: 0.4 }); } },
 };
-/** 星际篇的轨道炮、霰射炮也是双手端：左手扶在这里 */
+/** 太空里的轨道炮、霰射炮也是双手端：左手扶在这里 */
 export const GRIP2 = { rail: [0.75, -0.9, 3.4], scatter: [1.0, -1.7, 2.6], pulse: [0.6, -0.9, 3.4] };
 
 export const FORM = { xluan2: "lan", xsui2: "sui", xye: "ting" };
@@ -93,7 +93,7 @@ function build(rig, id) {
     /** 缴获的枪：澜一手一把；燧和霆把它并联在自己的主炮侧面 */
     loot(it) { const D = it && lootGun(it), key = D ? it.r + "." + (it.v || 0) : ""; if (key === lk) return; lk = key; for (const o of [lootR, lootL]) if (o && o.parent) o.parent.remove(o); lootR = lootL = null; W.lmz = null; if (id === "lan") P.R.visible = P.L.visible = !key; if (!key) return;
       if (id === "lan") { lootR = D.make(); lootL = D.make(); lootL.scale.x = -1; main.add(lootR); left.add(lootL); W.lmz = D.mz; } else { lootR = D.make(); lootR.scale.setScalar(0.62); lootR.position.set(id === "ting" ? -2.5 : -2.55, id === "ting" ? 2.6 : 2.9, 2.2); main.add(lootR); } },
-    /** 星际篇换成别的枪时，把这一套收起来 */
+    /** 太空里换成别的枪时，把这一套收起来 */
     show(on) { main.visible = left.visible = on; if (belt) { belt.visible = on; } W.on = on; }, on: true,
     /** 枪口的位置；澜左右轮流 */
     muzzle(o, n = 0) { if (W.alt) return W.alt(o); const L = id === "lan" && n % 2, g = L ? left : main, q = W.lmz ? W.lmz[(n >> 1) % W.lmz.length] : mz[0]; o.set(L && W.lmz ? -q[0] : q[0], q[1], q[2]); if (P.slide) o.z += P.slide.position.z; return g.localToWorld(o); },
@@ -117,7 +117,7 @@ export { HOLD };
 
 // ———————————————— 开火、弹道、命中：三台各一套 ————————————————
 const WARM = { lan: [0.55, 2.5, 3.6], sui: [3.4, 0.82, 0.12], ting: [3.6, 1.45, 0.2] };
-/** air：有空气有地面（灯站篇）；floor(x,z) 地面高度；ray(p,d,L) 打到石头的距离 */
+/** air：有空气有地面（地面关）；floor(x,z) 地面高度；ray(p,d,L) 打到石头的距离 */
 export function createFire({ fx, scene, low = false, air = true, floor = null, ray = null }) {
   const SO = { ad: -1 }; const T = fx.T, p0 = new V(), p1 = new V(), p2 = new V(), u1 = new V(), u2 = new V(), d0 = new V(), O = {}, pk = low ? 0.6 : 1, chance = (n) => Math.floor(n * pk + R());
   const col = (id, c) => { const w = WARM[id]; return c ? [w[0] * 0.35 + c[0] * 1.9, w[1] * 0.35 + c[1] * 1.9, w[2] * 0.35 + c[2] * 1.9] : w; };

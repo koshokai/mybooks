@@ -1,4 +1,4 @@
-/* 主页：和星际篇同一套版式。左下大标题 + 这颗星球的五关，底栏是主面板，具体选项收在里面 */
+/* 主页：和太空战场同一套版式。左下大标题 + 这颗星球的五关，底栏是主面板，具体选项收在里面 */
 #hangar { inset: 0; } #hangar::before { content: ""; position: absolute; inset: 0; background: radial-gradient(62% 80% at 0% 100%, rgba(3, 7, 12, .86), rgba(3, 7, 12, 0)), linear-gradient(0deg, rgba(3, 7, 12, .72), rgba(3, 7, 12, 0) 36%), linear-gradient(180deg, rgba(3, 7, 12, .5), rgba(3, 7, 12, 0) 24%); }
 #hangar .top { position: absolute; left: var(--l); top: var(--t); display: flex; gap: 8px; } .back.lang { padding: 0 16px; border: 0; color: inherit; font-family: inherit; }
 .ttl { position: absolute; left: var(--l); bottom: calc(var(--b) + 62px); max-width: 60vw; text-shadow: 0 2px 18px rgba(0, 0, 0, .7); transition: opacity .2s; }

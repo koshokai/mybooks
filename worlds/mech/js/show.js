@@ -1,4 +1,4 @@
-// 演出层：标题卡、机体选择、任务简报、无线电、结算、片尾。版式和星际篇一致：黑底、冷白大字、琥珀色主按钮。
+// 演出层：标题卡、机体选择、任务简报、无线电、结算、片尾。版式和太空战场一致：黑底、冷白大字、琥珀色主按钮。
 // 纯 DOM / CSS / SVG；自己挂 <link> 和 #show 根节点，不碰现有 HUD。
 import { t as tr, html, deep, JA } from "./i18n.js";
 import { portrait as makePortrait, hasPortrait } from "./portraits.js";

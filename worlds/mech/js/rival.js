@@ -14,7 +14,7 @@ const V = THREE.Vector3, PI = Math.PI, R = Math.random, rr = (a, b) => a + (b - 
 const wrap = (a) => ((((a + PI) % (2 * PI)) + 2 * PI) % (2 * PI)) - PI;
 const t1 = new V(), t2 = new V(), t3 = new V(), t4 = new V(), UP = new V(0, 1, 0), X1 = new V(1, 0, 0), Q1 = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), tp = [new V(), new V()];
 /** 蚀化涂装：黑甲、暗红骨、血橙光 */
-/** 蚀影用哪套模型：王牌机、重盾机、狙击机（和星际篇是同一批） */
+/** 蚀影用哪套模型：王牌机、重盾机、狙击机（和太空是同一批） */
 export const SHADE = { lan: "xace", sui: "xbi2", ting: "xyuan" };
 export const ECLIPSE = [{ id: "ec1", A: 0x17181d, A2: 0x3a0d0c, B: 0x0b0b0e, C: 0x7a1c12, G: 0xff2414, metal: 0 }, { id: "ec2", A: 0x3c1210, A2: 0x15161b, B: 0x0a0a0d, C: 0xb0893c, G: 0xff4a1c, metal: 0 }, { id: "ec3", A: 0x24202c, A2: 0x55504c, B: 0x0d0c12, C: 0x8c1230, G: 0xff2a16, metal: 0 }];
 const HOT = [4.8, 0.9, 0.4], DRONE = { id: "x11", G: 0xff3a1e, T: 0x5a4a4c };
