@@ -2,6 +2,7 @@
  * 星际样板关 · 剧情与关卡流程（跑在战斗内核里，没有画面也能走完）
  * 世界观见 ../../世界观.md。这一关是第一幕《碎环》：长明号第一次穿过潮门，去找四十年前失踪的归灯号。
  */
+import { CAT } from "./launch.js";
 import { Vector3 as V } from "three";
 import { SITES, CARRIER } from "./world.js";
 import { createAllies } from "./allies.js";
@@ -90,10 +91,12 @@ export function createMission(S) {
 
   function run(i) { M.i = i; S.stage = i; M.state = "fight"; S.travel = false; S.site = SITES[i]; M.beacon = null; side = []; S.foes.length = 0; S.calm.length = 0; M.hold = null; S.wrecks.length = 0; for (const it of S.takeDrops()) e("loot", { it, p: S.P.p.clone() }); S.poi = null; S.base = null; M.hull = null; M.g0 = { dmg: S.stat.dmg, time: S.stat.time, kills: S.stat.kills, exec: S.stat.exec, saves: S.stat.saves || 0 }; S.clearOrd(); A.clear(); e("link", { on: true }); co = FLOW[i](); wait = 0; cond = null; e("stage", { i, ...STAGES[i] }); }
   /** 从某一段开始（首次进入或失败重来）；第一段第一次是从长明号弹射 */
-  M.start = (i, fresh = true) => { S.place(i); if (i === 0 && !M.fails) { M.deck(); P.v.set(0, 0, 0); M.catT = 2.3; } S.revive(fresh ? P.max : P.max * 0.8); run(i); if (M.catT > 0) S.travel = true; };
+  M.start = (i, fresh = true) => { S.place(i); if (i === 0 && !M.fails) { M.deck(); P.v.set(0, 0, 0); M.catT = CAT.T; } S.revive(fresh ? P.max : P.max * 0.8); run(i); if (M.catT > 0) S.travel = true; };
   /** 站到长明号的弹射轨起点 */
   M.deck = () => { const c = CARRIER; P.p.set(c.p.x + c.cat[0][0], c.p.y + c.cat[0][1] + 10.6, c.p.z + c.cat[0][2] + 6); P.v.set(0, 0, 0); P.yaw = 0; P.pitch = 0; S.axes(P); S.camPos(P.cam, false); };
   /** 连败支援：同一段每失败一次，受到的伤害少一成二，最多少四成 */
+  /** 跳过弹射：直接放到弹射完的位置 */
+  M.catSkip = () => { if (!(M.catT > 0)) return; const t = M.catT; P.p.z += Math.min(1, t / CAT.fire) * 300; P.v.set(0, 0, 120); M.catT = 1e-4; };
   M.fails = 0; M.catT = 0; M.retry = () => { M.fails++; S.aid = Math.max(0.6, 1 - M.fails * 0.12); M.start(M.i); };
   /** 呼叫长明号：打在锁定目标或准星前方 */
   const call = () => { const s = A.strike; if (!M.linked) { e("callNo", { why: "链路断了 · 舰桥听不见" }); return; } if (s.cd > 0) { e("callNo", { why: `舰炮装填中 · ${Math.ceil(s.cd)} 秒` }); return; } if (M.state !== "fight" || !S.foes.length) { e("callNo", { why: "附近没有目标" }); return; } A.call(P.tgt && !P.tgt.dead ? tmp.copy(P.tgt.p).addScaledVector(P.tgt.v, 1.2) : tmp.copy(P.p).addScaledVector(P.F, 300), (A.ship || { p: CARRIER.p }).p); S.stat.calls = (S.stat.calls || 0) + 1; };
@@ -103,8 +106,8 @@ export function createMission(S) {
   const grade = () => { const g = M.g0, s = S.stat, hull = S.base ? Math.max(0, S.base.hp) : M.hull, dmg = s.dmg - g.dmg, t = s.time - g.time, fails = M.fails; let n = 100; if (hull != null) n -= (100 - hull) * 0.45; n -= Math.min(30, dmg / 45); n -= Math.min(36, fails * 14); n -= Math.min(15, Math.max(0, t - PAR[M.i]) / 6); n += Math.min(8, ((s.saves || 0) - g.saves) * 5 + (s.exec - g.exec) * 2); const r = n >= 88 ? "S" : n >= 74 ? "A" : n >= 55 ? "B" : "C"; const q = { i: M.i, r, n: Math.round(Math.min(100, n)), hull: hull == null ? null : Math.round(hull), name: S.base ? S.base.name : M.hullN, dmg: Math.round(dmg), sec: Math.round(t), fails, kills: s.kills - g.kills, saves: (s.saves || 0) - g.saves }; M.grades[M.i] = q; e("grade", { g: q }); return q; };
   M.grades = []; M.linked = true;
   S.script = (dt, I) => {
-    if (M.catT > 0) { M.catT -= dt; P.v.x = 0; P.v.y = M.catT < 0.4 ? 14 : 0; P.v.z = M.catT > 1.5 ? 0 : Math.min(240, P.v.z + 300 * dt); if (M.catT <= 0) { S.travel = false; e("catOff", {}); } }
-    if (S.base && S.base.ship && !P.dead) { const near = P.p.distanceTo(S.base.p) < 300; if (near) { if (P.hp < P.max) P.hp = Math.min(P.max, P.hp + 70 * dt); if (P.heat > 0) P.heat = Math.max(0, P.heat - 25 * dt); } if (near !== !!M.sup) { M.sup = near; if (near) e("resup", {}); } }
+    if (M.catT > 0) { M.catT -= dt; if (wait > 0 && wait < 0.5) wait = 0.5; /* 飞出去之前不说话 */ P.v.x = 0; P.v.y = M.catT < 0.45 ? 14 : 0; P.v.z = M.catT > CAT.fire ? 0 : M.catT > 0.5 ? Math.min(200, P.v.z + 300 * dt) : P.v.z + (120 - P.v.z) * Math.min(1, dt * 6); if (M.catT <= 0) { S.travel = false; e("catOff", {}); } }
+    if (S.base && S.base.ship && !P.dead) { const near = P.p.distanceTo(S.base.p) < 300; if (near) { if (P.hp < P.max) P.hp = Math.min(P.max, P.hp + 70 * dt); if (P.heat > 0) P.heat = Math.max(0, P.heat - 25 * dt); } if (near !== !!M.sup) { M.sup = near; if (near && !(M.catT > 0) && S.t > 8) e("resup", {}); } }
     { const b = S.base; if (b && b.to && !P.dead) { const d = tmp.copy(b.to).sub(b.p), l = d.length(); b.mov = l > 1; if (b.mov) b.p.addScaledVector(d.divideScalar(l), Math.min(l, b.sp * dt)); } }
     { const h = M.hold; if (h && !P.dead && S.base) { h.on = P.p.distanceTo(S.base.p) < h.r; if (h.on) h.k = Math.min(1, h.k + dt / h.d); } }
     for (const v of S.ev) if (v.t === "poi" && v.T.rec && !v.T.got) { v.T.got = 1; S.recN++; e("rec", { r: v.T.rec }); }
