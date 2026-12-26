@@ -1,6 +1,6 @@
 /*
  * 选语言、取词典。普通脚本，放在模块映射（importmap）后面、别的脚本前面。
- *   选哪一种：网址 ?lang= → 存下来的 wx.mech.lang → 浏览器语言（zh* 中文，ja* 日文，其他英文）。
+ *   选哪一种：网址 ?lang= → 存下来的 wx.mech.lang → 浏览器语言（zh* 中文，ja* 日文，其他英文）；第一次定下来就存住。
  *   词典：只取选中那一种，和页面同时开始下载；中文就是原文，不用取。main.js 等 mechLang.ready 之后再载入，所以看不到闪一下中文。
  *   网不好：每个文件重试两次；还是取不到，ready 照样放行，游戏按中文开（见 i18n.js），不会卡在载入页。
  * 载入页的字也在这里（那时候词典还没到）。加 data-shell 的网页（横屏外壳）只换标题，不取词典。
@@ -26,7 +26,8 @@
     },
   };
   var D = document, me = D.currentScript, q = (/[?&]lang=(zh|ja|en)(?![\w-])/.exec(location.search) || [])[1], saved = null, nav = String(navigator.language || "").toLowerCase(), l;
-  try { saved = localStorage.getItem("wx.mech.lang"); } catch (e) {}
+  /* 以前就玩过、又没选过语言的人：那时候只有中文和日文，照旧，不会忽然变成英文 */
+  try { saved = localStorage.getItem("wx.mech.lang"); if (!ALL[saved] && !q) { for (var i = 0, old = false; i < localStorage.length; i++) if (/^wx\.mech\./.test(localStorage.key(i))) old = true; localStorage.setItem("wx.mech.lang", saved = /^ja/.test(nav) ? "ja" : old || /^zh/.test(nav) ? "zh" : "en"); } } catch (e) {}
   l = q || (ALL[saved] ? saved : /^zh/.test(nav) ? "zh" : /^ja/.test(nav) ? "ja" : "en"); if (q) try { localStorage.setItem("wx.mech.lang", q); } catch (e) {}
   var w = W[l] || null, M = (window.mechLang = { lang: l, words: w, packs: null, ready: Promise.resolve() });
   D.documentElement.lang = ALL[l]; if (!w) return;
