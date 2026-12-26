@@ -30,9 +30,9 @@ export class Beast {
   point(x, y, z, out, A = 0, B = 0) { const S = SHAPES[this.id]; swimJS(_o, x, y, z, S.sw, S.fl, this.ph, this.bend, this.amp, this.fr, A, B); return out.set(_o[0], _o[1], _o[2]).applyMatrix4(this.matrix(_m)); }
 }
 export class Pod {
-  constructor(scene, id, n, { q = 1, size = 1, mat = {} } = {}) {
+  constructor(scene, id, n, { q = 1, size = 1, mat = {}, map = id } = {}) {
     const S = SHAPES[id], b = geoOf(id, q), g = new THREE.BufferGeometry(); g.index = b.index; for (const k of ["position", "normal", "uv", "color", "aA", "aB"]) g.setAttribute(k, b.attributes[k]); this.sw = new Float32Array(n * 4); g.setAttribute("aSw", (this.at = new THREE.InstancedBufferAttribute(this.sw, 4).setUsage(THREE.DynamicDrawUsage)));
-    this.id = id; this.S = S; this.mat = swimMat(tex("ocean/" + id), S, { ...S.mat, ...mat }); this.mesh = new THREE.InstancedMesh(g, this.mat, n); this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.mesh.frustumCulled = false; this.L = Array.from({ length: n }, (_, i) => new Beast(id, S.size * size * (1 - 0.06 * (i % 3)))); scene.add(this.mesh);
+    this.id = id; this.S = S; this.mat = swimMat(tex("ocean/" + map), S, { ...S.mat, ...mat }); this.mesh = new THREE.InstancedMesh(g, this.mat, n); this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.mesh.frustumCulled = false; this.L = Array.from({ length: n }, (_, i) => new Beast(id, S.size * size * (1 - 0.06 * (i % 3)))); scene.add(this.mesh);
   }
   /** 把姿态写进显存；看不见的不画 */
   flush() { let k = 0; for (const a of this.L) { if (!a.on) continue; a.matrix(_m); _m.toArray(this.mesh.instanceMatrix.array, k * 16); this.sw[k * 4] = a.ph; this.sw[k * 4 + 1] = a.bend; this.sw[k * 4 + 2] = a.amp; this.sw[k * 4 + 3] = a.fr; k++; } this.mesh.count = k; this.mesh.visible = k > 0; this.mesh.instanceMatrix.needsUpdate = true; this.at.needsUpdate = true; }
