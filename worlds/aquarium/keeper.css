@@ -1,5 +1,6 @@
+@font-face { font-family: "Misaki Kai"; src: url("assets/font/misaki-kai.woff2") format("woff2"); font-display: swap; } @font-face { font-family: "Misaki Song"; src: url("assets/font/misaki-song.woff2") format("woff2"); font-weight: 500 700; font-display: swap; }
 :root { --ink: #22313c; --soft: #6b7883; --paper: #f7f0e1; --paper2: #ede3ce; --line: rgba(34, 49, 60, 0.13); --sea: #0b2a3c; --gold: #ffd98a; --go: #1f7a78; --glass: rgba(6, 22, 34, 0.58); --edge: rgba(200, 232, 255, 0.16);
-  --sans: "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif; --song: "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", "SimSun", serif; --kai: "Kaiti SC", "STKaiti", "KaiTi", "FangSong", "Songti SC", serif;
+  --sans: "PingFang SC", "HarmonyOS Sans SC", "MiSans", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif; --song: "Misaki Song", "Songti SC", "STSong", "Noto Serif SC", "Source Han Serif SC", "SimSun", serif; --kai: "Misaki Kai", "Kaiti SC", "STKaiti", "KaiTi", "FangSong", "Songti SC", serif;
   --st: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
