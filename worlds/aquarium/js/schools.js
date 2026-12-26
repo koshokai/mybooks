@@ -12,7 +12,7 @@ import { tex } from "./real.js";
 
 export const NCAP = 8; const caps = () => Array.from({ length: NCAP }, () => new THREE.Vector4(0, -99, 0, 0.01));
 /* 全馆的鱼群共用的光照与水色 */
-export const FU = { uTime: U.uTime, uFog: { value: new THREE.Color("#0f66b2") }, uNF: { value: new THREE.Vector2(10, 50) }, uSky: { value: new THREE.Color("#b4e6ff") }, uGnd: { value: new THREE.Color("#3a86c0") }, uSunC: { value: new THREE.Color("#f6fcff") }, uMap: { value: null } };
+export const FU = { uTime: U.uTime, uFog: { value: new THREE.Color("#0f66b2") }, uNF: { value: new THREE.Vector2(10, 50) }, uSky: { value: new THREE.Color("#b4e6ff") }, uGnd: { value: new THREE.Color("#5a9cc8") }, uSunC: { value: new THREE.Color("#f6fcff") }, uMap: { value: null } };
 const VS = /* glsl */ `attribute vec4 aI, aJ; attribute float aA, aB; uniform float uTime, uT, uSz, uWv; uniform int uM; uniform vec4 uC, uR, uE, uW; uniform vec4 uA[${NCAP}], uB[${NCAP}]; uniform int uNc; varying vec2 vU; varying vec3 vN2, vV2; varying float vD, vF;
   ${SWIM}
   vec3 push(vec3 p){ for (int i = 0; i < ${NCAP}; i++) { if (i >= uNc) break; vec3 a = uA[i].xyz, e = uB[i].xyz - a, q = p - a; float h = clamp(dot(q, e) / max(dot(e, e), 1e-4), 0.0, 1.0), r = mix(uA[i].w, uB[i].w, h) + uSz * 0.3; vec3 d = q - e * h; float l = length(d); d = l > 1e-3 ? d / l : vec3(0.0, 1.0, 0.0); float s = sqrt(l * l + r * r) - l; p += d * s * (1.0 - smoothstep(r, 5.0 * r + 0.02, l)); } return p; }
@@ -30,7 +30,7 @@ const VS = /* glsl */ `attribute vec4 aI, aJ; attribute float aA, aB; uniform fl
     vec3 q = position, n = normal; float z = uSz * (0.86 + 0.28 * aI.w); swim(q, n, vec4(t * uWv * (0.9 + 0.2 * aI.y) + aI.x * 40.0, 0.0, 0.9 + 0.2 * aI.z, 0.6), aA, aB);
     vec4 mv = viewMatrix * vec4(p0 + (f * q.x + u2 * q.y + s2 * q.z) * z, 1.0); vN2 = mat3(viewMatrix) * (f * n.x + u2 * n.y + s2 * n.z); vV2 = -mv.xyz; vU = uv; vD = -mv.z; gl_Position = projectionMatrix * mv; }`;
 const FS = /* glsl */ `uniform sampler2D uMap; uniform vec3 uFog, uSky, uGnd, uSunC; uniform vec2 uNF; uniform float uMet; varying vec2 vU; varying vec3 vN2, vV2; varying float vD, vF;
-  void main(){ vec3 c = texture2D(uMap, vU).rgb, v = normalize(vV2 + vec3(0.0, 0.0, 1e-4)), n = normalize(vN2 + vec3(0.0, 0.0, 1e-4)); if (dot(n, v) < 0.0) n = -n; vec3 up = normalize((viewMatrix * vec4(0.12, 0.97, 0.2, 0.0)).xyz); float h = dot(n, up);
+  void main(){ vec3 c = texture2D(uMap, vU).rgb, v = normalize(vV2 + vec3(0.0, 0.0, 1e-4)), n = normalize(vN2 + vec3(0.0, 0.0, 1e-4)); float nv = dot(n, v); if (nv < -0.4) n = -n; else if (nv < 0.0) n = normalize(n - v * nv * 1.05); vec3 up = normalize((viewMatrix * vec4(0.12, 0.97, 0.2, 0.0)).xyz); float h = dot(n, up);
     vec3 l = mix(uGnd, uSky, 0.5 + 0.5 * h) * 0.62 + uSunC * (max(h, 0.0) * 1.05 + 0.18 * max(dot(n, v), 0.0)); float sp = pow(max(dot(reflect(-v, n), up), 0.0), 14.0) + 0.35 * pow(max(dot(n, v), 0.0), 8.0) * max(vF, 0.0); vec3 o = c * l * (1.0 + 0.3 * uMet) + (0.3 + c) * uSunC * sp * uMet * 1.25;
     float w = max(vD - uNF.x, 0.0) / max(uNF.y - uNF.x, 0.1); o *= exp(-w * vec3(1.5, 0.42, 0.3)); gl_FragColor = vec4(mix(o, uFog, 1.0 - exp(-pow(w * 1.55 + 1e-5, 1.25))), 1.0); }`;
 const G = {};

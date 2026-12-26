@@ -4,6 +4,7 @@ import { sea } from "./corals.js";
 import { SWIM, build, swimJS } from "./fauna.js";
 import { SHAPES } from "./fauna-shapes.js";
 import { pre, tex } from "./real.js";
+import { solid } from "./gfx.js";
 
 const geos = {}, parts = {};
 export const partsOf = (id) => (parts[id] ||= SHAPES[id].parts());
@@ -18,8 +19,8 @@ export function swimMat(map, S, { rough = 0.55, alpha = 0, metal = 0, env = 0.35
     s.vertexShader = "attribute vec4 aSw;\n" + s.vertexShader.replace("void main() {", SWIM + "\nvoid main() {").replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\n vec3 swP = position; swim(swP, objectNormal, aSw, aA, aB);")
       .replace("transformed += sw * aA * 0.09 * uSway;", "transformed = swP;")
       .replace("vec4 aqw = modelMatrix * vec4(transformed, 1.0);", "vec4 aqw = modelMatrix * instanceMatrix * vec4(transformed, 1.0);").replace("mat3(modelMatrix) * objectNormal", "mat3(modelMatrix) * mat3(instanceMatrix) * objectNormal");
-    s.fragmentShader = s.fragmentShader.replace("vB * (uFluo", "0.0 * (uFluo").replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n if (vB > 3.5) roughnessFactor = 0.08; else if (vB > 0.5 && vB < 2.5) roughnessFactor = max(roughnessFactor, 0.75);"); };
-  m.customProgramCacheKey = () => "sea-swim1" + key + (alpha ? "a" : ""); m.userData.u = u; return m;
+    s.fragmentShader = solid(s.fragmentShader, "vB < 0.5 || vB > 2.5").replace("vB * (uFluo", "0.0 * (uFluo").replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n if (vB > 3.5) roughnessFactor = 0.08; else if (vB > 0.5 && vB < 2.5) roughnessFactor = max(roughnessFactor, 0.75);"); };
+  m.customProgramCacheKey = () => "sea-swim2" + key + (alpha ? "a" : ""); m.userData.u = u; return m;
 }
 const _e = new THREE.Euler(0, 0, 0, "YZX"), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _m = new THREE.Matrix4(), _o = [0, 0, 0];
 /** 一只动物的姿态：位置、朝向、抬头、侧倾，和摆动的相位、弯身 */

@@ -30,7 +30,7 @@ export class OceanHall extends Hall {
     super(ctx, "ocean"); this.name = "大洋厅"; this.water = { ck: 5, cc: "#d8f0f8", surf: 30 }; this.bloom = [0.35, 0.85]; this.landH = 6.4;
     this.tools = [{ id: "photo", n: "识别照", i: "cam" }, { id: "wipe", n: "擦窗", i: "sponge" }, { id: "net", n: "打捞", i: "net" }]; const s = this.scene, small = Math.min(innerWidth, innerHeight) < 700; this.small = small; this.fc = new THREE.Color(FOG); s.fog = new THREE.Fog(this.fc, 12, 50); FU.uFog.value.copy(this.fc);
     deep(s); makeShafts(s, { z: 1, col: "#b8e6ff", k: 0.02 }); makeSnow(s, 260, { a: 0.28, box: [20, 9, 10], size: 0.022 });
-    this.lights({ sun: 4.2, sunC: "#eef8ff", sky: "#9cdcff", gnd: "#2a72ac", hemi: 1.45, front: 0.75, frontC: "#a8d8f4", pos: [2, 14, 3] }); this.frame.bot.set("#155c9a"); this.frame.top.set("#62bce6"); sand(s);
+    this.lights({ sun: 4.2, sunC: "#eef8ff", sky: "#9cdcff", gnd: "#62a4c8", hemi: 1.5, front: 0.75, frontC: "#a8d8f4", pos: [2, 14, 3] }); this.frame.bot.set("#155c9a"); this.frame.top.set("#62bce6"); sand(s);
     // 大动物
     this.pods = {}; this.S = []; const q = small ? 0.62 : 0.85; for (const id in CAST) { const c = CAST[id], p = (this.pods[id] = new Pod(s, id, c.n, { q, map: id === "manta" ? "manta1" : id })); this.S.push({ id, c, p, lane: null, s: 0, d: Math.random() < 0.5 ? 1 : -1, w: 0 }); }
     this.whale = new WhaleShark(s, 1, WHALE.size[1]); this.whale.obj.visible = true; this.whale.id = "whale"; this.ws = { s: 0, d: 1 }; this.tt = new Turtle(s, "green", TURTLE.size); this.tt.speed = 0.55; this.tt.u.uAmp.value = 0.55; this.ts = { s: 0, d: Math.random() < 0.5 ? 1 : -1 };
