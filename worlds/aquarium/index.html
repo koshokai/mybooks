@@ -47,7 +47,7 @@
 
   <section id="title">
     <div class="tt"><h1>海角水族馆</h1><p>它们都记得你</p></div>
-    <div class="tb"><p id="tC"></p><button id="tGo" disabled>正在开灯…</button><small id="tS"></small></div>
+    <div class="tb"><p id="tC"></p><button id="tGo" disabled>正在开灯…</button><button id="tCalm" hidden>今天想先歇一会儿</button><small id="tS"></small></div>
   </section>
   <noscript><p class="noscript">此页面需要启用 JavaScript 与 WebGL。</p></noscript>
   <script type="module">requestAnimationFrame(() => setTimeout(() => import("./js/app.js").catch((e) => { console.error(e); const b = document.getElementById("tGo"); b.textContent = "没能打开，点这里重试"; b.disabled = false; b.onclick = () => location.reload(); }), 30));</script>

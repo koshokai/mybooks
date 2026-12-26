@@ -20,6 +20,8 @@ export const audio = {
     master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.3);
     if (!m && ctx.state === "suspended") ctx.resume();
   },
+  /** 整体音量慢慢变：睡前用 */
+  vol(v, sec = 1) { if (ctx && !muted) master.gain.setTargetAtTime(0.9 * v, ctx.currentTime, sec / 3); },
   start() {
     if (ctx || muted) return;
     try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
