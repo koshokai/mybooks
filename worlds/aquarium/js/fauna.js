@@ -87,14 +87,14 @@ export const SWIM = /* glsl */ `
     float k = clamp(0.5 - p.x, 0.0, 1.25), az = abs(p.z), sg = p.z < 0.0 ? -1.0 : 1.0;
     if (B > 0.5 && B < 1.5) { float f = sin(s.x * s.w + sg * 0.0 - A * 0.9); p.y += f * A * uFl.x; p.x -= abs(f) * A * uFl.x * 0.35; }
     else if (B > 1.5 && B < 2.5) p.z += sin(s.x - k * uSw.w - A * 1.1) * A * uFl.y;
-    if (uFl.z > 0.0) { float w = az * az * 1.6 / (0.35 + az), f = s.x - az * uFl.w + p.x * 1.1, d = cos(f) * uFl.z * w; p.y += sin(f) * uFl.z * w - sin(s.x) * uFl.z * 0.045; p.z *= 1.0 - 0.10 * az * abs(sin(f)); n = normalize(n + vec3(-d * 1.1 * n.y, 0.0, d * uFl.w * sg * n.y)); }
+    if (uFl.z > 0.0) { float w = az * az * 1.6 / (0.35 + az), u = uFl.z * s.z, f = s.x - az * uFl.w + p.x * 1.1, d = cos(f) * u * w; p.y += sin(f) * u * w - sin(s.x) * u * 0.045; p.z *= 1.0 - 0.10 * az * abs(sin(f)); n = normalize(n + vec3(-d * 1.1 * n.y, 0.0, d * uFl.w * sg * n.y)); }
     float q = s.x - uSw.w * k, a = uSw.x + uSw.y * k + uSw.z * k * k, D = a * sin(q) * s.z + s.y * (k - 0.32) * (k - 0.32), d = ((uSw.y + 2.0 * uSw.z * k) * sin(q) - a * uSw.w * cos(q)) * s.z + 2.0 * s.y * (k - 0.32), r = 1.0 / sqrt(1.0 + d * d);
     p = vec3(p.x + p.z * d * r, p.y, D + p.z * r); n = vec3(n.x * r + n.z * d * r, n.y, n.z * r - n.x * d * r);
   }`;
 export function swimJS(o, x, y, z, S, F, ph, bend, amp, fr, A, B) {
   const k = clamp(0.5 - x, 0, 1.25), az = Math.abs(z);
   if (B === 1) { const f = Math.sin(ph * fr - A * 0.9); y += f * A * F[0]; x -= Math.abs(f) * A * F[0] * 0.35; } else if (B === 2) z += Math.sin(ph - k * S[3] - A * 1.1) * A * F[1];
-  if (F[2] > 0) { const w = (az * az * 1.6) / (0.35 + az), f = ph - az * F[3] + x * 1.1; y += Math.sin(f) * F[2] * w - Math.sin(ph) * F[2] * 0.045; z *= 1 - 0.1 * az * Math.abs(Math.sin(f)); }
+  if (F[2] > 0) { const w = (az * az * 1.6) / (0.35 + az), f = ph - az * F[3] + x * 1.1; y += (Math.sin(f) * w - Math.sin(ph) * 0.045) * F[2] * amp; z *= 1 - 0.1 * az * Math.abs(Math.sin(f)); }
   const q = ph - S[3] * k, a = S[0] + S[1] * k + S[2] * k * k, D = a * Math.sin(q) * amp + bend * (k - 0.32) ** 2, d = ((S[1] + 2 * S[2] * k) * Math.sin(q) - a * S[3] * Math.cos(q)) * amp + 2 * bend * (k - 0.32), r = 1 / Math.sqrt(1 + d * d);
   o[0] = x + z * d * r; o[1] = y; o[2] = D + z * r; return o;
 }
