@@ -8,10 +8,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <script>/* 手机：套上横屏外壳（land.html），竖着拿也是横屏画面 */(function () { try { if (parent !== window && parent.__mechShell) return; } catch (e) {} if (/[?&]test/.test(location.search) && !/[?&]gate/.test(location.search)) return; if (matchMedia("(pointer: coarse)").matches || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) location.replace("land.html" + location.search + location.hash); })();</script>
-  <title>潮心防线 · 灯站篇</title>
-  <meta name="description" content="四十年前，归灯号在回家的路上留下七座灯站。现在灯一盏一盏地灭了。选一台机甲，去七颗星球，把它们点回来。三十五关，七个首领，灯亮之后接着打星际篇。" />
-  <meta property="og:title" content="潮心防线 · 灯站篇" />
-  <meta property="og:description" content="四十年前，归灯号在回家的路上留下七座灯站。现在灯一盏一盏地灭了。选一台机甲，去七颗星球，把它们点回来。三十五关，七个首领，灯亮之后接着打星际篇。" />
+  <title>潮心防线</title>
+  <meta name="description" content="四十年前，归灯号在回家的路上留下七座灯站。现在灯一盏一盏地灭了。选一台机甲，去七颗星球，把它们点回来。五十四关，从地面一直打到太空。" />
+  <meta property="og:title" content="潮心防线" />
+  <meta property="og:description" content="四十年前，归灯号在回家的路上留下七座灯站。现在灯一盏一盏地灭了。选一台机甲，去七颗星球，把它们点回来。五十四关，从地面一直打到太空。" />
   <meta property="og:image" content="https://koshokai.github.io/mybooks/worlds/mech/assets/poster.jpg" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%23101a26%22/%3E%3Cpath d=%22M32 10 50 26 44 50H20L14 26z%22 fill=%22%23d3dcde%22/%3E%3Cpath d=%22M20 30h24l-3 6H23z%22 fill=%22%234fd8ff%22/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -48,13 +48,13 @@
       <button id="comm" aria-label="队友通讯，点一下换一句"><i></i><span><b></b><em></em></span></button>
       <div class="ttl"><div class="an"><button id="wPrev" aria-label="上一颗星球"><svg viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7"/></svg></button><small id="wN"></small><button id="wNext" aria-label="下一颗星球"><svg viewBox="0 0 24 24"><path d="M10 5l7 7-7 7"/></svg></button></div><h1 id="lvT"></h1><p id="lvP"></p><ol id="track"></ol></div>
       <div class="side">
-        <div id="tabs"><button id="bUnit"><i id="crewF"></i><em>驾驶员</em><span id="uPilot"></span></button><button id="bShop"><em>机库</em><span>战力 <i id="shP">0</i></span><u class="nb"></u></button><button id="bChap"><em>星图</em><span id="chSub"></span></button><button id="bDiff"><em>难度</em><span id="diff"></span></button><button id="bMore"><em>更多</em><span>涂装 · 巡灯 · 漫游</span></button></div>
+        <div id="tabs"><button id="bUnit"><i id="crewF"></i><em>驾驶员</em><span id="uPilot"></span></button><button id="bShop"><em>机库</em><span>战力 <i id="shP">0</i></span><u class="nb"></u></button><button id="bChap"><em>星图</em><span id="chSub"></span></button><button id="bDiff"><em>难度</em><span id="diff"></span></button><button id="bMore"><em>更多</em><span>涂装 · 图鉴 · 漫游</span></button></div>
         <button id="bGo"><b>出击</b><span id="goSub"></span></button>
       </div>
       <aside id="more" hidden><header><b>更多</b><button id="moX" aria-label="收起"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header>
         <h3>涂装<span class="dust">✦ <i id="dustN">0</i></span></h3><div class="paints" id="paints"></div>
         <h3>看一看</h3><div class="views" id="views" role="group" aria-label="查看部位"><button data-v="all">全身</button><button data-v="head">头部</button><button data-v="arm">武器</button><button data-v="wing">背部</button><button data-v="leg">腿部</button></div>
-        <h3>其他出击</h3><div class="mo2"><button id="bSch"><b>入学</b><span>九十秒，从走路学到变形</span></button><button id="bLgd"><b>图解</b><span>每个标记、每个键是什么</span></button><button id="bEnd"><b>巡灯</b><span id="best"></span></button><button id="bFree"><b>自由漫游</b><span>到点亮的星球随便飞</span></button></div></aside>
+        <h3>其他出击</h3><div class="mo2"><button id="bSch"><b>入学 · 地面</b><span>九十秒，从走路学到变形</span></button><button id="bSch2"><b>入学 · 太空</b><span>两分钟，没有地面怎么打</span></button><button id="bLgd"><b>图解</b><span>每个标记、每个键是什么</span></button><button id="bLog"><b>图鉴</b><span>敌人怎么打，和找到的航行记录</span></button><button id="bEnd"><b>巡灯</b><span id="best"></span></button><button id="bFree"><b>自由漫游</b><span>到点亮的星球随便飞</span></button></div></aside>
     </section>
 
     <!-- 驾驶界面 -->
@@ -75,7 +75,7 @@
       <div id="mag"><b id="magN">32</b><i></i></div>
       <div class="pads">
         <div id="stick"><div id="knob"></div></div>
-        <button class="b fire" id="bAtk" data-b="atk"><svg class="gn" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg><svg class="bl" viewBox="0 0 24 24"><path d="M20 3 9 14M6 13l5 5M8.5 15.5 4 20"/></svg><span>普攻</span></button>
+        <button class="b fire" id="bAtk" data-b="atk"><svg class="gn" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg><svg class="bl" viewBox="0 0 24 24"><path d="M20 3 9 14M6 13l5 5M8.5 15.5 4 20"/></svg><span>射击</span></button>
         <button class="b melee" data-b="melee"><svg viewBox="0 0 24 24"><path d="M20 3 9 14M6 13l5 5M8.5 15.5 4 20"/></svg><span>潮刃</span></button>
         <button class="b boost" data-b="boost"><svg viewBox="0 0 24 24"><path d="M5 6l6 6-6 6M12 6l6 6-6 6"/></svg><span>推进</span></button>
         <button class="b jump" data-b="jump"><svg viewBox="0 0 24 24"><path d="M6 13l6-6 6 6M6 19l6-6 6 6"/></svg><span>跳跃</span></button>
@@ -86,7 +86,7 @@
         <button class="b guard" id="bGuard" data-b="guard"><svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/></svg><span>护盾</span></button>
       </div>
       <div class="tools"><button id="bLock" data-b="lock" title="锁定辅助（Tab / 中键）">锁定</button><button id="bView" data-b="view" title="驾驶舱视角（V）">视角</button></div>
-      <div class="keys" aria-hidden="true"><span><kbd>W A S D</kbd>移动</span><span><kbd>左键</kbd>射击</span><span><kbd>右键 / F</kbd>潮刃</span><span><kbd>空格</kbd>跳跃 · 悬停</span><span><kbd>Shift</kbd>推进</span><span><kbd>X</kbd>导弹</span><span><kbd>G</kbd>变形</span><span><kbd>E</kbd>技能</span><span><kbd>C</kbd>护盾</span><span><kbd>Q</kbd>潮涌</span><span><kbd>V</kbd>驾驶舱</span></div>
+      <div class="keys" aria-hidden="true"><span><kbd>W A S D</kbd>移动</span><span><kbd>左键</kbd>射击</span><span><kbd>右键 / F</kbd>潮刃</span><span><kbd>空格</kbd>跳跃 · 悬停</span><span><kbd>Shift</kbd>推进</span><span><kbd>E</kbd>导弹</span><span><kbd>G</kbd>变形</span><span><kbd>C</kbd>技能</span><span><kbd>Q</kbd>护盾</span><span><kbd>R</kbd>潮涌</span><span><kbd>V</kbd>驾驶舱</span></div>
     </section>
 
     <div id="dock"><div id="big"></div><div id="inc">导弹来袭</div><div id="warn"></div><div id="toast" role="status" aria-live="polite"></div><div id="tut"></div><div id="say"><b></b><span></span></div></div>

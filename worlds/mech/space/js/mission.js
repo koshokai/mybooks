@@ -50,7 +50,7 @@ export function createMission(S) {
   const ran = () => { const a = A.add("sui", behind(260, -70, 10)); a.v.copy(P.F).multiplyScalar(150); a.yaw = P.yaw; S.axes(a); return a; };
   const leave = () => { for (const a of S.allies) if (!a.out) { a.out = true; a.t = 0; } for (const f of S.foes) f.at = null; };
   // 友军的无线电：隔几秒才说一句，不抢主线台词
-  const radio = (ev) => { if (ev.k === "down") { chat = 5; if (ev.a.role === "sui") say("ran", "推进器坏了……我退回长明号。剩下的拜托了！", 3.6); else if (ev.a.role === "ting") say("ji", "中弹，脱离。别回头。", 2.6); else say("yan", "雨燕中弹，返航。", 2.4); return; } if (ev.k === "low" || ev.k === "saved") chat = 0; if (chat > 0 || ev.a.role !== "sui") return; const L = { taunt: ["它盯着我呢！绕后，打喷口！", "我顶住它正面，你快去背后！"], loose: ["它转向你了，小心冲撞！"], low: ["装甲见底了！知潮，过来掩护我一下！"], saved: ["呼……欠你一次。齐射的能量分你一半！"], engage: ev.f && ev.f.kind === "yuan" ? ["那台打冷枪的交给我来追！"] : null }[ev.k]; if (!L) return; chat = 7; say("ran", L[Math.floor(S.R() * L.length)], 3); };
+  const radio = (ev) => { if (ev.k === "down") { chat = 5; if (ev.a.role === "sui") say("ran", "推进器坏了……我退回长明号。剩下的拜托了！", 3.6); else if (ev.a.role === "ting") say("ji", "中弹，脱离。别回头。", 2.6); else say("yan", "雨燕中弹，返航。", 2.4); return; } if (ev.k === "low" || ev.k === "saved") chat = 0; if (chat > 0 || ev.a.role !== "sui") return; const L = { taunt: ["它盯着我呢！绕后，打喷口！", "我顶住它正面，你快去背后！"], loose: ["它转向你了，小心冲撞！"], low: ["装甲见底了！知潮，过来掩护我一下！"], saved: ["呼……欠你一次。潮涌的能量分你一半！"], engage: ev.f && ev.f.kind === "yuan" ? ["那台打冷枪的交给我来追！"] : null }[ev.k]; if (!L) return; chat = 7; say("ran", L[Math.floor(S.R() * L.length)], 3); };
   M.onAlly = radio;
 
   const FLOW = ST ? flows(ACT, { S, P, M, A, e, say, at, rift, pack, clear, siege, courier, later, watch, behind, jets, ran, leave }) : [

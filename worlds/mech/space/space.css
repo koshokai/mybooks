@@ -81,21 +81,23 @@ body:not([data-mode="play"]) #toast { opacity: 0; }
 .b.on, .b.lit { background: rgba(99, 220, 255, .38); border-color: var(--cy); }
 .b.hot { border-color: var(--am); background: rgba(255, 184, 74, .42); animation: hot .5s infinite alternate; }
 @keyframes hot { to { background: rgba(255, 184, 74, .75); } }
-.b.dead { opacity: .4; }
-.fire { --s: 80px; right: calc(var(--r) + 26px); bottom: calc(var(--b) + 18px); }
-.boost { --s: 54px; right: calc(var(--r) + 115px); bottom: calc(var(--b) + 79px); }
-.guard { --s: 54px; right: calc(var(--r) + 0px); bottom: calc(var(--b) + 112px); }
-.mis { --s: 54px; right: calc(var(--r) + 64px); bottom: calc(var(--b) + 118px); }
+.b.dead { opacity: .4; } .b.fire { background: rgba(255, 122, 43, .30); border-color: rgba(255, 190, 140, .7); } .b.fire.on { background: rgba(255, 150, 80, .6); }
+/* 和地面同一圈键位：射击在正中，其余围着它 */
+.pads::after { content: ""; position: absolute; width: 164px; height: 164px; right: calc(var(--r) + 26px); bottom: calc(var(--b) + 22px); border-radius: 50%; border: 1.5px solid rgba(210, 240, 250, .16); pointer-events: none; }
+.fire { --s: 80px; right: calc(var(--r) + 68px); bottom: calc(var(--b) + 64px); }
+.boost { --s: 48px; right: calc(var(--r) + 2px); bottom: calc(var(--b) + 80px); }
+.guard { --s: 48px; right: calc(var(--r) + 142px); bottom: calc(var(--b) + 22px); }
+.mis { --s: 48px; right: calc(var(--r) + 142px); bottom: calc(var(--b) + 138px); }
 .melee { right: calc(var(--r) + 170px); bottom: calc(var(--b) + 124px); }
-.vent { --s: 54px; right: calc(var(--r) + 128px); bottom: calc(var(--b) + 15px); }
+.vent { --s: 48px; right: calc(var(--r) + 26px); bottom: calc(var(--b) + 138px); }
 .mis::after, .vent::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(rgba(0, 0, 0, .62) calc(var(--cd, 0) * 360deg), transparent 0); }
-.scan { right: calc(var(--r) + 79px); bottom: calc(var(--b) + 186px); }
-.form { --s: 44px; right: calc(var(--r) + 130px); bottom: calc(var(--b) + 164px); }
+.scan { --s: 48px; right: calc(var(--r) + 84px); bottom: calc(var(--b) + 162px); }
+.form { --s: 48px; right: calc(var(--r) + 26px); bottom: calc(var(--b) + 22px); }
 .form.lit { border-color: var(--am); background: rgba(255, 184, 74, .34); }
 #partN { font-weight: 400; opacity: .7; margin-left: 8px; }
-.part { right: calc(var(--r) + 193px); bottom: calc(var(--b) + 73px); }
+.part { right: calc(var(--r) + 222px); bottom: calc(var(--b) + 58px); }
 .part b { font-size: 11.5px; color: var(--am); }
-.aim { right: calc(var(--r) + 197px); bottom: calc(var(--b) + 17px); }
+.aim { right: calc(var(--r) + 206px); bottom: calc(var(--b) + 4px); }
 .rise { left: calc(var(--l) + 178px); bottom: calc(var(--b) + 66px); }
 .sink { left: calc(var(--l) + 178px); bottom: calc(var(--b) + 10px); }
 #stick { left: calc(var(--l) + 92px); top: calc(100% - var(--b) - 84px); width: 112px; height: 112px; margin: -56px; border-radius: 50%; border: 1.5px solid rgba(207, 239, 255, .26); background: rgba(8, 18, 28, .22); pointer-events: none; }
@@ -144,7 +146,7 @@ body.touch #ult { display: none; }
 #ult span { position: relative; }
 #ult.rdy { border-color: var(--am); animation: hot .5s infinite alternate; }
 #ult.rdy i { background: linear-gradient(90deg, rgba(255, 184, 74, .4), rgba(255, 184, 74, .8)); }
-.ult { --s: 54px; right: calc(var(--r) + 4px); bottom: calc(var(--b) + 172px); background: conic-gradient(rgba(99, 220, 255, .4) var(--u, 0%), rgba(8, 18, 28, .4) 0); }
+.ult { --s: 48px; right: calc(var(--r) + 84px); bottom: calc(var(--b) + -2px); background: conic-gradient(rgba(99, 220, 255, .4) var(--u, 0%), rgba(8, 18, 28, .4) 0); }
 .ult.rdy { border-color: var(--am); background: rgba(255, 184, 74, .5); animation: hot .5s infinite alternate; }
 /* 缴获武器 */
 #big.gold b { color: #ffc24a; }
@@ -306,7 +308,7 @@ body:not([data-cue=""])[data-cue] :is(#tut, #big, #goal) { opacity: 0 !important
 /* —— 战斗按键：常用的一直在，其余用得上才弹出来 —— */
 .b.ctx { transition: opacity .18s, transform .28s cubic-bezier(.3, 1.7, .5, 1), visibility 0s; }
 .b.ctx.hide { opacity: 0; visibility: hidden; transform: scale(.55); animation: none; transition: opacity .18s, transform .18s, visibility 0s .18s; }
-.b.melee { --s: 50px; right: calc(var(--r) + 167px); bottom: calc(var(--b) + 122px); }
+.b.melee { --s: 48px; right: calc(var(--r) + 166px); bottom: calc(var(--b) + 80px); }
 .b.s.melee svg { width: 19px; height: 19px; }
 .fire::before { content: ""; position: absolute; inset: -8px; border-radius: 50%; background: conic-gradient(var(--cy) var(--u, 0%), rgba(207, 239, 255, .12) 0); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)); mask: radial-gradient(closest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)); pointer-events: none; }
 .lg { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 6px; margin: 10px 0 0; font-size: 12.5px; color: var(--dim); }

@@ -42,7 +42,9 @@ export const MODS = [
   { id: "fin", name: "散热鳍", desc: "技能和散热更快，装甲薄一些" },
   { id: "vector", name: "矢量喷口", desc: "闪避更远更省，护盾更硬", from: "ace" },
 ];
-export const FROM = { bi: "壁", jing: "静噪", ace: "蚀影" };
+export const FROM = { bi: "蚀盾", jing: "缚潮塔", ace: "蚀影" };
+/** 地面上打倒谁，学会什么（太空里是扫描它们的同类） */
+export const LEARN = { shield: "pierce", pylon: "emp", rival: "vector" };
 export const has = (id) => { const q = [...PODS, ...MODS].find((x) => x.id === id); return !!q && (!q.from || !!S.unl[id]); }, teach = (id) => { if (S.unl[id]) return false; S.unl[id] = 1; save(); return true; };
 export const fitted = () => ({ pod: has(S.pod) ? S.pod : "swarm", mod: has(S.mod) ? S.mod : "mirror" }), fit = (k, id) => { if (!has(id)) return false; S[k] = id; save(); return true; };
 export const want = () => S.want || "", setWant = (id) => { S.want = id; save(); };

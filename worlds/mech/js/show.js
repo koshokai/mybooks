@@ -77,7 +77,7 @@ export function createShow({ sfx = () => {} } = {}) {
   const card = (o = {}) => runCard(cardNode(o, cardBody(o)), o.dur || 3.4);
   const logo = (o = {}) => {
     const t = { title: tr(o.title || "潮心防线"), seal: tr(o.seal || ""), en: o.en || "Tide Heart", sub: tr(o.sub || "七座灯站，一条回家的路"), no: tr(o.no || ""), accent: o.accent, n: 5 };
-    return runCard(cardNode(t, `<div class="lg-a">${EMB}<b class="sw-s">灯站篇</b><span class="sw-m">Seven Lamps</span></div><div class="lg-b"><div class="lg-beam"></div>${cardBody(t)}</div>`), o.dur || 4.6);
+    return runCard(cardNode(t, `<div class="lg-a">${EMB}<b class="sw-s">灯站与归灯号</b><span class="sw-m">Tideheart Line</span></div><div class="lg-b"><div class="lg-beam"></div>${cardBody(t)}</div>`), o.dur || 4.6);
   };
 
   // ── 机体 / 驾驶员选择 ──

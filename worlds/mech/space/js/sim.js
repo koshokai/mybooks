@@ -38,20 +38,7 @@ export const MODS = {
   fin: { name: "散热鳍", desc: "冷却快三成；装甲薄一成半", cool: 1.3, hp: 0.85 },
   vector: { name: "矢量喷口", desc: "闪避能连用两次，更省热；护盾挡下的伤害变少", dash: 2, dashHeat: 0.6, block: 0.75 },
 };
-/** 图鉴：扫描后解锁的说明；gives 是研究它能学到的弹种或模块（见 js/gear.js 的 PODS / MODS） */
-export const DEX = {
-  rift: { name: "蚀隙", role: "裂口", tip: "蚀从这里进来。合着的时候很硬；张开放出蜂群的那三秒最脆，把火力留到那时候。封住它，后面的就断了。" },
-  mote: { name: "蜂", role: "蜂群机", tip: "单个很弱，成群时会咬住你的背后。导弹多目标锁定，一轮就能清空。" },
-  wing: { name: "蚀翼", role: "截击机", tip: "沿直线俯冲扫射。它掉头的那两秒最慢。" },
-  bi: { name: "壁", role: "盾卫", tip: "转身很慢。推进绕到背后打喷口；躲开它的冲撞，它会停下来散热。近战能劈开盾牌。", gives: "pierce" },
-  duan: { name: "断锋", role: "剑机", tip: "拎着拆船刀，直直冲过来砍一刀。快到面前时举盾能把它弹开，对着它挥刀能拼开；躲过去它就失去平衡，上去还它一刀。", },
-  yuan: { name: "远星", role: "狙击机", tip: "红线停住不动的一刻就要开火：立刻躲到石头后面，或者向侧面闪避。开火之后炮管要散热，这时最脆。" },
-  jing: { name: "静噪", role: "电子战机", tip: "它在附近时锁不上任何目标，还会替同伴放诱饵。打掉头上的天线环，干扰就没了。", gives: "emp" },
-  ace: { name: "蚀影", role: "王牌机", tip: "正面连续射击会被它挡回来。等它突进时弹反，或者逼它不停闪避，直到过热。打掉背后喷口，它就再也闪不动。", gives: "vector" },
-  drone: { name: "夜鹭", role: "被夺走的无人机", tip: "飞法和雨燕一模一样，会横着甩开子弹。用导弹锁，或者等它俯冲时正面打。" },
-  tower: { name: "收光塔", role: "固定炮台", tip: "蓄力时亮起一道光，那时横着闪。一轮打完要散热，趁它发亮集中火力。" },
-  heart: { name: "炉芯", role: "空炉的核心", tip: "收光塔还在，它就打不动。合拢时只管躲，张开的四秒全力打。" },
-};
+export { DEX } from "../../js/dex.js"; import { DEX } from "../../js/dex.js"; /* 图鉴的文字和主页共用一份 */
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x), lerp = (a, b, t) => a + (b - a) * t, wrap = (a) => { a = (a + Math.PI) % (Math.PI * 2); return a < 0 ? a + Math.PI : a - Math.PI; };
 const UP = new V(0, 1, 0), RAD = Math.PI / 180;

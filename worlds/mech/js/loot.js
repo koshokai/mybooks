@@ -2,7 +2,7 @@
  * 掉落：金币光点 + 装备光柱（颜色 = 品质），走近自动吸过来；任务结束没捡的也算你的
  */
 import * as THREE from "three";
-import * as gear from "./gear.js";
+import * as gear from "./gear.js"; import { see, LAND } from "./dex.js"; import { t as tr } from "./i18n.js";
 const V = THREE.Vector3, R = Math.random, rr = (a, b) => a + (b - a) * R(), a1 = new V(), a2 = new V(), ex = (dt, k) => 1 - Math.exp(-dt * k);
 // 类型: [金币, 掉装备概率, 件数, 保底品质]
 const TB = { gnat: [2, 0.007], jelly: [14, 0.10], urchin: [8, 0.05], crab: [30, 0.2], ray: [28, 0.18], limu: [52, 0.32], blade: [34, 0.22], shield: [46, 0.28], gunner: [34, 0.22], pylon: [60, 0.34], wing: [36, 0.2], rival: [280, 1, 2, 1], boss: [500, 1, 3, 1], eel: [650, 1, 3, 1], maw: [1000, 1, 4, 2] };
@@ -12,7 +12,7 @@ export function createLoot(G, { fx, hud, snd }) {
     reset() { drops.length = 0; K.gold = 0; K.items = []; K.broke = { parts: 0, sl: 0, se: 0 }; },
     coin(n) { n = Math.max(1, Math.round(n)); K.gold += n; gear.addGold(n); hud.gold && hud.gold(K.gold); },
     kill(f) {
-      if (G.free || !f.w[0]) return; const t = TB[f.type] || [10, 0.08], el = f.elite ? 2 : 1, n = t[0] * el * (1 + K.lv * 0.12) * G.U.goldK * rr(0.85, 1.2), k = f.light ? 1 : Math.min(8, 2 + Math.floor(t[0] / 14)); G.heat.coins(f.w[0], k, n / k);
+      if (see(f.type)) hud.toast(tr("图鉴") + " · " + tr(LAND[f.type].name) + "　" + tr(LAND[f.type].tip), 4); if (gear.LEARN[f.type] && gear.teach(gear.LEARN[f.type])) { const q = [...gear.PODS, ...gear.MODS].find((x) => x.id === gear.LEARN[f.type]); G.later(4.2, () => { hud.toast(tr("学会了") + "「" + tr(q.name) + "」　" + tr("回机库可以装上"), 3.4); G.sfx(snd("unlock", "parry"), null, 0.7); }); } if (G.free || !f.w[0]) return; const t = TB[f.type] || [10, 0.08], el = f.elite ? 2 : 1, n = t[0] * el * (1 + K.lv * 0.12) * G.U.goldK * rr(0.85, 1.2), k = f.light ? 1 : Math.min(8, 2 + Math.floor(t[0] / 14)); G.heat.coins(f.w[0], k, n / k);
       for (let i = 0; i < (t[2] || 1); i++) if (R() < t[1] * el * (f.light ? 1 : K.luck)) K.drop(f.w[0], gear.roll(K.lv, K.luck, i ? Math.min(1, t[3] || 0) : t[3] || 0));
     },
     drop(p, it) { const v = new V(rr(-1, 1), 0, rr(-1, 1)).normalize().multiplyScalar(rr(6, 16)); drops.push({ p: p.clone(), v: v.setY(20), it, t: 0 }); const c = gear.RAR[it.r].rgb; fx.ball(p, 1, 10 + it.r * 5, 0.4, c, 0.9, 0.06); if (it.r > 1) { G.sfx(snd("unlock", "parry"), null, 0.6); G.slow(0.35, 0.35); } },
