@@ -31,7 +31,7 @@ const orcaSkin = (calf) => () => {
 Object.assign(SKIN, {
   orcam: orcaSkin(0), orca: orcaSkin(0), orcac: orcaSkin(1),
   dolphin() {
-    const bk = col("#333c46"), md = col("#5d6973"), lt = col("#87929a"), wh = col("#cfcfca"), dk = col("#1f262d"), sc = scars(30, 5, [-0.4, -0.05, 0.38, 0.12], 0.05, 0.0008);
+    const bk = col("#28303a"), md = col("#4c5862"), lt = col("#76828b"), wh = col("#cfcfca"), dk = col("#1a2027"), sc = scars(30, 5, [-0.4, -0.05, 0.38, 0.12], 0.05, 0.0008);
     return (q, u, w, p, s, t) => {
       const n = F(p[0] * 7, p[1] * 9, p[2] * 9, 3, 15);
       if (q.id === "body") { /* 背上一件深色的披肩，体侧中灰，肚皮浅 */
