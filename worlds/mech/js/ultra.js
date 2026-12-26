@@ -59,8 +59,8 @@ export function createUltra({ fx, low = false }) {
   function big(p, H, k) { const z = kd(p); fx.boom(p, k * z, [col[0] * 0.5, col[1] * 0.5, col[2] * 0.5]); fx.ball(p, 4 * z, 44 * z, 0.45, [col[0] * 0.5, col[1] * 0.5, col[2] * 0.5], 0.9, 0.06); ringOut(p, 60 * z, 1.1, 0.6); fx.flash(p, [col[0] * 0.7, col[1] * 0.7, col[2] * 0.7], 200 * z, 0.5, 2); H.sfx("boom", p); H.fin(p); }
 
   // ———— 燧 · 燎原 ————
-  /* 扫过的方向上该瞄多高、多远：按角度就近加权平均，目标忽远忽近时也是一条顺滑的弧，不挨个去追 */
-  const curve = (a, k) => { const Q = S.pts; if (!Q.length) return k === "e" ? -0.06 : 120; let v = 0, w = 0; for (const q of Q) { const x = (a - q.a) / (k === "D" ? 0.4 : 0.26), g = Math.exp(-0.5 * x * x) + 1e-9; v += q[k] * g; w += g; } return v / w; };
+  /* 扫过的方向上该瞄多高、多远：按角度就近加权平均，目标忽远忽近时也是一条顺滑的弧，不挨个去追；贴在头顶脚下的小虫不许把炮口带到天上去 */
+  const curve = (a, k) => { const Q = S.pts; if (!Q.length) return k === "e" ? -0.06 : 120; let v = 0, w = 0; for (const q of Q) { const x = (a - q.a) / (k === "D" ? 0.4 : 0.26), g = Math.exp(-0.5 * x * x) * clamp(q.D / 90, 0.05, 1) + 1e-9; v += (k === "e" ? clamp(q.e, gy ? -0.2 : -0.5, gy ? 0.3 : 0.5) : q[k]) * g; w += g; } return v / w; };
   const ray = (a, e, out) => out.copy(F).multiplyScalar(Math.cos(a) * Math.cos(e)).addScaledVector(R, Math.sin(a) * Math.cos(e)).addScaledVector(U, Math.sin(e));
   function sui(t, dt, H) {
     const s = clamp((t - S0) / (S1 - S0)), a = lerp(S.a0, S.a1, ease(s)); X.elv += (curve(a, "e") - X.elv) * (1 - Math.exp(-dt * 14)); if (t < 0.4) X.elv = curve(S.a0, "e"); ray(a, X.elv, X.aim); X.aiming = t < S.fin + 0.2; H.muzzle(o1); const d = X.aim;
