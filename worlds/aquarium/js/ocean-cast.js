@@ -2,7 +2,7 @@
 export const SP = { whale: "whaleshark", manta: "manta", turtle: "green", chromis: "chromis", anthiasm: "anthias" }; // 和图鉴 id 不同名的
 /* v 速度（每秒几个单位）；st 摆一下尾巴前进多少个体长；gap 前后间隔，lat 左右错开，up 高低错开；roll 转弯侧倾；cap 让开区的半径，ck 身后那头收细到几成，kb 拖到身后多远（以体长计） */
 export const CAST = {
-  hammer: { n: 3, v: 1.1, st: 0.68, gap: [0, 3.9, 7.8], lat: [0, 0.3, -0.25], up: [0, 0.2, -0.12], roll: 0.5, cap: 0.24 },
+  hammer: { n: 3, v: 1.1, st: 0.68, gap: [0, 4.2, 8.4], lat: [0, 0.3, -0.25], up: [0, 0.2, -0.12], roll: 0.5, cap: 0.24 },
   greyreef: { n: 3, v: 1.35, st: 0.66, gap: [0, 5.2, 9], lat: [0, 0.2, -0.2], up: [0, 0.12, -0.1], roll: 0.6, cap: 0.24 },
   sandtiger: { n: 1, v: 0.72, st: 0.6, roll: 0.3, cap: 0.26, ck: 0.62 },
   zebra: { n: 1, v: 0.55, st: 0.5, roll: 0.15, cap: 0.22 },
@@ -11,7 +11,7 @@ export const CAST = {
   mola: { n: 1, v: 0.4, rate: 1.5, roll: 0.25, cap: 0.6, ck: 0.95, kb: 0.7 },
   tuna: { n: 6, v: 3.3, st: 0.75, gap: [0, 1.6, 2.1, 3.9, 4.6, 6.3], lat: [0, 0.52, -0.52, 0.1, -0.5, 0.45], up: [0, 0.16, -0.2, 0.36, -0.12, 0.08], roll: 0.9, cap: 0.3 },
   mahi: { n: 3, v: 1.9, st: 0.8, gap: [0, 2.35, 4.7], lat: [0, 0.3, -0.25], up: [0, 0.12, -0.16], roll: 0.5, cap: 0.3, ck: 0.65 },
-  eagleray: { n: 3, v: 1.25, rate: 2.2, glide: 1, gap: [0, 5.0, 10.0], lat: [0, 0.22, -0.2], up: [0, 0.15, -0.12], roll: 1.0, cap: 0.66, ck: 0.42, kb: 1.7 },
+  eagleray: { n: 3, v: 1.25, rate: 2.2, glide: 1, gap: [0, 5.7, 11.4], lat: [0, 0.22, -0.2], up: [0, 0.15, -0.12], roll: 1.0, cap: 0.66, ck: 0.42, kb: 1.7 },
   manta: { n: 1, v: 1.15, rate: 1.55, glide: 0.6, roll: 1.1, cap: 0.62, ck: 0.6 },
 };
 export const WHALE = { size: [0, 8.6, 8.2, 7.4], v: 1.3, cap: 0.305, ck: 0.62, kb: 1.05 };
