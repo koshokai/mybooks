@@ -50,7 +50,7 @@ async function pic(id) {
   if (picCache[id] !== undefined) return picCache[id]; const T = await import("./thumbs.js"); let u = ""; const V3 = (x, y, z) => new THREE.Vector3(x, y, z); void V3;
   try {
     if (["moon", "nettle", "spotted", "cassio"].includes(id)) { const { jellyPic } = await import("./pics.js"); u = jellyPic(id); }
-    else if (["clown", "bluetang", "yellowtang", "gramma", "chromis"].includes(id)) { await import("./seafish.js"); u = T.fishThumb(id); }
+    else if (["clown", "bluetang", "yellowtang", "gramma", "chromis"].includes(id)) { await import("./seafish.js"); await (await import("./photofish.js")).prePhoto([id]); u = T.fishThumb(id); }
     else if (PLUGS.some((p) => p.thumb && (p.codex || []).some((c) => c.id === id))) u = await PLUG[CX[id].h].thumb(id, T.objThumb);
     else { const { otherPic } = await import("./pics.js"); u = await otherPic(id, T); }
   } catch (e) { console.warn("缩略图", id, e.message); }
@@ -69,7 +69,7 @@ const ctx = {
   reticle(s, v, reset) { const r = $("#ret"); if (reset) { r.hidden = false; return; } if (!s || !s.ok || s.x < 0 || s.x > innerWidth) { r.hidden = true; return; } r.hidden = false; r.style.transform = `translate(${s.x}px,${s.y}px)`; r.querySelector("span").textContent = v ? (S().halls.ocean.photos.includes(v.id) ? v.n : "还没见过") : ""; },
   snap(x, y, v, why) { const f = $("#flash"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go"); audio.shutter(); if (!v) { hint(why); return; } const url = grab(x, y); $("#ret").hidden = true; setTimeout(() => { const m = modal(`<div class="pol"><img alt="" src="${url}"><p>${v.n}</p><small>${v.t === "whale" ? "鲸鲨，靠鳃后方的斑点认出" : "礁蝠鲼，靠腹面的黑斑认出"} · ${S().halls.ocean.photos.length}/6</small><button class="btn">收进花名册</button></div>`); m.querySelector("button").onclick = () => { noModal(); audio.page(); see(v.t === "whale" ? "whaleshark" : "manta"); }; }, 350); },
 };
-function grab(x, y) { const r = $("#ret").hidden; void r; stage.render(); const c = document.createElement("canvas"); c.width = c.height = 360; const src = $("#scene"), k = src.width / innerWidth, w = Math.min(innerWidth, innerHeight) * 0.78; const sx = clamp(x - w / 2, 0, innerWidth - w), sy = clamp(y - w / 2, 0, innerHeight - w); c.getContext("2d").drawImage(src, sx * k, sy * k, w * k, w * k, 0, 0, 360, 360); return c.toDataURL("image/jpeg", 0.86); }
+function grab(x, y) { const r = $("#ret").hidden; void r; stage.render(); const c = document.createElement("canvas"); c.width = c.height = 600; const src = $("#scene"), k = src.width / innerWidth, w = Math.min(innerWidth, innerHeight) * 0.78; const sx = clamp(x - w / 2, 0, innerWidth - w), sy = clamp(y - w / 2, 0, innerHeight - w); c.getContext("2d").drawImage(src, sx * k, sy * k, w * k, w * k, 0, 0, 600, 600); return c.toDataURL("image/jpeg", 0.86); }
 function see(id) { if (CX[id] && K.see(id)) { coins(); setTimeout(() => toast(`<b>认识了 · ${CX[id].n}</b>`), 200); audio.sparkle(); return true; } }
 
 /* ---------------- 上方的条子：谁在等你 ---------------- */

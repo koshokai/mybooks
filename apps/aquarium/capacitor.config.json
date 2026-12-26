@@ -1,0 +1,13 @@
+{
+  "appId": "io.github.koshokai.aquarium",
+  "appName": "海角水族馆",
+  "webDir": "www",
+  "backgroundColor": "#051430",
+  "zoomEnabled": false,
+  "loggingBehavior": "debug",
+  "ios": { "contentInset": "never", "scrollEnabled": false, "allowsLinkPreview": false },
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "SplashScreen": { "launchAutoHide": false, "backgroundColor": "#051430", "showSpinner": false }
+  }
+}

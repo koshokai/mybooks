@@ -1,0 +1,28 @@
+{
+  "name": "misaki-aquarium",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "海角水族馆的 iPhone / Android 打包工程",
+  "scripts": {
+    "build": "node build.mjs",
+    "sync": "node build.mjs && cap sync",
+    "ios": "cap open ios",
+    "android": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/haptics": "9.0.0",
+    "@capacitor/ios": "9.2.1",
+    "@capacitor/share": "^9.0.0",
+    "@capacitor/splash-screen": "9.0.3",
+    "@capacitor/status-bar": "9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1",
+    "esbuild": "0.28.2"
+  }
+}

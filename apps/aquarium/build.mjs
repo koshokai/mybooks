@@ -1,0 +1,32 @@
+// 把 worlds/aquarium 打成一份能装进手机的离线包：node build.mjs
+// 不改动网页版的任何文件；结果在 www/，每次都重新生成
+import { build } from "esbuild";
+import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+const HERE = dirname(fileURLToPath(import.meta.url)), ROOT = resolve(HERE, "../.."), SRC = join(ROOT, "worlds/aquarium"), SH = join(ROOT, "shared"), OUT = join(HERE, "www");
+const must = (s, a, b) => { if (!s.includes(a)) throw new Error("找不到要换的一段：" + a.slice(0, 80)); return s.replace(a, b); };
+const cut = (s, re, b = "") => { if (!re.test(s)) throw new Error("找不到要换的一段：" + re); return s.replace(re, b); };
+
+await rm(OUT, { recursive: true, force: true }); await mkdir(join(OUT, "js"), { recursive: true });
+const three = { name: "three", setup(b) { b.onResolve({ filter: /^three$/ }, () => ({ path: join(SH, "vendor/three/three.module.min.js") })); b.onResolve({ filter: /^three\/addons\// }, (a) => ({ path: join(SH, "vendor/three/addons", a.path.slice(13)) })); } };
+const base = { bundle: true, minify: true, target: ["safari16.4", "chrome111"], legalComments: "none", charset: "utf8", logLevel: "warning" };
+await build({ ...base, entryPoints: { app: join(SRC, "js/app.js"), planted: join(SRC, "js/main.js") }, outdir: join(OUT, "js"), format: "esm", splitting: true, chunkNames: "c-[hash]", plugins: [three] });
+await build({ ...base, entryPoints: [join(HERE, "src/native.js")], outfile: join(OUT, "js/native.js"), format: "iife" });
+await build({ ...base, bundle: false, entryPoints: [join(SH, "gl-safe.js"), join(SH, "arcade.js")], outdir: join(OUT, "js") });
+
+/* 页面：去掉离线缓存、清单、返回乐园，换成打好的包 */
+let h = await readFile(join(SRC, "index.html"), "utf8");
+h = h.replaceAll("../../shared/gl-safe.js", "js/gl-safe.js").replaceAll("../../shared/arcade.js", "js/arcade.js");
+h = cut(h, /<script type="importmap">.*?<\/script>/s, '<script src="js/native.js"></script>'); h = cut(h, /<script>if \("serviceWorker".*?<\/script>/s); h = cut(h, /\s*<link rel="manifest"[^>]*>/); h = cut(h, /\s*<a id="back".*?<\/a>/s, '\n    <a id="back" hidden></a>');
+h = must(h, '<html lang="zh-CN">', '<html lang="zh-CN" class="app">'); h = must(h, 'import("./js/app.js")', 'window.WXNative.ready.then(() => import("./js/app.js"))'); await writeFile(join(OUT, "index.html"), h);
+let p = await readFile(join(SRC, "planted.html"), "utf8");
+p = p.replaceAll("../../shared/gl-safe.js", "js/gl-safe.js").replaceAll("../../shared/arcade.js", "js/arcade.js"); p = cut(p, /\s*<script type="importmap">.*?<\/script>/s); p = cut(p, /<script>if \("serviceWorker".*?<\/script>/s); p = p.replace(/\s*<link rel="manifest"[^>]*>/, ""); p = must(p, "js/main.js", "js/planted.js"); await writeFile(join(OUT, "planted.html"), p);
+let c = await readFile(join(SRC, "credits.html"), "utf8"); c = must(c, "<h2>自制部分</h2>", '<h2>程序</h2><p>画面用 Three.js 绘制（MIT 授权，<a href="three-license.txt">授权全文</a>），手机壳子用 Capacitor（MIT 授权）。</p><h2>自制部分</h2>'); await writeFile(join(OUT, "credits.html"), c);
+await cp(join(SH, "vendor/three/LICENSE"), join(OUT, "three-license.txt"));
+for (const f of ["keeper.css", "aquarium.css", "icon-192.png", "icon-512.png"]) await cp(join(SRC, f), join(OUT, f));
+for (const d of ["assets", "photos"]) await cp(join(SRC, d), join(OUT, d), { recursive: true });
+
+/* 检查：还有没有指到包外面的地址 */
+const bad = []; let n = 0, size = 0; const walk = async (d) => { for (const e of await readdir(d, { withFileTypes: true })) { const f = join(d, e.name); if (e.isDirectory()) await walk(f); else { n++; size += (await stat(f)).size; if (/\.(html|css|js)$/.test(e.name)) { const s = await readFile(f, "utf8"); for (const m of s.matchAll(/["'(`](\.\.\/\.\.\/[^"')`]*)/g)) bad.push(e.name + " → " + m[1]); } } } }; await walk(OUT);
+if (bad.length) throw new Error("还有指到包外面的地址：\n" + bad.join("\n")); console.log(`打好了：${n} 个文件，${(size / 1048576).toFixed(1)} MB`);

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">海角水族馆</string>
+    <string name="title_activity_main">海角水族馆</string>
+    <string name="package_name">io.github.koshokai.aquarium</string>
+    <string name="custom_url_scheme">io.github.koshokai.aquarium</string>
+</resources>

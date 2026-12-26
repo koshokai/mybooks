@@ -5,15 +5,16 @@
    大动物是一截截「让开区」（头粗尾细的胶囊，uA/uB）：离轴 d 的鱼被推到 sqrt(d² + R²)，所以怎么算都不会落进它身体里；
    尾端拖在它身后，鱼群的缺口会慢慢才合上。JS 里有一份同样的公式（at），给点选和检查用。 */
 import * as THREE from "three";
-import { U } from "./gfx.js";
+import { U, CAUST } from "./gfx.js";
 import { SWIM, build } from "./fauna.js";
 import { SMALL, cellOf } from "./fauna-shapes.js";
 import { tex } from "./real.js";
+import { isPhoto, photoGeo } from "./photofish.js";
 
 export const NCAP = 8; const caps = () => Array.from({ length: NCAP }, () => new THREE.Vector4(0, -99, 0, 0.01));
 /* 全馆的鱼群共用的光照与水色 */
 export const FU = { uTime: U.uTime, uFog: { value: new THREE.Color("#0f66b2") }, uNF: { value: new THREE.Vector2(10, 50) }, uSky: { value: new THREE.Color("#b4e6ff") }, uGnd: { value: new THREE.Color("#5a9cc8") }, uSunC: { value: new THREE.Color("#f6fcff") }, uMap: { value: null } };
-const VS = /* glsl */ `attribute vec4 aI, aJ; attribute float aA, aB; uniform float uTime, uT, uSz, uWv; uniform int uM; uniform vec4 uC, uR, uE, uW; uniform vec4 uA[${NCAP}], uB[${NCAP}]; uniform int uNc; varying vec2 vU; varying vec3 vN2, vV2; varying float vD, vF;
+const VS = /* glsl */ `attribute vec4 aI, aJ; attribute vec3 color; attribute float aA, aB; uniform float uTime, uT, uSz, uWv; uniform int uM; uniform vec4 uC, uR, uE, uW; uniform vec4 uA[${NCAP}], uB[${NCAP}]; uniform int uNc; varying vec2 vU; varying vec3 vN2, vV2, vW; varying float vD, vF; varying vec2 vAB; varying float vR;
   ${SWIM}
   vec3 push(vec3 p){ for (int k = 0; k < ${NCAP * 2}; k++) { if (k >= uNc * 2) break; int i = k < uNc ? k : k - uNc; vec3 a = uA[i].xyz, e = uB[i].xyz - a, q = p - a; float h = clamp(dot(q, e) / max(dot(e, e), 1e-4), 0.0, 1.0), r = mix(uA[i].w, uB[i].w, h) + uSz * 0.36; vec3 d = q - e * h; float l = length(d); d = l > 1e-3 ? d / l : vec3(0.0, 1.0, 0.0); float s = sqrt(l * l + r * r) - l; p += d * (k < uNc ? s * (1.0 - smoothstep(r, 5.0 * r + 0.02, l)) : max(r - l, 0.0)); } return p; } /* 第二遍只管硬性不许进：躲开这只时别撞进那只 */
   vec3 P(float t){ vec3 p; float w = 6.2832;
@@ -28,20 +29,25 @@ const VS = /* glsl */ `attribute vec4 aI, aJ; attribute float aA, aB; uniform fl
     /* 一阵一阵的银光：波从鱼群里传过去，经过的鱼侧一下身 */
     float wv = sin(dot(p0, vec3(0.9, 0.7, 0.5)) - t * 1.9 + aI.x * 0.9), ro = uE.w > 1.5 ? 0.85 * smoothstep(0.72, 1.0, wv) : 0.0; ro += 0.14 * sin(t * 0.9 + aI.z * 20.0); float cr = cos(ro), sr = sin(ro); vec3 s2 = s * cr + u * sr, u2 = u * cr - s * sr; vF = ro;
     vec3 q = position, n = normal; float z = uSz * (0.86 + 0.28 * aI.w); swim(q, n, vec4(t * uWv * (0.9 + 0.2 * aI.y) + aI.x * 40.0, 0.0, 0.9 + 0.2 * aI.z, 0.6), aA, aB);
-    vec4 mv = viewMatrix * vec4(p0 + (f * q.x + u2 * q.y + s2 * q.z) * z, 1.0); vN2 = mat3(viewMatrix) * (f * n.x + u2 * n.y + s2 * n.z); vV2 = -mv.xyz; vU = uv; vD = -mv.z; gl_Position = projectionMatrix * mv; }`;
-const FS = /* glsl */ `uniform sampler2D uMap; uniform vec3 uFog, uSky, uGnd, uSunC; uniform vec2 uNF; uniform float uMet; varying vec2 vU; varying vec3 vN2, vV2; varying float vD, vF;
-  void main(){ vec3 c = texture2D(uMap, vU).rgb, v = normalize(vV2 + vec3(0.0, 0.0, 1e-4)), n = normalize(vN2 + vec3(0.0, 0.0, 1e-4)); float nv = dot(n, v); if (nv < -0.4) n = -n; else if (nv < 0.0) n = normalize(n - v * nv * 1.05); vec3 up = normalize((viewMatrix * vec4(0.12, 0.97, 0.2, 0.0)).xyz); float h = dot(n, up);
-    vec3 l = mix(uGnd, uSky, 0.5 + 0.5 * h) * 0.62 + uSunC * (max(h, 0.0) * 1.05 + 0.18 * max(dot(n, v), 0.0)); float sp = pow(max(dot(reflect(-v, n), up), 0.0), 14.0) + 0.35 * pow(max(dot(n, v), 0.0), 8.0) * max(vF, 0.0); vec3 o = c * l * (1.0 + 0.3 * uMet) + (0.3 + c) * uSunC * sp * uMet * 1.25;
+    vW = p0 + (f * q.x + u2 * q.y + s2 * q.z) * z; vAB = vec2(aA, aB); vR = color.r; vec4 mv = viewMatrix * vec4(vW, 1.0); vN2 = mat3(viewMatrix) * (f * n.x + u2 * n.y + s2 * n.z); vV2 = -mv.xyz; vU = uv; vD = -mv.z; gl_Position = projectionMatrix * mv; }`;
+const FS = /* glsl */ `uniform sampler2D uMap; uniform vec3 uFog, uSky, uGnd, uSunC; uniform vec2 uNF; uniform float uMet, uPh, uTime; varying vec2 vU; varying vec3 vN2, vV2, vW; varying float vD, vF, vR; varying vec2 vAB; ${CAUST}
+  void main(){ vec3 c = texture2D(uMap, vU).rgb, v = normalize(vV2 + vec3(0.0, 0.0, 1e-4)), n = normalize(vN2 + vec3(0.0, 0.0, 1e-4)); float fin = step(0.5, vAB.y) * step(vAB.y, 3.5), eye = step(3.5, vAB.y);
+    if (uPh > 0.5) { /* 照片鱼：鳞片的明暗当作起伏，光打上去一片片地闪 */ vec2 ax = dFdx(vU), ay = dFdy(vU); vec3 L3 = vec3(0.3, 0.55, 0.15); float h0 = dot(c, L3); vec2 dh = vec2(dot(texture2D(uMap, vU + ax).rgb, L3), dot(texture2D(uMap, vU + ay).rgb, L3)) - h0; vec3 sx = dFdx(-vV2), sy = dFdy(-vV2), r1 = cross(sy, n), r2 = cross(n, sx); float dt = dot(sx, r1); vec3 gr = sign(dt) * (dh.x * r1 + dh.y * r2); float bk = 0.012 * (1.0 - fin) * (1.0 - eye); n = normalize(abs(dt) * n - gr * bk * clamp(1.4 - 260.0 * length(ax), 0.0, 1.0) + vec3(0.0, 0.0, 1e-9)); }
+    float nv = dot(n, v); if (nv < -0.4) n = -n; else if (nv < 0.0) n = normalize(n - v * nv * 1.05); vec3 up = normalize((viewMatrix * vec4(0.12, 0.97, 0.2, 0.0)).xyz); float h = dot(n, up);
+    vec3 o, l = mix(uGnd, uSky, 0.5 + 0.5 * h) * 0.62 + uSunC * (max(h, 0.0) * 1.05 + 0.18 * max(dot(n, v), 0.0)); float ph = max(dot(reflect(-v, n), up), 0.0), sp = pow(ph, 14.0) + 0.35 * pow(max(dot(n, v), 0.0), 8.0) * max(vF, 0.0);
+    if (uPh > 0.5) { nv = max(dot(n, v), 0.0); float cs = aqCaust(vW.xz * 0.55 + vW.y * vec2(0.21, 0.13), uTime); l = mix(uGnd, uSky, 0.5 + 0.5 * h) * 0.72 + uSunC * (max(h, 0.0) * (0.55 + 0.75 * cs) + 0.24 * nv + 0.2 * fin); float fr = pow(1.0 - nv, 3.0) * (1.0 - fin);
+      c *= vR; o = c * l; o += (0.12 + 0.88 * c) * uSunC * (sp * uMet * 1.1 + 0.16 * pow(ph, 30.0) * (1.0 - fin) + 0.9 * eye * pow(ph, 60.0)) + uSky * fr * 0.14 * (0.4 + uMet); /* 鳍是薄膜，透出后面的水 */ o = mix(o, mix(uFog, uSky, 0.12) * 0.9, fin * (0.1 + 0.3 * vAB.x)); }
+    else o = c * l * (1.0 + 0.3 * uMet) + (0.3 + c) * uSunC * sp * uMet * 1.25;
     float w = max(vD - uNF.x, 0.0) / max(uNF.y - uNF.x, 0.1); o *= exp(-w * vec3(1.5, 0.42, 0.3)); gl_FragColor = vec4(mix(o, uFog, 1.0 - exp(-pow(w * 1.55 + 1e-5, 1.25))), 1.0); }`;
 const G = {};
-const geoS = (id, q) => (G[id + q] ||= build(SMALL[id].parts(), { q, ua: SMALL[id].ua || cellOf(id) }));
+const geoS = (id, q) => (G[id + q] ||= isPhoto(id) ? photoGeo(id, q) : build(SMALL[id].parts(), { q, ua: SMALL[id].ua || cellOf(id) }));
 const TAU = 6.2832, sat = (x) => (x < 0 ? 0 : x > 1 ? 1 : x), sst = (a, b, x) => { x = sat((x - a) / (b - a)); return x * x * (3 - 2 * x); };
 export class School {
   /** o：n 条数，m 游法，met 银亮程度，place(i, R) → aJ 四个数 */
   constructor(scene, id, { n, m, met = 0.35, size = 0, wv = 9, place = null, seed = 1, q: qa = 1 }) {
-    const S = SMALL[id], b = geoS(id, qa), g = new THREE.InstancedBufferGeometry(); g.index = b.index; for (const k of ["position", "normal", "uv", "aA", "aB"]) g.setAttribute(k, b.attributes[k]); let q = seed * 7919 + 13; const R = () => { q = (Math.imul(q, 1103515245) + 12345) & 0x7fffffff; return q / 0x7fffffff; }; this.R = R; this.max = n; this.I = new Float32Array(n * 4); this.J = new Float32Array(n * 4);
+    const S = SMALL[id], b = geoS(id, qa), g = new THREE.InstancedBufferGeometry(); g.index = b.index; for (const k of ["position", "normal", "uv", "color", "aA", "aB"]) g.setAttribute(k, b.attributes[k]); let q = seed * 7919 + 13; const R = () => { q = (Math.imul(q, 1103515245) + 12345) & 0x7fffffff; return q / 0x7fffffff; }; this.R = R; this.max = n; this.I = new Float32Array(n * 4); this.J = new Float32Array(n * 4);
     for (let i = 0; i < n * 4; i++) this.I[i] = R(); g.setAttribute("aI", new THREE.InstancedBufferAttribute(this.I, 4)); g.setAttribute("aJ", (this.jt = new THREE.InstancedBufferAttribute(this.J, 4))); g.instanceCount = n; this.id = id; this.m = m; this.g = g; this.size = size || S.size; this.t = 0; this.A = caps(); this.E = caps(); this.sc = new Float32Array(NCAP); this.ix = new Int16Array(NCAP); this.mid = { x: 0, y: 0, z: 0, r: 3 };
-    const u = (this.u = { ...FU, uA: { value: this.A }, uB: { value: this.E }, uNc: { value: 0 }, uT: { value: 0 }, uM: { value: m }, uSz: { value: this.size }, uWv: { value: wv }, uMet: { value: met }, uC: { value: new THREE.Vector4() }, uR: { value: new THREE.Vector4(1, 1, 0, 0) }, uE: { value: new THREE.Vector4() }, uW: { value: new THREE.Vector4() }, uSw: { value: new THREE.Vector4(...S.sw) }, uFl: { value: new THREE.Vector4(...S.fl) } }); u.uMap = { value: tex(S.map || "ocean/small") };
+    const u = (this.u = { ...FU, uA: { value: this.A }, uB: { value: this.E }, uNc: { value: 0 }, uT: { value: 0 }, uM: { value: m }, uSz: { value: this.size }, uWv: { value: wv }, uMet: { value: met }, uPh: { value: isPhoto(id) ? 1 : 0 }, tCaus: U.tCaus, uC: { value: new THREE.Vector4() }, uR: { value: new THREE.Vector4(1, 1, 0, 0) }, uE: { value: new THREE.Vector4() }, uW: { value: new THREE.Vector4() }, uSw: { value: new THREE.Vector4(...S.sw) }, uFl: { value: new THREE.Vector4(...S.fl) } }); u.uMap = { value: tex(isPhoto(id) ? "fish/" + id : S.map || "ocean/small") };
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, side: THREE.DoubleSide, vertexShader: VS, fragmentShader: FS })); this.mesh.frustumCulled = false; scene.add(this.mesh); if (place) this.place(place);
   }
   place(f) { for (let i = 0; i < this.max; i++) { const j = f(i, this.R, this.max); for (let k = 0; k < 4; k++) this.J[i * 4 + k] = j[k] || 0; } this.jt.needsUpdate = true; }

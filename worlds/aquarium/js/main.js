@@ -573,7 +573,7 @@ function buy(id) {
   const s = SP[id];
   if (state.fish.length >= MAX_FISH) return toast("缸里已经很热闹了，再多就挤啦");
   if (s.max && state.fish.filter((f) => f.sp === id).length >= s.max) return toast("一缸只能养一条雄性斗鱼");
-  if (!A.spendStardust(s.price)) return toast(`星尘不足 · 需要 ✦ ${s.price}，每天照料鱼缸、或去游戏厅都能获得`);
+  if (!A.spendStardust(s.price)) return toast(`星尘不足 · 需要 ✦ ${s.price}，每天照料鱼缸，会慢慢攒起来`);
   const f = makeFish(state, id); f.enter = true;
   state.fish.push(f); school.sync(state.fish);
   state.stats.bought++;
