@@ -159,6 +159,10 @@ export function createAnimator(rig) {
     mixLR("upperarm", 0.25, 0, 0.62, st.air); mixLR("forearm", -0.6, 0, 0, st.air); if (st.dv > 0.01) { const a = st.dv * st.air; mix("upperarm.L", 0.75, 0, 0.75, a); mix("forearm.L", -0.45, 0, 0, a); mix("upperarm.R", 0.95, 0, -0.85, a); mix("forearm.R", -0.3, 0, 0, a); mix("spine", 0.22, 0.1, 0, a); mix("chest", 0.18, 0.12, 0, a); mix("head", -0.85, 0, 0, a); } if (st.flr > 0.01) { const a = st.flr * st.air; mixLR("upperarm", 0.15, 0, 1.0, a); mixLR("forearm", -0.45, 0, 0, a); mix("spine", 0.08, 0, 0, a); mix("chest", 0.05, 0, 0, a); mix("head", 0.35, 0, 0, a); }
     // 持枪
     if (st.aim > 0.01) { const a = st.aim; mix("upperarm.R", -1.12 - pt * 0.8, 0.10, -0.10, a); mix("forearm.R", -0.52, 0, 0.0, a); mix("upperarm.L", -0.55, 0, 0.12, a * (1 - st.boost * 0.4)); mix("forearm.L", -1.15, 0, 0, a * (1 - st.boost * 0.4)); mix("clav.R", 0, 0.12, 0, a); }
+    // 持法（见 firepower.js）：双枪 = 两臂一起举；双手端 = 侧身，左肩在前，两只手都在枪上
+    const H = rig.hold, two = !!H && H.mode === "two", dual = !!H && H.mode === "dual", busy = S.blade || S.guard || st.move; st.hw = e(st.hw || 0, two && !busy ? 1 : 0, two && !busy ? 11 : 26);
+    if (dual) { const a = st.aim, b = (1 - a) * (1 - st.blade); mix("hand.R", -0.42 - st.boost * 0.35, 0, 0, b); mix("hand.L", -0.42 - st.boost * 0.35, 0, 0, b); mix("forearm.L", -0.42 - W * 0.1, 0, 0, b * (1 - st.boost) * (1 - st.air)); if (a > 0.01) { mix("upperarm.R", -0.95 - pt * 0.8, 0.12, -0.56, a); mix("forearm.R", -0.74, 0, 0, a); mix("upperarm.L", -0.95 - pt * 0.8, -0.12, 0.56, a); mix("forearm.L", -0.74, 0, 0, a); mix("clav.L", 0, -0.12, 0, a); } }
+    if (st.hw > 0.01) { const a = st.hw, y = H.yaw || 0.6; T.spine[1] -= y * 0.4 * a; T.chest[1] -= y * 0.6 * a; T.neck[1] += y * 0.35 * a; T.head[1] += y * 0.55 * a; mix("clav.L", 0, -0.14, 0, a); dy -= (0.35 + 0.75 * st.aim) * a * (1 - st.air) * (1 - W * 0.6); }
     // 举盾：左臂横在身前，沉腰
     st.guard = e(st.guard || 0, S.guard ? 1 : 0, S.guard ? 26 : 10); if (st.guard > 0.01) { const a = st.guard; mix("upperarm.L", -1.25, 0.45, -0.25, a); mix("forearm.L", -1.35, 0, 0, a); mix("chest", 0.12, -0.35, 0, a); mix("head", 0, 0.3, 0, a); dy -= 0.9 * a * (1 - st.air); }
     // 缓冲：从高处落地时一脚在前一脚在后深蹲下去，左手探向地面，右臂向后甩，再顺势弹起来
@@ -209,22 +213,42 @@ export function createAnimator(rig) {
       else B[nm].rotation.set(x[0], x[1], x[2]);
     }
     const hy = B.hips.userData.rest.y; B.hips.position.y = hy + st.dy; B.hips.rotation.set(st.pitch + st.hitP, st.yaw, st.roll + st.hitR); st.hitP *= Math.exp(-dt * 6); st.hitR *= Math.exp(-dt * 6);
-    B.root.rotation.y = spin; B.chest.rotation.x -= st.recoil * 0.05; B.chest.rotation.y -= st.recoil * 0.05; B["forearm.R"].rotation.x -= st.recoil * 0.10; B["upperarm.R"].position.z = B["upperarm.R"].userData.rest.z - st.recoil * 0.35;
+    B.root.rotation.y = spin; B.chest.rotation.x -= st.recoil * 0.05; B.chest.rotation.y -= st.recoil * 0.05; { const s = dual && st.side ? "L" : "R", k = st.recoil * (1 - (st.hw || 0)); B["forearm." + s].rotation.x -= k * 0.10; B["upperarm." + s].position.z = B["upperarm." + s].userData.rest.z - k * 0.35; B["upperarm." + (s === "L" ? "R" : "L")].position.z = B["upperarm." + (s === "L" ? "R" : "L")].userData.rest.z; }
     B.blade.scale.set(st.blade > 0.02 ? 1 : 0.0001, Math.max(0.0001, st.blade), st.blade > 0.02 ? 1 : 0.0001);
     // 枪口对准目标
-    if (st.aim > 0.02 && S.aimDir) {
-      rig.group.updateWorldMatrix(true, false); let o = B["hand.R"].parent; const chain = []; while (o && o !== rig.group) { chain.push(o); o = o.parent; } for (let i = chain.length - 1; i >= 0; i--) { chain[i].updateMatrix(); chain[i].matrixWorld.multiplyMatrices(chain[i].parent.matrixWorld, chain[i].matrix); }
-      v.copy(S.aimDir); v2.crossVectors(UP, v).normalize(); v3.crossVectors(v, v2); m4.makeBasis(v2, v3, v); q.setFromRotationMatrix(m4); B["forearm.R"].getWorldQuaternion(q2).invert(); q.premultiply(q2); B["hand.R"].quaternion.slerp(q, st.aim); X["hand.R"][0] = B["hand.R"].rotation.x * 0.5;
+    if (two) grasp(H, S); else if (st.aim > 0.02 && S.aimDir) for (const h of dual ? ["R", "L"] : ["R"]) {
+      const w = h === "L" ? st.aim * (1 - Math.max(st.blade, st.guard || 0)) : st.aim; if (w < 0.02) continue; if (h === "R") rig.group.updateWorldMatrix(true, false); let o = B["hand." + h].parent; const chain = []; while (o && o !== rig.group) { chain.push(o); o = o.parent; } for (let i = chain.length - 1; i >= 0; i--) { chain[i].updateMatrix(); chain[i].matrixWorld.multiplyMatrices(chain[i].parent.matrixWorld, chain[i].matrix); }
+      v.copy(S.aimDir); v2.crossVectors(UP, v).normalize(); v3.crossVectors(v, v2); m4.makeBasis(v2, v3, v); q.setFromRotationMatrix(m4); if (dual) q.multiply(BQ); B["forearm." + h].getWorldQuaternion(q2).invert(); q.premultiply(q2); B["hand." + h].quaternion.slerp(q, w); X["hand." + h][0] = B["hand." + h].rotation.x * 0.5;
     }
+  }
+
+  // —— 双手端枪：先定枪在身前的位置和朝向，再让两条手臂去够它（全部在机体自己的坐标里算） ——
+  const BQ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -1.05), LM = {}, gQ = new THREE.Quaternion(), hQ = new THREE.Quaternion(), gp = new THREE.Vector3(), gd = new THREE.Vector3(), rd = new THREE.Vector3(), wr3 = new THREE.Vector3(), sh3 = new THREE.Vector3(), dr = new THREE.Vector3(), pl = new THREE.Vector3(), el = new THREE.Vector3(), n3 = new THREE.Vector3(), y3 = new THREE.Vector3(), z3 = new THREE.Vector3(), pQ = new THREE.Quaternion(), sc3 = new THREE.Vector3(), tp = new THREE.Vector3(), AR = {};
+  const local = (n) => { const o = B[n], up = o.parent, M = LM[n] || (LM[n] = new THREE.Matrix4()); o.updateMatrix(); return up && LM[up.name] ? M.multiplyMatrices(LM[up.name], o.matrix) : M.copy(o.matrix); };
+  const basisQ = (out, x, dir) => { y3.copy(dir).negate(); z3.crossVectors(x, y3).normalize(); n3.crossVectors(y3, z3); return out.setFromRotationMatrix(m4.makeBasis(n3, y3, z3)); }; // 骨头朝 -Y，肘的转轴是 X
+  if (rig.rest && rig.rest["hand.L"]) for (const s of ["L", "R"]) { const u = rig.rest["upperarm." + s], f = rig.rest["forearm." + s], h = rig.rest["hand." + s], X1 = new THREE.Vector3(1, 0, 0), d1 = f.clone().sub(u), d2 = h.clone().sub(f); AR[s] = { a: d1.length(), b: d2.length(), q1: basisQ(new THREE.Quaternion(), X1, d1.clone().normalize()).invert(), q2: basisQ(new THREE.Quaternion(), X1, d2.clone().normalize()).invert() }; }
+  function reach(s, w, wrist, hand, px, py, pz) { // 肩 → 肘 → 腕，两段够到 wrist；肘往 (px,py,pz) 那边弯
+    const A = AR[s], U = B["upperarm." + s], F1 = B["forearm." + s], Hd = B["hand." + s]; sh3.setFromMatrixPosition(LM["upperarm." + s]); dr.copy(wrist).sub(sh3); let D = dr.length(); dr.divideScalar(D || 1); st["reach" + s] = D / (A.a + A.b); D = clamp(D, 1.2, A.a + A.b - 0.02);
+    const ca = clamp((A.a * A.a + D * D - A.b * A.b) / (2 * A.a * D), -1, 1), sa = Math.sqrt(1 - ca * ca); pl.set(px, py, pz); pl.addScaledVector(dr, -pl.dot(dr)).normalize(); el.copy(sh3).addScaledVector(dr, A.a * ca).addScaledVector(pl, A.a * sa); tp.copy(sh3).addScaledVector(dr, D); // 够不着就伸直
+    const u = y3.copy(el).sub(sh3).normalize().clone(), l = z3.copy(tp).sub(el).normalize().clone(), hx = new THREE.Vector3().crossVectors(l, u); if (hx.lengthSq() < 1e-6) hx.set(1, 0, 0); hx.normalize();
+    LM["clav." + s].decompose(tp, pQ, sc3); basisQ(q, hx, u).multiply(A.q1); q2.copy(pQ).invert().multiply(q); U.quaternion.slerp(q2, w); basisQ(hQ, hx, l).multiply(A.q2); /* 前臂：相对上臂 */ q2.copy(q).invert().multiply(hQ); F1.quaternion.slerp(q2, w); local("upperarm." + s); local("forearm." + s); LM["forearm." + s].decompose(tp, pQ, sc3); q2.copy(pQ).invert().multiply(hand); Hd.quaternion.slerp(q2, w); X["hand." + s][0] = Hd.rotation.x * 0.5;
+  }
+  const gw = new THREE.Quaternion(), hr = new THREE.Quaternion(), of = new THREE.Vector3();
+  function grasp(H, S) {
+    const w = st.hw; if (w < 0.01 || !AR.L) return; for (const n of ["root", "hips", "spine", "chest", "clav.L", "clav.R", "upperarm.L", "upperarm.R"]) local(n);
+    rig.group.updateWorldMatrix(true, false); rig.group.matrixWorld.decompose(tp, gw, sc3); gw.invert(); rd.set(...H.ready).normalize(); rd.applyAxisAngle(UP, B.root.rotation.y + st.yaw); if (S.aimDir) { gd.copy(S.aimDir).applyQuaternion(gw).normalize(); gd.lerp(rd, 1 - st.aim).normalize(); } else gd.copy(rd); if (Math.abs(gd.y) > 0.97) { gd.z += 0.2; gd.normalize(); }
+    v2.crossVectors(UP, gd).normalize(); v3.crossVectors(gd, v2); gQ.setFromRotationMatrix(m4.makeBasis(v2, v3, gd)); const c = rig.rest.chest, k = 1 - st.aim; gp.set(H.r[0] - c.x + k * (H.low ? H.low[0] : 0), H.r[1] - c.y + k * (H.low ? H.low[1] : 0) + gd.y * 1.6 * st.aim, H.r[2] - c.z + k * (H.low ? H.low[2] : 0)).applyMatrix4(LM.chest).addScaledVector(gd, -st.recoil * (H.kick || 0.6));
+    hr.copy(gQ).multiply(BQ); of.copy(B.rifle.position).applyQuaternion(hr); wr3.copy(gp).sub(of); reach("R", w, wr3, hr, -0.55, -0.75, -0.45);
+    of.set(-B.rifle.position.x, B.rifle.position.y, B.rifle.position.z).applyQuaternion(hr); wr3.set(...H.grip).applyQuaternion(gQ).add(gp).sub(of); reach("L", w, wr3, hr, 0.75, -0.65, -0.1);
   }
 
   return {
     st, cb, update,
     play(name) { st.move = name; st.mt = 0; }, stop() { st.move = null; },
     land(k) { if (st.move === "land" || st.move === "touch") return; st.vdy -= 10 + k * 16; st.vpitch += 0.8 * k; st.flap += 0.45 * k; if (k > 0.45) { st.lnd = Math.min(1, k); st.lndT = 0; } },
-    recoil(k = 1) { st.vrec += 14 * k; },
+    recoil(k = 1, side = 0) { st.vrec += 14 * k; st.side = side; },
     hurt(k, lx, lz) { st.hitP -= clamp(lz, -1, 1) * 0.16 * k; st.hitR += clamp(lx, -1, 1) * 0.12 * k; st.vdy -= 3 * k; },
     flap(k) { st.flap += k; },
-    reset() { for (const n of names) { X[n].fill(0); Vv[n].fill(0); } Object.assign(st, { dy: 0, vdy: 0, pitch: 0, vpitch: 0, roll: 0, vroll: 0, yaw: 0, move: null, mw: 0, walk: 0, boost: 0, air: 0, aim: 0, spread: 0, spin: 0, blade: 0, recoil: 0, vrec: 0, lnd: 0, lndT: 9, dv: 0, guard: 0 }); },
+    reset() { for (const n of names) { X[n].fill(0); Vv[n].fill(0); } Object.assign(st, { dy: 0, vdy: 0, pitch: 0, vpitch: 0, roll: 0, vroll: 0, yaw: 0, move: null, mw: 0, walk: 0, boost: 0, air: 0, aim: 0, spread: 0, spin: 0, blade: 0, recoil: 0, vrec: 0, lnd: 0, lndT: 9, dv: 0, guard: 0, hw: rig.hold && rig.hold.mode === "two" ? 1 : 0, side: 0 }); },
   };
 }

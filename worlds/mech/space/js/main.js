@@ -179,6 +179,7 @@ const HINT = {
   vent: () => `准星右边烧进黄色热区了：按${key("vent")}，立刻冷却，还会短时间增伤`, part: () => (dev() === 1 ? "滚轮切换要打的部位：喷口、武器、核心" : dev() ? "十字键左右切换要打的部位" : "点「部位」切换要打的地方：喷口、武器、核心"), exec: () => `它撑不住了。靠近按${key("melee")}处决`, next: () => (dev() === 1 ? "<kbd>Tab</kbd> 换目标" : dev() ? "按下右摇杆换目标" : "双击右半边屏幕换目标") };
 function hint(k) { const el = $("#tut"); if (!k) { el.classList.remove("on"); hintT = 0; return; } if (seen[k]) return; seen[k] = 1; hintQ.push(k); }
 new ResizeObserver(() => { const g = $("#goal"); $("#toast").style.top = g.offsetHeight > 20 ? g.offsetTop + g.offsetHeight + 10 + "px" : ""; }).observe($("#goal")); // 提示永远排在任务说明下面
+$("#big").addEventListener("animationend", () => $("#big").classList.remove("on"));
 const big = (a, b, c = "") => { const el = $("#big"); el.className = c; el.innerHTML = `<b>${a}</b><span>${b || ""}</span>`; void el.offsetWidth; el.classList.add("on"); }, toast = (s, c = "") => { const q = document.createElement("div"); q.className = c; q.innerHTML = s; $("#toast").append(q); setTimeout(() => q.remove(), 3400); while ($("#toast").children.length > 3) $("#toast").firstChild.remove(); };
 function learn(kind) { if (!save.dex[kind]) { save.dex[kind] = 1; toast(`图鉴 · ${DEX[kind].name}　${DEX[kind].tip}`, "dx"); } S.scanned[kind] = 1; const g = DEX[kind].gives; if (g && !save.unl[g[1]]) { save.unl[g[1]] = 1; const L = { gun: GUNS, pod: PODS, mod: MODS }[g[0]]; toast(`研究完成 · <b>${L[g[1]].name}</b>　下次出击可以装上`, "un"); audio.play("unlock", 0.8); } keep(); }
 

@@ -29,7 +29,7 @@ export const UNITS = [
     id: "ting", model: "xye", jet: "xjluan", jetK: [1.06, 1.08, 0.98], code: "TD-02", no: "贰号机", name: "霆", latin: "TING", role: "强袭 · 机炮与导弹", accent: "#e3b63a",
     paint: { id: "ting", name: "霆", A: 0x76776b, A2: 0x5e5f54, B: 0x191a18, C: 0xcba230, G: 0xffb43a, metal: 0, fac: "xye" },
     hp: 1080, armor: 0.98, speed: 1.08, dash: 90, dashCd: 0.46, jump: 25, melee: 0.86, rate: 1.24, tideK: 1.2, kb: 0.9,
-    gun: { name: "弹链机炮「掣」", dmg: 8.5, cd: 0.062, mag: 60, reload: 1.0, sp: 360, spread: 0.014, sfx: "smg", sfx2: "shot", vol: 0.34, w: 0.7, recoil: 0.45, len: 5.5, chain: 6, home: 14 },
+    gun: { name: "弹链机炮「掣」", dmg: 6.2, cd: 0.045, mag: 90, reload: 1.1, sp: 360, spread: 0.014, sfx: "smg", sfx2: "shot", vol: 0.34, w: 0.7, recoil: 0.45, len: 5.5, chain: 8, home: 14 },
     skill: { id: "blink", name: "瞬步", desc: "闪到目标身后斩一刀，可连用两次", cd: 5, charges: 2, key: "E" },
     ult: { id: "storm", name: "千雷", desc: "在所有敌人之间闪现连斩，最后引雷" },
     finisher: { id: "fan", name: "雷扇", desc: "连斩第四击 · 扇形落雷" },

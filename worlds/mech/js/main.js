@@ -26,7 +26,8 @@ import { pickEvent, runEvent, EVENTS } from "./events.js";
 import { SHADE } from "./rival.js";
 import { t as tr, html, deep, page, JA, setLang } from "./i18n.js";
 import * as gear from "./gear.js";
-import { wield, warmThumbs, sample as armSample } from "./arms.js";
+import { outfit } from "./firepower.js";
+import { warmThumbs, sample as armSample } from "./arms.js";
 import { createShop } from "./shop.js";
 import { createFar, FAR_COLS } from "./far.js";
 import { createPlanets, createSky, PLANETS } from "./planet.js";
@@ -76,7 +77,7 @@ async function swapPlanet(id, seed) { const q = await planets.load(id, seed); if
 const jetJob = {}; const needJet = (n) => models[n] || (jetJob[n] ||= loadModel(n, "assets/lan/").then((m) => (models[n] = m)).catch((e) => { delete jetJob[n]; console.warn(n, e); return null; }));
 function useJet() { const id = U.id, n = U.jet, k = U.jetK; G.J.use(id, models[n] || null, savedPaint(U), tier.physical, k); if (!models[n]) needJet(n).then((m) => m && U.id === id && !G.J.on && G.J.use(id, m, savedPaint(U), tier.physical, k)); }
 /** 手上的光剑和枪换成身上装备的样子 */
-function gearUp() { const g = G.U.arms; if (!g || !rig) return; const a = wield(rig, g.blade, g.gun); if (a.blade) fx.bladeCol.value.setRGB(...a.blade.col); else fx.bladeCol.value.copy(rig.glowColor); }
+function gearUp() { const g = G.U.arms; if (!g || !rig) return; const a = outfit(rig, { blade: g.blade, gun: g.gun }); if (a.blade) fx.bladeCol.value.setRGB(...a.blade.col); else fx.bladeCol.value.copy(rig.glowColor); }
 const RIV = { rival: ["xace", "xjet"], "rival.sui": ["xbi2", "xjet"], "rival.ting": ["xyuan", "xjet"] };
 async function needModels(types = []) { const names = [...new Set(types.flatMap((t) => RIV[t] || (SPECS[t] ? [SPECS[t].model || t] : [])))].filter((n) => !models[n]); await Promise.all(names.map(async (n) => { models[n] = await loadModel(n, "assets/lan/"); })); }
 /** 换机体：模型第一次用到时才下载 */

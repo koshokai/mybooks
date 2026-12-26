@@ -147,7 +147,7 @@ export function createShow({ sfx = () => {} } = {}) {
 
   // ── 无线电：同一个节点反复用；打字效果是每个字一个 span + 动画延时，战斗中不触发重排 ──
   const tkWrap = el('<div class="sw-talk" aria-live="polite"><div class="tk"><div class="tk-pt sw-face"></div><div class="tk-bd"><div class="tk-nm"><b></b><span class="sw-m"></span></div><p class="tk-tx"></p></div></div></div>');
-  root.append(tkWrap);
+  (document.getElementById("dock") || root).append(tkWrap); /* 通讯也排进底部字幕坞 */
   const tk = tkWrap.firstElementChild, tkPt = tk.querySelector(".tk-pt"), tkNm = tk.querySelector(".tk-nm b"), tkRole = tk.querySelector(".tk-nm span"), tkTx = tk.querySelector(".tk-tx"), tkFaces = {};
   let tq = [], tOn = false, tT = 0, tS = 0, tY = 0, tFace = null;
   const tStop = () => { clearTimeout(tT); clearTimeout(tS); clearInterval(tY); if (tFace) tFace.classList.remove("pt-speak"); };

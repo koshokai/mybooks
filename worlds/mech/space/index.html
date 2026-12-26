@@ -35,7 +35,7 @@
       <div id="arm"></div>
     </section>
     <section id="hud">
-      <div id="goal"></div><div id="tut"></div><button id="bPause" aria-label="暂停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+      <div id="goal"></div><button id="bPause" aria-label="暂停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
       <div class="pads">
         <div id="stick"><div id="knob"></div></div>
         <button class="b s rise" data-b="rise"><svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></svg><span>升</span></button><button class="b s call" id="bCall" data-b="call"><svg viewBox="0 0 24 24"><path d="M3 17h18l-2 3H5zM7 17v-4h7v4M14 14l6-5M9 13V9h3v4"/></svg><span>舰炮</span></button><button class="b s sink" data-b="sink"><svg viewBox="0 0 24 24"><path d="M6 10l6 6 6-6"/></svg><span>降</span></button>
@@ -51,7 +51,7 @@
       </div>
       <div class="keys"><span><kbd>W A S D</kbd>飞行</span><span><kbd>空格</kbd>散热</span><span><kbd>Shift</kbd>闪避 / 加速</span><span><kbd>左键</kbd>射击</span><span data-c="aim"><kbd>右键</kbd>瞄准</span><span><kbd>E</kbd>导弹</span><span><kbd>Q</kbd>护盾</span><span><kbd>F</kbd>近战</span><span><kbd>Z</kbd><kbd>C</kbd>升降</span><span data-c="part"><kbd>滚轮</kbd>部位</span><span><kbd>Tab</kbd>目标</span><span data-c="scan"><kbd>V</kbd>扫描</span><span data-c="call"><kbd>H</kbd>舰炮</span><span data-c="ult"><kbd>B</kbd>齐射</span><span><kbd>X</kbd>漂移</span><span><kbd>G</kbd>变形</span></div>
     </section>
-    <div id="grade" role="status"></div><div id="big"></div><div id="say"><b></b><span></span></div><div id="toast" role="status" aria-live="polite"></div>
+    <div id="dock"><div id="cue"></div><div id="alert"><span></span><i></i></div><div id="grade" role="status"></div><div id="big"></div><div id="hold"><span></span><p><i></i></p></div><div id="tut"></div><div id="say"><b></b><span></span></div></div><div id="toast" role="status" aria-live="polite"></div>
     <section id="story" hidden><p></p><small>点击继续</small></section>
     <div id="ult"><i></i><span></span></div><section id="pause" class="sheet"><div><h2>暂停</h2><button id="pGo" class="pri">继续</button><h3>缴获武器</h3><div id="pArm"></div><h3>瞄准</h3><div class="pk" id="pAuto"></div><p class="lg"><b class="e"></b>红框 敌军<b class="f"></b>绿色 友军<b class="w">+</b>残骸 修装甲<b class="g"></b>蓝色 目的地</p><h3>画质 <small id="pFps"></small></h3><div class="pk" id="pGfx"></div><h3>战斗按键</h3><div class="pk" id="pPads"></div><div class="kl" id="pKeys"></div><label>视角灵敏度<input id="pSens" type="range" min="0.4" max="2.2" step="0.1" /></label><label>音乐音量<input id="pVm" type="range" min="0" max="1.5" step="0.05" /></label><label>音效音量<input id="pVs" type="range" min="0" max="1.5" step="0.05" /></label><div class="rw"><button id="pMute">声音：开</button><button id="pRe">本段重来</button><button class="toHub">返回整备</button></div></div></section>
     <section id="dead" class="sheet"><div><h2>机体失去响应</h2><p id="dTip"></p><button id="bRetry" class="pri">从这一段再来</button><p class="dim" id="dAid"></p><button class="toHub">返回整备</button></div></section>
