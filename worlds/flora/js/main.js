@@ -16,7 +16,7 @@ const LOW = Math.min(innerWidth, innerHeight) < 600 || (navigator.hardwareConcur
 
 /* ---------------- 渲染器 ---------------- */
 const canvas = $('#scene');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); renderer.debug.checkShaderErrors = false;
 let DPR = Math.min(window.devicePixelRatio || 1, 2);
 renderer.setPixelRatio(DPR);
 renderer.setSize(innerWidth, innerHeight);

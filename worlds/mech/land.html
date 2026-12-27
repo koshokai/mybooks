@@ -14,9 +14,11 @@
   <a class="back" href="../../index.html" tabindex="-1" aria-hidden="true"></a><i id="safe"></i>
   <script>
     (function () {
+      var DL = "data:image/webp;base64,UklGRoQBAABXRUJQVlA4IHgBAADwCQCdASo4ADMAPvVmqU+qpSOiMBYMAVAeiWUS5QLICch2ID5gtw43GW3IAkihDXAydBt2lL5KWA+OENlLM2U16QfNhCUvh/8zwgxKRtefUVQ5PaYNGt8AAP71b8k3Z+pzddxz34hAta4I2HlOZvDdPjG2rxiSQ6WVrGGgwUsL4o4US10BQPwQeAB7Xv42W5TgJLxBX7y8XPsqXoI+eH18SS9IIexXK88gE6xuhyGsto//uuLlBGLFcUCb/Pnk9Sg6lysdWPlr1tllhNi5ZDCTLf1RPTGWtEoabsijMmd9c1qp+eq32+W9TK3mE3GMgpLBAv6nm5Sj180anSiuIko1LuZT9OkVMK61aTXSlXA8umhYGhTgW5hztFjir+tojufQqvv2VQ+IfgYPaQyEjKmGL/J9kmw7VZJkjl4Nlx02pRs0AxubDljkNiBziRIgc4kSIHOfFYr2EoxSxpXwtbL3pGlSCAzDjj0FWPkCrufDW/bugVSvAAAA", DR = "data:image/webp;base64,UklGRloBAABXRUJQVlA4IE4BAACQCQCdASo4ADMAPvVopk6qpiMiMfVbaVAeiWURUCQfEwAA9J2e/ZlW3B36Z5oXZZCu/8jmheKS7XXwWsTT21uxmciRuGMfnX7LcZ5nwL/BOHwYWowAAPvq0Q22bWuuCAk/zSYeIAeNZZahJve+e2UNdEVjlrn9fttIiKRQUJ1HXmMQb8rB8+PmyC9HD4CvWr4Qmm2jXC7u6nx7rNz8/Rkx0nbkeaw+VMWkA4K/d6oqv96R2w/kUIWm5MnsmuCX8Ywy5bhcGlQZi8h0IQ80hkeWRTc0gYg6D5nvMIZv1bSm2WH3DsktGs1FUS8HXjHk5otaXyxDd1wbNAz9rq2HVQZPpJtVEjBZRFaw2wdMKaYQvZ8e9aLbkE2NOICrXlE2GgUIPKR4b84yh9HHA6Lk8QcWUgsVE6Qc/0EcKvQJMnpHt0fjDi2e8c7lRvkXgIAA", first = true;
       var f = document.createElement("iframe"), d = document, root = d.documentElement; f.id = "f"; f.title = d.title; f.setAttribute("allow", "autoplay; fullscreen; gamepad"); f.setAttribute("allowfullscreen", "");
       function fit() {
         var w = innerWidth, h = innerHeight, r = w < h, s = f.style; s.width = (r ? h : w) + "px"; s.height = (r ? w : h) + "px"; s.transform = r ? "translateX(" + w + "px) rotate(90deg)" : "none";
+        if (first) { var W = r ? h : w, H = r ? w : h, q = Math.max(H * 1.18, W * 0.47), z = (q * 950) / 863, y = (H - q) * 0.38; s.background = "url(\"" + DL + "\") " + (W / 2 - z) + "px " + y + "px / auto " + q + "px no-repeat, url(\"" + DR + "\") " + W / 2 + "px " + y + "px / auto " + q + "px no-repeat, #0b1119"; } /* 游戏那一页画出来之前，先看到合着的舱门 */
         var c = getComputedStyle(d.getElementById("safe")), t = c.paddingTop, R = c.paddingRight, b = c.paddingBottom, l = c.paddingLeft; // 刘海：竖着拿时，屏幕顶边是画面左边
         try { var e = f.contentDocument.documentElement.style, m = r ? { l: t, t: R, r: b, b: l } : { l: l, t: t, r: R, b: b }; for (var k in m) e.setProperty("--safe-" + k, m[k]); } catch (x) {}
       }
@@ -26,7 +28,7 @@
         /** 能全屏的浏览器（安卓）收起地址栏并锁横屏；不能的（iPhone）照样横着玩 */
         full: function () { try { if (!root.requestFullscreen || d.fullscreenElement) return; root.requestFullscreen({ navigationUI: "hide" }).then(function () { return screen.orientation.lock("landscape"); }).catch(function () {}); } catch (e) {} }
       };
-      f.onload = function () { fit(); try { d.title = f.contentDocument.title; f.contentWindow.focus(); } catch (e) {} };
+      f.onload = function () { first = false; fit(); try { d.title = f.contentDocument.title; f.contentWindow.focus(); } catch (e) {} };
       addEventListener("resize", fit); addEventListener("orientationchange", function () { setTimeout(fit, 250); }); addEventListener("focus", function () { try { f.contentWindow.focus(); } catch (e) {} });
       f.src = "index.html" + location.search + location.hash; try { history.replaceState(history.state, "", "./" + location.search + location.hash); } catch (e) {}
       d.body.appendChild(f); fit();

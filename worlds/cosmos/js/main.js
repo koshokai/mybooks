@@ -24,7 +24,7 @@ const coarse = matchMedia('(pointer: coarse)').matches, small = coarse || Math.m
 load(); snd.mute(S.set.mute);
 
 /* —— 渲染器 —— */
-let renderer; try { renderer = new THREE.WebGLRenderer({ canvas: $('#stage'), antialias: false, powerPreference: 'high-performance' }); } catch { $('#lt').innerHTML = '这台设备没能打开三维画面，换个浏览器试试'; throw new Error('no webgl'); }
+let renderer; try { renderer = new THREE.WebGLRenderer({ canvas: $('#stage'), antialias: false, powerPreference: 'high-performance' }); renderer.debug.checkShaderErrors = false; } catch { $('#lt').innerHTML = '这台设备没能打开三维画面，换个浏览器试试'; throw new Error('no webgl'); }
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.setClearColor(0x000000); renderer.info.autoReset = false; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(56, 1, 0.12, 32000), rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: small ? 2 : 4 });
 const composer = new EffectComposer(renderer, rt), pass = new RenderPass(scene, camera), bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.16, 0.5, 0.95); composer.addPass(pass); composer.addPass(bloom); const out = new OutputPass(); composer.addPass(out);

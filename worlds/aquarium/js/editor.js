@@ -80,7 +80,7 @@ export class Editor {
     body.innerHTML = h;
     document.body.classList.toggle("m-sculpt", this.tab === "sub" && this.tool !== "none");
     const imgs = [...body.querySelectorAll("img[data-st]")]; let i = 0;
-    const next = () => { if (i >= imgs.length || $("#editor").hidden) return; const im = imgs[i++]; if (im.isConnected) im.src = scapeThumb(im.dataset.st === "plant" ? "plant" : im.dataset.st, im.dataset.sk); setTimeout(next, 16); };
+    const next = async () => { if (i >= imgs.length || $("#editor").hidden) return; const im = imgs[i++]; if (im.isConnected) im.src = await scapeThumb(im.dataset.st === "plant" ? "plant" : im.dataset.st, im.dataset.sk); setTimeout(next, 16); };
     next();
   }
   cardClick(e) {

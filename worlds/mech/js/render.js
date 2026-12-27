@@ -20,7 +20,7 @@ export function createPipeline(canvas) {
   const tierName = choice === "auto" ? guessTier(MOBILE, gpu) : choice, tier = { ...TIERS[tierName], name: tierName };
   renderer.toneMapping = THREE.NoToneMapping; renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = tierName === "high" ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
-  renderer.autoClear = false; renderer.info.autoReset = false;
+  renderer.autoClear = false; renderer.info.autoReset = false; renderer.debug.checkShaderErrors = false; /* 每编一个着色器就停下来问一次对错，手机上会卡 */
 
   const rt = (o = {}) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, ...o });
   const main = rt({ depthBuffer: true, samples: tier.msaa });
@@ -45,9 +45,9 @@ export function createPipeline(canvas) {
     t: { value: null }, tB: { value: null }, tR: { value: null }, uBloom: { value: 0.55 }, uExp: { value: 1 }, uTime: { value: 0 }, uAsp: { value: 1 },
     uSpeed: { value: 0 }, uRadial: { value: 0 }, uC: { value: new THREE.Vector2(0.5, 0.5) }, uImpact: { value: 0 }, uImpCol: { value: new THREE.Color(0.02, 0.05, 0.10) }, uImpHi: { value: new THREE.Color(1, 0.98, 0.92) },
     uCA: { value: 0 }, uBars: { value: 0 }, uFade: { value: 1 }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uHurt: { value: 0 }, uSat: { value: 1.08 }, uCool: { value: 1 },
-    uDim: { value: 0 }, uMono: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) }, uDuo: { value: 0 }, uGrain: { value: 0.009 }, uDith: { value: 0 },
+    uDim: { value: 0 }, uMono: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) }, uDuo: { value: 0 }, uGrain: { value: 0.009 }, uDith: { value: 0 }, tOld: { value: null }, uOld: { value: 0 },
   };
-  const mFin = mat(`varying vec2 vUv; uniform sampler2D t, tB, tR; uniform float uBloom, uExp, uTime, uAsp, uSpeed, uRadial, uImpact, uCA, uBars, uFade, uHurt, uSat, uCool, uMono, uDuo, uGrain, uDith, uDim; uniform vec3 uTint; uniform vec2 uC; uniform vec3 uImpCol, uImpHi; uniform vec4 uFlash;
+  const mFin = mat(`varying vec2 vUv; uniform sampler2D t, tB, tR, tOld; uniform float uOld, uBloom, uExp, uTime, uAsp, uSpeed, uRadial, uImpact, uCA, uBars, uFade, uHurt, uSat, uCool, uMono, uDuo, uGrain, uDith, uDim; uniform vec3 uTint; uniform vec2 uC; uniform vec3 uImpCol, uImpHi; uniform vec4 uFlash;
     float h1(float n){ return fract(sin(n * 127.1) * 43758.5453); }
     vec3 g(vec2 p){ vec3 c = texture2D(t, p).rgb; if (!(abs(c.r) + abs(c.g) + abs(c.b) < 1e4)) c = vec3(0.0); return clamp(c, 0.0, 40.0); }
     vec3 aces(vec3 v){ v = mat3(0.59719,0.07600,0.02840,0.35458,0.90834,0.13383,0.04823,0.01566,0.83777) * v; vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return clamp(mat3(1.60475,-0.10208,-0.00327,-0.53108,1.10813,-0.07276,-0.07367,-0.00605,1.07602) * (a / b), 0.0, 1.0); }
@@ -87,7 +87,8 @@ export function createPipeline(canvas) {
       float gr = h1(dot(gl_FragCoord.xy, vec2(0.0671, 0.0583)) + fract(uTime) * 3.7) - 0.5; c += gr * uGrain;
       if (uBars > 0.001) c *= step(uBars * 0.105, vUv.y) * step(vUv.y, 1.0 - uBars * 0.105);
       c *= uFade;
-      gl_FragColor = vec4(pow(max(c, 0.0), vec3(1.0 / 2.2)) + gr * uDith, 1.0);
+      c = pow(max(c, 0.0), vec3(1.0 / 2.2)) + gr * uDith; if (uOld > 0.0) c = mix(c, texture2D(tOld, vUv).rgb, uOld); /* 换场：旧画面化进新画面，不经过黑 */
+      gl_FragColor = vec4(c, 1.0);
     }`, fin);
 
   const P = {
@@ -96,8 +97,18 @@ export function createPipeline(canvas) {
       renderer.setPixelRatio(pr); renderer.setSize(w, h, false); const W = Math.max(2, Math.round(w * pr)), H = Math.max(2, Math.round(h * pr)); P.w = W; P.h = H; fin.uAsp.value = w / h;
       main.setSize(W, H); let a = W, b = H; for (let i = 0; i < N; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); down[i].setSize(a, b); if (i < N - 1) up[i].setSize(a, b); if (i === 1) rays.setSize(a, b); }
     },
+    /** 换场前把眼前这一帧留住，换好之后在 sec 秒里化开。做法是把上一帧的成品重画一遍再存进显卡，不读回内存 */
+    keep(sec = 0.5) {
+      if (!fin.t.value) return; P.pass(mFin, null); const t = new THREE.FramebufferTexture(P.w, P.h); t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false;
+      renderer.copyFramebufferToTexture(zero, t); if (old) old.dispose(); old = t; oldT = -1; oldD = sec * 1000; fin.tOld.value = t; fin.uOld.value = 1;
+    },
+    /** 画布被清空了（转屏）又还没到画新一帧的时候：把留着的那一帧补上 */
+    hold() { if (fin.t.value) P.pass(mFin, null); },
+    /** 按真实时间化开；从换好之后画出的第一帧算起，所以中间备东西花多久都不会露出半成品 */
+    melt() { if (!old) return; const n = performance.now(); if (oldT < 0) oldT = n; const k = 1 - Math.min(1, (n - oldT) / oldD); if (k <= 0) { fin.uOld.value = 0; fin.tOld.value = null; old.dispose(); old = null; } else fin.uOld.value = k * k * (3 - 2 * k); },
     pass(m, target) { quad.material = m; renderer.setRenderTarget(target); renderer.render(qs, qc); },
     render(scene, camera, sunPos) {
+      P.melt();
       renderer.info.reset();
       renderer.setRenderTarget(main); renderer.setClearColor(0x05070a, 1); renderer.clear(true, true, false); renderer.render(scene, camera);
       if (P.overlay) { renderer.clearDepth(); renderer.render(P.overlay.scene, P.overlay.camera); }
@@ -115,6 +126,6 @@ export function createPipeline(canvas) {
       fin.t.value = main.texture; fin.tB.value = cur.texture; fin.tR.value = rays.texture; P.pass(mFin, null);
     },
   };
-  const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), tmp3 = new THREE.Vector3();
+  let old = null, oldT = -1, oldD = 500; const zero = new THREE.Vector2(); const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), tmp3 = new THREE.Vector3();
   return P;
 }

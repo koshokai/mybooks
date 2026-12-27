@@ -56,7 +56,7 @@ const canvas = $('#gl');
 const MOBILE = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 700;
 let renderer;
 try {
-  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); renderer.debug.checkShaderErrors = false;
   if (!renderer.capabilities.isWebGL2) throw new Error('webgl2');
 } catch (e) {
   fail('你的浏览器暂不支持 WebGL 2，无法运行星环列车。<br>请换用较新的 Chrome / Safari / Edge。');

@@ -139,23 +139,25 @@ body.in-attraction #park, body.in-attraction #hud { visibility: hidden; }
 }
 
 /* ---------- 景点浮层 ---------- */
-#portal { position: fixed; inset: 0; z-index: 50; background: #000; }
+#portal, #curtain { --pic: none; --py: 50%; }
+#portal { position: fixed; inset: 0; z-index: 50; background: var(--pic) 50% var(--py) / cover no-repeat #16263a; transition: opacity .42s; }
+#portal.leave { opacity: 0; pointer-events: none; }
 #portal[hidden] { display: none; }
-#portal iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: #000; }
+#portal iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; background: none; }
 #backBtn { position: absolute; left: 50%; top: calc(8px + var(--st)); transform: translateX(-50%); z-index: 2; border: 1px solid rgba(255,255,255,.35); border-radius: 999px;
   padding: 6px 14px; font-size: 13px; font-weight: 700; letter-spacing: .1em; cursor: pointer; color: #fff; background: rgba(10, 12, 22, .6);
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: opacity .6s, transform .2s; box-shadow: 0 4px 16px rgba(0,0,0,.3); }
 #backBtn.dim { opacity: .45; } #backBtn.gone { opacity: 0; pointer-events: none; }
 #backBtn:hover, #backBtn:focus-visible { opacity: 1; }
 
-#curtain { --c: #e3b866; position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .38s, visibility .38s;
-  background: radial-gradient(ellipse at 50% 55%, color-mix(in srgb, var(--c) 40%, #141a2c) 0%, #0b0e18 70%); }
+#curtain { --c: #e3b866; position: fixed; inset: 0; z-index: 60; display: grid; place-items: end start; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .38s, visibility .38s;
+  background: linear-gradient(0deg, rgba(10, 16, 28, .62), rgba(10, 16, 28, 0) 42%), var(--pic) 50% var(--py) / cover no-repeat, #2a3d55; } /* 铺的是目的地自己的画面，进出都不经过黑 */
 #curtain.on { opacity: 1; visibility: visible; pointer-events: auto; }
 #curtain.quick { transition-duration: .3s; }
-#curtain div { text-align: center; transform: scale(.94); transition: transform .5s; }
+#curtain div { display: flex; align-items: center; gap: 14px; padding: 0 24px calc(26px + var(--sb, env(safe-area-inset-bottom, 0px))) max(24px, env(safe-area-inset-left, 0px)); transform: translateY(8px); transition: transform .5s; }
 #curtain.on div { transform: none; }
-#curtain b { display: block; font: 900 84px/1 var(--serif); color: var(--c); text-shadow: 0 0 40px color-mix(in srgb, var(--c) 60%, transparent); }
-#curtain span { display: block; margin-top: 16px; font-size: 14px; letter-spacing: .3em; color: var(--dim); }
+#curtain b { font: 900 40px/1 var(--serif); color: var(--c); text-shadow: 0 1px 14px rgba(0, 0, 0, .6); }
+#curtain span { font-size: 15px; letter-spacing: .12em; color: #fff; text-shadow: 0 1px 10px rgba(0, 0, 0, .7); }
 
 @media (max-width: 420px) {
   .brand { padding: 6px 10px 5px; }

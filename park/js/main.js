@@ -89,7 +89,7 @@ async function boot() {
   const canvas = $("#park");
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", stencil: false });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", stencil: false }); renderer.debug.checkShaderErrors = false;
     if (!renderer.getContext()) throw new Error("no gl");
   } catch (e) {
     L.fail("你的设备暂时打不开 3D 画面");
@@ -339,7 +339,7 @@ async function boot() {
     const c = $("#curtain");
     $("#curtainGlyph").textContent = spot ? spot.att.glyph : "门";
     $("#curtainText").textContent = spot ? `前往 ${spot.att.name.split(" · ")[0]}…` : "前往入口大门…";
-    c.style.setProperty("--c", spot ? spot.att.color : "#c8423a");
+    c.style.setProperty("--c", spot ? spot.att.color : "#ffd9a0"); portal.paint(c, spot && spot.att);
     c.classList.add("on", "quick");
     setTimeout(() => {
       if (spot) { const v = spot.viewPos, d = spot.door; player.teleport(v.x, v.z, yawTo(v.x, v.z, d.x, d.z), 0.08); }

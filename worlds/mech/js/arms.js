@@ -134,18 +134,32 @@ const PARTS = {
   sun(k) { k.loft([[-1.5, 0.2, 0.2], [-0.8, 1.7, 1.7], [0.8, 1.7, 1.7], [1.5, 0.2, 0.2]], DK, { c: 0.4 }).ring(0, 1.35, 0.2, ON, { axis: "z", n: 26 }).ring(0, 2.5, 0.12, ON, { axis: "z", n: 30, a0: 0.4, a1: 5.2 }); for (let i = 0; i < 8; i++) { const a = i * 0.785 + 0.2, c = Math.cos(a), s = Math.sin(a), r = i % 2 ? 2.1 : 2.4; k.loft([[-0.35, 0.34, 0.34, c * 1.75, s * 1.75], [0, 0.5, 0.5, c * r, s * r], [0.35, 0.34, 0.34, c * 1.75, s * 1.75]], i % 2 ? VI : RD, { c: 0.14 }); } },
 };
 const RC = [[0.7, 0.8, 0.85], [0.3, 0.9, 1.6], [1.6, 0.85, 0.2], [1.2, 0.35, 1.7]];
-let TS = null;
-export function thumb(renderer, it, unit = "lan") {
-  const D = look(it), key = it.x ? "x." + it.x : [it.s, it.r, D ? it.v || 0 : 0].join("."); if (cache[key]) return cache[key];
+let TS = null; const keyT = (it) => (it.x ? "x." + it.x : [it.s, it.r, look(it) ? it.v || 0 : 0].join("."));
+/** 把一件装备摆好、打光、画进小画布（还在显卡里） */
+function pose(renderer, it) {
+  const D = look(it);
   if (!TS) { const s = new THREE.Scene(), a = new THREE.DirectionalLight(0xffffff, 5), b = new THREE.DirectionalLight(0x8fc8ff, 3.2), c = new THREE.HemisphereLight(0xcfe6ff, 0x20242c, 2.6); a.position.set(3, 5, 4); b.position.set(-5, -1, -3); s.add(a, b, c); TS = { s, cam: new THREE.PerspectiveCamera(26, 1, 0.1, 100), rt: new THREE.WebGLRenderTarget(192, 192, { samples: 4 }) }; }
   let g; if (D) g = model(it.s, keyOf(it)); else { const k = new Kit3(); if (it.s === "blade") { k.loft([[-1.2, 0.34, 0.34], [0.5, 0.4, 0.4]], GM, { axis: "y" }).loft([[0.4, 0.5, 1.2], [0.7, 0.4, 0.9]], WH, { axis: "y" }).loft([[0.6, 0.26, 0.36], [5.4, 0.24, 0.32], [6.2, 0.03, 0.03]], ON, { axis: "y", glow: true });  dress(k, "blade"); } else if (it.s === "gun") STOCK.mk(k); else PARTS[it.x || it.s](k, it.r); g = kit(k, it.x ? SIG[it.x].rgb.map((c) => c * 0.42) : RC[it.r]); }
   g.traverse((o) => { if (o.name === "glow") { o.material = o.material.clone(); const c = o.material.color, m = Math.max(c.r, c.g, c.b); c.multiplyScalar(1.25 / m); c.lerp(new THREE.Color(1, 1, 1), 0.22); } });
   if (it.s === "blade") g.rotation.set(0.0, PI / 2 + 0.35, 0); else if (it.s === "gun") g.rotation.set(0, PI / 2, 0); else g.rotation.set(0.42, -0.6, 0); const w = new THREE.Group(); w.add(g); w.rotation.z = it.s === "blade" ? 2.35 : it.s === "gun" ? 0.5 : 0; TS.s.add(w); w.updateMatrixWorld(true); const bx = new THREE.Box3().setFromObject(w), c = bx.getCenter(new V()), z = bx.getSize(new V()), d = (Math.max(z.x, z.y) * 0.56) / Math.tan((13 * PI) / 180) + z.z / 2; TS.cam.position.set(c.x, c.y, c.z + d); TS.cam.lookAt(c);
-  const pc = new THREE.Color(), pa = renderer.getClearAlpha(), ac = renderer.autoClear, su = renderer.shadowMap.needsUpdate; renderer.getClearColor(pc); renderer.setClearColor(0, 0); renderer.autoClear = true; renderer.setRenderTarget(TS.rt); renderer.clear(); renderer.render(TS.s, TS.cam); const px = new Uint8Array(192 * 192 * 4); renderer.readRenderTargetPixels(TS.rt, 0, 0, 192, 192, px); renderer.setRenderTarget(null); renderer.setClearColor(pc, pa); renderer.autoClear = ac; renderer.shadowMap.needsUpdate = su; TS.s.remove(w); g.traverse((o) => o.geometry && o.geometry.dispose());
-  const cv = document.createElement("canvas"); cv.width = cv.height = 192; const x = cv.getContext("2d"), im = x.createImageData(192, 192); for (let y = 0; y < 192; y++) for (let i = 0; i < 192; i++) { const a = ((191 - y) * 192 + i) * 4, b = (y * 192 + i) * 4; for (let j = 0; j < 3; j++) im.data[b + j] = 255 * Math.pow(px[a + j] / 255, 1 / 2.2); im.data[b + 3] = px[a + 3]; } x.putImageData(im, 0, 0); return (cache[key] = cv.toDataURL());
+  const pc = new THREE.Color(), pa = renderer.getClearAlpha(), ac = renderer.autoClear, su = renderer.shadowMap.needsUpdate; renderer.getClearColor(pc); renderer.setClearColor(0, 0); renderer.autoClear = true; renderer.setRenderTarget(TS.rt); renderer.clear(); renderer.render(TS.s, TS.cam); renderer.setRenderTarget(null); renderer.setClearColor(pc, pa); renderer.autoClear = ac; renderer.shadowMap.needsUpdate = su; TS.s.remove(w); g.traverse((o) => o.geometry && o.geometry.dispose());
 }
-/** 出击前把装备小图先拍好（每次只拍一张，中间让出一帧），打起来捡东西就不用等显卡 */
-let tw = null; export const warmThumbs = (renderer, slots) => (tw ||= (async () => { for (const s of slots) for (let r = 0; r < 4; r++) for (let v = 0; v < (r && (s === "blade" || s === "gun") ? 2 : 1); v++) { try { thumb(renderer, { s, r, v }); } catch (e) { console.warn(e); } await new Promise((ok) => setTimeout(ok, 8)); } })());
+const GAM = new Uint8ClampedArray(256).map((_, i) => 255 * Math.pow(i / 255, 1 / 2.2));
+function pic(px) {
+  const cv = document.createElement("canvas"); cv.width = cv.height = 192; const x = cv.getContext("2d"), im = x.createImageData(192, 192); for (let y = 0; y < 192; y++) for (let i = 0; i < 192; i++) { const a = ((191 - y) * 192 + i) * 4, b = (y * 192 + i) * 4; for (let j = 0; j < 3; j++) im.data[b + j] = GAM[px[a + j]]; im.data[b + 3] = px[a + 3]; } x.putImageData(im, 0, 0); return cv.toDataURL();
+}
+/** 当场就要：拍完马上读回来（会等一下显卡）。平时都提前拍好了，走不到这里 */
+export function thumb(renderer, it) { const key = keyT(it); if (cache[key]) return cache[key]; pose(renderer, it); const px = new Uint8Array(192 * 192 * 4); renderer.readRenderTargetPixels(TS.rt, 0, 0, 192, 192, px); return (cache[key] = pic(px)); }
+/** 提前拍：让显卡自己慢慢把图搬回来，搬好了再取，主线程不用等 */
+async function later(renderer, it) {
+  const key = keyT(it), gl = renderer.getContext(); if (cache[key]) return; pose(renderer, it); const f = renderer.properties.get(TS.rt).__webglFramebuffer, buf = gl.createBuffer(), n = 192 * 192 * 4;
+  renderer.state.bindFramebuffer(gl.READ_FRAMEBUFFER, f); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.bufferData(gl.PIXEL_PACK_BUFFER, n, gl.STREAM_READ); gl.readPixels(0, 0, 192, 192, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); renderer.state.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+  const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); for (let i = 0; i < 200; i++) { await new Promise((ok) => setTimeout(ok, 12)); const r = gl.clientWaitSync(s, 0, 0); if (r === gl.ALREADY_SIGNALED || r === gl.CONDITION_SATISFIED) break; }
+  gl.deleteSync(s); const px = new Uint8Array(n); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(buf); cache[key] ||= pic(px);
+}
+/** 在机库里趁空闲把装备小图一张一张先拍好，打起来捡东西、打开背包就不用等。ok()：现在方不方便拍 */
+let tw = null; export const warmThumbs = (renderer, list, ok = () => true) => (tw ||= (async () => { for (const it of list) { if (cache[keyT(it)]) continue; while (!ok()) await new Promise((f) => setTimeout(f, 400)); try { await later(renderer, it); } catch (e) { console.warn(e); } await new Promise((f) => setTimeout(f, 30)); } })());
+export const allThumbs = (slots, sigs) => [...slots.flatMap((s) => [0, 1, 2, 3].flatMap((r) => (r && (s === "blade" || s === "gun") ? [0, 1] : [0]).map((v) => ({ s, r, v })))), ...sigs];
 /** 放一套武器样子的材质进场景，编译时一起带上 */
 export function sample() { const g = new THREE.Group(); g.add(model("blade", "1.0"), model("gun", "1.0")); g.traverse((o) => { o.castShadow = false; }); return g; }
 /** 缴获的枪单独做一把出来（firepower.js 用：澜一手一把，燧、霆并联在主炮上） */

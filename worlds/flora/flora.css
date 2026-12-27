@@ -234,7 +234,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* ---------- 开场 ---------- */
 #intro {
   position: fixed; inset: 0; z-index: 40; display: grid; place-content: center; text-align: center; pointer-events: none;
-  background: radial-gradient(circle at 50% 45%, rgba(40, 20, 60, 0.55), rgba(8, 5, 16, 0.96) 70%);
+  background: radial-gradient(circle at 50% 45%, rgba(60, 28, 84, 0.42), rgba(30, 16, 50, 0.66) 75%), url(../../hub/img/flora.webp) 50% 30% / cover no-repeat #3a1f4e;
   transition: opacity 1.6s ease, visibility 1.6s;
 }
 .ready #intro { opacity: 0; visibility: hidden; }

@@ -11,7 +11,7 @@ import { chart, phase, aspect, CITY } from "./astro.js";
 const V = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, k) => a + (b - a) * k, ease = (t) => 1 - Math.pow(1 - t, 3), PI = Math.PI;
 const rnd = () => crypto.getRandomValues(new Uint32Array(1))[0] / 4294967296;
 /* ---------- 夜与桌 ---------- */
-const cv = $("#cv"), R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: "high-performance" }); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05; R.shadowMap.enabled = true; R.shadowMap.type = THREE.VSMShadowMap;
+const cv = $("#cv"), R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: "high-performance" }); R.debug.checkShaderErrors = false; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05; R.shadowMap.enabled = true; R.shadowMap.type = THREE.VSMShadowMap;
 const pr = autoPR(R, 2), S = new THREE.Scene(), C = new THREE.PerspectiveCamera(36, 1, 0.6, 60), aniso = R.capabilities.getMaxAnisotropy();
 /* 真实的夜：湖面、对岸灯火与星空来自同一张全景照片 */
 S.background = new THREE.Color("#0b1626"); S.environment = studioEnv(R, { sky: "#1c2c4a", ground: "#120d10", panels: [["#ffd9a0", 5, -6, 5, 4, 3, 2]] }); roomOf(R, "night", { at: [0, 0, -7.1], u: 0.56, v: 0.36, dim: 0.62 }).then(({ env, back }) => { S.environment = env; S.add(back); });

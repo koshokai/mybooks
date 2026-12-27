@@ -53,7 +53,7 @@ const VS = "varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy,
 
 export class Stage {
   constructor(cv) {
-    const R = (this.R = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: "high-performance", preserveDrawingBuffer: false }));
+    const R = (this.R = new THREE.WebGLRenderer({ canvas: cv, antialias: false, powerPreference: "high-performance", preserveDrawingBuffer: false })); R.debug.checkShaderErrors = false;
     R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; R.toneMapping = THREE.NoToneMapping; R.outputColorSpace = THREE.LinearSRGBColorSpace; R.localClippingEnabled = true; R.info.autoReset = false;
     const S = (this.S = new THREE.Scene()), C = (this.C = new THREE.PerspectiveCamera(22, 1, 1, 400)); this.aniso = Math.min(8, R.capabilities.getMaxAnisotropy()); this.envs = {};
     const P = []; for (let i = 0; i < 110; i++) { const y = 1 - (i / 109) * 1.8, a = i * 2.39996, q = Math.sqrt(Math.max(0, 1 - y * y)), k = i % 4 === 0 ? 14 : i % 4 === 1 ? 2.4 : 0.08; P.push([["#ffffff", "#fff2e6", "#eef3ff", "#ffffff"][i % 4], k, Math.cos(a) * q * 10, y * 10, Math.sin(a) * q * 10, 1.9, 2.2]); }

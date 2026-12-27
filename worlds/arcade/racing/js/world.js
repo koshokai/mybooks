@@ -47,7 +47,7 @@ const FinalShader = {
 export class World {
   constructor(canvas, quality) {
     this.q = quality;
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); renderer.debug.checkShaderErrors = false;
     renderer.setPixelRatio(quality.dpr);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;

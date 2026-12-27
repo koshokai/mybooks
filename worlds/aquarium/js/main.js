@@ -560,7 +560,7 @@ function openShop() {
 function fillThumbs() {
   const imgs = [...sheet.querySelectorAll("img[data-thumb]")];
   let i = 0;
-  const next = () => { if (i >= imgs.length || sheet.hidden) return; const im = imgs[i++]; const sp = im.dataset.thumb; im.src = fishThumb(sp, +(im.dataset.v || 0), sp === "guppy" ? im.dataset.sex || "m" : sp === "betta" ? "m" : undefined); setTimeout(next, 16); };
+  const next = async () => { if (i >= imgs.length || sheet.hidden) return; const im = imgs[i++]; const sp = im.dataset.thumb; im.src = await fishThumb(sp, +(im.dataset.v || 0), sp === "guppy" ? im.dataset.sex || "m" : sp === "betta" ? "m" : undefined); setTimeout(next, 16); };
   next();
 }
 $("#sBody").addEventListener("click", (e) => {

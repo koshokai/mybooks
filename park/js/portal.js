@@ -1,9 +1,9 @@
 /*
  * 万象乐园 · 景点入口（同一个页面里的全屏 iframe）
- * - 进入：幕布淡入「进入 …」→ 暂停乐园渲染 → 打开 iframe；history.pushState(#景点)，手机返回键 = 回到乐园
+ * - 进入：铺上这个景点自己的画面 → 暂停乐园渲染 → 打开 iframe；history.pushState(#景点)，手机返回键 = 回到乐园
  * - 各世界自己的「返回」链接指向站点根目录：在 iframe 里拦截，改为关闭浮层
  * - 万一 iframe 还是跳到了乐园首页：载入时检测到就关闭（首页本身也会通知父页面）
- * - 关闭：iframe 换成 about:blank 再移除（释放它的 WebGL），恢复乐园，玩家站在门外、背对大门
+ * - 关闭：乐园先在下面恢复（玩家站在门外、背对大门），景点再淡掉；淡完把 iframe 换成 about:blank 移除（释放它的 WebGL）。进出都不经过黑
  */
 const $ = (s) => document.querySelector(s);
 
@@ -20,8 +20,10 @@ export function createPortal({ onOpen, onClose }) {
     return p === r || p === r + "index.html" || p === r.replace(/\/$/, "");
   };
 
-  function showCurtain(glyph, text, color) {
-    cGlyph.textContent = glyph; cText.textContent = text;
+  const here = location.href.split(/[?#]/)[0], picOf = (a) => (a && a.pic ? [`url("${new URL(a.pic[0], here).href}")`, a.pic[1] * 100 + "%"] : [`url("${new URL("og.jpg", here).href}")`, "50%"]);
+  const paint = (el, a) => { const [u, y] = picOf(a); el.style.setProperty("--pic", u); el.style.setProperty("--py", y); };
+  function showCurtain(glyph, text, color, a) {
+    cGlyph.textContent = glyph; cText.textContent = text; paint(curtain, a);
     curtain.style.setProperty("--c", color || "#e3b866");
     curtain.classList.add("on");
   }
@@ -31,7 +33,7 @@ export function createPortal({ onOpen, onClose }) {
     if (open || closing || !spot.att.href) return;
     open = spot; loads = 0;
     const a = spot.att;
-    showCurtain(a.glyph, `进入 ${a.name.split(" · ")[0]}…`, a.color);
+    showCurtain(a.glyph, `进入 ${a.name.split(" · ")[0]}…`, a.color, a); paint(root, a); root.classList.remove("leave");
     setTimeout(() => {
       onOpen(spot);
       iframe = document.createElement("iframe");
@@ -73,7 +75,7 @@ export function createPortal({ onOpen, onClose }) {
     let doc = null, href = "";
     try { doc = iframe.contentDocument; href = iframe.contentWindow.location.href; } catch {}
     if (href && href !== "about:blank") {
-      try { if (isParkRoot(new URL(href))) { close(); return; } } catch {}
+      try { if (isParkRoot(new URL(href))) { iframe.style.visibility = "hidden"; close(); return; } } catch {}
     }
     if (doc) hook(doc);
     if (first) setTimeout(hideCurtain, 260); else hideCurtain();
@@ -98,17 +100,11 @@ export function createPortal({ onOpen, onClose }) {
     closing = true;
     clearInterval(watch);
     const spot = open;
-    showCurtain("园", "回到乐园…", "#e3b866");
-    setTimeout(() => {
-      const f = iframe;
-      iframe = null;
-      if (f) {
-        try { f.contentWindow.location.replace("about:blank"); } catch {}
-        setTimeout(() => f.remove(), 80);
-      }
-      root.hidden = true;
-      document.body.classList.remove("in-attraction");
-      open = null; closing = false;
+    hideCurtain(); const f = iframe; iframe = null; open = null;
+    document.body.classList.remove("in-attraction"); back.classList.add("gone"); onClose(spot); // 乐园先在下面动起来
+    let went = 0; const go = () => { if (went++) return; root.classList.add("leave"); setTimeout(() => {
+      root.hidden = true; root.classList.remove("leave"); closing = false;
+      if (f) { try { f.contentWindow.location.replace("about:blank"); } catch {} setTimeout(() => f.remove(), 80); }
       if (!fromPop) {
         // 只有 iframe 里没发生过跳转时，回退一步正好回到进入前的那条历史；否则只改地址，避免退出 App
         try {
@@ -116,9 +112,8 @@ export function createPortal({ onOpen, onClose }) {
           else history.replaceState(null, "", location.pathname + location.search);
         } catch {}
       }
-      onClose(spot);
-      setTimeout(hideCurtain, 120);
-    }, 300);
+    }, 440); };
+    requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(go, 30))); setTimeout(go, 600); // 等乐园画出新的一帧再淡；切到后台没有下一帧，也别卡住
   }
 
   back.addEventListener("click", () => close());
@@ -126,7 +121,7 @@ export function createPortal({ onOpen, onClose }) {
     if (open && !(history.state && history.state.wxAtt === open.att.id)) close(true);
   });
   // 乐园首页如果被嵌套打开，会调用这个（见 index.html 顶部）
-  window.__wxParkClose = () => close();
+  window.__wxParkClose = () => { if (iframe) iframe.style.visibility = "hidden"; close(); };
 
-  return { enter, close, get open() { return open; } };
+  return { enter, close, paint, get open() { return open; } };
 }

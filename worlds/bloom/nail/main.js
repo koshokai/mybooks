@@ -10,7 +10,7 @@ import { ORDERS, query, randomOrder } from "./orders.js";
 const V = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, k) => a + (b - a) * k;
 const FINGER = ["小指", "无名指", "中指", "食指", "拇指"];
 /* ---------- 场景 ---------- */
-const cv = $("#cv"), R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: "high-performance" }); R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 0.86; R.shadowMap.enabled = true; R.shadowMap.type = THREE.VSMShadowMap;
+const cv = $("#cv"), R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: "high-performance" }); R.debug.checkShaderErrors = false; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 0.86; R.shadowMap.enabled = true; R.shadowMap.type = THREE.VSMShadowMap;
 const pr = autoPR(R, 2), S = new THREE.Scene(), C = new THREE.PerspectiveCamera(26, 1, 0.1, 80);
 /* 真实的白色会客厅：光和背景来自同一张全景照片 */
 S.background = new THREE.Color("#e9e6e4"); S.environment = studioEnv(R, { sky: "#e6e4e2", ground: "#8d8580", panels: [["#ffffff", 5, 7, 6, 5, 5, 6]] }); roomOf(R, "salon", { at: [0, -1.72, -9], u: 0.42, v: 0.06 }).then(({ env, back }) => { S.environment = env; S.add(back); });

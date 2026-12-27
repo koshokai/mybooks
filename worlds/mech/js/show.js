@@ -68,14 +68,15 @@ export function createShow({ sfx = () => {} } = {}) {
     <div class="cd-line"></div>
     <div class="cd-en">${o.en ? `<span class="sw-m">${esc(o.en)}</span>` : ""}${o.sub ? `<p>${esc(o.sub)}</p>` : ""}</div>
     <div class="cd-haz sw-haz"></div><div class="cd-tag sw-m">${esc(o.tag || "Tide Heart")}</div>`;
-  function runCard(node, dur) {
+  /** until：战区还没备好就先不掀开；点得早也算数，一备好马上掀 */
+  function runCard(node, dur, until) {
     return ready.then(() => new Promise((res) => {
-      let tm = 0; const ctl = { any: () => { if (performance.now() - ctl.t0 > 380) fin(); } };
-      const fin = () => { if (ctl.dead) return; clearTimeout(tm); pop(ctl, 520).then(res); };
+      let tm = 0, ok = !until, want = false; if (until) until.then(() => { ok = true; want && fin(); }); const ctl = { any: () => { if (performance.now() - ctl.t0 > 380) fin(); } };
+      const fin = () => { if (ctl.dead) return; if (!ok) { want = true; return; } clearTimeout(tm); pop(ctl, 520).then(res); };
       node.addEventListener("pointerup", ctl.any); push(node, ctl); snd("card"); tm = setTimeout(fin, dur * 1000);
     }));
   }
-  const card = (o = {}) => runCard(cardNode(o, cardBody(o)), o.dur || 3.4);
+  const card = (o = {}) => runCard(cardNode(o, cardBody(o)), o.dur || 3.4, o.until);
   const logo = (o = {}) => {
     const t = { title: tr(o.title || "潮心防线"), seal: tr(o.seal || ""), en: o.en || "Tide Heart", sub: tr(o.sub || "七座灯站，一条回家的路"), no: tr(o.no || ""), accent: o.accent }; t.n = Math.max(5, wide(t.title));
     return runCard(cardNode(t, `<div class="lg-a">${EMB}<b class="sw-s">灯站与归灯号</b><span class="sw-m">Tideheart Line</span></div><div class="lg-b"><div class="lg-beam"></div>${cardBody(t)}</div>`), o.dur || 4.6);

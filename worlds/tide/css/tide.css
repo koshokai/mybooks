@@ -142,7 +142,7 @@ body.nobars .sub, body.thin .sub { bottom: calc(var(--safe-b) + 108px); }
 .pause h3 { margin: 0 0 10px; font-weight: 600; letter-spacing: .5em; padding-left: .5em; }
 
 /* 开始 */
-.start { position: fixed; z-index: 50; inset: 0; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 120%, #1a2b3a 0%, #070b10 55%, #030406 100%); transition: opacity 1.4s ease; }
+.start { position: fixed; z-index: 50; inset: 0; display: flex; align-items: center; justify-content: center; background: linear-gradient(rgba(8, 14, 22, .42), rgba(8, 14, 22, .62)), url(../../../hub/img/tide.webp) 50% 20% / cover no-repeat #1c2c3a; transition: opacity 1.4s ease; }
 .start::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 38%; background: repeating-linear-gradient(180deg, rgba(232, 197, 138, .05) 0 1px, transparent 1px 14px); -webkit-mask: linear-gradient(to top, #000, transparent); mask: linear-gradient(to top, #000, transparent); animation: tide 9s ease-in-out infinite alternate; }
 @keyframes tide { to { transform: translateY(-12px); } }
 .start.out { opacity: 0; pointer-events: none; }
