@@ -184,7 +184,7 @@ export const EYES = { greyreef: { iris: "#7d8076", pu: 0.34, slit: 1 }, hammer: 
 export function painter(id, parts, variant) {
   if (SMALLSKIN[id]) { const f = SMALLSKIN[id](), B = parts[0]; return (q, u, w) => ({ c: f(q, u, w, q.pos(u, q.id === "body" ? w / 2 : w), q === B ? B.sOf(u) : 0, w * 3.14159 - 1.5708) }); }
   const f = SKIN[id](parts, variant), E = EYES[id] || { iris: "#8a8474", pu: 0.5 }, ir = col(E.iris), B = parts.find((p) => p.id === "body");
-  return (q, u, w) => { const p = q.pos(u, q.half || q.id === "body" ? w / 2 : w); if (q.id === "eye") { const a = w * 6.283, r = E.slit ? Math.hypot(Math.cos(a) * u * 2.1, Math.sin(a) * u * 0.8) : u; let c = r < E.pu ? [0.003, 0.003, 0.004] : L3(ir, mk(ir, 0.45), smooth(E.pu, 0.8, u) * 0.6 + 0.3 * N(a * 3, u * 9, 0, 3)); c = L3(c, mk(ir, 0.12), smooth(0.84, 0.95, u)); return { c }; }
+  return (q, u, w) => { const p = q.pos(u, q.half || q.id === "body" ? w / 2 : w); if (q.id === "eye") { if (E.f) return { c: E.f(0.5 + 0.5 * u * Math.cos(w * 6.283), 0.5 + 0.5 * u * Math.sin(w * 6.283), u) }; const a = w * 6.283, r = E.slit ? Math.hypot(Math.cos(a) * u * 2.1, Math.sin(a) * u * 0.8) : u; let c = r < E.pu ? [0.003, 0.003, 0.004] : L3(ir, mk(ir, 0.45), smooth(E.pu, 0.8, u) * 0.6 + 0.3 * N(a * 3, u * 9, 0, 3)); c = L3(c, mk(ir, 0.12), smooth(0.84, 0.95, u)); return { c }; }
     return f(q, u, w, p, q === B ? B.sOf(u) : 0, w * 3.14159 - 1.5708); };
 }
 /** 别的展厅的皮肤画法（bay-skin.js 等）共用这些笔 */

@@ -3,7 +3,7 @@ import * as THREE from "three";
 
 const A = new URL("../assets/", import.meta.url).href, cache = {}, L = new THREE.TextureLoader();
 /** 预先载入贴图；带 c 结尾的是颜色图 */
-export function pre(...names) { return Promise.all(names.map((n) => (cache[n] ||= L.loadAsync(A + n + ".webp" + (/^(ocean\/|bay\/|old\/|gem\/|rk\dc|sandc|reefc)/.test(n) ? "?v=3" : "")).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.name = n; if (!/n$/.test(n)) t.colorSpace = THREE.SRGBColorSpace; return (cache[n].t = t); })))); }
+export function pre(...names) { return Promise.all(names.map((n) => (cache[n] ||= L.loadAsync(A + n + ".webp" + (/^(ocean\/|bay\/|old\/|gem\/|river\/|rk\dc|sandc|reefc)/.test(n) ? "?v=3" : "")).then((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; t.name = n; if (!/n$/.test(n)) t.colorSpace = THREE.SRGBColorSpace; return (cache[n].t = t); })))); }
 export const tex = (n) => cache[n] && cache[n].t;
 
 /** 扫描模型包：每块各自带 uv、法线、环境遮蔽（写进顶点色） */
