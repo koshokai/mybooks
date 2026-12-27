@@ -23,8 +23,6 @@ export const CREW = /* glsl */ `
     else if (B < 10.5) { rZ(q, e.x); rZ(n, e.x); rY(q, e.y); rY(n, e.y); }
     p = q + aJ.xyz; if (B > 9.5) { vec3 h = vec3(uC2.zw, 0.0); p -= h; rZ(p, s.y); rZ(n, s.y); p += h; }
   }`;
-/** 复原动物身上的一圈暖金色轮廓光：和活着的分得开 */
-export const rim = (k = 0.5) => (s) => { s.fragmentShader = s.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n { float rf = 1.0 - clamp(abs(dot(normal, normalize(vViewPosition))), 0.0, 1.0); totalEmissiveRadiance += vec3(1.0, 0.70, 0.28) * rf * rf * rf * ${k.toFixed(2)}; }`); };
 export function crewMat(map, S, { rough = 0.5, env = 0.35, key = "", hook = null, trans = 0, coat = 0, bump = 0 } = {}) {
   const C = S.crew, u = { uC1: { value: new THREE.Vector4(...C[0]) }, uC2: { value: new THREE.Vector4(...C[1]) }, uC3: { value: new THREE.Vector4(...(C[2] || [0, 0, 0, 0])) } };
   const m = sea(new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: rough, envMapIntensity: env, side: THREE.DoubleSide, ...(bump ? { bumpMap: map, bumpScale: bump } : {}) }), { key: "crew", trans }), b = m.onBeforeCompile; void coat;
