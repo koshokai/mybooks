@@ -5,8 +5,9 @@ import * as THREE from "three";
 import { Hall, clamp, lerp, U } from "./hall.js";
 import { makeSnow, makeShafts } from "./stage.js";
 import { pre, rocks } from "./real.js";
-import { Pod, preFauna } from "./pod.js";
-import { Crew, rim } from "./crew.js";
+import { Pod, geoOf, preFauna } from "./pod.js";
+import { Crew, crewGeo, rim } from "./crew.js";
+import { lay, stash, take } from "./slice.js";
 import { Lane } from "./lanes.js";
 import "./old-shapes.js";
 import { LANES, DRIFT, CLING } from "./old-map.js";
@@ -21,6 +22,7 @@ const FOG = "#155458", GND = { up: 0.062, dn: 0.132, side: 0.262 }, REST = [[0.4
 
 export class OldHall extends Hall {
   static pre() { return Promise.all([rocks(), pre("sandc", "sandn", "reefc", "reefn"), preFauna([...Object.keys(FISH), "lampr", ...Object.keys(BUGS)].map((k) => "old/" + k))]); }
+  static bits(ctx) { const sm = Math.min(innerWidth, innerHeight) < 700, q = sm ? 0.75 : 1, k = lay(); return [...[...Object.keys(FISH), "lampr"].map((id) => () => geoOf(id, q)), ...Object.keys(BUGS).map((id) => () => crewGeo(id, id === "horsecrab" || id === "nautilus" ? 1 : q)), () => stash("old" + k, () => build(k, sm ? 0.8 : 1, eyeAt(ctx.stage, k === "port")))]; }
   constructor(ctx) {
     super(ctx, "old"); this.name = "远古厅"; this.landH = 6.4; this.bloom = [0.32, 0.88]; this.vivid = 1.05; this.water = { ck: 2.6, cc: "#ffe9b8", cc2: "#bff0dc", surf: 30 }; this.tools = [{ id: "flip", n: "扶一把", i: "flip" }, { id: "clam", n: "蛤蜊", i: "clam" }, { id: "dusk", n: "帘子", i: "dusk" }];
     const s = this.scene, small = Math.min(innerWidth, innerHeight) < 700; this.small = small; this.fc = new THREE.Color(FOG); this.fd = new THREE.Color("#0c2242"); this.fg = this.fc.clone(); s.fog = new THREE.Fog(this.fg, 12, 50); this.frame.bot.set("#2b6a62"); this.frame.top.set("#d2b878");
@@ -31,7 +33,7 @@ export class OldHall extends Hall {
     this.crew.nautilus.mat.color.setScalar(0.84); this.crew.endo.mat.color.setScalar(0.9); this.jets = {}; for (const id of ["nautilus", "ammon"]) this.jets[id] = this.crew[id].L.map((b, k) => ({ b, a: k * 1.7 + Math.random(), t: Math.random() * 3, v: 0.4, d: k & 1 ? -1 : 1 })); this.trail = new Trail(s); this.clams = []; this.sets = {}; this.dim = 0; this.pull = 0; this.puffT = 0; this.early(); this.clams.push(this.mkClam(0, 0));
   }
   /* ---------------- 版面 ---------------- */
-  onLayout(W, port) { this.W0.cu.uB.value.set(W.cx, W.y1 + 0.12, W.hx + 0.15, W.y1 - W.y0 + 0.3); const k = port ? "port" : "land"; if (this.kind === k) return; this.kind = k; const st = this.ctx.stage, P = LANES[k], A = (this.sets[k] ||= { lanes: Object.fromEntries(Object.keys(P).map((i) => [i, new Lane(P[i])])), sea: build(k, this.small ? 0.8 : 1, eyeAt(st, port)) }); for (const j in this.sets) this.sets[j].sea.grp.removeFromParent(); this.scene.add(A.sea.grp); this.G = A.sea; const L = (this.L0 = A.lanes);
+  onLayout(W, port) { this.W0.cu.uB.value.set(W.cx, W.y1 + 0.12, W.hx + 0.15, W.y1 - W.y0 + 0.3); const k = port ? "port" : "land"; if (this.kind === k) return; this.kind = k; const st = this.ctx.stage, P = LANES[k], A = (this.sets[k] ||= { lanes: Object.fromEntries(Object.keys(P).map((i) => [i, new Lane(P[i])])), sea: take("old" + k, () => build(k, this.small ? 0.8 : 1, eyeAt(st, port))) }); for (const j in this.sets) this.sets[j].sea.grp.removeFromParent(); this.scene.add(A.sea.grp); this.G = A.sea; const L = (this.L0 = A.lanes);
     const re = (e, id) => { const o = e.lane ? e.s / e.lane.len : Math.random(); e.lane = L[id]; e.s = o * e.lane.len; }; for (const e of this.E) re(e, e.id); for (const id in this.T) re(this.T[id], id); for (const id in this.A) re(this.A[id], id); re(this.crab, "crab"); re(this.pair, "pair"); if (!this.p0) { this.p0 = 1; this.crab.s = L.crab.near(-0.7 * this.crab.d + L.crab.cx, 1.6); this.pair.s = L.pair.near(L.pair.cx, -0.5); for (const id of ["coela", "anoma"]) { const e = this.E.find((q) => q.id === id) || this.A[id]; e.s = L[id].near(-e.d * 0.8, 3); } } this.crab.mode = "walk"; this.crab.roll = this.crab.h = 0;
     /* 横屏的窗又宽又矮，地上走的放大一点，才看得清 */ const H = this.crew.horsecrab.L; H[0].size = port ? 1.98 : 2.25; H[1].size = port ? 1.72 : 2.0; H[2].size = H[1].size * 0.83; this.kT = port ? 1.05 : 1.14; const D = DRIFT[k]; for (const id in this.jets) this.jets[id].forEach((j, i) => { j.h = D[id][i]; j.b.on = !!j.h; }); this.seatLampreys(k); while (this.clams.length) this.dropClam(0); }
   /** 七鳃鳗：用嘴吸住石头，身子顺着水漂 */

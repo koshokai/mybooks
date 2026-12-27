@@ -5,7 +5,8 @@ import * as THREE from "three";
 import { Roam, TAU, U, _v, _w, clamp, lerp, sm, wrapA } from "./roam.js";
 import { makeSnow, makeShafts } from "./stage.js";
 import { pre, rocks } from "./real.js";
-import { preFauna } from "./pod.js";
+import { geoOf, preFauna } from "./pod.js";
+import { lay, stash, take } from "./slice.js";
 import { School } from "./schools.js";
 import { Shadows } from "./field.js";
 import { Spray, splitOf } from "./bay.js";
@@ -25,6 +26,7 @@ const NEED = 5, TAPS = 14, IDS = ["arapaima", "boto", "arowana", "redtail", "leo
 
 export class RiverHall extends Roam {
   static pre() { return Promise.all([rocks(), pre("sandc", "sandn", "reefc", "reefn", ...["barkc", "barkn", "litc", "litn", "leafc", "leafa", "lily", "far", "moth", "fig"].map((k) => "river/" + k)), preFauna(IDS)]); }
+  static bits() { const sm = Math.min(innerWidth, innerHeight) < 700, q = sm ? 0.75 : 1, k = lay(); return [...IDS.filter((id) => !id.includes("/")).map((id) => () => geoOf(id, q)), () => stash("river" + k, () => build(k, sm ? 0.72 : 1))]; }
   constructor(ctx) {
     super(ctx, "river"); this.name = "雨林大河厅"; this.landH = 6.4; this.bloom = [0.24, 0.94]; this.vivid = 1.06; this.water = { ck: 2.0, cc: "#ffe9a8", surf: 4.45 }; this.tools = [{ id: "shake", n: "摇果子", i: "fruit" }, { id: "bait", n: "草梗", i: "reed" }, { id: "rain", n: "点水", i: "drops" }];
     const s = this.scene, sml = this.small, i = sml ? 0 : 1; this.fc = RU.uFog.value; s.fog = new THREE.Fog(this.fc, 12, 50); this.frame.bot.set("#2a2c18"); this.frame.top.set("#7d8658"); this.lights({ sun: 3.4, sunC: "#ffefcf", sky: "#dfe8cc", gnd: "#4e4a30", hemi: 1.0, front: 0.9, frontC: "#fff4e0", pos: [-4, 13, 5] }); world(s); this.shaft = makeShafts(s, { z: 0.6, col: "#f0dc98", k: 0.05 }); makeSnow(s, sml ? 130 : 220, { a: 0.3, box: [18, 4, 8], size: 0.02, col: "#e8dca8" });
@@ -38,7 +40,7 @@ export class RiverHall extends Roam {
   }
   /* ---------------- 版面 ---------------- */
   onLayout(W, port) { const k = port ? "port" : "land", st = this.ctx.stage; RU.uYs.value = this.ys = this.mir.y = SURF[k]; this.water.surf = this.ys; if (st.hall === this) U.uSurf.value = this.ys; this.mir.k = (this.ys - st.camY) / st.dist + 0.05; { const q = (st.dist + 48.6) / st.dist; RU.uHz.value.set(st.camY + (this.ys - st.camY) * q, q); } FAR.value.set(port ? 0.2 : 0.13, port ? 0.40 : 0.5); if (this.kind === k) return; this.kind = k;
-    const A = (this.sets[k] ||= { sea: build(k, this.small ? 0.72 : 1), rise: Object.fromEntries(Object.keys(RISE[k]).map((i) => [i, new Breath(RISE[k][i])])) }); for (const j in this.sets) this.sets[j].sea.grp.removeFromParent(); this.scene.add(A.sea.grp); this.G = A.sea; this.relane(A.lanes || LANES[k]); A.lanes = this.L0; const H = (this.H = HOME[k]), ys = this.ys;
+    const A = (this.sets[k] ||= { sea: take("river" + k, () => build(k, this.small ? 0.72 : 1)), rise: Object.fromEntries(Object.keys(RISE[k]).map((i) => [i, new Breath(RISE[k][i])])) }); for (const j in this.sets) this.sets[j].sea.grp.removeFromParent(); this.scene.add(A.sea.grp); this.G = A.sea; this.relane(A.lanes || LANES[k]); A.lanes = this.L0; const H = (this.H = HOME[k]), ys = this.ys;
     for (const id in this.rise) { const e = this.rise[id], o = e.lane ? e.s / e.lane.len : Math.random(); e.lane = A.rise[id]; e.s = o * e.lane.len; for (const b of e.P.L) b.was = 0; }
     this.turt.forEach((b, i) => { const q = H.turt[i]; b.on = !!q; if (!q) return; b.size = 0.6 * q[2]; const g = this.G; this.G = g.log; this.lie(b, q[0], LOG[k][2] + 0.02, q[1], 0.112, 0, [[0.24, 0.25], [0.24, -0.25], [-0.39, 0.2], [-0.39, -0.2]]); this.G = g; b.home = b.yaw; });
     { const f = perchAt(H.leaf), t = 0.6, [x, y, d] = f(t), b = this.frog, g = -d / 1, yw = -2.55; b.size = port ? 0.3 : 0.34; b.yaw = yw; b.pitch = Math.atan(g * Math.cos(yw)); b.roll = -Math.atan(g * Math.sin(yw)); b.pos.set(x, y + 0.212 * b.size, H.leaf[2]); b.y0 = b.pos.y; b.s0 = b.size; }

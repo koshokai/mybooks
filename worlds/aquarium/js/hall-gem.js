@@ -10,6 +10,7 @@ import { isPhoto, prePhoto } from "./photofish.js";
 import { Crew, crewGeo, outline } from "./crew.js";
 import "./gem-shapes.js";
 import { CARPET, HOME as HOMELIST, HOVER, STATION } from "./gem-map.js";
+import { lay, stash, take as pick } from "./slice.js";
 import { DIM, Shadows, WATER, glints, stage as build, world } from "./gem.js";
 
 const TAU = Math.PI * 2, _v = new THREE.Vector3(), _w = new THREE.Vector3(), _q = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1), sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, damp = (k, dt) => 1 - Math.exp(-k * dt);
@@ -19,6 +20,7 @@ const FEET = { cleaner: [0.26, -0.1, 0.14, 0.42, 0.17], fire: [0.26, -0.1, 0.14,
 
 export class GemHall extends Hall {
   static pre() { return Promise.all([rocks(), preScan("gem/wood"), pre("sandc", "sandn", "gem/woodc", "gem/woodn"), preFauna([...CREW, ...Object.keys(FISH).filter((k) => !isPhoto(k))].map((k) => "gem/" + k)), prePhoto(Object.keys(FISH))]); }
+  static bits() { const sm = Math.min(innerWidth, innerHeight) < 700, q = sm ? 0.72 : 1, k = lay(); return [...CREW.map((id) => () => crewGeo(id, id === "mantis" ? Math.max(q, 0.85) : q)), ...CREW.map((id) => () => outline(id, id === "mantis" ? Math.max(q, 0.85) : q)), ...Object.keys(FISH).map((id) => () => geoOf(id, q)), () => stash("gem" + k, () => build(k, sm ? 0.8 : 1))]; }
   constructor(ctx) {
     super(ctx, "gem"); this.name = "彩虾与蟹厅"; this.winW = 3.2; this.landH = 4.5; this.bloom = [0.24, 0.92]; this.vivid = 1.1; this.water = { ck: 0.45, cc: "#fff6e6", cc2: "#d8ece4", surf: 30 }; this.tools = [{ id: "clean", n: "轻轻摸", i: "stroke" }, { id: "eyes", n: "小手电", i: "torch" }, { id: "snail", n: "带壳的贝", i: "snail" }];
     const s = this.scene, small = Math.min(innerWidth, innerHeight) < 700; this.small = small; s.fog = new THREE.Fog(WATER, 10, 24); this.frame.bot.set("#1c2c2a"); this.frame.top.set("#4a7470");
@@ -28,7 +30,7 @@ export class GemHall extends Hall {
     this.mode = { mantis: "out", mk: 0, out: 0.8, den: "work", dk: 0, dig: 0, ob: 0.9, fish: "away", fk: 0, fs: 0 }; this.sets = {}; this.look2 = [0, 0, 0, 0, 0, 0]; this.fishT = 26 + Math.random() * 20; this.dim = 0; this.torch = new THREE.Vector3(0, 2, 0.6); this.found = []; this.strokes = 0; this.bins = new Float32Array(8); this.early(); this.shell = this.mkShell(0, 1);
   }
   /* ---------------- 版面 ---------------- */
-  onLayout(W, port) { this.W0.u.uB.value.set(W.cx, W.cy, W.hx + 0.3, W.hy + 0.4); this.W0.u.uT.value.z = port ? 0.62 : 0.6; const k = port ? "port" : "land"; if (this.kind === k) return; this.kind = k; for (const j in this.sets) this.sets[j].grp.removeFromParent(); const G = (this.G = this.sets[k] ||= build(k, this.small ? 0.8 : 1)); this.scene.add(G.grp);
+  onLayout(W, port) { this.W0.u.uB.value.set(W.cx, W.cy, W.hx + 0.3, W.hy + 0.4); this.W0.u.uT.value.z = port ? 0.62 : 0.6; const k = port ? "port" : "land"; if (this.kind === k) return; this.kind = k; for (const j in this.sets) this.sets[j].grp.removeFromParent(); const G = (this.G = this.sets[k] ||= pick("gem" + k, () => build(k, this.small ? 0.8 : 1))); this.scene.add(G.grp);
     /* 每一只搬到这一版的住处 */ for (const id in this.crew) for (const b of this.crew[id].L) b.on = false; for (const b of this.pods.mandarin.L) b.on = false; const n = {}, take = (id) => { const L = (this.crew[id] || this.pods[id]).L, b = L[(n[id] = (n[id] ?? -1) + 1)]; b.on = true; return b; }; this.U = []; let j = 0;
     for (const [id, x, i, d, rx, rz, dir] of G.home) { const z = i < 0 ? d : G.br[i].z(x); if (id === "mandarin") { const b = take(id); this.U.push({ id, b, x0: x, z0: z, rx, rz, dir, x, z, tx: x, t: 1 + j, fish: 1, d: dir > 0 ? 1 : -1, yw: dir > 0 ? 0 : Math.PI, hop: 0, i }); j++; continue; } const u = this.unit(id, take(id), x, z, rx, rz, dir, i < 0 ? G.at : (X, Z) => G.br[i].at(X, Z), j++); u.i = i; u.br = i < 0 ? null : G.br[i]; } this.ways = null;
     { const c = G.carpet; for (const [id, u, w, dir] of CARPET[k].on) this.unit(id, take(id), c.cx + u * c.rx, c.cz + w * c.rz, 0.025, 0.015, dir, (x, z) => c.tip(x, z) - 0.012, j++).an = 1; }

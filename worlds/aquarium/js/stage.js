@@ -126,15 +126,15 @@ export class Stage {
     [this.bloom.strength, this.bloom.threshold] = h.bloom || [0.45, 0.8]; this.grain.uniforms.uVivid.value = h.vivid || 0.95; this.layout();
   }
   /** 一个厅用到的全部贴图 */
-  texs(h) { const T = new Set(); h.scene.traverse((o) => { for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k] && m[k].isTexture) T.add(m[k]); for (const k in m.uniforms || {}) { const v = m.uniforms[k].value; if (v && v.isTexture) T.add(v); } } }); return T; }
+  texs(h, deep) { const T = new Set(), P = this.renderer.properties; h.scene.traverse((o) => { for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k] && m[k].isTexture) T.add(m[k]); for (const us of [m.uniforms, deep && P.get(m).uniforms]) for (const k in us || {}) { const v = us[k] && us[k].value; if (v && v.isTexture) T.add(v); } } }); return T; }
   /** 走远了的厅先把显存还回来；再去时照 warm() 重新传一遍，几个厅共用的沙石贴图留着 */
   chill(h, keep) { const K = new Set([this.env]); for (const k of keep) for (const x of this.texs(k)) K.add(x); for (const x of this.texs(h)) if (!K.has(x) && !x.isRenderTargetTexture && x.image && !/^(sand|reef|rk)/.test(x.name)) x.dispose(); h.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); h.cold = true; }
   /** 换厅前先把新厅的着色程序编译好、贴图传上显卡，旧厅照常亮着 */
   async warm(h) {
     const r = this.renderer, old = [this.hall, h.scene.environment], tg = r.getRenderTarget(); h.scene.environment = this.env; h.scene.add(this.frame); r.setRenderTarget(this.composer.renderTarget2);
     try { const p = r.getContext().getExtension("KHR_parallel_shader_compile") ? r.compileAsync(h.scene, this.camera) : r.compile(h.scene, this.camera); r.setRenderTarget(tg); if (old[0]) old[0].scene.add(this.frame); await Promise.race([p, new Promise((f) => setTimeout(f, 5000))]); } catch (e) { console.warn(e); r.setRenderTarget(tg); if (old[0]) old[0].scene.add(this.frame); }
-    const T = this.texs(h);
-    let t0 = performance.now(); for (const x of T) { if (x.isRenderTargetTexture || !x.image || x.image.data === null) continue; try { r.initTexture(x); } catch (e) { /* 还没载完的，等用到再传 */ } if (performance.now() - t0 > 6) { await rest(); t0 = performance.now(); } }
+    const T = this.texs(h, true); /* 连写在着色器里的沙石贴图也算上 */
+    let t0 = performance.now(); for (const x of T) { if (x.isRenderTargetTexture || !x.image || x.image.data === null) continue; if (x.image.decode) await x.image.decode().catch(() => {}); /* 先在后台解码，再上传 */ try { r.initTexture(x); } catch (e) { /* 还没载完的，等用到再传 */ } if (performance.now() - t0 > 6) { await rest(); t0 = performance.now(); } }
     await this.soak(h);
   }
   /** 新厅先在后台一件一件地画过（连影子）：显卡第一次画一种材质要现做一遍准备，全挤在一帧里会顿住。每帧只占几毫秒，旧厅照常动着 */
