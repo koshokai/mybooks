@@ -5,7 +5,10 @@
 import * as THREE from "three";
 import { t as tr } from "./i18n.js";
 import * as gear from "./gear.js";
+import { NAMES } from "./outpost.js";
 const V = THREE.Vector3, PI = Math.PI, R = Math.random, rr = (a, b) => a + (b - a) * R(), hyp = Math.hypot;
+/** 竞速路线放大多少：地图变大以后，路标铺到外圈去 */
+const WIDE = 1.3;
 
 /** 深渊难度每天轮换两条词缀 */
 export const MODS = [
@@ -29,8 +32,8 @@ export function extend(K, hud) {
 
   /** 从 a 到 b 绕开岩石的路线 */
   K.route = (a, b, r = 12) => {
-    const C = 13, N = Math.ceil((G.R * 2) / C) + 2, O = (N * C) / 2, id = (i, j) => i * N + j, ci = (v) => Math.max(0, Math.min(N - 1, Math.floor((v + O) / C))), pt = (i, j) => [i * C - O + C / 2, j * C - O + C / 2], keep = G.world.dyn, free = new Int8Array(N * N), q = new V(); G.world.dyn = [];
-    const ok = (i, j) => { const k = id(i, j); if (free[k]) return free[k] > 0; const [x, z] = pt(i, j); q.set(x, 0, z); const f = hyp(x, z) < G.R - 12 && !G.world.push(q, r, 2); free[k] = f ? 1 : -1; return f; };
+    const C = 13, RR = Math.min(G.R, Math.max(470, hyp(a[0], a[1]) + 90, hyp(b[0], b[1]) + 90)), N = Math.ceil((RR * 2) / C) + 2, O = (N * C) / 2, id = (i, j) => i * N + j, ci = (v) => Math.max(0, Math.min(N - 1, Math.floor((v + O) / C))), pt = (i, j) => [i * C - O + C / 2, j * C - O + C / 2], keep = G.world.dyn, free = new Int8Array(N * N), q = new V(); G.world.dyn = [];
+    const ok = (i, j) => { const k = id(i, j); if (free[k]) return free[k] > 0; const [x, z] = pt(i, j); q.set(x, 0, z); const f = hyp(x, z) < RR - 12 && !G.world.push(q, r, 2); free[k] = f ? 1 : -1; return f; };
     const si = ci(a[0]), sj = ci(a[1]), ti = ci(b[0]), tj = ci(b[1]), g = new Float32Array(N * N).fill(1e9), from = new Int32Array(N * N).fill(-1), open = [[0, si, sj]]; g[id(si, sj)] = 0; let found = false, guard = 0;
     while (open.length && guard++ < 9000) { let m = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[m][0]) m = i; const [, i, j] = open.splice(m, 1)[0]; if (i === ti && j === tj) { found = true; break; } for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) { if (!x && !y) continue; const u = i + x, v = j + y; if (u < 0 || v < 0 || u >= N || v >= N || (!ok(u, v) && !(u === ti && v === tj))) continue; const c = g[id(i, j)] + (x && y ? 1.414 : 1); if (c < g[id(u, v)] - 1e-4) { g[id(u, v)] = c; from[id(u, v)] = id(i, j); open.push([c + hyp(u - ti, v - tj), u, v]); } } }
     let L = [[b[0], b[1]]]; if (found) { let k = id(ti, tj); while (from[k] >= 0) { k = from[k]; L.push(pt(Math.floor(k / N), k % N)); } L.push([a[0], a[1]]); L.reverse(); } else L = [[a[0], a[1]], [b[0], b[1]]];
@@ -38,9 +41,21 @@ export function extend(K, hud) {
     const O2 = [L[0]]; let i = 0; while (i < L.length - 1) { let j = L.length - 1; while (j > i + 1 && !see(L[i], L[j])) j--; O2.push(L[j]); i = j; } G.world.dyn = keep; return O2;
   };
 
+  /** 换个地方打：往一处还没去过的废弃设施推进，到了返回它的位置。d0–d1 = 离现在多远 */
+  K.pickYard = (o = {}) => {
+    const L = (G.outs || []).filter((q) => !q.used), [d0, d1] = o.d || [190, 430], mid = (d0 + d1) / 2, sc = (q) => { const d = dist(q.x, q.z); return Math.abs(d - mid) + (d < d0 || d > d1 ? 500 : 0) - hyp(q.x, q.z) * 0.12; }; L.sort((a, b) => sc(a) - sc(b)); const q = L[0], at = q || { x: pl.p.x * 0.5, z: pl.p.z * 0.5, r: 30, kind: "" }; if (q) q.used = 1;
+    const dx = pl.p.x - at.x, dz = pl.p.z - at.z, l = Math.max(1, hyp(dx, dz)), s = K.spot(at.x + (dx / l) * (at.r * 0.7 + 24), at.z + (dz / l) * (at.r * 0.7 + 24), 14); return { x: s.x, z: s.z, cx: at.x, cz: at.z, r: at.r, kind: at.kind }; };
+  K.yard = function* (label, note, o = {}) { const y = o.at || K.pickYard(o); K.goal(label, note); G.way = { x: y.x, z: y.z, y: 40, r: o.r || 44, label: NAMES[y.kind] || "目的地" }; while (dist(y.x, y.z) > (o.r || 44)) yield 0; G.way = null; G.sfx("ui", null, 0.6); return y; };
+  /** 端窝点：设施旁边趴着一伙杂兵（mix = [[类型, 数量], ...]），走近了它们醒过来。o.on = 到了以后要说要做的；o.next = 打掉一半以后再来一批 */
+  K.camp = function* (label, note, mix, o = {}) {
+    const y = K.pickYard(o); let k = 0; for (const [t, n] of mix) { K.mob(t, n, { at: [y.cx, y.cz], r: y.r + 11 + 5 * k++, sleep: 1, elite: o.elite }); }
+    yield 0.2; yield* K.yard(label, note, { at: y, r: o.near || 60 }); K.rouse(); G.sfx("alarm", null, 0.35); K.goal(o.fight || "清掉这一处", o.tip || "它们醒了"); if (o.on) yield* o.on(y);
+    if (o.next) { const n = G.heavy().length; while (G.heavy().length > n / 2) yield 0; o.next(y); yield 1.5; } yield* K.clear(0, o.max || 150);
+  };
+
   /** 竞速：限时冲过一串路标，每过一个加时间 */
   K.race = function* (label, pts, o = {}) {
-    const L = pts.map(([x, z]) => K.spot(x, z, 16)), r = o.r || 24, k = G.easy < 0.8 ? 1.5 : G.easy > 1.2 ? 0.92 : 1.12; let T = (o.T || 34) * k, beep = 0; K.goal(label, "");
+    const L = pts.map(([x, z]) => K.spot(x * WIDE, z * WIDE, 16)), r = o.r || 24, k = (G.easy < 0.8 ? 1.5 : G.easy > 1.2 ? 0.92 : 1.12) * 1.14; let T = (o.T || 34) * k, beep = 0; K.goal(label, "");
     for (let i = 0; i < L.length; i++) { const q = L[i]; G.way = { x: q.x, z: q.z, r, label: `${tr("路标")} ${i + 1} / ${L.length}` }; if (o.at && o.at[i]) o.at[i](q);
       while (dist(q.x, q.z) > r) { T -= dt(); sub(`${tr("剩余")} ${Math.max(0, T).toFixed(0)} ${tr("秒")}　${i} / ${L.length}`); if (T < 10 && (beep -= dt()) < 0) { beep = 1; G.sfx("tick", null, 0.9); } if (T <= 0) { G.way = null; yield* fail(o.why || "没能赶在时限之前"); } yield 0; }
       if (i < L.length - 1) { const a = (o.add || 15) * k; T += a; hud.toast(`+${Math.round(a)} ${tr("秒")}`, 0.9); } G.sfx("relay", null, 0.6); G.fx.ball(new V(q.x, 6, q.z), 4, 40, 0.5, [0.6, 2, 1.8], 0.8, 0.05); pl.tide = Math.min(100, pl.tide + 8); }

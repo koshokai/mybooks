@@ -13,15 +13,23 @@ export { POI, mate };
 const V = THREE.Vector3, PI = Math.PI, R = Math.random;
 /** 机甲敌人：从天上砸下来，一次最多三台 */
 const TROOP = new Set(["blade", "shield", "gunner"]);
+/** 杂兵：成群围上来；场上最多七台，多的排队等 */
+const GRUNT = new Set(["yi", "ding", "chui"]), GMAX = 7;
 
+/** 信使的路线按整张地图放大：追着它一路飞到外圈去 */
+const CHASE = 1.55;
 export function makeKit(G, hud) {
   const pl = G.pl, K = {
     G, say: (w, t) => G.say(w, t), goal: (a, b) => hud.goal(a, b), tut: (k) => hud.tut(k), wait: function* (n) { yield n; },
     /** 连续台词，等说完 */
     *talk(L) { for (const [w, t0] of L) { const t = tr(t0); G.say(w, t); yield 1.5 + t.length * 0.105 * PACE; } },
     /** 刷怪：type, 数量, {d 距离, a 相对镜头角度, w 扇面宽, at:[x,z], y, goal, elite, gap} */
-    spawn(type, n = 1, o = {}) { if (n > 1 && type !== "limu") n = Math.min(TROOP.has(type) ? 3 : 9, Math.round(n * (type === "crab" || TROOP.has(type) ? (G.mass + 1) / 2 : G.mass))); for (let i = 0; i < n; i++) G.later(i * (o.gap ?? 0.35), () => { if (G.mode !== "play") return; const u = n > 1 ? i / (n - 1) - 0.5 : 0, c = o.at || [pl.p.x, pl.p.z], a = o.at ? (i / n) * 6.283 + R() : G.cam.yaw + (o.a || 0) + u * (o.w ?? 1.3), d = o.at ? (o.r ?? 26) : (o.d ?? (type === "wing" ? 300 : TROOP.has(type) ? 105 : type === "crab" || type === "limu" ? 125 : 175)), q = new V(c[0] + Math.sin(a) * d, 0, c[1] + Math.cos(a) * d), l = Math.hypot(q.x, q.z); if (l > G.R - 25 && type !== "wing") q.multiplyScalar((G.R - 25) / l); const fly = type === "jelly" || type === "ray" || type === "wing"; if (!fly) G.world.push(q, 9, 2); const y = fly ? o.y ?? (type === "wing" ? Math.max(70, pl.p.y) + R() * 40 : 48 + R() * 25) : type === "crab" ? -5 : 0, f = G.spawn(type, q.x, y, q.z, Math.atan2(pl.p.x - q.x, pl.p.z - q.z), { elite: o.elite || (G.mods.has("elite") && R() < 0.25) }); if (o.goal) f.goal = o.goal; if (!fly && !TROOP.has(type)) { G.fx.splash(new V(q.x, 0, q.z), 2.2); G.sfx("slam", q, 0.8); } }); K.pend = G.time + n * (o.gap ?? 0.35) + 0.1; },
+    spawn(type, n = 1, o = {}) { if (GRUNT.has(type)) return K.mob(type, n, o); if (n > 1 && type !== "limu") n = Math.min(TROOP.has(type) ? 3 : 9, Math.round(n * (type === "crab" || TROOP.has(type) ? (G.mass + 1) / 2 : G.mass))); for (let i = 0; i < n; i++) G.later(i * (o.gap ?? 0.35), () => { if (G.mode !== "play") return; const u = n > 1 ? i / (n - 1) - 0.5 : 0, c = o.at || [pl.p.x, pl.p.z], a = o.at ? (i / n) * 6.283 + R() : G.cam.yaw + (o.a || 0) + u * (o.w ?? 1.3), d = o.at ? (o.r ?? 26) : (o.d ?? (type === "wing" ? 300 : TROOP.has(type) ? 105 : type === "crab" || type === "limu" ? 125 : 175)), q = new V(c[0] + Math.sin(a) * d, 0, c[1] + Math.cos(a) * d), l = Math.hypot(q.x, q.z); if (l > G.R - 25 && type !== "wing") q.multiplyScalar((G.R - 25) / l); const fly = type === "jelly" || type === "ray" || type === "wing"; if (!fly) G.world.push(q, 9, 2); const y = fly ? o.y ?? (type === "wing" ? Math.max(70, pl.p.y) + R() * 40 : 48 + R() * 25) : type === "crab" ? -5 : 0, f = G.spawn(type, q.x, y, q.z, Math.atan2(pl.p.x - q.x, pl.p.z - q.z), { elite: o.elite || (G.mods.has("elite") && R() < 0.25) }); if (o.goal) f.goal = o.goal; if (!fly && !TROOP.has(type)) { G.fx.splash(new V(q.x, 0, q.z), 2.2); G.sfx("slam", q, 0.8); } }); K.pend = G.time + n * (o.gap ?? 0.35) + 0.1; },
     pend: 0,
+    /** 杂兵一伙：type 可以是 "yi" / "ding" / "chui"。没给 at 就从正面一段弧上来；o.sleep = 趴在原地，走近才醒 */
+    mob(type, n = 1, o = {}) { n = Math.max(1, Math.min(6, Math.round(n * (G.mass + 1) / 2))); const gap = o.gap ?? 0.3; for (let i = 0; i < n; i++) { const go = () => { if (G.mode !== "play") return; if (G.foes.reduce((s, f) => s + (f.on && !f.dead && GRUNT.has(f.type) ? 1 : 0), 0) >= GMAX) { K.pend = Math.max(K.pend, G.time + 1.2); G.later(0.9, go); return; } const u = n > 1 ? i / (n - 1) - 0.5 : 0, c = o.at || [pl.p.x, pl.p.z], a = o.at ? (i / n) * 6.283 + R() * 0.8 : G.cam.yaw + (o.a || 0) + u * (o.w ?? 1.5), d = o.at ? (o.r ?? 24) : (o.d ?? 82) + R() * 14, q = new V(c[0] + Math.sin(a) * d, 0, c[1] + Math.cos(a) * d), l = Math.hypot(q.x, q.z); if (l > G.R - 25) q.multiplyScalar((G.R - 25) / l); G.world.push(q, 8, 2); const f = G.spawn(type, q.x, 0, q.z, o.sleep ? R() * 6.28 : Math.atan2(pl.p.x - q.x, pl.p.z - q.z), { elite: o.elite || (G.mods.has("elite") && R() < 0.2), sleep: o.sleep }); if (f.slot !== undefined) f.slot = G.cam.yaw + (i / n) * 6.283; if (o.goal) f.goal = o.goal; }; G.later(o.sleep ? 0 : i * gap, go); } K.pend = Math.max(K.pend, G.time + n * gap + 0.1); },
+    /** 把趴着的全叫醒 */
+    rouse() { for (const f of G.foes) if (f.on && f.st === "sleep") f.wake(); },
     /** 等到剩下不超过 n 个敌人 */
     *clear(n = 0, tmax = 1e9) { let t = 0; while (G.time < K.pend || (G.heavy().length > n && t < tmax)) { t += G.dt || 0.03; yield 0; } },
     /** 战场热度：飞鳞数量、炮火强度（见 heat.js） */
@@ -31,7 +39,7 @@ export function makeKit(G, hud) {
     /** 突围：顶着炮火冲到路标 */
     *run(x, z, r, label, n, g) { G.heat.set(n, g); yield* K.reach(x, z, r, label); },
     /** 追击：信使沿路线逃跑，打下来返回 true，跑掉返回 false */
-    *chase(label, path, o = {}) { const a = Math.atan2(path[0][0] - pl.p.x, path[0][1] - pl.p.z), f = G.spawn("ray", pl.p.x + Math.sin(a) * 60, 24, pl.p.z + Math.cos(a) * 60, a, { flee: path, elite: true, hpK: o.hpK || 1.5 }), w = { x: 0, z: 0, label }; f.prio = 1; G.sfx("screech", f.p, 1); hud.warn("别让它跑了 —— 按住推进追上去"); while (f.on && !f.dead && !f.esc) { w.x = f.p.x; w.z = f.p.z; G.way = w; yield 0; } G.way = null; return !f.esc; },
+    *chase(label, path, o = {}) { path = path.map(([x, z]) => [x * CHASE, z * CHASE]); const a = Math.atan2(path[0][0] - pl.p.x, path[0][1] - pl.p.z), f = G.spawn("ray", pl.p.x + Math.sin(a) * 60, 24, pl.p.z + Math.cos(a) * 60, a, { flee: path, elite: true, hpK: o.hpK || 1.5 }), w = { x: 0, z: 0, label }; f.prio = 1; G.sfx("screech", f.p, 1); hud.warn("别让它跑了 —— 按住推进追上去"); while (f.on && !f.dead && !f.esc) { w.x = f.p.x; w.z = f.p.z; G.way = w; yield 0; } G.way = null; return !f.esc; },
     /** 走到路标 */
     *reach(x, z, r, label) { G.way = { x, z, r, label }; while (Math.hypot(pl.p.x - x, pl.p.z - z) > r) yield 0; G.way = null; G.sfx("ui", null, 0.6); },
     *boss(type, x, z, opt) { G.bossIntro(type, x, z, opt || {}); let t = 0, h = 0; const [n = 7, g = 0.3] = opt && opt.heat || []; while (!G.boss || !G.boss.gone_) { const b = G.boss; if (G.mode === "play" && b && b.on && !b.dead) { t += G.dt || 0.03; const w = b.pinned ? 3 : t < 9 ? 0 : b.phase >= 2 ? 2 : 1; if (w !== h) { h = w; if (w === 3 || !w) G.heat.cool(); else G.heat.set(n * (w === 2 ? 1.5 : 1), g * (w === 2 ? 1.8 : 1)); } } yield 0; } G.heat.cool(); G.boss = null; },
@@ -50,7 +58,7 @@ export function* endless(K) {
     if (w % 5 === 0) { yield 3; K.cool(); G.music("boss"); yield* K.boss("boss", G.pl.p.x * 0.4, G.pl.p.z * 0.4 + 30, { hpK: 0.45 + w * 0.05, heat: [6 + w * 0.6, 0.3 + w * 0.04] }); G.music("battle"); }
     else if (w % 5 === 4) { const L = ["lan", "sui", "ting"].filter((k) => G.models[SHADE[k]]); yield 2; yield* K.rival(w > 9 ? [L[w % L.length], L[(w + 1) % L.length]] : L[Math.floor(R() * L.length)], { hpK: 0.55 + w * 0.05, elite: w > 12, goal: ["击败蚀影", "掉落更好的装备"] }); K.goal("巡灯", "能撑几波算几波"); }
     else if (w % 5 === 3) { K.goal("追上信使", "打下来有额外装甲"); const a = R() * 6.28, P = []; for (let i = 0; i < 8; i++) P.push([Math.sin(a + i * 0.8) * (210 + (i % 3) * 70), Math.cos(a + i * 0.8) * (210 + (i % 3) * 70)]); if (yield* K.chase("信使", P, { hpK: 1.2 + w * 0.08 })) K.heal(0.3); K.goal("巡灯", "能撑几波算几波"); }
-    else { let p = 4 + w * 2, a = 0; const pool = [["jelly", 1], ["urchin", 0.6], ["wing", 1.5], ["ray", 1.6], ["blade", 2.4], ["crab", 2.2], ["shield", 3.2], ["limu", 3.4], ["gunner", 2.6]].slice(0, Math.min(9, 2 + Math.floor(w / 1.4))), m = {}; while (p > 0.5) { const [t, c] = pool[Math.floor(R() * pool.length)]; if ((m[t] || 0) >= (TROOP.has(t) ? 2 : t === "limu" ? 3 : 6)) { p -= 0.5; continue; } m[t] = (m[t] || 0) + 1; p -= c; } for (const t in m) K.spawn(t, m[t], { a: (a += 1.3), w: 1.4, elite: w > 5 && R() < 0.3 }); yield* K.clear(); }
+    else { let p = 4 + w * 2, a = 0; const pool = [["jelly", 1], ["urchin", 0.6], ["wing", 1.5], ["ray", 1.6], ["blade", 2.4], ["crab", 2.2], ["shield", 3.2], ["limu", 3.4], ["gunner", 2.6]]; pool.splice(1, 0, ["yi", 0.8], ["yi", 0.8]); if (w > 2) pool.splice(4, 0, ["ding", 0.9]); if (w > 4) pool.splice(6, 0, ["chui", 2.2]); pool.length = Math.min(pool.length, 3 + Math.floor(w / 1.2)); const m = {}; while (p > 0.5) { const [t, c] = pool[Math.floor(R() * pool.length)]; if ((m[t] || 0) >= (TROOP.has(t) || t === "chui" ? 2 : t === "limu" ? 3 : t === "ding" ? 3 : 6)) { p -= 0.5; continue; } m[t] = (m[t] || 0) + 1; p -= c; } for (const t in m) K.spawn(t, m[t], { a: (a += 1.3), w: 1.4, elite: w > 5 && R() < 0.3 }); yield* K.clear(); }
     K.heal(0.22, "装甲修复 +22%"); yield 1.6;
   }
 }
@@ -80,7 +88,6 @@ export function* openSea(K) {
     yield 0;
   }
 }
-const crate = (fx, q, t) => { const s = 5, y = q.y + 2 + Math.sin(t * 2) * 0.5, a = t * 0.5, c = [2.6, 1.4, 0.4], pt = (i, h) => { const b = a + (i * PI) / 2; return new V(q.x + Math.cos(b) * s, y + h, q.z + Math.sin(b) * s); }; for (let i = 0; i < 4; i++) { fx.line(pt(i, 0), pt(i + 1, 0), 0.5, 0.5, ...c); fx.line(pt(i, 7), pt(i + 1, 7), 0.5, 0.5, ...c); fx.line(pt(i, 0), pt(i, 7), 0.5, 0.5, ...c); fx.line(pt(i, 0), pt(i + 1, 7), 0.3, 0.3, ...c); } };
 const hudBig2 = (G, a, b) => G.big(a, b, 1), hudToast = (G, s) => G.hud.toast(s, 3);
 const hudBig = (G, a) => G.big(a, "巡灯");
 

@@ -2,6 +2,7 @@
 
 import "./limu.js";
 import "./trooper.js";
+import "./grunt.js";
 import "./pylon.js";
 import "./ray.js";
 import "./urchin.js";

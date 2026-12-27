@@ -14,15 +14,16 @@ import { Kit3, kit, strip, sword } from "../arms.js";
 
 const V = THREE.Vector3, PI = Math.PI, R = Math.random, rr = (a, b) => a + (b - a) * R(), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), ex = (dt, k) => 1 - Math.exp(-dt * k);
 const wrap = (a) => ((((a + PI) % (2 * PI)) + 2 * PI) % (2 * PI)) - PI;
-const t1 = new V(), t2 = new V(), t3 = new V(), HOT = [4.8, 0.9, 0.4], MINE = new Set(["blade", "shield", "gunner"]);
+const t1 = new V(), t2 = new V(), t3 = new V(), HOT = [4.8, 0.9, 0.4];
+export const MINE = new Set(["blade", "shield", "gunner"]);
 
 /** 旧守卫机的漆：熏黑的铁灰，锈橙的警示色，红眼 */
-const PAINT = {
+export const PAINT = {
   blade: { id: "tb", A: 0x24262a, A2: 0x7a2c14, B: 0x0b0b0d, C: 0x9a7a3a, G: 0xff2a18, metal: 0 },
   shield: { id: "ts", A: 0x33302a, A2: 0x5a1f14, B: 0x0c0b0b, C: 0x8a6a34, G: 0xff3a16, metal: 0 },
   gunner: { id: "tg", A: 0x2b2d35, A2: 0x6b2430, B: 0x0b0b0e, C: 0x75797f, G: 0xff2430, metal: 0 },
 };
-const KIT = {
+export const KIT = {
   blade: { run: 34, near: 22, far: 50, wind: 0.65, dash: 0.27, reach: 58, dmg: 58, kb: 0.9, moves: ["slash1", "slash2"], block: 0.5, tough: 0.42, rec: 1.0, lane: 4.5 },
   shield: { run: 21, near: 24, far: 54, wind: 0.85, dash: 0.5, reach: 66, dmg: 74, kb: 1.5, moves: ["slash1", "slash2"], block: 0.25, tough: 0.5, rec: 1.35, lane: 8 },
   gunner: { run: 30, near: 84, far: 150, wind: 0.95, dmg: 26, block: 1, tough: 0.3, rec: 0.7, sp: 235 },
@@ -34,9 +35,9 @@ const tower = () => {
   return kit(SHIELD, [1.5, 0.28, 0.1]);
 };
 
-class Trooper extends Foe {
+export class Trooper extends Foe {
   constructor(G, type, model, o) {
-    const rig = createRig(model, { physical: false, dirt: 1, wearK: 1.6, glow: 3.4 }); rig.setPaint(PAINT[type]); super(G, type, model, o, rig); G.scene.add(this.g); this.K = KIT[type]; this.an = createAnimator(rig); if (type === "blade") for (const n in rig.bones) if (/^wing/.test(n)) rig.bones[n].scale.setScalar(0.001); /* 没有翅膀：会飞的那台是王牌 */ if (type !== "gunner") { strip(rig, true, true); const o = (this.arm = type === "blade" ? sword() : tower()); (type === "blade" ? rig.bones.blade : this.g).add(o); this.edge = o.children.find((m) => m.name === "glow"); this.eC = this.edge.material.color.clone(); }
+    const rig = createRig(model, { physical: false, dirt: 1, wearK: 1.6, glow: 3.4 }); rig.setPaint(PAINT[type]); super(G, type, model, o, rig); G.scene.add(this.g); this.K = KIT[type]; this.an = createAnimator(rig); if (type === "blade") for (const n in rig.bones) if (/^wing/.test(n)) rig.bones[n].scale.setScalar(0.001); /* 没有翅膀：会飞的那台是王牌 */ if (type === "blade" || type === "shield") { strip(rig, true, true); const o = (this.arm = type === "blade" ? sword() : tower()); (type === "blade" ? rig.bones.blade : this.g).add(o); this.edge = o.children.find((m) => m.name === "glow"); this.eC = this.edge.material.color.clone(); }
     this.S = { vx: 0, vz: 0, vy: 0, grounded: true, boost: false, aim: false, aimDir: new V(0, 0, 1), twist: 0, pitch: 0, power: 1, moveRate: 1 }; this.lo = new V();
   }
   init() { // 从天上砸下来
@@ -98,10 +99,12 @@ class Trooper extends Foe {
     const fl = w.floor(this.p.x, this.p.z, this.p.y, 0.5); if (this.p.y <= fl) { if (!this.gr) { const hard = this.st === "in"; if (this.v.y < -14) { an.land(clamp(-this.v.y / 60, 0.2, 1)); if (fl < 0.5) fx.splash(this.p, hard ? 2.6 : 1.3); if (hard) { fx.ball(t1.set(this.p.x, 1.5, this.p.z), 2, 22, 0.35, [1.6, 0.7, 0.3], 0.7, 0.05); G.shake(0.5, this.p); } G.sfx(hard ? "slam" : "land", this.p, hard ? 0.8 : 0.5); } } this.p.y = fl; this.v.y = 0; this.gr = true; } else if (this.p.y > fl + 0.6) this.gr = false;
     const lim = Math.hypot(this.p.x, this.p.z), m = (G.R || 440) - 8; if (lim > m) { this.p.x *= m / lim; this.p.z *= m / lim; }
     this.yaw += wrap(face - this.yaw) * ex(dt, this.st === "stag" || this.st === "die" ? 0.5 : 8); const b = this.yaw, sb = Math.sin(b), cb = Math.cos(b), mv = an.st.move; S.vz = this.v.x * sb + this.v.z * cb; S.vx = this.v.x * cb - this.v.z * sb; S.vy = this.v.y; S.grounded = this.gr; S.boost = boost && this.gr; S.aim = aim && !mv; if (S.aim) { t1.set(P.p.x, P.p.y + 9, P.p.z).sub(this.w[0]).normalize(); S.aimDir.copy(this.st === "aim" ? this.lo : t1); S.pitch = Math.asin(clamp(S.aimDir.y, -0.9, 0.9)); } else S.pitch = 0;
-    const down = this.st === "stag" ? 0.6 : this.st === "die" ? 1 : this.st === "rec" ? 0.25 : 0; S.blade = this.type !== "gunner" && !this.ram() && (this.st === "wind" || this.st === "dash" || this.st === "throw" || (!!mv && mv !== "land")); S.guard = (this.ram() ? this.st !== "in" : this.blk > 0) && !S.blade && !down; S.down = down; S.crouch = down; this.g.rotation.set(0, b, 0); this.g.updateMatrixWorld(true); an.update(dt, S); if (this.type === "blade") this.rig.bones.blade.scale.setScalar(1); /* 刀一直拎在手上 */ this.g.updateMatrixWorld(true); if (this.arm && this.type === "shield" && !this.broke) { this.rig.bones["hand.L"].getWorldPosition(t1); this.g.worldToLocal(t1); const k = 1 - down * 0.8; this.arm.position.set(t1.x - 2.2 * k, t1.y - 1.6, t1.z + 1.7 + 1.5 * k); this.arm.rotation.set(-0.08 + down * 0.5, 0.12 + (1 - k) * 0.8, down * 0.35); this.arm.updateMatrixWorld(true); }
+    const down = this.st === "stag" ? 0.6 : this.st === "die" ? 1 : this.st === "rec" ? 0.25 : 0; S.blade = this.type !== "gunner" && !this.K.gun && !this.ram() && (this.st === "wind" || this.st === "dash" || this.st === "throw" || (!!mv && mv !== "land")); S.guard = (this.ram() ? this.st !== "in" : this.blk > 0) && !S.blade && !down; S.down = down; S.crouch = down; this.g.rotation.set(0, b, 0); this.g.updateMatrixWorld(true); an.update(dt, S); this.hold(); this.g.updateMatrixWorld(true); if (this.arm && this.type === "shield" && !this.broke) { this.rig.bones["hand.L"].getWorldPosition(t1); this.g.worldToLocal(t1); const k = 1 - down * 0.8; this.arm.position.set(t1.x - 2.2 * k, t1.y - 1.6, t1.z + 1.7 + 1.5 * k); this.arm.rotation.set(-0.08 + down * 0.5, 0.12 + (1 - k) * 0.8, down * 0.35); this.arm.updateMatrixWorld(true); }
     if (boost && this.gr && R() < dt * 26) fx.spray(t1.set(this.p.x, 0.5, this.p.z), -this.v.x * 0.6, -this.v.z * 0.6, 0.9); if (boost || !this.gr) { const s = R() < 0.5 ? "L" : "R", B = this.rig.bones["wing." + s] || this.rig.bones.chest; B.getWorldPosition(t1); t2.copy(t1).addScaledVector(t3.set(-sb, -0.5, -cb), 5 + R() * 3); fx.line(t1, t2, 1.1, 0.1, 3.6, 1.0, 0.3); }
     if (this.edge) this.edge.material.color.copy(this.eC).multiplyScalar(0.35 + gl * 0.5); this.rig.setGlow(gl); this.upd();
   }
+  /** 刀一直拎在手上；杂兵按型号只留一件家伙 */
+  hold() { const B = this.rig.bones, h = this.K.held; if (this.type === "blade") B.blade.scale.setScalar(1); else if (h !== undefined) { B.blade.scale.setScalar(h ? 1 : 0.001); B.rifle.scale.setScalar(this.K.gun ? 1 : 0.001); } }
   muz(o) { const r = this.rig, m = (r.ext && r.ext.muzzle) || [0, 0.3, 9]; return r.bones.rifle.localToWorld(o.set(m[0], m[1], m[2])); }
   /** 刀口的光和拖影 */
   blade(k) { const claw = this.type === "shield", B = this.rig.bones[claw ? "hand.L" : "blade"]; B.localToWorld(t1.set(0, -1.2, claw ? 0 : 1.1)); B.localToWorld(t2.set(0, claw ? -4.5 : -9.6, claw ? 0 : 1.1)); this.G.fx.line(t1, t2, 0.5 + 0.5 * k, 0.4 + 0.5 * k, 4.6 * k, 0.9 * k, 0.3 * k); if (this.lb && this.st === "dash") this.G.fx.line(this.lb, t2, 1.4, 2.4, 2.4, 0.5, 0.2); this.lb = (this.lb || new V()).copy(t2); }
