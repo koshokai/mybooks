@@ -28,6 +28,6 @@ make(sys.argv[1], "lxgwwenkai-regular.css", "Misaki Kai", "misaki-kai", "OFL.txt
 make(sys.argv[2], "600.css", "Misaki Song", "misaki-song", "LICENSE")
 if len(sys.argv) > 5:
     asc = set(range(0x20, 0x7f)) | set(map(ord, "“”‘’—–…·×°é"))
-    ja = asc | set(map(ord, "，。、！？：；「」『』（）《》〈〉【】～ー・々〜％＋－０１２３４５６７８９")) | {ord(c) for v in re.findall(r'": (".*"),$', open(root + "/lang/ja.js", encoding="utf8").read(), re.M) for c in json.loads(v) if ord(c) > 0x2000} | set(range(0x3041, 0x3097)) | set(range(0x30a1, 0x30fd))
+    ja = asc | set(map(ord, "，。、！？：；「」『』（）《》〈〉【】～ー・々〜％＋－０１２３４５６７８９")) | {ord(c) for l in open(root + "/lang/ja.js", encoding="utf8") if l.startswith('"') for v in json.loads("{" + l.rstrip().rstrip(",") + "}").values() for c in v if ord(c) > 0x2000} | set(range(0x3041, 0x3097)) | set(range(0x30a1, 0x30fd))
     make(sys.argv[3], "400.css", "Misaki Pen", "misaki-pen", "LICENSE", ja); make(sys.argv[4], "600.css", "Misaki Mincho", "misaki-mincho", "LICENSE", ja)
     make(sys.argv[3], "400.css", "Misaki Pen EN", "misaki-pen-en", "LICENSE", asc); make(sys.argv[5], "600.css", "Misaki Roman", "misaki-roman", "LICENSE", asc)

@@ -39,11 +39,11 @@ export default {
     { h: "old", who: "背书包的男孩", q: "鲎是螃蟹吗？", a: ["不是，它离蜘蛛和蝎子更近", "是最老的螃蟹", "是乌龟的亲戚"], e: "它没有触角，嘴边第一对是小小的钳子，这一点和蜘蛛、蝎子一样。" },
     { h: "old", who: "扎辫子的小女孩", q: "它的尾巴那么尖，会扎人吗？", a: ["不会，是用来翻身和掌握方向的", "会，里面有毒", "是用来抓鱼的"], e: "尾剑没有毒。翻倒的时候，它就用尾剑撑着沙子把自己翻回来。" },
     { h: "old", who: "一位爷爷", q: "鹦鹉螺怎么倒着游？", a: ["它往前喷水，身子就往后退", "它在害怕", "它没有眼睛"], e: "头下面有一根管子，水从那里喷出去。管子可以转向，想慢慢往前也行。" },
-    { h: "old", who: "一位妈妈", q: "有的身上带一圈金边，是什么意思？", a: ["它们已经不在了，是照着化石复原的", "它们是最贵的", "它们会发光"], e: "菊石、内角石、三叶虫、奇虾、板足鲎和邓氏鱼，都是照化石做的。形状有化石可以对，颜色是猜的。" },
+    { h: "old", who: "一位妈妈", q: "这里的动物，今天的海里都还有吗？", a: ["有几种已经不在了，是照着化石复原的", "都还有，只是住得很远", "要等到晚上才出来"], e: "菊石、内角石、三叶虫、奇虾、板足鲎和邓氏鱼，都是照化石做的。形状有化石可以对，颜色是猜的。" },
     { h: "old", who: "穿雨靴的小孩", q: "海百合是花吗？", a: ["是动物，和海星是一家", "是一种海草", "是珊瑚"], e: "它张开的「花瓣」是腕，用来接住水里的碎屑吃。" },
   ],
-  talk: ["它走路的样子，四亿年都没怎么改。", "带金边的那些，今天的海里已经见不到了。"],
-  diary: () => ["老甲仰着游了一段，落下来时扬起一小团沙。", "沙沙走到哪儿，后面那位就跟到哪儿。", "旋儿往后一退，差点碰到海百合，又一退，走开了。", "沉沉头朝下悬了很久，像在看沙里有什么。", "邓氏鱼的影子从最远的地方过去，金边亮了一下。"],
+  talk: ["它走路的样子，四亿年都没怎么改。", "菊石和三叶虫，今天的海里已经见不到了。"],
+  diary: () => ["老甲仰着游了一段，落下来时扬起一小团沙。", "沙沙走到哪儿，后面那位就跟到哪儿。", "旋儿往后一退，差点碰到海百合，又一退，走开了。", "沉沉头朝下悬了很久，像在看沙里有什么。", "邓氏鱼的影子从最远的地方过去，慢慢没进了深水里。"],
   drift: (st, h) => { M(st, "fed", 1.1, h, 32); M(st, "calm", 1, h, 34); },
   night: (st) => { st.fed = Math.max(34, st.fed - 14); st.calm = Math.max(36, st.calm - 14); },
   care: (st) => [80, st.fed, st.calm],
@@ -52,9 +52,9 @@ export default {
   tip: { flip: "从甲壳的边上轻轻推", clam: "按住前面的沙地，把蛤蜊埋进去", dusk: "从窗子上边把帘子往下拉" },
   icons: { flip: "M5 15a7 6 0 0 1 14 0z|M8 8a6 6 0 0 1 8-2|M16.500 3.200V6.300h-3.200|M12 15v4.500", clam: "M4 14c0-5 3.600-9 8-9s8 4 8 9c-2.300 2.200-5 3.200-8 3.200S6.300 16.200 4 14z|M12 5v12M7.500 7.200L10 17M16.500 7.200L14 17", dusk: "M4 4h16M5.500 4v11h13V4|M12 15v4|M12 20.200v.01|M9.500 9.500a3 3 0 1 0 4-2.700" },
   strip: (j, st, hall) => { if (j.k === "old.flip") return hall.nudges ? "它晃起来了，顺着晃的方向再推" : null; if (j.k === "old.clam") { const n = hall.clams ? hall.clams.filter((c) => c.k >= 1).length : 0, f = hall.fed || 0; return f ? `找到了${CN[f] || "三"}只，还有${CN[3 - f] || "一"}只` : n ? `埋好了${CN[n] || "三"}只` : null; } if (j.k === "old.dusk") return hall.duskT > 0 ? "天色暗了，等它们慢慢浮上来" : null; return null; },
-  thumb: async (id, objThumb) => { await import("./old-shapes.js"); const { bigPic, crewPic, VIEW } = await import("./pics.js"), { rim } = await import("./crew.js"), o = await import("./old.js"), g = rim(0.7);
-    if (id === "lily") return objThumb("old-lily", o.lilyPic, { fw: 1.35, fh: 1.75, c: [0.1, 0.85, 0], elev: 0.1 }); if (id === "stroma") return objThumb("old-stroma", o.domePic, { fw: 1.5, fh: 1.0, c: [0, 0.2, 0], elev: 0.4 }); if (id === "lingula") return objThumb("old-lingula", o.tonguePic, { fw: 1.4, fh: 1.1, c: [0.2, 0.28, 0], elev: 0.25 }); if (id === "fossil") return objThumb("old-fossil", o.fossilPic, { fw: 1.05, fh: 1.05, elev: 0.1 });
+  thumb: async (id, objThumb) => { await import("./old-shapes.js"); const { bigPic, crewPic, VIEW } = await import("./pics.js"), o = await import("./old.js");
+    await (await import("./real.js")).pre("old/lily", "reefc", "reefn"); if (id === "lily") return objThumb("old-lily", o.lilyPic, { fw: 1.35, fh: 1.75, c: [0.1, 0.85, 0], elev: 0.1 }); if (id === "stroma") return objThumb("old-stroma", o.domePic, { fw: 1.5, fh: 1.0, c: [0, 0.2, 0], elev: 0.4 }); if (id === "lingula") return objThumb("old-lingula", o.tonguePic, { fw: 1.4, fh: 1.1, c: [0.2, 0.28, 0], elev: 0.25 }); if (id === "fossil") return objThumb("old-fossil", o.fossilPic, { fw: 1.05, fh: 1.05, elev: 0.1 });
     Object.assign(VIEW, { coela: { fw: 1.12, fh: 0.78 }, sturg: { fw: 1.12, fh: 0.62 }, lampr: { fw: 1.12, fh: 0.5 }, dunk: { fw: 1.12, fh: 0.8 } }); if (["coela", "sturg", "lampr", "dunk"].includes(id)) return bigPic(id);
-    return crewPic(id, { horsecrab: { yaw: 0.75, pitch: 0.1, roll: 0.55, fw: 1.2, fh: 0.85 }, nautilus: { yaw: 0.35, roll: 0, fw: 1.25, fh: 1.1, e: [0, 0, 0.6, 0] }, ammon: { yaw: 0.35, roll: 0, fw: 1.25, fh: 1.1, e: [0, 0, 0.5, 0], hook: g }, endo: { yaw: 0.5, roll: 0.1, fw: 1.1, fh: 0.6, e: [0, 0, 0.4, 0], hook: g }, trilo: { yaw: 0.7, roll: 0.5, fw: 1.2, fh: 0.9, hook: g }, anoma: { yaw: 0.6, roll: 0.5, fw: 1.2, fh: 0.85, hook: g }, euryp: { yaw: 0.7, roll: 0.75, fw: 1.2, fh: 0.9, hook: g } }[id]); },
+    return crewPic(id, { horsecrab: { yaw: 0.75, pitch: 0.1, roll: 0.55, fw: 1.2, fh: 0.85 }, nautilus: { yaw: 0.35, roll: 0, fw: 1.25, fh: 1.1, e: [0, 0, 0.6, 0] }, ammon: { yaw: 0.35, roll: 0, fw: 1.25, fh: 1.1, e: [0, 0, 0.5, 0] }, endo: { yaw: 0.5, roll: 0.1, fw: 1.1, fh: 0.6, e: [0, 0, 0.4, 0] }, trilo: { yaw: 0.7, roll: 0.5, fw: 1.2, fh: 0.9 }, anoma: { yaw: 0.6, roll: 0.5, fw: 1.2, fh: 0.85 }, euryp: { yaw: 0.7, roll: 0.75, fw: 1.2, fh: 0.9 } }[id]); },
   shop: null,
 };
