@@ -1621,7 +1621,7 @@ export default {
 "{0}有话想说": "{0} would like a word",
 "{0}有{1}想找你": "{1}, looking for you in {0}",
 "大家都睡了，灯留了一盏": "Everyone’s asleep. One light is still on",
-"都照顾好了": "Everyone’s looked after",
+"正在过去": "On the way", "都照顾好了": "Everyone’s looked after",
 "打开大门，让大家来看看它们": "Open the doors and let people in to see them",
 "开门 ›": "Open up ›",
 "在等你": "Waiting for you",

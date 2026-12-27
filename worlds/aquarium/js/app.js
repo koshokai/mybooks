@@ -74,9 +74,14 @@ function grab(x, y) { const r = $("#ret").hidden; void r; stage.render(); const 
 function see(id) { if (CX[id] && K.see(id)) { coins(); setTimeout(() => toast(`<b>认识了 · ${CX[id].n}</b>`), 200); audio.sparkle(); return true; } }
 
 /* ---------------- 上方的条子：谁在等你 ---------------- */
+/** 字没变就不动页面：手指正按着的时候换掉里面的东西，那一下会丢 */
+const put = (e, s) => { s = String(s); if (e._s !== s) { e._s = s; e.textContent = s; } };
+/** 换厅要等一会儿：马上在条子上说「正在过去」，下面一条细线一直在走 */
+function onWay() { const e = $("#strip"); e.classList.toggle("way", !!goTo); if (!goTo) return; put($("#sK"), "正在过去"); put($("#sT"), HALL[goTo].n); put($("#sA"), ""); e.classList.remove("gold", "nudge"); $("#sB").style.width = ""; }
+const pop = (e) => { if (!e || !e.animate) return; e.animate([{ transform: "scale(1)" }, { transform: "scale(1.07)" }, { transform: "scale(1)" }], { duration: 320, easing: "ease-out" }); };
 function phaseName() { return { intro: "上午", morning: "上午", open: "开着门", closed: "夜里" }[S().phase]; }
 function strip() {
-  const s = S(), e = $("#strip"), set = (k, tx, a, gold, nudge) => { $("#sK").textContent = k; $("#sT").textContent = tx; $("#sA").textContent = a; e.classList.toggle("gold", !!gold); e.classList.toggle("nudge", !!nudge); };
+  const s = S(), e = $("#strip"), set = (k, tx, a, gold, nudge) => { if (goTo) return; put($("#sK"), k); put($("#sT"), tx); put($("#sA"), a); e.classList.toggle("gold", !!gold); e.classList.toggle("nudge", !!nudge); };
   $("#dN").textContent = `第 ${s.day} 天`; $("#dP").textContent = phaseName(); for (const b of document.querySelectorAll("#dock button")) b.classList.remove("lead"); const post = (v) => freshPost("job", v);
   if (s.phase === "open") { const n = K.nextEnc, i = s.enc.filter((x) => x.done).length; post(null); if (n && n.t === "g") { const [x, nd] = guests.strip(n); set("客人", x, `${i + 1}/${s.enc.length}${nd ? " ›" : ""}`, 0, nd); stripBar(0); return; } if (!n) set("天黑了", "一个厅一个厅地关灯，说声晚安", "›", 1, 1); else { const d = K.enc(n), here = s.hall === d.h; if (n.go && here) { set("客人", d.how, `${i + 1}/${s.enc.length}`); lead(d.tool); } else set("客人", here ? `${d.who}有话想说` : `${HALL[d.h].n}有${d.who}想找你`, `${i + 1}/${s.enc.length} ›`, 0, 1); } stripBar(0); return; }
   if (s.phase === "closed") { set("夜里", "大家都睡了，灯留了一盏", "›", 1, 1); stripBar(0); return; }
@@ -88,9 +93,8 @@ function strip() {
 const lead = (id) => { if (!id || !hall || hall.tool === id) return; const b = $(`#dock [data-t="${id}"]`); if (b) b.classList.add("lead"); };
 function stripBar(v) { const j = K.next; $("#sB").style.width = (v !== undefined ? v : j && j.k.split(".")[0] === S().hall ? j.p * 100 : 0) + "%"; }
 $("#strip").onclick = () => {
-  if (busy) return; audio.start(); audio.click(); const s = S(); if (s.phase === "open") { const n = K.nextEnc; if (!n) return doClose(); if (n.t === "g") return void guests.next(n); const d = K.enc(n); if (d.h !== s.hall) return go(d.h); if (n.go) return pickTool(d.tool); return ask(n); }
-  if (s.phase === "closed") return report(); const j = K.next; if (!j) return doOpen(); const h = j.k.split(".")[0], d = JOBS[j.k]; if (h !== s.hall) return go(h); if (h === "fresh") return freshPost("use", d.tool); if (d.tool && hall.tool !== d.tool) pickTool(d.tool); else hint(d.how);
-};
+  if (busy) return pop($("#strip")); audio.start(); audio.click(); const s = S(); if (s.phase === "open") { const n = K.nextEnc; if (!n) return doClose(); if (n.t === "g") return void guests.next(n); const d = K.enc(n); if (d.h !== s.hall) return go(d.h); if (n.go) return pickTool(d.tool); return ask(n); }
+  if (s.phase === "closed") return report(); const j = K.next; if (!j) return doOpen(); const h = j.k.split(".")[0], d = JOBS[j.k]; if (h !== s.hall) return go(h); if (h === "fresh") return freshPost("use", d.tool); if (d.tool && hall.tool !== d.tool) pickTool(d.tool); else hint(d.how); pop($(`#dock [data-t="${hall.tool || d.tool}"]`)); };
 function finish(k) {
   const r = K.finish(k); if (!r) return; const d = JOBS[k]; audio.chime(); setTimeout(() => { audio.coin(); coins(); }, 1500); if (navigator.vibrate) try { navigator.vibrate(18); } catch (e) {} toast(`<b>${d.yes || "照看好了"}</b>${d.why ? `<small>${d.why}</small>` : ""}`, 4200);
   if (k === "rescue.release") { S().stat.released++; const c = S().halls.rescue; c.done.push(c.n); K.ach("turtle"); setTimeout(() => releaseCard(), 900); } setTimeout(() => { const n = K.next; if (hall && hall.tool && !(n && n.k.split(".")[0] === S().hall && JOBS[n.k].tool === hall.tool)) pickTool(null); strip(); gauges(); }, 1100); strip();
@@ -120,7 +124,7 @@ function pickTool(id) {
   if (h === "tide" && stage.port) { if (["shell", "feed", "clean"].includes(id)) stage.focus({ x: 0, y: 1.6 }, 1.12); else if (old) stage.resetView(); } drawDock(); drawPanel(); strip(); const tip = TIP[h + "." + id]; const j = K.next; hint(tip && !(j && j.k.startsWith(h + ".") && JOBS[j.k].tool === id) ? tip : ""); 
 }
 $("#dock").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; audio.start(); audio.click(); pickTool(hall.tool === b.dataset.t ? null : b.dataset.t); };
-function gauges() { $("#pN b").textContent = brief(HALL[goTo || S().hall].n); const g = !goTo && hall && S().hall !== "fresh" ? hall.gauges().slice(0, innerWidth < 380 ? 2 : 3) : []; $("#ga").innerHTML = g.map(([n, v, x]) => `<span class="gg ${v < 40 ? "lo" : ""}">${x ? esc(x) : n}<i style="--v:${clamp(v, 4, 100)}%"></i></span>`).join(""); }
+function gauges() { put($("#pN b"), brief(HALL[goTo || S().hall].n)); const g = !goTo && hall && S().hall !== "fresh" ? hall.gauges().slice(0, innerWidth < 380 ? 2 : 3) : []; const b = $("#ga"); while (b.children.length > g.length) b.lastChild.remove(); g.forEach(([n, v, x], i) => { let e = b.children[i]; if (!e) { e = document.createElement("span"); e.append(document.createElement("em"), document.createElement("i")); b.append(e); } const c = "gg" + (v < 40 ? " lo" : ""); if (e.className !== c) e.className = c; put(e.firstChild, x || n); const w = Math.round(clamp(v, 4, 100)) + "%"; if (e._v !== w) { e._v = w; e.lastChild.style.setProperty("--v", w); } }); }
 
 /* ---------------- 展厅切换 ---------------- */
 function layout() { insets(); stage.resize(); audio.crowd(crowdN); }
@@ -131,7 +135,7 @@ function insets() { const w = innerWidth, h = innerHeight, S4 = safeNow(), [st, 
 async function getHall(id) { if (halls[id]) return halls[id]; const C = await LOAD[id](); C.pre && (await C.pre()); return (halls[id] = new C(ctx)); }
 const anim = (ms, f) => new Promise((r) => { const a = performance.now(); const go = () => { const k = Math.min(1, (performance.now() - a) / ms); f(k); if (k < 1) setTimeout(go, 16); else r(); }; go(); });
 /** 先在亮着的时候把下一厅备好（下载、搭景、编译），真正关灯只有一眨眼 */
-let goTo = null;
+let goTo = null, then = null; /* goTo 正在去的厅；then 路上又点了别的，记最后一个 */
 async function ready(id) { const neu = !halls[id] || halls[id].cold; if (neu) { await prefetch(id); await wait(20); } const h = await getHall(id); if (neu && started) await stage.warm(h); h.cold = false; return h; }
 /** 手机只留最近三个厅在显存里，电脑留五个 */
 const trail = []; function cool(id) { const i = trail.indexOf(id); if (i >= 0) trail.splice(i, 1); trail.unshift(id); for (const k of trail.splice(Math.min(innerWidth, innerHeight) < 700 ? 3 : 5)) if (halls[k]) stage.chill(halls[k], trail.map((q) => halls[q]).filter(Boolean)); }
@@ -139,22 +143,26 @@ const pf = {}; const prefetch = (id) => (pf[id] ||= LOAD[id] ? LOAD[id]().then((
 /** 闲下来时，先把左右两厅要用的图下载好 */
 let nearT = 0; function nearby() { clearTimeout(nearT); nearT = setTimeout(async () => { const L = K.halls.map((h) => h.id), i = L.indexOf(S().hall), j = K.next && K.next.k.split(".")[0]; for (const id of new Set([j, L[(i + 1) % L.length], L[(i - 1 + L.length) % L.length]])) { if (busy || document.hidden) return; if (id && LOAD[id] && !halls[id] && K.canVisit(id)) try { await prefetch(id); await wait(400); } catch (e) { return; } } }, 2500); }
 async function go(id, dir) {
+  if (busy && goTo) { if (K.canVisit(id)) { then = id === goTo ? null : id; closeSheet(); const g = goTo; goTo = id; put($("#pN b"), brief(HALL[id].n)); onWay(); goTo = g; } return; }
   if (busy || (id === S().hall && started && (hall || id === "fresh"))) return; if (!K.canVisit(id)) return mapSheet(); busy = true; closeSheet(); audio.start(); const L = K.halls.map((h) => h.id), from = S().hall; dir ||= Math.sign(L.indexOf(id) - L.indexOf(from)) || 1; const D = stage.grain.uniforms.uDark; stage.q.pause(4);
-  if (hall) pickToolQuiet(); hint(""); goTo = id; gauges(); body.classList.add("going"); body.dataset.dir = dir; const sg = $("#sign"); sg.querySelector("b").textContent = HALL[id].n; sg.querySelector("span").textContent = HALL[id].s; let h = null;
-  try { if (id === "fresh") await enterFresh(); else h = await ready(id); } catch (e) { console.warn(e); goTo = null; body.classList.remove("going"); busy = false; gauges(); if (id === "fresh") leaveFresh(); toast("那边的灯还没亮起来，等一会儿再去看看"); return; }
+  if (hall) pickToolQuiet(); hint(""); goTo = id; gauges(); onWay(); body.classList.add("going"); body.dataset.dir = dir; await shown(); /* 先让「正在过去」画到屏幕上，再干重活 */ const sg = $("#sign"); sg.querySelector("b").textContent = HALL[id].n; sg.querySelector("span").textContent = HALL[id].s; let h = null;
+  try { if (id === "fresh") await enterFresh(); else h = await ready(id); } catch (e) { console.warn(e); goTo = null; body.classList.remove("going"); busy = false; gauges(); onWay(); strip(); if (id === "fresh") leaveFresh(); if (then && then !== S().hall) { const q = then; then = null; return go(q); } then = null; toast("那边的灯还没亮起来，等一会儿再去看看"); return; }
+  if (then) { /* 路上改主意了：备好的先放着，直接去新的那个 */ const q = then; then = null; goTo = null; body.classList.remove("going"); busy = false; if (id === "fresh") leaveFresh(); else cool(id); if (q !== S().hall) return go(q); gauges(); onWay(); drawDock(); strip(); return; }
   if (id === "fresh") { if (hall) hall.leave(); hall = null; S().hall = id; stage.free(); body.classList.add("fr"); drawPanel(); drawDock(); D.value = 0; stage.view.slide = 0; }
   else {
     if (started) audio.noise(0.4, 500, 0.6, 0.04, "lowpass", 0.15); if (hall) hall.leave(); S().hall = id; body.classList.remove("fr"); drawPanel(); hall = h; h.scene.add(sparks.mesh); stage.resetView(); stage.setHall(h); stage.layout(); h.enter(); prep(); welcome(); crowd(); for (let i = 0; i < 2; i++) step(0.03); stage.prime(); /* 最重的第一遍先画在后台，屏幕上还是旧厅 */ D.value = 1; sg.classList.add("show"); stage.render(); if (from === "fresh") leaveFresh(); drawDock(); audio.music(id, S().set.music);
     await anim(started ? 120 : 600, (k) => { D.value = 1 - k; stage.view.slide = -dir * 0.5 * Math.pow(1 - k, 3); }); D.value = 0; stage.view.slide = 0; stage.q.pause(2.5);
   }
-  if (!trail.length) cool(from); cool(id); goTo = null; body.classList.remove("going"); busy = false; gauges(); strip(); setTimeout(() => sg.classList.remove("show"), 230); K.save(); nearby(); if (S().phase === "open") arrive();
+  if (!trail.length) cool(from); cool(id); goTo = null; body.classList.remove("going"); busy = false; gauges(); onWay(); strip(); if (then) { const q = then; then = null; if (q !== id) { setTimeout(() => sg.classList.remove("show"), 60); return go(q); } } setTimeout(() => sg.classList.remove("show"), 230); K.save(); nearby(); if (S().phase === "open") arrive();
 }
 /** 隔了一阵没来，想你的几位会先到玻璃边 */
 const came = new Set(); function welcome() { if (!hall || !hall.come) return; for (const f of K.missed) if (f.h === S().hall && !came.has(f.id)) { came.add(f.id); try { hall.come(f.id); } catch (e) { console.warn(e); } } }
 function pickToolQuiet() { if (hall.pour) hall.pour = null; hall.setTool(null); K.holding = null; S().halls.reef.blue = 0; $("#ret").hidden = true; $("#panel").hidden = true; stage.view.tlift = stage.view.lift = 0; }
 function prep() { const id = S().hall; for (const j of S().jobs) { const [h, k] = j.k.split("."); if (h === id && !j.done && !prepared.has(S().day + j.k) && (S().phase === "morning" || S().phase === "intro")) { prepared.add(S().day + j.k); hall.prepare && hall.prepare(k); } } }
 function crowd() { crowdN = S().phase === "open" ? 3 + (S().day * 3 + HALLS.findIndex((h) => h.id === S().hall) * 2) % 5 : 0; audio.crowd(crowdN); }
-const shift = (d) => { const L = K.halls.map((h) => h.id), i = L.indexOf(S().hall); go(L[(i + d + L.length) % L.length], d); };
+const shown = () => new Promise((r) => { let k = 0; const f = () => { if (!k++) r(); }; requestAnimationFrame(() => setTimeout(f, 0)); setTimeout(f, 90); });
+const shift = (d) => { audio.start(); audio.click(); const L = K.halls.map((h) => h.id), i = L.indexOf((busy && (then || goTo)) || S().hall); go(L[(i + d + L.length) % L.length], d); };
+addEventListener("touchstart", () => {}, { passive: true }); /* 苹果要有这一句，按钮按下去才会变亮 */
 $("#pL").onclick = () => shift(-1); $("#pR").onclick = () => shift(1); $("#pN").onclick = () => { audio.click(); mapSheet(); };
 
 /* 水草厅：原来的水草缸，嵌进来 */
