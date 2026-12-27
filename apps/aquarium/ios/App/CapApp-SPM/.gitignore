@@ -8,3 +8,6 @@ DerivedData/
 .swiftpm/config/registries.json
 .swiftpm/xcode/package.xcworkspace/contents.xcworkspacedata
 .netrc
+
+# cap sync 会自己重建；指向 node_modules，存进仓库会让网站构建失败
+symlinks/
