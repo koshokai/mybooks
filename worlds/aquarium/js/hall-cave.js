@@ -5,7 +5,8 @@ import * as THREE from "three";
 import { Roam, TAU, _v, _w, clamp, lerp, sm, wrapA } from "./roam.js";
 import { makeSnow, makeShafts } from "./stage.js";
 import { pre, rocks } from "./real.js";
-import { preFauna } from "./pod.js";
+import { lay, stash, take } from "./slice.js";
+import { preFauna, geoOf } from "./pod.js";
 import { isPhoto, prePhoto } from "./photofish.js";
 import { School } from "./schools.js";
 import "./cave-shapes.js";
@@ -22,6 +23,7 @@ const skirt = (s) => { s.vertexShader = s.vertexShader.replace("vec3 swP = posit
 
 export class CaveHall extends Roam {
   static pre() { return Promise.all([rocks(), pre("sandc", "sandn", "reefc", "reefn"), preFauna(["moray", "frogf", "pinec", "flound", ...Object.keys(FISH), "small"].filter((k) => !isPhoto(k)).map((k) => "cave/" + k)), prePhoto(["anthias", "clownt", "soldier"])]); }
+  static bits() { const q = Math.min(innerWidth, innerHeight) < 700 ? 0.75 : 1, k = lay(); return [...["moray", "frogf", "pinec", "flound", ...Object.keys(FISH)].map((id) => () => geoOf(id, q)), () => stash("cave" + k, () => build(k))]; }
   constructor(ctx) {
     super(ctx, "cave"); this.name = "礁洞与沙地"; this.landH = 6.4; this.bloom = [0.26, 0.92]; this.vivid = 1.16; this.water = { ck: 2.7, cc: "#e6fbff", cc2: "#a8ecff", surf: 30 }; this.tools = [{ id: "still", n: "别动", i: "still" }, { id: "jar", n: "罐子", i: "jar" }, { id: "sand", n: "拨沙", i: "sandb" }];
     const s = this.scene, sml = this.small, i = sml ? 0 : 1; this.fc = new THREE.Color(FOG); s.fog = new THREE.Fog(this.fc, 12, 50); this.frame.bot.set("#2f86a8"); this.frame.top.set("#a8dce4"); this.lights({ sun: 3.3, sunC: "#f8faf0", sky: "#a0d8f4", gnd: "#b8a888", hemi: 1.05, front: 0.7, frontC: "#d4f0f4", pos: [-3.5, 12, 6.5] }); world(s); this.shaft = makeShafts(s, { z: 0.6, col: "#d0f6ff", k: 0.06 }); makeSnow(s, sml ? 150 : 260, { a: 0.3, box: [18, 8, 9], size: 0.02, col: "#e8f8ff" });
@@ -31,7 +33,7 @@ export class CaveHall extends Roam {
     this.hits = { moray: [[0.42, 0.05], [0.3, 0.06], [0.2, 0.06]], lion: [[0.2, 0.2], [-0.1, 0.2], [0.42, 0.1]], cuttle: [[0.05, 0.13], [-0.25, 0.1], [0.32, 0.08]], boxy: [[0.05, 0.25]], spiny: [[0.2, 0.18], [-0.1, 0.15]], clownt: [[0.1, 0.2], [-0.2, 0.15]], panther: [[0.1, 0.17], [-0.2, 0.13], [0.35, 0.08]], frogf: [[0.1, 0.24], [-0.2, 0.15]], pinec: [[0.05, 0.24]], flound: [[0.1, 0.22], [-0.2, 0.15]] }; this.say = { still: "按住玻璃，手指别动，等它们慢慢出来", jar: "手指绕着罐子的盖子画圈，把它拧松", sand: "在沙地上慢慢地抹，看看底下有什么" }; this.early();
   }
   /* ---------------- 版面 ---------------- */
-  onLayout(W, port) { const k = port ? "port" : "land"; if (this.kind === k) return; this.kind = k; const A = (this.sets[k] ||= { sea: build(k) }); for (const j in this.sets) this.sets[j].sea.grp.removeFromParent(); this.scene.add(A.sea.grp); this.G = A.sea; this.relane(A.lanes || LANES[k]); A.lanes = this.L0; const H = (this.H = HOME[k]), hl = HOLES[k], G = this.G;
+  onLayout(W, port) { const k = port ? "port" : "land"; if (this.kind === k) return; this.kind = k; const A = (this.sets[k] ||= { sea: take("cave" + k, () => build(k)) }); for (const j in this.sets) this.sets[j].sea.grp.removeFromParent(); this.scene.add(A.sea.grp); this.G = A.sea; this.relane(A.lanes || LANES[k]); A.lanes = this.L0; const H = (this.H = HOME[k]), hl = HOLES[k], G = this.G;
     /* 海鳗的洞口 */ { const [cx, cy, rx] = hl[2]; this.hole = [cx, cy, Math.max(G.wall(cx - rx * 1.25, cy), G.wall(cx, cy - 0.62)) + (port ? -0.1 : 0.05)]; this.mo.size = port ? 3.9 : 4.4; }
     /* 躄鱼坐在石头上 */ { const [x, z, yaw] = H.frog; this.fr.size = port ? 0.86 : 0.95; this.lie(this.fr, x, z, yaw, 0.243, 0, [[0.03, 0.2], [0.03, -0.2], [0.28, 0.1], [0.28, -0.1]]); this.fr.y0 = this.fr.pos.y; }
     this.fl.L.forEach((b, i) => { const f = H.fl[i]; b.on = !!f; if (!f) return; b.size = port ? 0.92 : 1.12; b.home = f; b.at = 0; b.u = 0; b.wait = 9 + i * 7; this.lie(b, f[0], f[1], f[2], 0.02, 0.012, FR); });

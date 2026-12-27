@@ -4,7 +4,8 @@ import * as THREE from "three";
 import { Hall, clamp, lerp, U, ZF } from "./hall.js";
 import { makeSnow, makeShafts } from "./stage.js";
 import { pre, rocks, tex } from "./real.js";
-import { Pod, preFauna } from "./pod.js";
+import { lay, stash, take } from "./slice.js";
+import { Pod, preFauna, geoOf } from "./pod.js";
 import { prePhoto } from "./photofish.js";
 import { School, FU } from "./schools.js";
 import "./bay-shapes.js";
@@ -33,6 +34,7 @@ const CALL = [{ t: "orca", k: 2, n: "远山的呼叫", say: "虎鲸一家有自�
 
 export class BayHall extends Hall {
   static pre() { return Promise.all([rocks(), pre("sandc", "sandn", "reefc", "reefn"), preFauna([...Object.keys(COUNT), "gullf", "gull"].map((k) => "bay/" + k)), prePhoto(Object.keys(FISH))]); }
+  static bits() { const sm = Math.min(innerWidth, innerHeight) < 700, q = sm ? 0.62 : 0.85, k = lay(); return [...Object.keys(COUNT).map((id) => () => geoOf(id, q)), () => geoOf("gullf", 0.8), () => geoOf("gull", 1), () => stash("bay" + k, () => seabed(k, sm ? 0.8 : 1))]; }
   constructor(ctx) {
     super(ctx, "bay"); this.name = "鲸豚湾"; this.landH = 6.4; this.bloom = [0.28, 0.93]; this.vivid = 1.05; this.water = { ck: 3, cc: "#dcfaf2", surf: 5 };
     this.tools = [{ id: "ear", n: "听水", i: "ear" }, { id: "ring", n: "泡泡圈", i: "ring" }, { id: "weed", n: "海藻", i: "weed" }]; const s = this.scene, small = Math.min(innerWidth, innerHeight) < 700; this.small = small;
@@ -47,7 +49,7 @@ export class BayHall extends Hall {
   }
   onLayout(W, port) {
     const k = port ? "port" : "land", st = this.ctx.stage; BU.uYs.value = this.ys = this.mir.y = SURF[k]; this.water.surf = this.ys; if (this.ctx.stage.hall === this) U.uSurf.value = this.ys; this.mir.k = (this.ys - st.camY) / st.dist + 0.05; { const k = (st.dist + ZF + 46) / st.dist; BU.uHz.value.set(st.camY + (this.ys - st.camY) * k, k); } if (this.kind === k) return; this.kind = k;
-    const A = (this.sets[k] ||= { lanes: Object.fromEntries(Object.keys(LANES[k]).map((i) => [i, new Breath(LANES[k][i])])), sea: seabed(k, this.small ? 0.8 : 1) }); for (const j in this.sets) this.sets[j].sea.grp.removeFromParent(); this.scene.add(A.sea.grp); this.G = A.sea;
+    const A = (this.sets[k] ||= { lanes: Object.fromEntries(Object.keys(LANES[k]).map((i) => [i, new Breath(LANES[k][i])])), sea: take("bay" + k, () => seabed(k, this.small ? 0.8 : 1)) }); for (const j in this.sets) this.sets[j].sea.grp.removeFromParent(); this.scene.add(A.sea.grp); this.G = A.sea;
     for (const e of this.S) { const o = e.lane ? e.s / e.lane.len : null; e.lane = A.lanes[e.t]; e.s = o === null ? Math.random() * e.lane.len : o * e.lane.len; for (const m of e.L) m.was = 0; }
     const Z = ZONE[k], F = this.F; for (const id in Z) { const z = Z[id], u = F[id].u, [bx, by, bz] = z.box; u.uC.value.set(...z.C, 0); u.uR.value.set(...z.R, 0); u.uE.value.set(...z.E, 0); u.uW.value.set(...z.W, 0); F[id].mid.r = bx * 0.5 + 0.6; F[id].place((i, R, n) => { const a = R() * TAU, r = Math.sqrt(R()) * (1 - 0.6 * Math.pow(Math.abs((2 * i) / n - 1), 3)); return [((i + 0.5) / n - 0.5) * bx + (R() - 0.5) * (bx / n) * 0.8, Math.sin(a) * r * by, Math.cos(a) * r * bz, 0]; }); }
     const X = port ? [[-1.9, 0.9], [2.1, 0.9]] : [[-6.2, 1.8], [6.4, 1.6]], G = this.G; const taken = [], apart = (x, y, z, s) => { for (const q of taken) if (((x - q[0]) / (0.62 * (s + q[3]))) ** 2 + ((y - q[1]) / (0.34 * (s + q[3]))) ** 2 + ((z - q[2]) / (0.2 * (s + q[3]))) ** 2 < 1) return 0; taken.push([x, y, z, s]); return 1; }, find = (s, fn) => { let v; for (let k = 0; k < 60; k++) { v = fn(); if (apart(v[0], v[1], v[2], s)) return v; } return null; }; F.seabream.place((i, R) => find(F.seabream.size, () => { const x = (R() - 0.5) * (port ? 3.8 : 10), z = -1.3 - R() * 1.0, g = G.at(x, z); return [x, Math.max(g + 0.36 + R() * 0.5, -0.4), z, g + 0.3]; }) || [0, -40, 0, -50]); F.takanoha.place((i, R) => find(F.takanoha.size, () => { const c = X[i & 1], x = c[0] + (R() - 0.5) * c[1] * 2, z = -1.5 - R() * 1.1; let g = G.at(x, z); for (const [a, b] of [[0.35, 0], [-0.35, 0], [0, 0.3], [0, -0.3]]) g = Math.max(g, G.at(x + a, z + b)); return [x, g + 0.32 + R() * 0.45, z, g + 0.3]; }) || [0, -40, 0, -50]); for (const id of ["seabream", "takanoha"]) { F[id].u.uE.value.set(0.05, 0, 0.12, 1); F[id].u.uW.value.set(0, 0, port ? 0.4 : 0.2, 0); }

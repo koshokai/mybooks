@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { Hall, clamp, lerp, U, T } from "./hall.js";
 import { makeBackdrop, makeShafts, makeSnow } from "./stage.js";
-import { F, sea, liveRock, makeCoral } from "./corals.js";
+import { F, sea, liveRock, makeCoral, coralGeo } from "./corals.js";
 import { Geo, fbm3, col } from "./gfx.js";
 import { pre, rocks, rockList, rockMats, tex } from "./real.js";
 import { School, Food } from "./fish.js";
@@ -25,17 +25,19 @@ export class ReefHall extends Hall {
     const s = this.scene; s.fog = new THREE.Fog("#2c6f92", 10, 24); s.background = new THREE.Color("#0a3a5a");
     this.bd = makeBackdrop(s, { z: -4.2, top: "#6fb4cc", mid: "#2a7298", bot: "#123c58", rays: 0.4, glow: 0.2 }); this.sh = makeShafts(s, { z: 1.0, col: "#d8f4ff", k: 0.03 }); makeSnow(s, 110, { a: 0.3, size: 0.018 });
     this.lights({ sun: 4.2, hemi: 0.6, sky: "#a4cfe4", gnd: "#4a4438", front: 0.8, pos: [1.2, 9, 3.4], shadow: true, area: 7.5 });
-    this.W = { env: null, night: 0, glow: 0, hide: [[0, 0.6, 0]], obst: [], ground: (x, z) => this.ground(x, z), onEat: () => this.onEat() }; this.corals = []; this.ph = 0; this.blue = 0; this.build();
+    this.W = { env: null, night: 0, glow: 0, hide: [[0, 0.6, 0]], obst: [], ground: (x, z) => this.ground(x, z), onEat: () => this.onEat() }; this.corals = []; this.ph = 0; this.blue = 0;
   }
   ground(x, z) { return 0.16 + 0.035 * Math.sin(x * 1.3 + z * 0.9 + 1.0) + 0.03 * Math.sin(x * 0.55 - z * 0.7) + (z < 1.6 ? (1.6 - z) * 0.07 : 0); }
-  build() {
+  /** 珊瑚一株一株先长好 */
+  static bits() { return [...START.map(([kind, v], i) => () => coralGeo(kind, 5 + (i % 9) * 13, FRAGS[kind].v[v % FRAGS[kind].v.length])), () => coralGeo("anemone", 5)]; }
+  *steps() {
     const s = this.scene, sand = new Geo(), c0 = col("#ffffff"), c1 = col("#d8d2c4");
     sand.grid(120, 40, (u, v) => { const x = (u - 0.5) * 18, z = Math.min(2.55, 2.75 - v * 7), dn = v < 0.02 ? 1.2 : 0; const n = fbm3(x * 1.3, z * 1.3, 0, 3, 4), rp = 0.018 * fbm3(x * 5, z * 5, 2, 2, 9); return { p: [x, this.ground(x, z) + rp + n * 0.05 - dn, z], c: c0.map((q, i) => q + (c1[i] - q) * clamp(0.4 + n + rp * 14, 0, 1)) }; });
     const sm = new THREE.Mesh(sand.build(), sea(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 0.25 }), { key: "sand", tri: { c: tex("sandc"), n: tex("sandn"), s: 0.62, k: 2.1, b: 0.55, g: [1.12, 1.03, 0.86], gk: 0.75 } })); sm.receiveShadow = true; s.add(sm);
     const rm = rockMats(sea, {}, { crust: 1, tri: { c: tex("reefc"), n: tex("reefn"), s: 0.85, k: 2.7, b: 1.15, g: [1, 1, 1], gk: 1 } }), G = rockList(); this.rocks = [];
     ROCKS.forEach(([x, y, z, k], i) => { const g = G[[2, 4, 7, 0, 5, 3, 6, 1][i % 8]], m = new THREE.Mesh(g, rm[g.userData.t]); m.position.set(x, y + this.ground(x, z) * 0.6, z); m.scale.setScalar(k * 0.98); m.rotation.set(((i * 37) % 7) * 0.12 - 0.36, i * 1.7, ((i * 53) % 9) * 0.16 - 0.6); m.castShadow = m.receiveShadow = true; m.updateMatrixWorld(); s.add(m); this.rocks.push(m); });
-    this.solid = [...this.rocks, sm]; this.rc = new THREE.Raycaster();
-    START.forEach(([kind, v, x, z, k], i) => { const h = this.drop(x, z); this.addCoral({ kind, v, x, y: h.y - 0.03, z, k, ry: i * 1.3, seed: 5 + (i % 9) * 13, n: [h.n.x * 0.35, 1, h.n.z * 0.35 + 0.12] }, i); });
+    this.solid = [...this.rocks, sm]; this.rc = new THREE.Raycaster(); let i = -1; yield;
+    for (const [kind, v, x, z, k] of START) { i++; const h = this.drop(x, z); this.addCoral({ kind, v, x, y: h.y - 0.03, z, k, ry: i * 1.3, seed: 5 + (i % 9) * 13, n: [h.n.x * 0.35, 1, h.n.z * 0.35 + 0.12] }, i); yield; }
     const h = this.drop(0.12, 0.55); this.anem = makeCoral("anemone", 5, {}); this.anem.position.set(0.12, h.y - 0.02, 0.6); this.anem.scale.setScalar(1.25); this.anem.rotation.x = 0.25; s.add(this.anem); this.anemP = new THREE.Vector3(0.12, h.y + 0.55, 0.85);
     this.W.obst = ROCKS.filter((r) => r[1] > 0.5).map(([x, y, z, k]) => ({ x, y, z, r: k * 0.75 }));
     this.food = new Food(s, this.W); this.W.food = this.food; this.school = new School(s, this.W);

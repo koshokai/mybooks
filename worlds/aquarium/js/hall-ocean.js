@@ -3,12 +3,13 @@
 import * as THREE from "three";
 import { Hall, clamp, lerp, U, ZF } from "./hall.js";
 import { makeShafts, makeSnow } from "./stage.js";
-import { WhaleShark, preWhale } from "./big.js";
+import { WhaleShark, preWhale, whaleG } from "./big.js";
 import { pre, rocks, tex } from "./real.js";
-import { Turtle, preTurtle } from "./turtle.js";
+import { Turtle, preTurtle, turtleGeo } from "./turtle.js";
 import { GlassDirt } from "./glass.js";
 import { noise3 } from "./gfx.js";
-import { Pod, preFauna } from "./pod.js";
+import { lay, stash, take } from "./slice.js";
+import { Pod, preFauna, geoOf } from "./pod.js";
 import { prePhoto } from "./photofish.js";
 import { School, FU } from "./schools.js";
 import { Lane, PORT, LAND } from "./lanes.js";
@@ -28,6 +29,7 @@ function deep(scene) {
 }
 export class OceanHall extends Hall {
   static pre() { return Promise.all([rocks(), preWhale(), preTurtle("green"), pre("sandc", "sandn", "reefc", "reefn"), prePhoto([...Object.keys(COUNT), ...Object.keys(CAST), "remora"]), preFauna([...Object.keys(CAST).filter((k) => k !== "manta"), "bluespot", "remora", "ocean/manta1-b", "ocean/manta2-b", "ocean/manta3-b"])]); }
+  static bits() { const sm = Math.min(innerWidth, innerHeight) < 700, q = sm ? 0.62 : 0.85, k = lay(); return [whaleG, () => turtleGeo("green"), ...Object.keys(CAST).map((id) => () => geoOf(id, q)), () => geoOf("remora", sm ? 0.7 : 1), () => geoOf("bluespot", q), () => stash("ocean" + k, () => reef(k))]; }
   constructor(ctx) {
     super(ctx, "ocean"); this.name = "大洋厅"; this.water = { ck: 5, cc: "#d8f0f8", surf: 30 }; this.bloom = [0.35, 0.85]; this.vivid = 1.1; this.landH = 6.4;
     this.tools = [{ id: "photo", n: "识别照", i: "cam" }, { id: "wipe", n: "擦窗", i: "sponge" }, { id: "net", n: "打捞", i: "net" }]; const s = this.scene, small = Math.min(innerWidth, innerHeight) < 700; this.small = small; this.fc = new THREE.Color(FOG); s.fog = new THREE.Fog(this.fc, 12, 50);
@@ -46,7 +48,7 @@ export class OceanHall extends Hall {
   }
   /* ---------------- 版面：竖屏横屏各有一套航道、礁石和鱼群的地盘 ---------------- */
   onLayout(W, port) {
-    this.glass.layout(W); const k = port ? "port" : "land"; if (this.kind === k) return; this.kind = k; const T = port ? PORT : LAND, Z = ZONE[k], F = this.F, A = (this.sets[k] ||= { lanes: Object.fromEntries(Object.keys(T).map((i) => [i, new Lane(T[i])])), reef: reef(k) }); for (const j in this.sets) this.sets[j].reef.grp.removeFromParent(); this.scene.add(A.reef.grp); this.R = A.reef; const L = (this.lanes = A.lanes);
+    this.glass.layout(W); const k = port ? "port" : "land"; if (this.kind === k) return; this.kind = k; const T = port ? PORT : LAND, Z = ZONE[k], F = this.F, A = (this.sets[k] ||= { lanes: Object.fromEntries(Object.keys(T).map((i) => [i, new Lane(T[i])])), reef: take("ocean" + k, () => reef(k)) }); for (const j in this.sets) this.sets[j].reef.grp.removeFromParent(); this.scene.add(A.reef.grp); this.R = A.reef; const L = (this.lanes = A.lanes);
     for (const e of this.S) { const o = e.lane ? e.s / e.lane.len : Math.random(); e.lane = L[e.id]; e.s = o * e.lane.len; } this.ws.lane = L.whale; this.ts.lane = L.turtle; if (!this.p0) { this.p0 = 1; this.toFront("whale", 0.5); this.toFront("manta", 0.4); this.ts.s = L.turtle.near(0.6, 0); } else { this.ws.s = Math.random() * L.whale.len; this.ts.s = Math.random() * L.turtle.len; }
     for (const id of RUN) { const z = Z[id], u = F[id].u, [bx, by, bz] = z.box; u.uC.value.set(...z.C, 0); u.uR.value.set(...z.R, 0); u.uE.value.set(...z.E, 0); u.uW.value.set(...z.W, 0); F[id].mid.r = bx * 0.5 + 0.6; F[id].place((i, R, n) => { const p = ((i + 0.5) / n - 0.5) * bx + (R() - 0.5) * (bx / n) * 1.4, a = R() * TAU, r = Math.sqrt(R()) * (1 - 0.6 * Math.pow(Math.abs((2 * i) / n - 1), 3)); return [p, Math.sin(a) * r * by, Math.cos(a) * r * bz, 0]; }); }
     { const z = Z.tower, u = F.bigeye.u; u.uC.value.set(...z.c, 0); u.uR.value.set(z.R, 0, 0, 0); u.uE.value.set(0.55, port ? 0.3 : 0.5, 0, 0); u.uW.value.set(0.62, 0, 0, 0); F.bigeye.mid.r = z.h * 0.6; F.bigeye.place((i, R, n) => [0, ((i + 0.5) / n) * z.h, (R() - 0.4) * 0.75, 0]); }

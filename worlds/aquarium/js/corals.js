@@ -169,5 +169,6 @@ export const C_INFO = {
   staghorn: { bump: 0.012, bscale: 44, poly: 46, rough: 0.8, coat: 0 }, table: { poly: 60, rough: 0.8, coat: 0 }, brain: { bump: 0.006, bscale: 30, poly: 34, rough: 0.6, coat: 0.25 }, torch: { trans: 0.22, coat: 0.35, poly: 14 }, zoa: { trans: 0.1, ds: 1, poly: 22 }, fan: { poly: 60, rough: 0.85, coat: 0 }, leather: { trans: 0.08, ds: 1, poly: 40, rough: 0.8, coat: 0 }, plate: { bump: 0.006, bscale: 50, ds: 0, poly: 44, rough: 0.8, coat: 0 }, anemone: { trans: 0.26, coat: 0.45, poly: 9 },
 };
 const GC = {};
-export function makeCoral(kind, seed, o = {}) { const inf = C_INFO[kind], pale = { value: 0 }; const gk = kind + seed + (o.c || ""); const m = new THREE.Mesh((GC[gk] ||= CORALS[kind](seed, o)), coralMat({ ...inf, key: kind, pale })); m.castShadow = m.receiveShadow = true; m.userData = { kind, seed, pale }; return m; }
+export const coralGeo = (kind, seed, o = {}) => (GC[kind + seed + (o.c || "")] ||= CORALS[kind](seed, o));
+export function makeCoral(kind, seed, o = {}) { const inf = C_INFO[kind], pale = { value: 0 }; const m = new THREE.Mesh(coralGeo(kind, seed, o), coralMat({ ...inf, key: kind, pale })); m.castShadow = m.receiveShadow = true; m.userData = { kind, seed, pale }; return m; }
 void lerp; void mix; void _x;

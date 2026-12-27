@@ -49,6 +49,7 @@ class Horse {
 const NF = 160;
 export class HorseHall extends Hall {
   static pre() { return Promise.all([rocks(), pre("sandc", "sandn")]); }
+  static bits(ctx) { return ctx.game.S.halls.horse.list.map((d) => () => horseGeo(d.c, d.preg)); }
   constructor(ctx) {
     super(ctx, "horse"); this.name = "海马厅"; this.water = { ck: 4.0, cc: "#fff6e4", surf: 9 }; this.bloom = [0.3, 0.9];
     this.tools = [{ id: "pump", n: "水泵", i: "flow" }, { id: "feed", n: "喂糠虾", i: "pip" }, { id: "grass", n: "种海草", i: "grass" }]; const s = this.scene; s.fog = new THREE.Fog("#5d7f72", 10, 24); this.bd = makeBackdrop(s, { z: -4, top: "#7fa393", mid: "#3f6f68", bot: "#1b3836", rays: 0.18, glow: 0.18 }); makeShafts(s, { z: 1.4, col: "#f2f0d8", k: 0.014 }); makeSnow(s, 120, { col: "#e8ecd8", a: 0.3, size: 0.016 }); this.frame.bot.set("#3c5c50"); this.frame.top.set("#8fae9e");

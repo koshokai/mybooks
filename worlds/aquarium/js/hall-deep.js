@@ -6,7 +6,8 @@ import * as THREE from "three";
 import { Roam, TAU, _v, _w, clamp, lerp, sm, wrapA } from "./roam.js";
 import { makeSnow, makeShafts } from "./stage.js";
 import { pre, rocks } from "./real.js";
-import { preFauna } from "./pod.js";
+import { lay, stash, take } from "./slice.js";
+import { preFauna, geoOf } from "./pod.js";
 import { School } from "./schools.js";
 import { Shadows } from "./field.js";
 import "./deep-shapes.js";
@@ -26,6 +27,7 @@ const ROUNDS = [2, 3, 4], NEED = 16;
 
 export class DeepHall extends Roam {
   static pre() { return Promise.all([rocks(), pre("sandc", "sandn", "reefc", "reefn"), preFauna(["angler", "barreye", "oarfish", "tripod", "chim", "vamp", "dumbo", "isopod", "spider", "yeti", "small"].map((k) => "deep/" + k))]); }
+  static bits() { const q = Math.min(innerWidth, innerHeight) < 700 ? 0.75 : 1, k = lay(); return [...[...Object.keys(FISH), "oarfish", "tripod"].map((id) => () => geoOf(id, q)), () => stash("deep" + k, () => build(k))]; }
   constructor(ctx) {
     super(ctx, "deep"); this.name = "深海厅"; this.landH = 6.4; this.bloom = [0.42, 0.72]; this.vivid = 1.14; this.water = { ck: 0, cc: "#bfe6ff", surf: 40 }; this.tools = [{ id: "lamp", n: "调暗", i: "dimmer" }, { id: "flash", n: "小灯", i: "blinky" }, { id: "snow", n: "海雪", i: "flake" }];
     const s = this.scene, sml = this.small, i = sml ? 0 : 1; this.fc = new THREE.Color(FOG); this.f1 = new THREE.Color(FOG); this.f2 = new THREE.Color(FOG2); s.fog = new THREE.Fog(this.fc, 12, 50); this.frame.bot.set("#123f6c"); this.frame.top.set("#3a7ab4"); this.lights({ sun: 2.5, sunC: "#cfe6ff", sky: "#7ab0e8", gnd: "#7c84c0", hemi: 1.25, front: 0.95, frontC: "#c4dcff", pos: [-4.5, 11, 6.5] }); world(s); this.shaft = makeShafts(s, { z: 0.6, col: "#a4d4ff", k: 0.055 }); makeSnow(s, sml ? 200 : 340, { a: 0.42, box: [18, 8, 9], size: 0.026, col: "#cfe6ff" });
@@ -39,7 +41,7 @@ export class DeepHall extends Roam {
     this.hits = { angler: [[0.1, 0.24], [-0.15, 0.18], [0.5, 0.08, 0.34]], barreye: [[0.25, 0.14], [-0.05, 0.12]], chim: [[0.25, 0.11], [0, 0.1], [0.42, 0.08]], vamp: [[0.05, 0.16], [0.35, 0.13], [-0.3, 0.2]], dumbo: [[0.1, 0.2], [0.36, 0.15], [-0.22, 0.24]], oarfish: [[0.47, 0.025], [0.4, 0.028], [0.3, 0.028], [0.15, 0.026], [0, 0.026], [-0.15, 0.024], [-0.3, 0.02]], tripod: [[0.2, 0.12], [-0.15, 0.1], [0.05, 0.1, -0.3]], isopod: [[0.1, 0.16], [-0.2, 0.15], [0.35, 0.09]], spider: [[0, 0.1], [0.12, 0.09], [0.02, 0.13, -0.05]], yeti: [[0.05, 0.17], [0.4, 0.12]] }; this.say = { lamp: "手指按住慢慢往下拉，把灯调暗", snow: "在上半边来回撒，让海雪慢慢落下去" }; this.early();
   }
   /* ---------------- 版面 ---------------- */
-  onLayout(W, port) { const k = port ? "port" : "land"; if (this.kind === k) return; this.kind = k; const A = (this.sets[k] ||= { sea: build(k) }); for (const j in this.sets) this.sets[j].sea.grp.removeFromParent(); this.scene.add(A.sea.grp); this.G = A.sea; this.relane(A.lanes || LANES[k]); A.lanes = this.L0; const H = (this.H = HOME[k]), D = DRIFT[k], G = this.G;
+  onLayout(W, port) { const k = port ? "port" : "land"; if (this.kind === k) return; this.kind = k; const A = (this.sets[k] ||= { sea: take("deep" + k, () => build(k)) }); for (const j in this.sets) this.sets[j].sea.grp.removeFromParent(); this.scene.add(A.sea.grp); this.G = A.sea; this.relane(A.lanes || LANES[k]); A.lanes = this.L0; const H = (this.H = HOME[k]), D = DRIFT[k], G = this.G;
     { const [x, y, z, l] = H.oar, b = this.oar; b.size = l; b.yaw = -0.12; b.top = [x, y, z]; } this.tri.L.forEach((b, i) => { b.on = !i || !port; b.size = i ? 0.8 : port ? 0.92 : 1.05; const [x, z, w] = i ? [H.tri[0] - 0.95, H.tri[1] - 0.75, H.tri[2] - 0.1] : H.tri; b.spot = [x, z, w]; this.stool(b); });
     this.crew.yeti.L.forEach((b, i) => { const q = H.yeti[i]; b.on = !!q; if (q) { b.size = this.crew.yeti.S.size * (port ? 0.72 : 0.85) * (1 - 0.08 * i); b.spot = q; } }); this.crew.spider.L[0].size = this.crew.spider.S.size * (port ? 0.92 : 1.12); this.crew.isopod.L.forEach((b, i) => { b.size = this.crew.isopod.S.size * (i ? 0.82 : 1); b.on = !i || !port; }); { const [x, z] = H.crab; Object.assign(this, { cx: x, cz: z, ct: [x, z], cw: 4 }); }
     for (const id in this.glass) this.glass[id].L.forEach((o, i) => { const q = D[id][i]; o.on = !!q; if (!q) return; o.home = q; o.size = q[3]; o.sw = i * 2.3 + id.length; o.pos.set(q[0], q[1], q[2]); });

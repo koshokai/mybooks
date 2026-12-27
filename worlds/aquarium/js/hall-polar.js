@@ -7,7 +7,7 @@ import { pre, rocks, rockList, rockMats, tex } from "./real.js";
 import { sea } from "./corals.js";
 import { Geo, fbm3, col } from "./gfx.js";
 import { Beluga, preBeluga } from "./beluga.js";
-import { W as PW, preLand, skyEnv, Shore, polar, iceMat, chunk, n2 } from "./polar-land.js";
+import { W as PW, preLand, skyEnv, Shore, polar, iceMat, chunk, n2, preShore } from "./polar-land.js";
 import { model, wrap, R } from "./polar-rig.js";
 import { Quad, Penguin, Pinni } from "./polar-cast.js";
 
@@ -95,6 +95,7 @@ class Hab {
 
 /* ================= 展厅 ================= */
 export class PolarHall extends Hall {
+  static bits() { return [() => chunk(61, { flat: 0.8, cuts: 11 }), ...[71, 72, 73].map((s) => () => chunk(s, { flat: 0.4, cuts: 12 }))]; }
   static pre() { return Promise.all([preLand(), preBeluga(), rocks(), pre("sandc", "sandn", "reefc", "reefn"), preFish(), model("bear")]); }
   constructor(ctx) {
     super(ctx, "polar"); this.name = "极地厅"; this.water = { ck: 3.2, cc: "#dcf2f4", surf: 20 }; this.bloom = [0.12, 3]; this.landH = 5.6; skyEnv(ctx.stage.renderer);
@@ -103,7 +104,7 @@ export class PolarHall extends Hall {
     this.iceG = chunk(61, { flat: 0.8, cuts: 11 }); this.iceM = iceMat({ transparent: true, opacity: 0.82 }); this.make("bear", { bear: null });
   }
   /** 盖起一处冰岸。模型先载好，着色程序在后台编译，换过去的时候不卡 */
-  make(k) { return (this.habs[k] ||= Promise.all(SITE[k].models.map((m) => model(...m))).then((L) => { const h = new Hab(this, k, Object.fromEntries(L.map((m) => [m.name, m]))); if (this.W) h.fit(this.port, this.B); h.g.visible = false; this.habs[k].h = h; return h; })); }
+  make(k) { return (this.habs[k] ||= Promise.all([...SITE[k].models.map((m) => model(...m)), preShore(SITE[k].land)]).then((L) => { L.pop(); const h = new Hab(this, k, Object.fromEntries(L.map((m) => [m.name, m]))); if (this.W) h.fit(this.port, this.B); h.g.visible = false; this.habs[k].h = h; return h; })); }
   /** 趁着没事，一处一处先准备好 */
   async ahead() { if (this.going) return; this.going = 1; const r = this.ctx.stage.renderer; for (const [k] of HAB) { if (!SITE[k]) continue; await new Promise((f) => setTimeout(f, 900)); if (!this.el || this.el.hidden) break; const old = this.habs[k] && this.habs[k].h, h = await this.make(k); if (old) continue; await new Promise((f) => setTimeout(f, 60)); try { if (r.getContext().getExtension("KHR_parallel_shader_compile")) { const v = h.g.visible; h.g.visible = true; const p = r.compileAsync(h.g, this.ctx.stage.camera, this.scene); h.g.visible = v; await p; } } catch (e) { console.warn(e); } } this.going = 0; }
   /* ---- 白鲸湾 ---- */

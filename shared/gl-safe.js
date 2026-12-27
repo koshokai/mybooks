@@ -56,11 +56,14 @@ WXP ${t} wxLog2(WXP ${t} a){ return log2(max(a, 1e-20)); }
     return L.join("\n") + tail;
   }
   window.__glSafeSrc = safe;
+  const kind = new WeakMap();
   for (const C of [window.WebGL2RenderingContext, window.WebGLRenderingContext]) {
     if (!C) continue;
-    const f = C.prototype.shaderSource;
+    /* 是顶点还是片元，建的时候就记下来。不能去问显卡：一问就得等它把前面的着色器全编译完，画面会跟着停住 */
+    const f = C.prototype.shaderSource, mk = C.prototype.createShader, FRAG = C.FRAGMENT_SHADER;
+    C.prototype.createShader = function (type) { const sh = mk.call(this, type); if (sh) kind.set(sh, type); return sh; };
     C.prototype.shaderSource = function (sh, src) {
-      let s = src; try { s = safe(src, this.getShaderParameter(sh, this.SHADER_TYPE) === this.FRAGMENT_SHADER); } catch {}
+      let s = src; try { s = safe(src, (kind.has(sh) ? kind.get(sh) : this.getShaderParameter(sh, this.SHADER_TYPE)) === FRAG); } catch {}
       return f.call(this, sh, s);
     };
   }

@@ -1,4 +1,5 @@
 // 鲸鲨
+import { run } from "./slice.js";
 import * as THREE from "three";
 import { pre, tex } from "./real.js";
 import { whalePatches, PAD } from "./whale-shape.js";
@@ -9,9 +10,10 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 /* ---------------- 鲸鲨 ---------------- */
 export const preWhale = () => pre("w-1-c", "w-2-c", "w-3-c", "w-n");
 let wg = null;
-function whaleGeo() { if (wg) return wg; const g = new Geo(); for (const p of whalePatches(1)) { const [x0, y0, x1, y1] = p.rect, sd = p.sd || 1; g.grid(p.nu, p.nv, (u, v) => { const q = p.pos(u, v); return { p: [q[0], q[1], q[2] * sd], c: [1, 1, 1], u: x0 + (x1 - x0) * (PAD + u * (1 - 2 * PAD)), w: 1 - (y0 + (y1 - y0) * (PAD + v * (1 - 2 * PAD))) }; }); }
+export const whaleGeo = () => wg || run(whaleG());
+export function* whaleG() { if (wg) return wg; const g = new Geo(); for (const p of whalePatches(1)) { yield; const [x0, y0, x1, y1] = p.rect, sd = p.sd || 1; g.grid(p.nu, p.nv, (u, v) => { const q = p.pos(u, v); return { p: [q[0], q[1], q[2] * sd], c: [1, 1, 1], u: x0 + (x1 - x0) * (PAD + u * (1 - 2 * PAD)), w: 1 - (y0 + (y1 - y0) * (PAD + v * (1 - 2 * PAD))) }; }); }
   { const b = whalePatches(1)[0]; g.grid(7, 48, (u, v) => { const q = b.pos(0, v), k = 1 - 0.35 * u - 0.65 * Math.pow(u, 6), d = 0.2 * Math.pow(1 - u, 2.2) + 0.012, r = u > 0.25 && u < 0.8 ? 0.7 + 0.5 * Math.abs(Math.sin(u * 40)) : 1; return { p: [q[0] - u * 0.075, 0.001 + (q[1] - 0.001) * k, q[2] * k], c: [d * 0.95 * r, d * 0.78 * r, d * 0.8 * r], u: 0.3, w: 1 - 0.74 * 0.02 }; }); } /* 口腔：暗，隐约看得见一道道鳃弓 */
-  return (wg = outward(g.build())); }
+  yield; const b = g.build(); yield; return (wg = outward(b)); }
 export class WhaleShark {
   constructor(scene, id, size = 9) {
     this.id = id; this.size = size; this.u = { uPh: { value: 0 }, uTurn: { value: 0 } };

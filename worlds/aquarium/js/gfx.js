@@ -51,13 +51,9 @@ const sm = (t) => t * t * (3 - 2 * t);
 export function noise3(x, y, z, s = 0) {
   const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
   const xf = sm(x - xi), yf = sm(y - yi), zf = sm(z - zi);
-  const L = (a, b, t) => a + (b - a) * t;
-  const c = (dx, dy, dz) => h3(xi + dx, yi + dy, zi + dz, s);
-  return L(
-    L(L(c(0, 0, 0), c(1, 0, 0), xf), L(c(0, 1, 0), c(1, 1, 0), xf), yf),
-    L(L(c(0, 0, 1), c(1, 0, 1), xf), L(c(0, 1, 1), c(1, 1, 1), xf), yf),
-    zf
-  ) * 2 - 1;
+  const a = h3(xi, yi, zi, s), b = h3(xi, yi + 1, zi, s), c = h3(xi, yi, zi + 1, s), d = h3(xi, yi + 1, zi + 1, s);
+  const p = a + (h3(xi + 1, yi, zi, s) - a) * xf, q = b + (h3(xi + 1, yi + 1, zi, s) - b) * xf, u = c + (h3(xi + 1, yi, zi + 1, s) - c) * xf, v = d + (h3(xi + 1, yi + 1, zi + 1, s) - d) * xf;
+  const m = p + (q - p) * yf, n = u + (v - u) * yf; return (m + (n - m) * zf) * 2 - 1;
 }
 export function fbm3(x, y, z, o = 4, s = 0) {
   let a = 0.5, f = 1, v = 0;

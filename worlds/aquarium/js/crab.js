@@ -28,7 +28,7 @@ export function makeShell(type, size) { const g = new THREE.Group(), m = new THR
 function limb(g, H, L, hip, joints, r, c, tag, o = {}) { const s0 = g.n, pts = joints.map((p) => V(...p)); const fine = []; for (let i = 0; i < pts.length - 1; i++) for (let k = 0; k < 4; k++) fine.push(pts[i].clone().lerp(pts[i + 1], k / 4)); fine.push(pts[pts.length - 1]); const J = pts.length - 1;
   tube(g, fine, (s) => { const q = s * J, f = q - Math.floor(q); return r(s) * (1 - 0.24 * Math.exp(-Math.pow(Math.min(f, 1 - f) * 7, 2)) * (s > 0.04 && s < 0.96 ? 1 : 0)); }, (s, k) => c(s, k), { sides: o.sides || 12 }); if (o.hair) for (let i = 0; i < o.hair; i++) { const s = 0.12 + 0.84 * ((i * 0.618) % 1), q = s * (fine.length - 1), a = fine[Math.floor(q)], b = fine[Math.min(fine.length - 1, Math.floor(q) + 1)], p = a.clone().lerp(b, q % 1), an = i * 2.4, rr = r(s) * 0.85, d = V(Math.cos(an) * 0.5, Math.sin(an), Math.cos(an * 1.7) * 0.6).normalize(), l = 0.018 + 0.022 * ((i * 0.37) % 1); tube(g, [p.clone().addScaledVector(d, rr), p.clone().addScaledVector(d, rr + l).add(V(0.008, -0.004, 0))], (e) => 0.0022 * (1 - e * 0.8), () => [0.16, 0.10, 0.06], { sides: 3, cap: false }); } for (let i = s0; i < g.n; i++) { H.push(...hip); const p = g.P, x = p[i * 3] - hip[0], z = p[i * 3 + 2] - hip[2]; L.push(tag[0], tag[1], clamp(Math.hypot(x, z) / 0.7, 0, 1), tag[2]); } }
 let crabG = null;
-function crabGeo() {
+export function crabGeo() {
   if (crabG) return crabG; const g = new Geo(), H = [], L = [], red = col("#8f3b22"), deep = col("#4c1c13"), pale = col("#c49a78"), dark = col("#120e0c"), blue = col("#4c5a6c");
   const mark = (s0, tag, hip = [0, 0, 0]) => { for (let i = s0; i < g.n; i++) { H.push(...hip); L.push(tag[0], tag[1], 0, tag[2]); } };
   // 头胸甲

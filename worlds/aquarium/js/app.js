@@ -1,4 +1,5 @@
 // 海角水族馆：主程序。舞台、展厅切换、谁在等你、工具面板、开门与晚安
+import { ease, each, rest } from "./slice.js";
 import * as THREE from "three";
 import { Stage } from "./stage.js";
 import { Sparks } from "./hall.js";
@@ -127,33 +128,37 @@ $("#dock").onclick = (e) => { const b = e.target.closest("button"); if (!b) retu
 function gauges() { put($("#pN b"), brief(HALL[goTo || S().hall].n)); const g = !goTo && hall && S().hall !== "fresh" ? hall.gauges().slice(0, innerWidth < 380 ? 2 : 3) : []; const b = $("#ga"); while (b.children.length > g.length) b.lastChild.remove(); g.forEach(([n, v, x], i) => { let e = b.children[i]; if (!e) { e = document.createElement("span"); e.append(document.createElement("em"), document.createElement("i")); b.append(e); } const c = "gg" + (v < 40 ? " lo" : ""); if (e.className !== c) e.className = c; put(e.firstChild, x || n); const w = Math.round(clamp(v, 4, 100)) + "%"; if (e._v !== w) { e._v = w; e.lastChild.style.setProperty("--v", w); } }); }
 
 /* ---------------- 展厅切换 ---------------- */
-function layout() { insets(); stage.resize(); audio.crowd(crowdN); }
+function layout() { insets(); stage.resize(); audio.crowd(crowdN); if (hall && stage.hall) stage.render(); /* 改了大小画布会清空，马上补一帧，不留黑 */ }
 /* 刘海和底部横条让出来的地方。苹果要等第一次排版以后才给出数值，所以盯着两个看不见的小方块，一变就重新排 */
 const safe = ["top;height:env(safe-area-inset-bottom", "left;height:env(safe-area-inset-right"].map((k) => { const d = document.createElement("div"); d.style.cssText = `position:fixed;visibility:hidden;pointer-events:none;left:0;top:0;width:env(safe-area-inset-${k.replace(";", ", 0px);")}, 0px)`; body.append(d); return d; }), safeNow = () => safe.flatMap((d) => { const r = d.getBoundingClientRect(); return [r.width, r.height]; }); let safeWas = "";
 new ResizeObserver(() => { const k = safeNow().join(); if (k !== safeWas && stage.hall) { layout(); } }).observe(safe[0]); new ResizeObserver(() => { const k = safeNow().join(); if (k !== safeWas && stage.hall) layout(); }).observe(safe[1]);
 function insets() { const w = innerWidth, h = innerHeight, S4 = safeNow(), [st, sb, sl, sr] = S4, H0 = stage.home || 0; safeWas = S4.join(); stage.inset = w / h < 0.9 ? { t: 112 + st + H0 * (h * 0.055 + 2), b: 128 + sb + H0 * Math.min(110, h * 0.13), l: 0, r: 0 } : h <= 500 ? { t: 60 + st, b: 20 + sb, l: 6 + sl * 0.7, r: 86 + sr } : { t: 76 + st, b: 104 + sb, l: 10 + sl, r: 10 + sr }; }
-async function getHall(id) { if (halls[id]) return halls[id]; const C = await LOAD[id](); C.pre && (await C.pre()); return (halls[id] = new C(ctx)); }
+const making = {}; const getHall = (id, ms) => (halls[id] ? Promise.resolve(halls[id]) : (hurry = ms || 10, making[id] ||= raise(id).finally(() => delete making[id])));
+/** 搭一个厅。hurry 是每帧肯花几毫秒：趁空闲时慢慢来，客人已经在路上就快一点 */
+let hurry = 10; async function raise(id) { const ms = () => hurry; const C = await LOAD[id](); C.pre && (await C.pre()); if (C.bits) await each(C.bits(ctx), ms); await rest(); const h = new C(ctx); if (h.steps) await ease(h.steps(), ms); h.cold = true; return (halls[id] = h); }
 const anim = (ms, f) => new Promise((r) => { const a = performance.now(); const go = () => { const k = Math.min(1, (performance.now() - a) / ms); f(k); if (k < 1) setTimeout(go, 16); else r(); }; go(); });
 /** 先在亮着的时候把下一厅备好（下载、搭景、编译），真正关灯只有一眨眼 */
 let goTo = null, then = null; /* goTo 正在去的厅；then 路上又点了别的，记最后一个 */
-async function ready(id) { const neu = !halls[id] || halls[id].cold; if (neu) { await prefetch(id); await wait(20); } const h = await getHall(id); if (neu && started) await stage.warm(h); h.cold = false; return h; }
+async function ready(id) { if (!halls[id]) await prefetch(id); const h = await getHall(id); if (h.cold && started) await heat(id); h.cold = false; return h; }
+/** 着色程序、贴图、影子都先送上显卡 */
+const heats = {}; const heat = (id) => (heats[id] ||= stage.warm(halls[id]).then(() => { if (trail.includes(id) || goTo === id) halls[id].cold = false; }).finally(() => delete heats[id]));
 /** 手机只留最近三个厅在显存里，电脑留五个 */
-const trail = []; function cool(id) { const i = trail.indexOf(id); if (i >= 0) trail.splice(i, 1); trail.unshift(id); for (const k of trail.splice(Math.min(innerWidth, innerHeight) < 700 ? 3 : 5)) if (halls[k]) stage.chill(halls[k], trail.map((q) => halls[q]).filter(Boolean)); }
+const trail = [], room = () => (Math.min(innerWidth, innerHeight) < 700 ? 3 : 5); function cool(id) { const i = trail.indexOf(id); if (i >= 0) trail.splice(i, 1); trail.unshift(id); for (const k of trail.splice(room())) if (halls[k]) stage.chill(halls[k], trail.map((q) => halls[q]).filter(Boolean)); }
 const pf = {}; const prefetch = (id) => (pf[id] ||= LOAD[id] ? LOAD[id]().then((C) => C.pre && C.pre()).catch((e) => { delete pf[id]; throw e; }) : Promise.resolve());
 /** 闲下来时，先把左右两厅要用的图下载好 */
-let nearT = 0; function nearby() { clearTimeout(nearT); nearT = setTimeout(async () => { const L = K.halls.map((h) => h.id), i = L.indexOf(S().hall), j = K.next && K.next.k.split(".")[0]; for (const id of new Set([j, L[(i + 1) % L.length], L[(i - 1 + L.length) % L.length]])) { if (busy || document.hidden) return; if (id && LOAD[id] && !halls[id] && K.canVisit(id)) try { await prefetch(id); await wait(400); } catch (e) { return; } } }, 2500); }
+let nearT = 0; function nearby() { clearTimeout(nearT); nearT = setTimeout(async () => { const L = K.halls.map((h) => h.id), i = L.indexOf(S().hall), j = K.next && K.next.k.split(".")[0]; let first = null; for (const id of new Set([j, L[(i + 1) % L.length], L[(i - 1 + L.length) % L.length]])) { if (busy || document.hidden) return; if (id && LOAD[id] && K.canVisit(id) && (!halls[id] || (!first && halls[id].cold))) try { await prefetch(id); await wait(400); if (busy || document.hidden || !started) return; const h = await getHall(id, 4); await wait(600); /* 最可能去的那一个，连显卡那份也先备好；占最旧那个厅的位置 */ if (!busy && !first && h.cold && !trail.includes(id)) { first = id; const a = trail.length >= room() ? trail.pop() : null; if (a && halls[a]) stage.chill(halls[a], trail.map((q) => halls[q]).filter(Boolean)); trail.push(id); await heat(id); } } catch (e) { return; } } }, 2500); }
 async function go(id, dir) {
   if (busy && goTo) { if (K.canVisit(id)) { then = id === goTo ? null : id; closeSheet(); const g = goTo; goTo = id; put($("#pN b"), brief(HALL[id].n)); onWay(); goTo = g; } return; }
   if (busy || (id === S().hall && started && (hall || id === "fresh"))) return; if (!K.canVisit(id)) return mapSheet(); busy = true; closeSheet(); audio.start(); const L = K.halls.map((h) => h.id), from = S().hall; dir ||= Math.sign(L.indexOf(id) - L.indexOf(from)) || 1; const D = stage.grain.uniforms.uDark; stage.q.pause(4);
   if (hall) pickToolQuiet(); hint(""); goTo = id; gauges(); onWay(); body.classList.add("going"); body.dataset.dir = dir; await shown(); /* 先让「正在过去」画到屏幕上，再干重活 */ const sg = $("#sign"); sg.querySelector("b").textContent = HALL[id].n; sg.querySelector("span").textContent = HALL[id].s; let h = null;
   try { if (id === "fresh") await enterFresh(); else h = await ready(id); } catch (e) { console.warn(e); goTo = null; body.classList.remove("going"); busy = false; gauges(); onWay(); strip(); if (id === "fresh") leaveFresh(); if (then && then !== S().hall) { const q = then; then = null; return go(q); } then = null; toast("那边的灯还没亮起来，等一会儿再去看看"); return; }
   if (then) { /* 路上改主意了：备好的先放着，直接去新的那个 */ const q = then; then = null; goTo = null; body.classList.remove("going"); busy = false; if (id === "fresh") leaveFresh(); else cool(id); if (q !== S().hall) return go(q); gauges(); onWay(); drawDock(); strip(); return; }
-  if (id === "fresh") { if (hall) hall.leave(); hall = null; S().hall = id; stage.free(); body.classList.add("fr"); drawPanel(); drawDock(); D.value = 0; stage.view.slide = 0; }
+  if (id === "fresh") { if (hall) hall.leave(); hall = null; S().hall = id; stage.free(); body.classList.add("fr"); drawPanel(); drawDock(); stage.view.slide = 0; }
   else {
-    if (started) audio.noise(0.4, 500, 0.6, 0.04, "lowpass", 0.15); if (hall) hall.leave(); S().hall = id; body.classList.remove("fr"); drawPanel(); hall = h; h.scene.add(sparks.mesh); stage.resetView(); stage.setHall(h); stage.layout(); h.enter(); prep(); welcome(); crowd(); for (let i = 0; i < 2; i++) step(0.03); stage.prime(); /* 最重的第一遍先画在后台，屏幕上还是旧厅 */ D.value = 1; sg.classList.add("show"); stage.render(); if (from === "fresh") leaveFresh(); drawDock(); audio.music(id, S().set.music);
-    await anim(started ? 120 : 600, (k) => { D.value = 1 - k; stage.view.slide = -dir * 0.5 * Math.pow(1 - k, 3); }); D.value = 0; stage.view.slide = 0; stage.q.pause(2.5);
+    if (started) audio.noise(0.4, 500, 0.6, 0.04, "lowpass", 0.15); if (started && hall) stage.keep(); /* 不关灯：旧厅最后一眼留着，新厅从底下亮出来 */ if (hall) hall.leave(); S().hall = id; body.classList.remove("fr"); drawPanel(); hall = h; h.scene.add(sparks.mesh); stage.resetView(); stage.setHall(h); stage.layout(); h.enter(); prep(); welcome(); crowd(); for (let i = 0; i < 2; i++) step(0.03); stage.prime(); /* 最重的第一遍先画在后台，屏幕上还是旧厅 */ D.value = started ? 0 : 1; stage.view.slide = -dir * 0.22; sg.classList.add("show"); stage.render(); if (from === "fresh") leaveFresh(); drawDock(); audio.music(id, S().set.music);
+    await anim(started ? 340 : 600, (k) => { if (started) stage.melt(1 - k); else D.value = 1 - k; stage.view.slide = -dir * 0.22 * Math.pow(1 - k, 3); }); D.value = 0; stage.view.slide = 0; stage.melt(0); stage.q.pause(2.5);
   }
-  if (!trail.length) cool(from); cool(id); goTo = null; body.classList.remove("going"); busy = false; gauges(); onWay(); strip(); if (then) { const q = then; then = null; if (q !== id) { setTimeout(() => sg.classList.remove("show"), 60); return go(q); } } setTimeout(() => sg.classList.remove("show"), 230); K.save(); nearby(); if (S().phase === "open") arrive();
+  if (!trail.length) cool(from); cool(id); goTo = null; body.classList.remove("going"); busy = false; gauges(); onWay(); strip(); if (then) { const q = then; then = null; if (q !== id) { setTimeout(() => sg.classList.remove("show"), 60); return go(q); } } setTimeout(() => sg.classList.remove("show"), 700); K.save(); nearby(); if (S().phase === "open") arrive();
 }
 /** 隔了一阵没来，想你的几位会先到玻璃边 */
 const came = new Set(); function welcome() { if (!hall || !hall.come) return; for (const f of K.missed) if (f.h === S().hall && !came.has(f.id)) { came.add(f.id); try { hall.come(f.id); } catch (e) { console.warn(e); } } }
@@ -168,8 +173,8 @@ $("#pL").onclick = () => shift(-1); $("#pR").onclick = () => shift(1); $("#pN").
 /* 水草厅：原来的水草缸，嵌进来 */
 let frame = null;
 const freshPost = (aqh, v) => { if (frame && frame.contentWindow) frame.contentWindow.postMessage({ aqh, v }, location.origin); };
-function enterFresh() { return new Promise((res) => { const w = $("#fresh"); w.hidden = false; w.classList.remove("on"); w.innerHTML = ""; frame = document.createElement("iframe"); frame.title = "水草厅"; frame.src = "planted.html?hall=1"; w.append(frame); freshN = 0; audio.music("reef", S().set.music); enterFresh.ok = () => { w.classList.add("on"); freshPost("mute", !S().set.sound); strip(); res(); }; setTimeout(() => enterFresh.ok(), 15000); }); }
-function leaveFresh() { freshPost("bye"); const w = $("#fresh"), f = frame; frame = null; body.classList.remove("cover"); w.classList.remove("on"); setTimeout(() => { f && f.remove(); if (!frame) w.hidden = true; }, 60); }
+function enterFresh() { return new Promise((res) => { const w = $("#fresh"); w.hidden = false; w.classList.remove("on", "bye"); w.innerHTML = ""; frame = document.createElement("iframe"); frame.title = "水草厅"; frame.src = "planted.html?hall=1"; w.append(frame); freshN = 0; audio.music("reef", S().set.music); enterFresh.ok = () => { w.classList.add("on"); freshPost("mute", !S().set.sound); strip(); res(); }; setTimeout(() => enterFresh.ok(), 15000); }); }
+function leaveFresh() { freshPost("bye"); const w = $("#fresh"), f = frame; frame = null; body.classList.remove("cover"); const on = w.classList.contains("on"); w.classList.remove("on"); w.classList.toggle("bye", on); setTimeout(() => { f && f.remove(); if (!frame) { w.hidden = true; w.classList.remove("bye"); } }, on ? 420 : 60); }
 addEventListener("message", (e) => { if (e.origin !== location.origin || !frame || e.source !== frame.contentWindow || !e.data || !e.data.aq) return; const { aq, v } = e.data; if (aq === "ready") return enterFresh.ok && enterFresh.ok(); if (aq === "cover") return body.classList.toggle("cover", !!v); const k = "fresh." + aq; if (!K.active(k)) return; if (aq === "feed") { freshN++; K.progress(k, freshN / 2); stripBar(); if (freshN < 2) return; } finish(k); });
 
 /* ---------------- 开门：参观者 ---------------- */
