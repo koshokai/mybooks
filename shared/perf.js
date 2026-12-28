@@ -14,7 +14,7 @@
  */
 export function autoQuality({ id, maxPR, setPR, setBloom, warmup = 3, slowMs = 30, cap = 2, start = 2, crisp = 0 }) {
   const top = Math.max(0.75, Math.min(maxPR || 1, cap)), base = Math.min(top, 2), floor = base >= 1.5 ? 1 : 0.75;
-  const prs = crisp ? [top, 2.5, crisp].filter((v, i, L) => v <= top && v >= crisp && L.indexOf(v) === i) : [...new Set([top, ...[1, 0.86, 0.75, 0.66, 0.58, 0.5].map((k) => Math.max(floor, base * k))].map((v) => +v.toFixed(2)))].sort((a, b) => b - a);
+  const prs = crisp ? [top, 2.5, 2, crisp].filter((v, i, L) => v <= top && v >= crisp && L.indexOf(v) === i) : [...new Set([top, ...[1, 0.86, 0.75, 0.66, 0.58, 0.5].map((k) => Math.max(floor, base * k))].map((v) => +v.toFixed(2)))].sort((a, b) => b - a);
   const low = crisp || floor, levels = prs.map((pr) => ({ pr, bloom: true })).concat([{ pr: low, bloom: false }], crisp ? [{ pr: +(crisp * 0.8).toFixed(2), bloom: false }] : floor === 1 ? [{ pr: 0.8, bloom: false }] : []), last = levels.length - 1;
   const key = `wx.quality.v2.${id}`, capKey = `wx.qcap.${id}`, modeKey = `wx.qmode.${id}`;
   const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } }, put = (k, v) => { try { localStorage.setItem(k, v); } catch {} };

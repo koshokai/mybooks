@@ -51,7 +51,7 @@ export class Stage {
           vec3 k = -sqrt(clamp(min(a, 1.0 - b) / max(b, 1e-3), 0.0, 1.0)) * mix(0.0, 0.2, uSharp); C = clamp((C + (N + S + E + W) * k) / (1.0 + 4.0 * k), 0.0, 0.995); if (C.r == C.r) c = C / (1.0 - max(C.r, max(C.g, C.b))); }
         c = sRGBTransferOETF(vec4(ACESFilmicToneMapping(c), 1.0)).rgb; float l = dot(c, vec3(0.2126, 0.7152, 0.0722)); c = mix(vec3(l), c, uVivid); c += (h(vUv * 900.0 + fract(uT * 7.3) * 90.0) - 0.5) * (0.030 - 0.016 * l) * uGrain; vec2 d = vUv - 0.5; c *= (1.0 - dot(d, d) * 0.7) * (1.0 - uDark); if (uOld > 0.0) c = mix(c, texture2D(tOld, vUv).rgb, uOld); gl_FragColor = vec4(c, 1.0); }` }));
     this.composer.addPass(this.grain);
-    this.q = autoQuality({ id: "aquarium3", crisp: DPR > 2.4 ? 2 : DPR > 1.4 ? Math.min(1.6, DPR) : 0, slowMs: DPR > 1.4 ? 38 : 30, maxPR: DPR < 1.5 ? 1.5 : Math.min(3, DPR), cap: 3, start: 2.5, setPR: (pr) => { this.pr = pr; const n = pr > 2.05 || (!apple && pr > 1.55) ? 2 : 4; for (const t of [this.composer.renderTarget1, this.composer.renderTarget2]) if (t.samples !== n) { t.samples = n; t.dispose(); } this.grain.uniforms.uSharp.value = clamp(0.2 + (DPR / pr - 1) * 0.35, 0.2, 0.45); r.setPixelRatio(pr); this.composer.setPixelRatio(pr); if (this.ready) this.resize(); }, setBloom: (on) => { this.bloom.enabled = on; } });
+    this.q = autoQuality({ id: "aquarium3", crisp: DPR > 2.4 ? 1.7 : DPR > 1.4 ? Math.min(1.5, DPR) : 0, slowMs: DPR > 1.4 ? 20 : 30, /* 每秒不到五十帧就算卡 */ maxPR: DPR < 1.5 ? 1.5 : Math.min(2.5, DPR), cap: 2.5, start: 2.1, setPR: (pr) => { this.pr = pr; const n = DPR > 2.4 || pr > 2.05 || (!apple && pr > 1.55) ? 2 : 4; /* 像素很细的屏幕两倍抗锯齿就够；降清晰度时不能反过来加抗锯齿，那等于没降 */ for (const t of [this.composer.renderTarget1, this.composer.renderTarget2]) if (t.samples !== n) { t.samples = n; t.dispose(); } this.grain.uniforms.uSharp.value = clamp(0.2 + (DPR / pr - 1) * 0.35, 0.2, 0.45); r.setPixelRatio(pr); this.composer.setPixelRatio(pr); if (this.ready) this.resize(); }, setBloom: (on) => { this.bloom.enabled = on; } });
     this.ready = true;
     this.ray = new THREE.Raycaster();
   }
@@ -122,7 +122,7 @@ export class Stage {
 
   /* ---------------- 版面与镜头 ---------------- */
   setHall(h) {
-    if (this.hall === h) return; this.hall = h; h.scene.add(this.frame); this.pass.scene = h.scene; h.scene.environment = this.env;
+    if (this.hall === h) return; this.hall = h; this.shNew = true; h.scene.add(this.frame); this.pass.scene = h.scene; h.scene.environment = this.env;
     [this.bloom.strength, this.bloom.threshold] = h.bloom || [0.45, 0.8]; this.grain.uniforms.uVivid.value = h.vivid || 0.95; this.layout();
   }
   /** 一个厅用到的全部贴图 */
@@ -179,7 +179,8 @@ export class Stage {
     c.position.set(tx + Math.sin(az) * d + v.slide, ty + Math.sin(el) * d, ZF + Math.cos(az) * Math.cos(el) * d);
     c.lookAt(tx + v.slide, ty, ZF); c.updateMatrixWorld();
   }
-  render() { this.composer.render(); }
+  /** 影子隔一帧重画一次：动物游得慢，看不出差别，却省掉一整遍几何 */
+  render() { const S = this.renderer.shadowMap; S.autoUpdate = false; S.needsUpdate = !((this.shN = (this.shN || 0) + 1) & 1) || !!this.shNew; this.shNew = false; this.composer.render(); S.autoUpdate = true; }
   /** 把眼前这一帧存在显卡里，等下叠着淡掉 */
   keep() { this.melt(0); this.render(); const r = this.renderer, s = r.getDrawingBufferSize(new THREE.Vector2()), t = new THREE.FramebufferTexture(s.x, s.y); t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; r.copyFramebufferToTexture(new THREE.Vector2(), t); this.old = t; this.melt(1); }
   /** 旧画面还剩几成；到 0 就扔掉 */

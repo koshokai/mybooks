@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches: [claude/modest-keller-40uy8e]
-    paths: [".github/workflows/app-boot.yml", "apps/uitest/**", "apps/*/ios/**", "apps/*/src/**"]
+    paths: [".github/workflows/app-boot.yml", "apps/uitest/**", "apps/*/ios/**", "apps/*/src/**", "worlds/aquarium/**", "worlds/mech/**", "shared/*.js"]
 permissions:
   contents: read
 concurrency: { group: app-boot, cancel-in-progress: true }

@@ -285,3 +285,5 @@ html[lang="ja"] :is(.shead b, .mcard h2, .themes h5, .cbody h4) { letter-spacing
 /* 嵌在馆里时，左下角是换厅的箭头：工具栏让到它右边 */
 :root { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --pn: 250px; } html[lang="ja"] { --pn: 268px; } html[lang="en"] { --pn: 316px; }
 @media (min-width: 900px) and (max-width: 1340px) and (min-height: 501px) { .emb .dock { left: calc(50% + (var(--pn) + 142px) / 2); } } @media (min-width: 900px) and (max-width: 1010px) and (min-height: 501px) { .emb .dock button { width: 56px; } }
+/* 手机上，浮在活动画面上的毛玻璃每一帧都要重算一遍，换成深一点的底色 */
+@media (pointer: coarse) { .meters, #toast, .dock, .etop { -webkit-backdrop-filter: none; backdrop-filter: none; } .meters { background: rgba(4, 16, 24, 0.6); } #toast { background: rgba(6, 24, 34, 0.88); } .dock, .etop { background: rgba(4, 18, 26, 0.78); } }
