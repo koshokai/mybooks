@@ -23,8 +23,8 @@ export const GUNS = {
 };
 /** 默认主武器跟着机体走：射速和单发差很多，每秒伤害、积热一样 */
 const MAIN = {
-  lan: { name: "双枪「汐」", desc: "一手一把，左右连射，什么距离都能用", cd: 0.15, dmg: 13, heat: 2.1, sp: 820, spread: 0.004, r: 0.9 },
-  sui: { name: "重炮「震」", desc: "一发一发地打，一发顶三发，落点炸开一团火", cd: 0.42, dmg: 36.4, heat: 5.9, sp: 760, spread: 0.002, r: 1.7 },
+  lan: { name: "双枪「汐」", desc: "两把一起开火，一秒十四发，光弹连成两道线", cd: 0.072, dmg: 6.7, heat: 1.0, sp: 840, spread: 0.004, r: 0.9 },
+  sui: { name: "重炮「震」", desc: "连射重炮，一秒五发，落点一路炸过去", cd: 0.2, dmg: 18.6, heat: 2.8, sp: 780, spread: 0.002, r: 1.7 },
   ting: { name: "超级加特林「掣」", desc: "八管转轮，一秒十四发，弹幕一直压着打", cd: 0.07, dmg: 6.1, heat: 0.98, sp: 860, spread: 0.008, r: 1.0 },
 };
 const MZ = { lan: [[-6.3, 4.9, 17], [6.3, 4.9, 17]], sui: [[-6, 2.9, 14], [-6, 2.9, 14]], ting: [[-5.8, 2.8, 14], [-5.8, 2.8, 14]] };
@@ -217,7 +217,7 @@ export function createSim(opt = {}) {
   }
   function shootGun(k = 1) {
     fireDir(b2); const g = G, d = a4.copy(b2); muzzle(b3); for (let i = 0; i < g.n; i++) { a5.copy(d); if (g.spread) { a5.x += rr(-1, 1) * g.spread; a5.y += rr(-1, 1) * g.spread; a5.z += rr(-1, 1) * g.spread; a5.normalize(); } shoot("P", b3, a5, g.sp * (g.n > 1 ? rr(0.9, 1.08) : 1), g.dmg * k, { pen: g.pen, life: 1.7, r: g.r || 0.9, u: g.u, thru: g.thru, boom: g.boom, col: g.col, big: g.q === 3 }); }
-    const sk = X.shot(g.cd); if (sk) { const D = ((g.dmg * g.n) / g.cd) * sk * k; shoot("P", b3, d, g.sp * 0.8, D, { pen: Math.max(0.15, g.pen), life: 1.8, r: 2.6, boom: 0.5, forge: 1 }); ev("forge", { p: b3.clone() }); } P.shotN++; S.stat.shots += g.n; P.fireCd = g.cd; addHeat(g.heat); P.noise = (P.noise || 0) + 1; ev("shot", { p: b3.clone(), d: d.clone(), gun: G.id, k, n: P.shotN - 1 });
+    const sk = X.shot(g.cd); if (sk) { const D = ((g.dmg * g.n) / g.cd) * sk * k; shoot("P", b3, d, g.sp * 0.8, D, { pen: Math.max(0.15, g.pen), life: 1.8, r: 2.6, boom: 0.5, forge: 1 }); ev("forge", { p: b3.clone() }); } P.shotN++; S.stat.shots += g.n; P.fireCd = Math.min(0, P.fireCd) + g.cd; addHeat(g.heat); P.noise = (P.noise || 0) + 1; ev("shot", { p: b3.clone(), d: d.clone(), gun: G.id, k, n: P.shotN - 1 });
   }
 
   // ———————————————— 潮涌（必杀）————————————————
@@ -244,7 +244,7 @@ export function createSim(opt = {}) {
 
   // ———————————————— 玩家每帧 ————————————————
   function player(dt, I) {
-    for (const k of ["vent", "ventCd", "dashCd", "dashT", "inv", "parryCd", "fireCd", "misCd", "melCd", "stun", "warn", "buff"]) if (P[k] > 0) P[k] = Math.max(0, P[k] - dt); P.idle += dt; P.guardT += dt; if (Z.reg > 0 && !P.dead && P.hp < P.max && S.t - (P.hitT || 0) > 4) P.hp = Math.min(P.max, P.hp + P.max * Z.reg * 0.01 * dt); P.noise = Math.max(0, (P.noise || 0) - dt * 2.5);
+    for (const k of ["vent", "ventCd", "dashCd", "dashT", "inv", "parryCd", "misCd", "melCd", "stun", "warn", "buff"]) if (P[k] > 0) P[k] = Math.max(0, P[k] - dt); P.fireCd = Math.max(-dt, P.fireCd - dt); P.idle += dt; P.guardT += dt; if (Z.reg > 0 && !P.dead && P.hp < P.max && S.t - (P.hitT || 0) > 4) P.hp = Math.min(P.max, P.hp + P.max * Z.reg * 0.01 * dt); P.noise = Math.max(0, (P.noise || 0) - dt * 2.5);
     if (P.over > 0) { P.over -= dt; if (P.over <= 0) { P.over = 0; P.heat = 30; ev("cooled"); } } else if (P.vent > 0) P.heat = Math.max(0, P.heat - 56 * U.cool * dt); else if (P.idle > 0.45) P.heat = Math.max(0, P.heat - 15 * U.cool * (M.cool || 1) * Y.cool * dt * (P.idle > 1.6 ? 1.6 : 1));
     if (I.ult && (P.ult || 0) >= 100) P.ultQ = 1.4; else if (P.ultQ > 0 && !P.exec) P.ultQ -= dt; /* 处决、过热的时候按了也记着，一空下来就放 */
     if (P.exec) return execStep(dt);

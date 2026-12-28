@@ -72,7 +72,7 @@ export function createPipeline(canvas) {
         vec3 k = -sqrt(clamp(min(a, 1.0 - b) / max(b, 1e-3), 0.0, 1.0)) * 0.2 * uSharp; C = clamp((C + (N + S + E + W) * k) / (1.0 + 4.0 * k), 0.0, 0.975); c = C / (1.0 - max(C.r, max(C.g, C.b)));
       } else c = g(vUv);
       vec3 bl = texture2D(tB, vUv).rgb; float ry = 1.0;
-      if (uDim > 0.001) { /* 大招：四周稍微压暗，衬出发光的东西；再暗下去，手机屏上看着就是黑了一块 */ float hi = max(c.r, max(c.g, c.b)); c *= mix(1.0, mix(0.62, 0.84, smoothstep(1.2, 3.6, hi)), uDim); bl *= 1.0 - 0.38 * uDim; ry = 1.0 - 0.75 * uDim; }
+      if (uDim > 0.001) { /* 大招：画面本身一点都不压暗（手机上看着像黑了一块），只把泛光收一收，免得一片白 */ bl *= 1.0 - 0.38 * uDim; ry = 1.0 - 0.75 * uDim; }
       c += bl * uBloom + texture2D(tR, vUv).rgb * ry;
       c *= uExp;
       float l0 = dot(c, vec3(0.2126, 0.7152, 0.0722));

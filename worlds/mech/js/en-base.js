@@ -123,6 +123,7 @@ export default {
   "出击就有掉落": "Drops from sorties",
   "一键装最强": "Equip Best",
   "已经是最强一套": "Best set equipped",
+  "还没有装备": "No gear yet",
   "强化等级会一起搬过去": "Enhancement levels move over too",
   "总战力": "Total power",
   "背包": "Bag",

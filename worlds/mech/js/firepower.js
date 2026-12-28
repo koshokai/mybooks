@@ -1,7 +1,7 @@
 /*
  * 三台机体的主武器：造型、持法、开火效果。地面和太空共用这一份。全部用代码造型，原创。
- *   澜 —— 双枪。一手一把光束短枪，左右交替；蓝白色的光针，命中炸开一圈电光
- *   燧 —— 重炮。双手端着，一发一发地打；炮口喷火、炮管后坐、落点炸开一团火
+ *   澜 —— 双枪。一手一把光束短枪，两边一起喷；蓝白光弹连成两道线，命中炸开一圈电光
+ *   燧 —— 连射重炮。双手端着，一秒五发；炮口长火舌、炮管后坐、熔渣跟着飞、落点一路炸过去
  *   霆 —— 超级加特林。双手端着八管转轮，弹链从背后的弹鼓喂进来；曳光成流、弹壳横飞、枪管烧红
  */
 import * as THREE from "three";
@@ -116,6 +116,7 @@ const q3 = new V(), q4 = new V(), q5 = new V(), ZZ = new V(0, 0, 1), M2 = new TH
 export { HOLD };
 
 // ———————————————— 开火、弹道、命中：三台各一套 ————————————————
+const PLS = [0.16, 0.85, 1.9]; /* 澜的等离子火团 */
 const WARM = { lan: [0.55, 2.5, 3.6], sui: [3.4, 0.82, 0.12], ting: [3.6, 1.45, 0.2] };
 /** air：有空气有地面（地面关）；floor(x,z) 地面高度；ray(p,d,L) 打到石头的距离 */
 export function createFire({ fx, scene, low = false, air = true, floor = null, ray = null }) {
@@ -130,39 +131,43 @@ export function createFire({ fx, scene, low = false, air = true, floor = null, r
   // —— 电弧、影弹、炮口火舌 ——
   const zs = [], gs = [], tg = []; const zap = (a, b, w, c, amp, n = 5) => { p1.copy(a); d0.copy(b).sub(a); const L = d0.length(); for (let i = 1; i <= n; i++) { p2.copy(a).addScaledVector(d0, i / n); if (i < n) { const j = L * amp; p2.x += rr(-j, j); p2.y += rr(-j, j); p2.z += rr(-j, j); } fx.line(p1, p2, w, w, c[0], c[1], c[2], 0); p1.copy(p2); } };
   const arc = (p, r, c, life = 0.1, base = null) => { if (zs.length > 22) return; const a = base ? base.clone() : p.clone(), b = p.clone(); b.x += rr(-r, r); b.y += rr(-r, r); b.z += rr(-r, r); zs.push({ a, b, c, t: life, T: life }); };
-  let smoke = 0, gN = 0;
+  let smoke = 0;
+  const tongue = (W, d, n, t, L, w, c) => { tg.push({ W, d: d.clone(), n, t, L, w, c }); if (tg.length > 6) tg.shift(); };
+  /** 影弹：只为了好看的光流，不算伤害。sp 散开多少，len 拖多长，w 多粗 */
+  const streak = (p, d, m, sp, C, id, len, w) => { for (let i = m; i--; ) { if (gs.length > (low ? 14 : 34)) break; p1.copy(d).addScaledVector(u1, rr(-1, 1) * sp).addScaledVector(u2, rr(-1, 1) * sp * 0.7).normalize(); let L = 330, h = 0; if (ray) { const t = ray(p, p1, L); if (t < L) { L = t; h = 1; } } if (floor && p1.y < -0.004) { const t = (floor(p.x + p1.x * 60, p.z + p1.z * 60) - p.y) / p1.y; if (t > 0 && t < L) { L = t; h = 2; } } gs.push({ p: p.clone(), d: p1.clone(), L, h, x: -rr(0, 16), C, id, len, w }); } };
   const F = {
     col, casing,
     /** 开火那一下。W：这台机体的武器；d 方向；n 第几发；v 机体自己的速度；c 缴获武器的颜色 */
     shot(W, { d, n = 0, v = null, c = null, k = 1, ghosts = true }) {
       const id = W.id, C = col(id, c); O.x = v ? v.x : 0; O.y = v ? v.y : 0; O.z = v ? v.z : 0; W.fire(n, k); const p = W.muzzle(p0, n); side(d);
       if (id === "lan") { // 光束短枪：一颗四角星、一个往前跑的光环、两道电弧
-        put(p, d, 0, 0, 0, 0, 0.09, rr(8, 10.5), 3, T.STAR, C, 0.9, SO); put(p, d, 8, 0, 0, 0, 0.1, 2.2, 3.8, T.GLOW, C, 0.95, SO); put(p, d, 50, 0, 0, 0, 0.2, 0.8, 6.6, T.RING, C, 0.75, SO); put(p, d, 130, 0, 0, 0, 0.22, 0.5, 4.2, T.RING, C, 0.6, SO); for (let i = chance(4); i--; ) put(p, d, rr(50, 170), 0, rr(-30, 30), rr(-30, 30), rr(0.09, 0.22), 0.42, 0.05, T.SPARK, C, 1, SO);
-        arc(p1.copy(p).addScaledVector(d, -1.5), 3.6, C, 0.08, p); fx.flash(p, [C[0] * 0.3, C[1] * 0.3, C[2] * 0.3], 30, 0.09, 0.4);
+        put(p, d, 0, 0, 0, 0, 0.08, rr(13, 19), 5, T.STAR, C, rr(0.85, 1.1), SO); put(p, d, 12, 0, 0, 0, 0.08, 4, 6.4, T.GLOW, C, 1, SO); for (let i = chance(2.4); i--; ) put(p, d, rr(24, 140), 0, rr(-17, 17), rr(-15, 18), rr(0.11, 0.2), rr(2.0, 3.2), rr(4.4, 7), T.FIRE, PLS, 1); if (n % 3 === 0) { put(p, d, 50, 0, 0, 0, 0.2, 1.4, 11, T.RING, C, 0.6, SO); put(p, d, 150, 0, 0, 0, 0.24, 0.8, 6.5, T.RING, C, 0.6, SO); } for (let i = chance(4); i--; ) put(p, d, rr(70, 230), 0, rr(-62, 62), rr(-50, 66), rr(0.12, 0.32), 0.62, 0.05, T.SPARK, C, 1, SO);
+        arc(p1.copy(p).addScaledVector(d, -1.5), 3.6, C, 0.08, p); fx.flash(p, [C[0] * 0.4, C[1] * 0.4, C[2] * 0.4], 42, 0.09, 0.5);
+        tongue(W, d, n, 0.06, rr(12, 21), rr(2, 3.1), C); if (ghosts) { streak(p, d, low ? 1 : 2, 0.045, C, "lan", 30, 1.2); if (W.on !== false) { const q = W.muzzle(p2, n + 1); put(q, d, 0, 0, 0, 0, 0.07, rr(11, 16), 4, T.STAR, C, 0.95, SO); put(q, d, 12, 0, 0, 0, 0.07, 3.4, 5.4, T.GLOW, C, 0.95, SO); tongue(W, d, n + 1, 0.05, rr(10, 18), rr(1.7, 2.7), C); streak(q.clone(), d, 1, 0.045, C, "lan", 30, 1.2); } }
       } else if (id === "sui") { // 重炮：一大口火往前喷，两侧制退器横着喷，烟留在原地
         const z = air ? 1 : 0.6; /* 太空里准星就在炮口旁边，收小一点不挡视线 */ put(p, d, 0, 0, 0, 0, 0.13, 30 * z, 10, T.STAR, WARM.sui, 1.1, SO); put(p, d, 14, 0, 0, 0, 0.11, 8 * z, 13 * z, T.GLOW, [3.4, 1.9, 0.7], 0.9, SO); for (let i = chance(12 * k); i--; ) { const s = rr(14, 170); put(p, d, s, 0, rr(-20, 20), rr(-18, 22), rr(0.26, 0.5), rr(2.6, 4.2), rr(6.5, 10.5), T.FIRE, [1.6, 0.5, 0.12], 1, { drag: 3.2 }); }
         for (const q of [1, -1]) for (let i = chance(4 * k); i--; ) { p1.copy(p).addScaledVector(d, -1.6); put(p1, d, rr(-14, 6), 0, q * rr(46, 105), rr(-6, 10), rr(0.18, 0.34), 1.6, rr(4.4, 7.2), T.FIRE, [1.6, 0.55, 0.14], 1, { drag: 4 }); }
         put(p, d, 34, 0, 0, 0, 0.3 * z, 4 * z, 24 * z, T.RING, [3.2, 1.7, 0.6], 0.8 * z, SO); put(p, d, 95, 0, 0, 0, 0.36, 2, 14, T.RING, [3.2, 1.4, 0.4], 0.6, { ad: -1, delay: 0.03 }); for (let i = chance(18 * k); i--; ) put(p, d, rr(60, 240), 0, rr(-52, 52), rr(-40, 58), rr(0.2, 0.6), rr(0.4, 0.8), 0.05, T.SPARK, [4.6, 2.0, 0.55], 1, { grav: air ? 40 : 0, drag: 1.4, ad: -1 });
         for (let i = chance((air ? 7 : 4) * k); i--; ) put(p, d, rr(4, 34), 0, rr(-20, 20), rr(-6, 18), rr(0.7, air ? 1.7 : 1.0), rr(1.8, 3), rr(6, 11), T.SMOKE, [0.42, 0.39, 0.38], 1, { drag: 2.2, grav: air ? -4 : 0, delay: 0.09 }); if (air && floor && p.y - floor(p.x, p.z) < 26) { p1.set(p.x - d.x * 9, floor(p.x, p.z), p.z - d.z * 9); fx.dust(p1, 1.7, d); fx.emit(p1.x, p1.y + 0.3, p1.z, 0, 0, 0, 0.5, 4, 26, T.FLAT, 1.0, 0.8, 0.6); }
-        fx.flash(p, [2.8, 1.35, 0.45], 74, 0.2, 1.2); casing(W.port(p1).clone(), d, 0.85, 17);
+        fx.flash(p, [2.8, 1.35, 0.45], 74, 0.16, 1.1); tongue(W, d, n, 0.1, rr(17, 28) * z, rr(3.4, 5) * z, null); if (ghosts) streak(p, d, low ? 1 : 3, 0.085, WARM.sui, "sui", 18, 1.35); casing(W.port(p1).clone(), d, 0.85, 17);
       } else { // 超级加特林：炮口一直咬着一团火，弹壳往外泼
         put(p, d, 0, 0, 0, 0, 0.065, rr(12, 19), 5, T.STAR, WARM.ting, rr(0.75, 1.05), SO); put(p, d, 14, 0, 0, 0, 0.06, 3.6, 5.6, T.GLOW, [3.6, 1.7, 0.35], 0.9, SO); for (let i = chance(2.5); i--; ) put(p, d, rr(20, 130), 0, rr(-16, 16), rr(-15, 17), rr(0.10, 0.19), rr(2.0, 3.2), rr(4.6, 7.4), T.FIRE, [1.8, 0.7, 0.16], 1); for (let i = chance(2.6); i--; ) put(p, d, rr(70, 220), 0, rr(-70, 70), rr(-55, 75), rr(0.10, 0.32), rr(0.34, 0.6), 0.05, T.SPARK, [4.6, 2.4, 0.7], 1, { grav: air ? 30 : 0, drag: 1, ad: -1 });
         if (n % 4 === 0) { put(p, d, 26, 0, 0, 0, 0.14, 2, 10, T.RING, WARM.ting, 0.42, SO); put(p, d, rr(4, 20), 0, rr(-9, 9), rr(0, 12), rr(0.6, 1.1), 1.4, rr(4.4, 6.6), T.SMOKE, [0.5, 0.46, 0.42], 1, { drag: 2, grav: air ? -5 : 0, delay: 0.08 }); }
-        tg.push({ W, d: d.clone(), n, t: 0.05, L: rr(10, 19), w: rr(1.8, 3.0) }); if (tg.length > 4) tg.shift(); fx.flash(p, [1.7, 1.0, 0.36], 44, 0.07, 0.55); if (!low || n % 2) casing(W.port(p1).clone(), d, 0.36, 22);
-        if (ghosts) for (let i = low ? 1 : 2; i--; ) { if (gs.length > (low ? 14 : 34)) break; p1.copy(d).addScaledVector(u1, rr(-1, 1) * 0.07).addScaledVector(u2, rr(-1, 1) * 0.05).normalize(); let L = 330, h = 0; if (ray) { const t = ray(p, p1, L); if (t < L) { L = t; h = 1; } } if (floor && p1.y < -0.004) { const t = (floor(p.x + p1.x * 60, p.z + p1.z * 60) - p.y) / p1.y; if (t > 0 && t < L) { L = t; h = 2; } } gs.push({ p: p.clone(), d: p1.clone(), L, h, x: -rr(0, 16), C }); }
+        tongue(W, d, n, 0.05, rr(10, 19), rr(1.8, 3.0), null); fx.flash(p, [1.7, 1.0, 0.36], 44, 0.07, 0.55); if (!low || n % 2) casing(W.port(p1).clone(), d, 0.36, 22);
+        if (ghosts) streak(p, d, low ? 1 : 2, 0.07, C, "ting", 20, 0.7);
       }
       return p;
     },
     /** 飞行中的弹：a 尾 → b 头。返回 true 表示画过了 */
     bolt(id, a, b, d, w, c, dt, t = 1) {
-      const C = col(id, c); if (id === "lan") { p1.copy(b).addScaledVector(d, -Math.min(17, t * 330 + 2)); fx.line(p1, b, 0.1, 1.25 * w, C[0] * 0.55, C[1] * 0.55, C[2] * 0.55, 2); fx.line(p1.copy(b).addScaledVector(d, -Math.min(9, t * 330 + 1)), b, 0.1, 0.42 * w, C[0] * 1.2 + 1.2, C[1] * 1.2 + 1.2, C[2] * 1.2 + 1.2); return; }
-      if (id === "sui") { p1.copy(b).addScaledVector(d, -Math.min(13, t * 250 + 2)); fx.line(p1, b, 0.3, 2.3, C[0] * 0.6, C[1] * 0.6, C[2] * 0.6, 2); fx.line(p1.copy(b).addScaledVector(d, -4.2), b, 0.7, 1.15, C[0] * 1.3 + 0.8, C[1] * 1.3 + 0.8, C[2] * 1.3 + 0.5); if (R() < dt * (low ? 40 : 85)) fx.emit(b.x - d.x * 3, b.y - d.y * 3, b.z - d.z * 3, d.x * 26 + rr(-3, 3), d.y * 26 + rr(-3, 3), d.z * 26 + rr(-3, 3), rr(0.35, 0.8), rr(0.9, 1.5), rr(2.4, 3.8), T.SMOKE, 0.44, 0.4, 0.38, { drag: 2 }); if (R() < dt * 60) fx.emit(b.x, b.y, b.z, d.x * 60 + rr(-9, 9), d.y * 60 + rr(-9, 9), d.z * 60 + rr(-9, 9), 0.3, 0.42, 0.04, T.SPARK, 4, 1.7, 0.5); return; }
+      const C = col(id, c); if (id === "lan") { p1.copy(b).addScaledVector(d, -Math.min(27, t * 350 + 2)); fx.line(p1, b, 0.1, 1.5 * w, C[0] * 0.55, C[1] * 0.55, C[2] * 0.55, 2); fx.line(p1.copy(b).addScaledVector(d, -Math.min(15, t * 350 + 1)), b, 0.1, 0.5 * w, C[0] * 1.2 + 1.2, C[1] * 1.2 + 1.2, C[2] * 1.2 + 1.2); return; }
+      if (id === "sui") { p1.copy(b).addScaledVector(d, -Math.min(22, t * 290 + 2)); fx.line(p1, b, 0.3, 2.7, C[0] * 0.6, C[1] * 0.6, C[2] * 0.6, 2); fx.line(p1.copy(b).addScaledVector(d, -4.2), b, 0.7, 1.15, C[0] * 1.3 + 0.8, C[1] * 1.3 + 0.8, C[2] * 1.3 + 0.5); if (R() < dt * (low ? 40 : 85)) fx.emit(b.x - d.x * 3, b.y - d.y * 3, b.z - d.z * 3, d.x * 26 + rr(-3, 3), d.y * 26 + rr(-3, 3), d.z * 26 + rr(-3, 3), rr(0.35, 0.8), rr(0.9, 1.5), rr(2.4, 3.8), T.SMOKE, 0.44, 0.4, 0.38, { drag: 2 }); if (R() < dt * 60) fx.emit(b.x, b.y, b.z, d.x * 60 + rr(-9, 9), d.y * 60 + rr(-9, 9), d.z * 60 + rr(-9, 9), 0.3, 0.42, 0.04, T.SPARK, 4, 1.7, 0.5); return; }
       p1.copy(b).addScaledVector(d, -Math.min(24, t * 360 + 2)); fx.line(p1, b, 0.08, 0.95 * w, C[0] * 0.5, C[1] * 0.5, C[2] * 0.5, 2); fx.line(p1.copy(b).addScaledVector(d, -Math.min(13, t * 360 + 1)), b, 0.1, 0.36, C[0] * 1.25 + 0.5, C[1] * 1.25 + 0.5, C[2] * 1.25 + 0.3);
     },
     /** 打中：nx 朝外的方向 */
     hit(id, p, nx, { c = null, big = 0, rock = false } = {}) {
       const C = col(id, c), k = big ? 1.6 : 1; O.x = O.y = O.z = 0; side(nx);
-      if (id === "lan") { put(p, nx, 0, 0, 0, 0, 0.1, 5.5 * k, 2, T.STAR, C, 0.9, SO); put(p, nx, 0, 0, 0, 0, 0.12, 1.6, 3.4 * k, T.GLOW, C, 0.9, SO); put(p, nx, 4, 0, 0, 0, 0.26, 1.2, 8 * k, T.RING, C, 0.7, SO); for (let i = big ? 4 : low ? 1 : 2; i--; ) arc(p, 6 * k, C, 0.14); for (let i = chance(6 * k); i--; ) put(p, nx, rr(14, 70), 0, rr(-44, 44), rr(-30, 50), rr(0.16, 0.4), 0.5, 0.05, T.SPARK, C, 1, SO); return; }
+      if (id === "lan") { put(p, nx, 0, 0, 0, 0, 0.1, rr(7, 10) * k, 2.4, T.STAR, C, 0.95, SO); put(p, nx, 0, 0, 0, 0, 0.12, 2.2, 4.6 * k, T.GLOW, C, 0.95, SO); if (!rock) put(p, nx, rr(3, 16), 0, rr(-7, 7), rr(-5, 9), rr(0.12, 0.22), 1.2, rr(2.8, 4.4) * k, T.FIRE, PLS, 1); if (R() < 0.45) put(p, nx, 4, 0, 0, 0, 0.26, 1.4, 9 * k, T.RING, C, 0.6, SO); for (let i = rock ? 0 : big ? 4 : low ? 1 : 2; i--; ) arc(p, 6 * k, C, 0.14); for (let i = chance(6 * k); i--; ) put(p, nx, rr(14, 70), 0, rr(-44, 44), rr(-30, 50), rr(0.16, 0.4), 0.5, 0.05, T.SPARK, C, 1, SO); return; }
       if (id === "ting") { put(p, nx, 0, 0, 0, 0, 0.07, rr(4, 6.5) * k, 1.5, T.STAR, WARM.ting, 0.85, SO); if (!rock) put(p, nx, rr(2, 14), 0, rr(-6, 6), rr(-4, 8), rr(0.1, 0.2), 0.8, rr(1.8, 2.8) * k, T.FIRE, [1.8, 0.7, 0.16], 1); for (let i = chance((rock ? 3 : 7) * k); i--; ) put(p, nx, rr(24, 110), 0, rr(-60, 60), rr(-34, 72), rr(0.14, 0.5), rr(0.34, 0.62), 0.05, T.SPARK, [4.8, 2.1, 0.5], 1, { grav: air ? 46 : 0, drag: 1.2, ad: -1 }); if (R() < (rock ? 0.8 : 0.35)) put(p, nx, rr(3, 9), 0, rr(-4, 4), rr(0, 6), rr(0.5, 1), 0.7, rr(2.2, 3.6), T.SMOKE, rock && air && fx.land ? fx.land.map((x) => x * 0.6) : [0.4, 0.37, 0.35], 1, { grav: air ? 4 : 0, drag: 1.6 }); if (R() < 0.08 * k) fx.debris(p, 1, 22, 0.24); return; }
       put(p, nx, 0, 0, 0, 0, 0.12, 6 * k, 2, T.STAR, C, 1); for (let i = chance(10); i--; ) put(p, nx, rr(20, 90), 0, rr(-50, 50), rr(-30, 60), rr(0.2, 0.6), 0.5, 0.04, T.SPARK, [4.6, 1.9, 0.5], 1, { grav: air ? 50 : 0, drag: 1 });
     },
@@ -173,9 +178,9 @@ export function createFire({ fx, scene, low = false, air = true, floor = null, r
     },
     /** 每帧：影弹、电弧、火舌、弹壳；停火后枪管冒烟 */
     tick(dt, W = null) {
-      for (let i = gs.length - 1; i >= 0; i--) { const g = gs[i]; g.x += 430 * dt; if (g.x >= g.L) { p1.copy(g.p).addScaledVector(g.d, g.L); if (g.h) { p2.copy(g.d).negate(); if (g.h === 2) p2.set(g.d.x * 0.3, 1, g.d.z * 0.3).normalize(); F.hit("ting", p1, p2, { rock: true }); if (g.h === 2 && air) { const c = fx.land || [0.9, 0.95, 1]; for (let j = low ? 1 : 2; j--; ) fx.emit(p1.x + rr(-0.6, 0.6), p1.y + 0.4, p1.z + rr(-0.6, 0.6), rr(-3, 3), rr(16, 34), rr(-3, 3), rr(0.5, 0.95), 0.8, rr(2.6, 4.2), T.SMOKE, c[0] * 0.6, c[1] * 0.6, c[2] * 0.6, { grav: 38, drag: 0.8 }); } } gs.splice(i, 1); continue; } if (g.x < 2) continue; p1.copy(g.p).addScaledVector(g.d, Math.max(0, g.x - 20)); p2.copy(g.p).addScaledVector(g.d, g.x); fx.line(p1, p2, 0.06, 0.7, g.C[0] * 0.42, g.C[1] * 0.42, g.C[2] * 0.42, 2); fx.line(p1.lerp(p2, 0.5), p2, 0.05, 0.24, g.C[0] * 0.9, g.C[1] * 0.9, g.C[2] * 0.9, 0); }
+      for (let i = gs.length - 1; i >= 0; i--) { const g = gs[i]; g.x += 430 * dt; if (g.x >= g.L) { p1.copy(g.p).addScaledVector(g.d, g.L); if (g.h) { p2.copy(g.d).negate(); if (g.h === 2) p2.set(g.d.x * 0.3, 1, g.d.z * 0.3).normalize(); F.hit(g.id, p1, p2, { rock: true }); if (g.h === 2 && air) { const c = fx.land || [0.9, 0.95, 1]; for (let j = low ? 1 : 2; j--; ) fx.emit(p1.x + rr(-0.6, 0.6), p1.y + 0.4, p1.z + rr(-0.6, 0.6), rr(-3, 3), rr(16, 34), rr(-3, 3), rr(0.5, 0.95), 0.8, rr(2.6, 4.2), T.SMOKE, c[0] * 0.6, c[1] * 0.6, c[2] * 0.6, { grav: 38, drag: 0.8 }); } } gs.splice(i, 1); continue; } if (g.x < 2) continue; p1.copy(g.p).addScaledVector(g.d, Math.max(0, g.x - g.len)); p2.copy(g.p).addScaledVector(g.d, g.x); fx.line(p1, p2, 0.06, g.w, g.C[0] * 0.42, g.C[1] * 0.42, g.C[2] * 0.42, 2); fx.line(p1.lerp(p2, 0.5), p2, 0.05, g.w * 0.34, g.C[0] * 0.9, g.C[1] * 0.9, g.C[2] * 0.9, 0); }
       for (let i = zs.length - 1; i >= 0; i--) { const z = zs[i]; z.t -= dt; if (z.t <= 0) { zs.splice(i, 1); continue; } const k = z.t / z.T; zap(z.a, z.b, 0.15 * k + 0.05, [z.c[0] * k, z.c[1] * k, z.c[2] * k], 0.24); }
-      for (let i = tg.length - 1; i >= 0; i--) { const g = tg[i]; g.t -= dt; if (g.t <= 0) { tg.splice(i, 1); continue; } g.W.muzzle(p1, g.n); p2.copy(p1).addScaledVector(g.d, g.L); fx.line(p2, p1, 0.1, g.w, 3.2, 1.5, 0.35, 2); fx.line(p1, p2.lerp(p1, 0.45), g.w * 0.5, 0.1, 4, 3.2, 1.6, 0); }
+      for (let i = tg.length - 1; i >= 0; i--) { const g = tg[i]; g.t -= dt; if (g.t <= 0) { tg.splice(i, 1); continue; } g.W.muzzle(p1, g.n); p2.copy(p1).addScaledVector(g.d, g.L); const c = g.c; if (c) { fx.line(p2, p1, 0.1, g.w, c[0] * 0.8, c[1] * 0.8, c[2] * 0.8, 2); fx.line(p1, p2.lerp(p1, 0.45), g.w * 0.5, 0.1, c[0] + 1.4, c[1] + 1, c[2] + 0.8, 0); } else { fx.line(p2, p1, 0.1, g.w, 3.2, 1.5, 0.35, 2); fx.line(p1, p2.lerp(p1, 0.45), g.w * 0.5, 0.1, 4, 3.2, 1.6, 0); } }
       if (W && W.id !== "lan" && W.on && W.st.T > 0.08 && W.st.T < 1.8) { smoke += dt * (W.id === "sui" ? 9 : 15 * W.st.hot) * (1.8 - W.st.T); if (smoke > 1) { smoke = 0; W.muzzle(p1, 0); fx.emit(p1.x + rr(-0.6, 0.6), p1.y + rr(-0.6, 0.6), p1.z + rr(-0.6, 0.6), rr(-2, 2), air ? rr(5, 10) : rr(-3, 3), rr(-2, 2), rr(0.7, 1.4), 0.6, rr(2.2, 3.4), T.SMOKE, 0.5, 0.47, 0.45, { drag: 1 }); } }
       let any = false; for (let i = 0; i < CN; i++) { const c = cs[i]; if (!c.on) continue; any = true; c.t += dt; if (c.t > (air ? 1.9 : 1.2)) { c.on = false; cm.setMatrixAt(i, Z0); continue; } if (air) c.v.y -= 52 * dt; c.p.addScaledVector(c.v, dt); if (c.p.y < c.y + 0.4 && c.v.y < 0) { c.p.y = c.y + 0.4; c.v.y *= -0.36; c.v.x *= 0.6; c.v.z *= 0.6; c.a.multiplyScalar(0.55); } c.r.addScaledVector(c.a, dt); const s = c.s * Math.min(1, ((air ? 1.9 : 1.2) - c.t) * 4); cm.setMatrixAt(i, M.compose(c.p, Q.setFromEuler(Eu.set(c.r.x, c.r.y, c.r.z)), Sc.set(s, s, s))); }
       cm.visible = any; if (any) cm.instanceMatrix.needsUpdate = true;

@@ -35,8 +35,8 @@ export function createBay({ renderer, sfx, onChange, onView, onHunt, toast }) {
   const menu = (k, n, d, dot) => `<button data-go="${k}">${sv(k === "fit" ? "mod" : k)}<span><b>${tr(n)}</b><small>${d}</small></span>${dot ? "<u></u>" : ""}</button>`;
   const V = {
     home() {
-      const B = G.bag().length, F = G.fitted(), any = G.SLOTS.some((s) => G.better(s.id)), gd = G.gold(), up = G.UPG.filter((u) => G.upLv(u.id) < u.max && G.upCost(u) <= gd).length, fz = [0, 1, 2].some((r) => G.fusable(r).length >= 3 && can(G.fuseCost(r))), nf = (L, id) => tr(L.find((q) => q.id === id).name);
-      return `<div class="col l">${LEFT.map(slotBtn).join("")}</div><div class="col r">${RIGHT.map(slotBtn).join("")}</div><button class="best${any ? " hot" : ""}" data-a="best"${any ? "" : " disabled"}><b>${tr(any ? "一键装最强" : "已经是最强一套")}</b><span>${tr(any ? "强化等级会一起搬过去" : "总战力")}${any ? "" : " " + G.totalPower()}</span></button>
+      const B = G.bag().length, F = G.fitted(), any = G.SLOTS.some((s) => G.better(s.id)), bare = !G.SLOTS.some((s) => G.equipped(s.id)), gd = G.gold(), up = G.UPG.filter((u) => G.upLv(u.id) < u.max && G.upCost(u) <= gd).length, fz = [0, 1, 2].some((r) => G.fusable(r).length >= 3 && can(G.fuseCost(r))), nf = (L, id) => tr(L.find((q) => q.id === id).name);
+      return `<div class="col l">${LEFT.map(slotBtn).join("")}</div><div class="col r">${RIGHT.map(slotBtn).join("")}</div><button class="best${any ? " hot" : ""}" data-a="best"${any ? "" : " disabled"}><b>${tr(any ? "一键装最强" : bare ? "还没有装备" : "已经是最强一套")}</b><span>${tr(any ? "强化等级会一起搬过去" : bare ? "出击就有掉落" : "总战力")}${any || bare ? "" : " " + G.totalPower()}</span></button>
       <div class="menu">${menu("bag", "背包", `${B}/${G.cap()}`, B >= G.cap())}${menu("up", "改装", up ? tr("可升级") + " " + up : tr("永久生效"), up)}${menu("fit", "弹种与模块", nf(G.PODS, F.pod) + " · " + nf(G.MODS, F.mod))}${menu("shop", "补给站", tr("锻造、合成、指定部位"), fz)}</div>`;
     },
     slot({ s }) {

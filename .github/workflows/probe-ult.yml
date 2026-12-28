@@ -38,6 +38,6 @@ jobs:
       - name: 抽帧
         run: |
           for i in $(seq 40); do which ffmpeg >/dev/null && break; sleep 5; done
-          ffmpeg -v error -i ult.mov -vf "fps=1/8,scale=300:-2,tile=8x14" -frames:v 1 -q:v 6 all.jpg
-          ffprobe -v error -show_entries format=duration -of csv=p=0 ult.mov
-          echo "@@BEGIN all.jpg"; base64 -b 3000 -i all.jpg; echo "@@END"
+          mkdir fr; seq 0 3 836 | xargs -P 3 -I{} sh -c 'ffmpeg -v error -ss {} -i ult.mov -frames:v 1 -vf scale=300:-2 fr/$(printf %04d {}).png < /dev/null || true'
+          ls fr | wc -l; ffmpeg -v error -pattern_type glob -i 'fr/*.png' -vf "tile=10x14" -q:v 6 all%d.jpg
+          for f in all*.jpg; do echo "@@BEGIN $f"; base64 -b 3000 -i $f; echo "@@END"; done

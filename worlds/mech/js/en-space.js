@@ -422,8 +422,8 @@ export default {
   // —— space/js/sim.js
   "脉冲步枪": "Pulse Rifle",
   "射速稳定，什么距离都能用": "Steady fire. Works at any range",
-  "一手一把，左右连射，什么距离都能用": "One in each hand, firing left and right. Works at any range",
-  "一发一发地打，一发顶三发，落点炸开一团火": "One shot at a time, each worth three. Bursts into fire where it lands",
+  "两把一起开火，一秒十四发，光弹连成两道线": "Both guns fire together, fourteen shots a second, in two unbroken lines of light",
+  "连射重炮，一秒五发，落点一路炸过去": "A rapid-fire heavy cannon. Five shells a second, blasting a path wherever they land",
   "八管转轮，一秒十四发，弹幕一直压着打": "Eight spinning barrels, fourteen rounds a second. Keeps them pinned",
   "蜂群导弹": "Swarm Missiles",
   "最多同时锁八个目标，清杂兵用": "Locks up to eight targets at once. For small fry",

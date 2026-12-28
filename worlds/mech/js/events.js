@@ -58,6 +58,6 @@ export function pickEvent(c, want) {
 }
 export function* runEvent(K, c, ev) {
   const G = K.G, pl = G.pl, ahead = (d, a = 0) => { const y = G.cam.yaw + a; let x = pl.p.x + Math.sin(y) * d, z = pl.p.z + Math.cos(y) * d; const l = Math.hypot(x, z), m = G.R - 90; if (l > m) { const b = Math.atan2(-pl.p.x, -pl.p.z) + a; x = pl.p.x + Math.sin(b) * d; z = pl.p.z + Math.cos(b) * d; } return [x, z]; };
-  yield 1; G.sfx("ui", null, 0.6); G.big("突发遭遇", tr(EV[ev.id].name), 1); const ok = yield* EV[ev.id].run(K, c, ahead); G.way = null; G.marks = null; G.assets.length = 0; K.cool(); run.n++; run.ok += ok ? 1 : 0; yield 1.2;
+  yield 1; G.sfx("ui", null, 0.6); G.toast(`${tr("突发遭遇")} · ${tr(EV[ev.id].name)}`); /* 只在最下边出一行小字，不弹黑底横幅 */ const ok = yield* EV[ev.id].run(K, c, ahead); G.way = null; G.marks = null; G.assets.length = 0; K.cool(); run.n++; run.ok += ok ? 1 : 0; yield 1.2;
 }
 export const run = { n: 0, ok: 0 }, EVENTS = Object.keys(EV);
