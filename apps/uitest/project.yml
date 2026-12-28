@@ -1,0 +1,21 @@
+# 点进去测试：xcodegen 用这份说明生成工程。它只负责点屏幕，被测的 App 要先装进模拟器
+name: TapTest
+options: { bundleIdPrefix: io.github.koshokai.taptest }
+targets:
+  Host:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.4"
+    sources: [{ path: Host.swift }]
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES, PRODUCT_BUNDLE_IDENTIFIER: io.github.koshokai.taptest.host, CODE_SIGNING_ALLOWED: NO } }
+  TapTests:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "16.4"
+    sources: [{ path: TapTests.swift }]
+    dependencies: [{ target: Host }]
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES, PRODUCT_BUNDLE_IDENTIFIER: io.github.koshokai.taptest.ui, CODE_SIGNING_ALLOWED: NO } }
+schemes:
+  TapTest:
+    build: { targets: { Host: all, TapTests: [test] } }
+    test: { targets: [TapTests] }

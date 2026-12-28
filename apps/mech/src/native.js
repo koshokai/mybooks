@@ -33,6 +33,9 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) flush
 const tap = (s = "light") => { if (native) Haptics.impact({ style: s === "soft" ? ImpactStyle.Light : s === "firm" ? ImpactStyle.Heavy : ImpactStyle.Medium }).catch(quiet); };
 if (native) try { Object.defineProperty(navigator, "vibrate", { configurable: true, value: (v) => { tap((Array.isArray(v) ? v[0] : v) < 15 ? "soft" : "light"); return true; } }); } catch (e) {}
 
+/* 苹果上不许网页申请全屏：App 已经占满屏幕，再申请会闪退（原生那边也关了，这里再拦一道） */
+if (Capacitor.getPlatform() === "ios") for (const k of ["requestFullscreen", "webkitRequestFullscreen", "webkitRequestFullScreen"]) try { Object.defineProperty(Element.prototype, k, { configurable: true, value: undefined }); } catch (e) {}
+
 if (native) {
   StatusBar.hide().catch(quiet);
   App.addListener("pause", flush); App.addListener("appStateChange", (s) => { if (!s.isActive) flush(); });

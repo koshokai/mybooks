@@ -1,64 +1,51 @@
-# 开机检查：同一个正式配置的包，在不同系统版本、不同型号的模拟器里各开两次；进程没了就算闪退，把崩溃报告留下来
-name: App 开机检查
+# 点进去检查：把 App 装进模拟器，像人一样点进游戏，中途闪退就报错。mech-old 是会闪退的旧版，用来证明这个检查真能抓到
+name: App 点进去检查
 on:
   workflow_dispatch:
   push:
     branches: [claude/modest-keller-40uy8e]
-    paths: [".github/workflows/app-boot.yml", "apps/*/ios/**"]
+    paths: [".github/workflows/app-boot.yml", "apps/uitest/**", "apps/*/ios/**", "apps/*/src/**"]
 permissions:
   contents: read
 concurrency: { group: app-boot, cancel-in-progress: true }
 jobs:
-  build:
+  tap:
     runs-on: macos-26
-    timeout-minutes: 30
-    strategy: { fail-fast: false, matrix: { app: [mech, aquarium] } }
-    defaults: { run: { working-directory: "apps/${{ matrix.app }}" } }
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: mech-old, app: mech, ref: 5fe280528901fe304917054384d6bd1582013fff }
+          - { name: mech, app: mech, ref: "" }
+          - { name: aquarium, app: aquarium, ref: "" }
+    name: tap (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with: { ref: "${{ matrix.ref || github.sha }}", path: src }
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
-      - run: npm ci --ignore-scripts && npm rebuild esbuild && npm run build && npx cap sync ios
-      - run: |
-          set -o pipefail
+      - working-directory: src/apps/${{ matrix.app }}
+        run: |
+          set -o pipefail; npm ci --ignore-scripts && npm rebuild esbuild && npm run build && npx cap sync ios
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -5
-          ditto -c -k --keepParent build/Build/Products/Release-iphonesimulator/App.app App.zip
-      - uses: actions/upload-artifact@v4
-        with: { name: "sim-${{ matrix.app }}", path: "apps/${{ matrix.app }}/App.zip" }
-  boot:
-    needs: build
-    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-26], app: [mech, aquarium] } }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { name: "sim-${{ matrix.app }}" }
-      - run: |
-          ditto -x -k App.zip .; xcrun simctl list runtimes | grep iOS; BAD=0; R="$HOME/Library/Logs/DiagnosticReports"; mkdir -p "$R" out
-          xcrun simctl list devices available -j | python3 -c "
+      - name: 点进去
+        env: { APP_ID: "io.github.koshokai.${{ matrix.app }}", TEST_RUNNER_APP_ID: "io.github.koshokai.${{ matrix.app }}" }
+        run: |
+          which xcodegen || brew install xcodegen >/dev/null
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;L=[d for r in json.load(sys.stdin)['devices'].values() for d in r if d['name'].startswith('iPhone')];print(([d for d in L if 'Pro' in d['name']] or L)[-1]['udid'])")
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b | tail -1; xcrun simctl install "$ID" src/apps/${{ matrix.app }}/build/Build/Products/Release-iphonesimulator/App.app
+          cd apps/uitest; xcodegen generate -q; set +e
+          xcodebuild test -project TapTest.xcodeproj -scheme TapTest -destination "id=$ID" -resultBundlePath out.xcresult CODE_SIGNING_ALLOWED=NO > test.log 2>&1; R=$?
+          grep -E "闪退|error:|Test Case|TEST " test.log | cut -c1-240 | head -30
+          mkdir -p shots; xcrun xcresulttool export attachments --path out.xcresult --output-path shots >/dev/null 2>&1
+          sleep 6; for f in ~/Library/Logs/DiagnosticReports/App*.ips; do [ -f "$f" ] || continue; cp "$f" shots/; python3 -c "
           import json,sys
-          D=json.load(sys.stdin)['devices']
-          for r in sorted(D):
-              if 'iOS' not in r: continue
-              L=[d for d in D[r] if d['name'].startswith('iPhone')]
-              if L: print(L[0]['udid'],r.split('.')[-1],L[0]['name'].replace(' ','_'))
-              if len(L)>1: print(L[-1]['udid'],r.split('.')[-1],L[-1]['name'].replace(' ','_'))" | head -4 > devs; cat devs
-          while read -r ID RT NAME; do
-            xcrun simctl boot "$ID" </dev/null; xcrun simctl bootstatus "$ID" -b </dev/null >/dev/null; xcrun simctl install "$ID" App.app </dev/null
-            for n in 1 2; do
-              P=$(xcrun simctl launch "$ID" io.github.koshokai.${{ matrix.app }} </dev/null | awk '{print $2}'); S=活着
-              for t in $(seq 1 20); do sleep 1; kill -0 "$P" 2>/dev/null || { S="第 $t 秒闪退"; BAD=1; break; }; done
-              echo "结果 $RT $NAME 第 $n 次：$S"; [ $n = 1 ] && xcrun simctl io "$ID" screenshot "out/$RT-$NAME.png" </dev/null >/dev/null 2>&1; xcrun simctl terminate "$ID" io.github.koshokai.${{ matrix.app }} </dev/null 2>/dev/null || true
-            done
-            xcrun simctl shutdown "$ID" </dev/null
-          done < devs
-          sleep 5; ls "$R"; for f in "$R"/App*.ips; do [ -f "$f" ] && { echo "=== $f"; cp "$f" out/; python3 -c "
-          import json,sys
-          s=open(sys.argv[1]).read().split('\n',1); j=json.loads(s[1]); print(j.get('exception'),j.get('termination'),j.get('asi')); I=j['usedImages']
-          for k in ('lastExceptionBacktrace',):
-              for a in j.get(k,[])[:25]: print(k,I[a['imageIndex']].get('name'),a.get('symbol'),a.get('imageOffset'))
-          for a in j['threads'][j.get('faultingThread',0)]['frames'][:30]: print(I[a['imageIndex']].get('name'),a.get('symbol'),a.get('imageOffset'))" "$f"; }; done
-          exit $BAD
+          j=json.loads(open(sys.argv[1]).read().split('\n',1)[1]); I=j['usedImages']; print('崩溃报告',j.get('bundleInfo',{}).get('CFBundleIdentifier'),j['exception'].get('signal'))
+          for a in (j.get('lastExceptionBacktrace') or [])[:9]: print('   ',I[a['imageIndex']].get('name'),str(a.get('symbol'))[:120])" "$f"; done
+          if [ "${{ matrix.name }}" = mech-old ]; then [ $R != 0 ] && echo "结果：旧版如预期闪退，检查有效" || echo "::warning::旧版没有闪退，这个检查没重现问题"; exit 0; fi
+          exit $R
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "boot-${{ matrix.os }}-${{ matrix.app }}", path: out, if-no-files-found: ignore }
+        with: { name: "tap-${{ matrix.name }}", path: apps/uitest/shots, if-no-files-found: ignore }
