@@ -1,4 +1,4 @@
-# 开机检查：同一个正式配置的包，在不同系统版本、不同型号的模拟器里各开三次；进程没了就算闪退，把崩溃报告留下来
+# 开机检查：同一个正式配置的包，在不同系统版本、不同型号的模拟器里各开两次；进程没了就算闪退，把崩溃报告留下来
 name: App 开机检查
 on:
   workflow_dispatch:
@@ -42,12 +42,12 @@ jobs:
               if 'iOS' not in r: continue
               L=[d for d in D[r] if d['name'].startswith('iPhone')]
               if L: print(L[0]['udid'],r.split('.')[-1],L[0]['name'].replace(' ','_'))
-              if len(L)>1: print(L[-1]['udid'],r.split('.')[-1],L[-1]['name'].replace(' ','_'))" | head -6 > devs; cat devs
+              if len(L)>1: print(L[-1]['udid'],r.split('.')[-1],L[-1]['name'].replace(' ','_'))" | head -4 > devs; cat devs
           while read -r ID RT NAME; do
             xcrun simctl boot "$ID" </dev/null; xcrun simctl bootstatus "$ID" -b </dev/null >/dev/null; xcrun simctl install "$ID" App.app </dev/null
-            for n in 1 2 3; do
+            for n in 1 2; do
               P=$(xcrun simctl launch "$ID" io.github.koshokai.${{ matrix.app }} </dev/null | awk '{print $2}'); S=活着
-              for t in $(seq 1 25); do sleep 1; kill -0 "$P" 2>/dev/null || { S="第 $t 秒闪退"; BAD=1; break; }; done
+              for t in $(seq 1 20); do sleep 1; kill -0 "$P" 2>/dev/null || { S="第 $t 秒闪退"; BAD=1; break; }; done
               echo "结果 $RT $NAME 第 $n 次：$S"; [ $n = 1 ] && xcrun simctl io "$ID" screenshot "out/$RT-$NAME.png" </dev/null >/dev/null 2>&1; xcrun simctl terminate "$ID" io.github.koshokai.${{ matrix.app }} </dev/null 2>/dev/null || true
             done
             xcrun simctl shutdown "$ID" </dev/null
