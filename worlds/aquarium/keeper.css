@@ -180,3 +180,14 @@ html[lang="ja"] #ga .gg, html[lang="en"] #ga .gg { line-height: 1.15; }
 @media (min-width: 900px) and (max-width: 1340px) and (min-height: 501px) { #hud { padding-left: calc(var(--pn) + 160px); } #hint { left: calc(var(--pn) + 174px); } }
 /* 水草厅自己带工具栏：竖屏时让它排在最底下，箭头留在和别的厅一样的高度 */
 @media not all and (max-height: 500px) and (orientation: landscape) { body.fr #pager { margin-bottom: 80px; } } @media (min-width: 900px) and (min-height: 501px) { body.fr #pager { margin-bottom: 0; } } @media (max-width: 379px) and (orientation: portrait) { body.fr #pager { margin-bottom: 76px; } }
+/* 竖着拿手机时的提醒：横屏观看完整画面。先亮一会儿，再缩成小图标；横过来就没有了 */
+#turn, .tn { display: none; } #turn svg, .tn svg { flex: none; width: 24px; height: 24px; }
+@media (orientation: portrait) and (pointer: coarse) {
+  .tn { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; padding: 8px 16px; border-radius: 20px; background: rgba(6, 22, 34, 0.55); color: var(--gold); font-size: 15px; }
+  #turn { position: fixed; z-index: 14; right: calc(14px + var(--sr)); top: calc(126px + var(--st)); height: 44px; min-width: 44px; display: flex; align-items: center; justify-content: center; padding: 0 10px; border-radius: 22px; background: rgba(14, 58, 76, 0.86); border: 1px solid rgba(255, 217, 138, 0.75); color: var(--gold); font-size: 14px; font-weight: 600; transition: opacity 0.4s; }
+  #turn span { display: none; margin-left: 8px; white-space: nowrap; } #turn.big span { display: inline; } #turn:active { scale: 0.94; }
+  body.fr #turn { top: calc(204px + var(--st)); }
+  body.pre #turn, body.night #turn, body.quiet #turn, body.cover #turn { opacity: 0; pointer-events: none; }
+}
+/* 手机浏览器横着时上下都有栏，剩得很矮：工具按钮跟着变矮，五个都露在外面 */
+@media (max-height: 380px) and (orientation: landscape) { #dock button { height: clamp(38px, calc((100vh - 94px - var(--st) - var(--sb)) / 5), 54px); height: clamp(38px, calc((100dvh - 94px - var(--st) - var(--sb)) / 5), 54px); gap: 1px; } #dock svg { width: 20px; height: 20px; } }

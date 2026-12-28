@@ -4238,4 +4238,7 @@ export default {
 "Rob Tuytel（摄影）、Rico Cilliers（建模）": "Rob Tuytel (photography), Rico Cilliers (modeling)",
 "动物身上的花纹": "Animal patterns",
 "大洋厅、珊瑚厅、鲸豚湾、彩虾厅、雨林大河厅和远古厅的许多动物，还有雨林的几种花叶，皮肤、鳞片和花纹取自 iNaturalist 上作者放弃了权利（CC0）的照片，编号列在": "For many of the animals in the ocean, coral, whale bay, shrimp, rainforest and ancient halls, and some of the rainforest leaves and flowers, skin, scales and patterns were taken from CC0 photos on iNaturalist, whose authors waived their rights. The photo numbers are in",
+"横屏观看完整画面": "Turn sideways for the full view",
+"把手机横过来就行": "Just turn your phone sideways",
+"画面没跟着转，就先关掉手机的竖排方向锁定": "If the screen doesn’t turn, switch off Portrait Orientation Lock first",
 };
