@@ -45,11 +45,12 @@ export function createPipeline(canvas) {
     t: { value: null }, tB: { value: null }, tR: { value: null }, uBloom: { value: 0.55 }, uExp: { value: 1 }, uTime: { value: 0 }, uAsp: { value: 1 },
     uSpeed: { value: 0 }, uRadial: { value: 0 }, uC: { value: new THREE.Vector2(0.5, 0.5) }, uImpact: { value: 0 }, uImpCol: { value: new THREE.Color(0.02, 0.05, 0.10) }, uImpHi: { value: new THREE.Color(1, 0.98, 0.92) },
     uCA: { value: 0 }, uBars: { value: 0 }, uFade: { value: 1 }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uHurt: { value: 0 }, uSat: { value: 1.08 }, uCool: { value: 1 },
-    uDim: { value: 0 }, uMono: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) }, uDuo: { value: 0 }, uGrain: { value: 0.009 }, uDith: { value: 0 }, tOld: { value: null }, uOld: { value: 0 },
+    uDim: { value: 0 }, uMono: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) }, uDuo: { value: 0 }, uGrain: { value: 0.009 }, uDith: { value: 0 }, uSharp: { value: 0 }, uPx: { value: new THREE.Vector2(1e-3, 1e-3) }, tOld: { value: null }, uOld: { value: 0 },
   };
-  const mFin = mat(`varying vec2 vUv; uniform sampler2D t, tB, tR, tOld; uniform float uOld, uBloom, uExp, uTime, uAsp, uSpeed, uRadial, uImpact, uCA, uBars, uFade, uHurt, uSat, uCool, uMono, uDuo, uGrain, uDith, uDim; uniform vec3 uTint; uniform vec2 uC; uniform vec3 uImpCol, uImpHi; uniform vec4 uFlash;
+  const mFin = mat(`varying vec2 vUv; uniform sampler2D t, tB, tR, tOld; uniform float uOld, uBloom, uExp, uTime, uAsp, uSpeed, uRadial, uImpact, uCA, uBars, uFade, uHurt, uSat, uCool, uMono, uDuo, uGrain, uDith, uDim, uSharp; uniform vec3 uTint; uniform vec2 uC, uPx; uniform vec3 uImpCol, uImpHi; uniform vec4 uFlash;
     float h1(float n){ return fract(sin(n * 127.1) * 43758.5453); }
     vec3 g(vec2 p){ vec3 c = texture2D(t, p).rgb; if (!(abs(c.r) + abs(c.g) + abs(c.b) < 1e4)) c = vec3(0.0); return clamp(c, 0.0, 40.0); }
+    vec3 K(vec2 o){ vec3 c = g(vUv + o * uPx); return c / (1.0 + max(c.r, max(c.g, c.b))); }
     vec3 aces(vec3 v){ v = mat3(0.59719,0.07600,0.02840,0.35458,0.90834,0.13383,0.04823,0.01566,0.83777) * v; vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return clamp(mat3(1.60475,-0.10208,-0.00327,-0.53108,1.10813,-0.07276,-0.07367,-0.00605,1.07602) * (a / b), 0.0, 1.0); }
     void main(){
       vec2 d = vUv - uC; vec3 c;
@@ -57,6 +58,9 @@ export function createPipeline(canvas) {
         c = vec3(0.0); float r = uRadial * smoothstep(0.05, 0.6, length(d * vec2(uAsp, 1.0)));
         for (int i = 0; i < 7; i++) { float k = float(i) / 7.0; vec2 q = uC + d * (1.0 - r * 0.16 * k); c.r += g(q + d * uCA * 0.02).r; c.g += g(q).g; c.b += g(q - d * uCA * 0.02).b; }
         c /= 7.0;
+      } else if (uSharp > 0.001) { /* 手机：按周围反差锐化，边缘不出白边 */
+        vec3 C = K(vec2(0.0)), N = K(vec2(0.0, 1.0)), S = K(vec2(0.0, -1.0)), E = K(vec2(1.0, 0.0)), W = K(vec2(-1.0, 0.0)), a = min(C, min(min(N, S), min(E, W))), b = max(C, max(max(N, S), max(E, W)));
+        vec3 k = -sqrt(clamp(min(a, 1.0 - b) / max(b, 1e-3), 0.0, 1.0)) * 0.2 * uSharp; C = clamp((C + (N + S + E + W) * k) / (1.0 + 4.0 * k), 0.0, 0.975); c = C / (1.0 - max(C.r, max(C.g, C.b)));
       } else c = g(vUv);
       vec3 bl = texture2D(tB, vUv).rgb; float ry = 1.0;
       if (uDim > 0.001) { /* 大招：四周压暗，只留发光的东西 */ float hi = max(c.r, max(c.g, c.b)); c *= mix(1.0, mix(0.32, 0.66, smoothstep(1.2, 3.6, hi)), uDim); bl *= 1.0 - 0.38 * uDim; ry = 1.0 - 0.75 * uDim; }
@@ -95,7 +99,7 @@ export function createPipeline(canvas) {
     renderer, tier, tierName, fin, mRays, gpu, w: 1, h: 1, sunVis: 0, bloomOn: true, raysK: 1, stats: { calls: 0, tris: 0 }, overlay: null,
     setSize(w, h, pr) {
       renderer.setPixelRatio(pr); renderer.setSize(w, h, false); const W = Math.max(2, Math.round(w * pr)), H = Math.max(2, Math.round(h * pr)); P.w = W; P.h = H; fin.uAsp.value = w / h;
-      main.setSize(W, H); let a = W, b = H; for (let i = 0; i < N; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); down[i].setSize(a, b); if (i < N - 1) up[i].setSize(a, b); if (i === 1) rays.setSize(a, b); }
+      main.setSize(W, H); fin.uPx.value.set(1 / W, 1 / H); fin.uSharp.value = MOBILE ? Math.min(0.5, 0.25 + Math.max(0, (devicePixelRatio || 1) / pr - 1) * 0.35) : 0; const bk = MOBILE ? Math.min(1, 1.4 / pr) : 1; let a = Math.round(W * bk), b = Math.round(H * bk); /* 光晕本来就是糊的，不跟着提清晰度：省时间，光的大小也不变 */ for (let i = 0; i < N; i++) { a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); down[i].setSize(a, b); if (i < N - 1) up[i].setSize(a, b); if (i === 1) rays.setSize(a, b); }
     },
     /** 换场前把眼前这一帧留住，换好之后在 sec 秒里化开。做法是把上一帧的成品重画一遍再存进显卡，不读回内存 */
     keep(sec = 0.5) {
@@ -114,7 +118,7 @@ export function createPipeline(canvas) {
       if (P.overlay) { renderer.clearDepth(); renderer.render(P.overlay.scene, P.overlay.camera); }
       P.stats.calls = renderer.info.render.calls; P.stats.tris = renderer.info.render.triangles;
       let src = main;
-      for (let i = 0; i < N; i++) { mDown.uniforms.t.value = src.texture; mDown.uniforms.px.value.set(1 / src.width, 1 / src.height); mDown.uniforms.first.value = i ? 0 : 1; P.pass(mDown, down[i]); src = down[i]; }
+      for (let i = 0; i < N; i++) { mDown.uniforms.t.value = src.texture; mDown.uniforms.px.value.set(i ? 1 / src.width : 0.5 / down[0].width, i ? 1 / src.height : 0.5 / down[0].height); mDown.uniforms.first.value = i ? 0 : 1; P.pass(mDown, down[i]); src = down[i]; }
       let cur = down[N - 1];
       for (let i = N - 2; i >= 0; i--) { mUp.uniforms.t.value = cur.texture; mUp.uniforms.b.value = down[i].texture; mUp.uniforms.px.value.set(1 / cur.width, 1 / cur.height); P.pass(mUp, up[i]); cur = up[i]; }
       let rk = 0;
@@ -129,3 +133,5 @@ export function createPipeline(canvas) {
   let old = null, oldT = -1, oldD = 500; const zero = new THREE.Vector2(); const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), tmp3 = new THREE.Vector3();
   return P;
 }
+/** 手机的清晰度：最高几倍、“还算清楚”的底线、实在卡才用的最低档 */
+export const phonePR = (tier) => { const d = devicePixelRatio || 1, lo = tier.name === "low"; return { top: Math.min(d, lo ? 1.6 : 2.25), soft: Math.min(d, lo ? 1.2 : 1.6), floor: lo ? 0.8 : 1 }; };

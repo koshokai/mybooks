@@ -3,7 +3,7 @@ import { createLaunch } from "./launch.js";
 import { createCoach } from "../../js/coach.js";
 import { school } from "./school.js"; import { legend } from "../../js/legend.js";
 import * as THREE from "three";
-import { createPipeline, MOBILE } from "../../js/render.js";
+import { createPipeline, MOBILE, phonePR } from "../../js/render.js";
 import { NEAR, loadModel } from "../../js/lan.js";
 import { createSound } from "./sound.js";
 import { createQuality } from "./quality.js";
@@ -52,7 +52,7 @@ async function boot() {
   view = createView({ scene, camera, tier, models, sun, fin, unit }); view.usfx = ultSfx; view.sunDir.copy(SUN); view.bind(S); vista = createVista(S.W, tier, view.riftMat()); scene.add(vista.group);
   solids = [...vista.solids, ...str.solids]; S.W.add(solids); { const L = []; if (ship) L.push(...solidsOf(S.W, ship.group, 12, { inst: true })); if (str.hull) L.push(...solidsOf(S.W, str.hull, 12, { inst: true })); if (ACT === 3) L.push(...solidsOf(S.W, port.group, 60, { min: 8 })); if (ship) { ship.update(0); turn = movers(ship.group, ...(str.hull ? [str.hull] : [])); L.push(...turn.solids); } S.W.add(L); solids.push(...L); } // 看得见的都撞得到
   try { view.warm && view.warm(renderer); } catch (e) { console.warn(e); } hud = createHud(S, camera);
-  quality = createQuality({ id: "mechspace3", top: Math.min(devicePixelRatio || 1, MOBILE ? (tier.name === "low" ? 1.25 : 2) : tier.pr), set: (p) => { prS = p; resize(); } }); gfx(); addEventListener("resize", resize);
+  quality = createQuality({ ...(MOBILE ? { id: "mechspace4", ...phonePR(tier) } : { id: "mechspace3", top: Math.min(devicePixelRatio || 1, tier.pr) }), set: (p) => { prS = p; resize(); } }); gfx(); addEventListener("resize", resize);
   // 先把所有机体和特效的着色器编好，免得第一次出场时卡一下
   for (const k of ["bi", "duan", "yuan", "jing", "ace", "wing", "mote", ...(ACT > 1 && !ROUTE ? ["drone", "tower"] : []), ...(ACT === 5 ? ["heart"] : [])]) S.spawn(k, new V(0, 0, 60 + S.foes.length * 20)); S.place(0); S.ev.length = 0; view.update(0.016, 0.016, 0.1); str.update(S, 0.1, 0.016, view.fx); if (DEADSUN) str.lantern.visible = true; sky.update(camera, 0, prS); rocks.update(camera, 0, true); await (renderer.compileAsync ? renderer.compileAsync(scene, camera).catch(() => {}) : 0); PL.render(scene, camera, null); S.foes.length = 0; view.reset(); if (ACT === 4) str.lantern.visible = false;
   hub(); fade = fadeTo = 1; $("#load").classList.add("off"); setTimeout(() => $("#load").remove(), 900); setTimeout(cutReady, 4000); requestAnimationFrame(loop); if (TEST && qs.has("stage")) launch(+qs.get("stage"), true);
@@ -63,7 +63,7 @@ const sigRoll = (k) => { const id = gear.sigAt(`s${ACT}.${k}`); if (!id || haul.
 /** plain：入学时用出厂装备，不掉东西 */
 function newSim(sch) { S = createSim({ seed: 7, unit, touch: input.touch, diff: sch ? "easy" : diff, auto: save.auto, kit: kit(!!sch), scanned: { ...save.dex }, recGot: save.rec, recs: Object.keys(save.rec).length, loot: sch ? null : (luck, min) => gear.roll(LVL, luck, min), sig: sch ? null : sigRoll }); if (solids) S.W.add(solids); M = createMission(S); if (view) view.bind(S); if (view) hud = createHud(S, camera), hud.resize(); }
 const GFX = { auto: { name: "自动", desc: "卡的时候自动降清晰度，保流畅" }, sharp: { name: "清晰", desc: "锁定高清晰度，不自动降；发热和耗电会多一些" } };
-function gfx() { if (save.gfx === "sharp") { prS = Math.min(devicePixelRatio || 1, 2); PL.bloomOn = true; fin.uBloom.value = 0.5; } else if (quality) prS = quality.pr; resize(); }
+function gfx() { if (save.gfx === "sharp") { prS = Math.min(devicePixelRatio || 1, MOBILE ? 2.5 : 2); PL.bloomOn = true; fin.uBloom.value = 0.5; } else if (quality) prS = quality.pr; resize(); }
 let stale = false; // 画布刚被清空，暂停中也要补画一帧
 function resize() { const w = innerWidth, h = innerHeight; PL.setSize(w, h, prS); stale = true; camera.aspect = w / h; camera.updateProjectionMatrix(); hud && hud.resize(); if (rocks) rocks.uH.value = (h * prS) / (2 * Math.tan(0.5)); }
 

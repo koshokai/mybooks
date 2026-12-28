@@ -1,6 +1,6 @@
 /* 潮心防线 · 主流程：载入 → 机库（选机体 / 章节）→ 简报 → 登机弹射 → 空降 → 战斗（检查点）→ 结算 → 下一章 → 结局 */
 import * as THREE from "three";
-import { createPipeline, MOBILE } from "./render.js";
+import { createPipeline, MOBILE, phonePR } from "./render.js";
 import * as L from "./level.js";
 import { foldWings } from "../space/js/wings.js";
 import { entrance } from "./entrance.js";
@@ -38,6 +38,7 @@ import { createFar, FAR_COLS } from "./far.js";
 import { OUT } from "./outpost.js"; import { createCaches } from "./cache.js";
 import { createPlanets, createSky, PLANETS } from "./planet.js";
 import { autoQuality } from "../../../shared/perf.js";
+import { createQuality } from "../space/js/quality.js";
 
 const $ = (s) => document.querySelector(s), V = THREE.Vector3, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), lerp = (a, b, t) => a + (b - a) * t, sm = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }, out = (t) => 1 - Math.pow(1 - clamp(t, 0, 1), 3), ex = (dt, k) => 1 - Math.exp(-dt * k);
 preloadCast(); page(); if (EN) watch(); /* 拼出来的句子里漏网的全角标点 */ for (const o of [UNITS, UNLOCKS, LEVELS, WORLDS, HUBSAY, MODS, HAZ, ENDING, PAINTS, ACTS, CHAPS, NODES]) deep(o); for (const k in SPECS) { SPECS[k].name = tr(SPECS[k].name); SPECS[k].tip = tr(SPECS[k].tip); }
@@ -73,7 +74,7 @@ async function boot() {
   sky = createSky(W); scene.add(sky); H = h; hangarG.add(H.group); floorGloss = L.createFloorGloss(W, mirror, H.mats.FLOOR.uniforms.tMap.value); hangarG.add(floorGloss);
   models[U.model] = lan; rigs.lan = mkRig(lan); ({ rig, anim } = rigs.lan); rig.group.visible = true; ripples = L.createRipples(renderer);
   fx = createFX(scene, W, tier.particles); fx.light = flash; fx.ripples = ripples; water = L.createWater(W, mirror, wave, ripples); cityG.add(water); planets = createPlanets({ renderer, W, sky, water, tier, POI, low: tier.name === "low" || MOBILE }); cityG.add(planets.group); planets.space();
-  applyPaint(savedPaint(U)); makeEnv(); wx = createWeather({ scene, W, fin, sky, sunL: sun, rimL, audio, tier, envs }); cockpit = createCockpit(envs.city); resize(); quality = autoQuality({ id: "mech", maxPR: Math.min(devicePixelRatio || 1, tier.pr), setPR: (p) => { prScale = p; resize(); }, setBloom: (b) => { P.bloomOn = b; fin.uBloom.value = b ? 0.5 : 0; } });
+  applyPaint(savedPaint(U)); makeEnv(); wx = createWeather({ scene, W, fin, sky, sunL: sun, rimL, audio, tier, envs }); cockpit = createCockpit(envs.city); resize(); fin.uBloom.value = 0.5; quality = MOBILE ? createQuality({ id: "mechground4", ...phonePR(tier), set: (p) => { prScale = p; resize(); } }) : autoQuality({ id: "mech", maxPR: Math.min(devicePixelRatio || 1, tier.pr), setPR: (p) => { prScale = p; resize(); }, setBloom: (b) => { P.bloomOn = b; fin.uBloom.value = b ? 0.5 : 0; } });
   G = createGame({ scene, camera, fx, rig, anim, unit: U, hud, audio, input, ripples, models, fin, sun, W, haptic: MOBILE, low: tier.name === "low" || MOBILE, finisher, onFail, onPhase });
   Object.assign(G, { I: input, bossIntro, music: (n) => audio.music(n), big: (a, b, s) => hud.big(a, b, s) }); G.props = createProps(W, G); G.hint = (t) => hud.hint(t); G.haz = createHazard(G, G.props); G.onClear = () => { G.props.clear(); G.haz.off(); hud.hint(null); }; G.ticks.push((dt) => G.haz.update(dt), (dt) => G.props.update(dt)); G.lamp = (m) => wx.lamp(m); G.kingIntro = kingIntro; K = makeKit(G, hud); caches = createCaches(G, { fx, K }); G.ticks.push((dt) => caches.tick(dt)); G.prizeBy(K); G.onGear = gearUp; G.rivalIntro = rivalIntro; hud.thumb = (it) => shop.thumb(it); shop = createBay({ renderer, sfx: (n) => audio.play(n, 0.7), onChange: () => { G.regear(); refreshUI(); }, onView: (k, d) => { if (mode !== "hangar") return; document.body.classList.toggle("bayd", d > 0); setView(k || "all"); if (d > 1) orbit.gd *= 0.86; }, onHunt: (k) => (hunt = k), toast: (s) => hud.toast(s) }); G.regear(); useJet(); enterHangar(true); buildHangarUI(); openGate(); requestAnimationFrame(loop);
   far = createFar(W, tier.name === "low" || MOBILE, planets.rockM); far.group.visible = false; cityG.add(far.group);
