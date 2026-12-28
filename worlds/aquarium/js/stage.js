@@ -126,7 +126,7 @@ export class Stage {
     [this.bloom.strength, this.bloom.threshold] = h.bloom || [0.45, 0.8]; this.grain.uniforms.uVivid.value = h.vivid || 0.95; this.layout();
   }
   /** 一个厅用到的全部贴图 */
-  texs(h, deep) { const T = new Set(), P = this.renderer.properties; h.scene.traverse((o) => { for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k] && m[k].isTexture) T.add(m[k]); for (const us of [m.uniforms, deep && P.get(m).uniforms]) for (const k in us || {}) { const v = us[k] && us[k].value; if (v && v.isTexture) T.add(v); } } }); return T; }
+  texs(h, deep) { const T = new Set(), P = this.renderer.properties; h.scene.traverse((o) => { for (const m of [].concat(o.material || [])) { for (const k in m) if (m[k] && m[k].isTexture) T.add(m[k]); for (const us of [m.uniforms, deep && P.get(m).uniforms]) for (const k in us || {}) { const v = us[k] && us[k].value; if (v && v.isTexture) T.add(v); } } }); for (const x of (h.texMore && h.texMore()) || []) if (x) T.add(x); return T; }
   /** 走远了的厅先把显存还回来；再去时照 warm() 重新传一遍，几个厅共用的沙石贴图留着 */
   chill(h, keep) { const K = new Set([this.env]); for (const k of keep) for (const x of this.texs(k)) K.add(x); for (const x of this.texs(h)) if (!K.has(x) && !x.isRenderTargetTexture && x.image && !/^(sand|reef|rk)/.test(x.name)) x.dispose(); h.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); h.cold = true; }
   /** 换厅前先把新厅的着色程序编译好、贴图传上显卡，旧厅照常亮着 */
@@ -134,17 +134,17 @@ export class Stage {
     const r = this.renderer, old = [this.hall, h.scene.environment], tg = r.getRenderTarget(); h.scene.environment = this.env; h.scene.add(this.frame); r.setRenderTarget(this.composer.renderTarget2);
     try { const p = r.getContext().getExtension("KHR_parallel_shader_compile") ? r.compileAsync(h.scene, this.camera) : r.compile(h.scene, this.camera); r.setRenderTarget(tg); if (old[0]) old[0].scene.add(this.frame); await Promise.race([p, new Promise((f) => setTimeout(f, 5000))]); } catch (e) { console.warn(e); r.setRenderTarget(tg); if (old[0]) old[0].scene.add(this.frame); }
     const T = this.texs(h, true); /* 连写在着色器里的沙石贴图也算上 */
-    let t0 = performance.now(); for (const x of T) { if (x.isRenderTargetTexture || !x.image || x.image.data === null) continue; if (x.image.decode) await x.image.decode().catch(() => {}); /* 先在后台解码，再上传 */ try { r.initTexture(x); } catch (e) { /* 还没载完的，等用到再传 */ } if (performance.now() - t0 > 6) { await rest(); t0 = performance.now(); } }
-    await this.soak(h);
+    let t0 = performance.now(), mb = 0; const calm = () => !this.rush; for (const x of T) { if (x.isRenderTargetTexture || !x.image || x.image.data === null) continue; if (x.image.decode) await x.image.decode().catch(() => {}); /* 先在后台解码，再上传 */ try { r.initTexture(x); } catch (e) { /* 还没载完的，等用到再传 */ } mb += ((x.image.width || 0) * (x.image.height || 0)) / 262144; /* 按传了多少兆来歇：手机上传图是排队的，光看用时看不出来 */ if (mb >= 8 || performance.now() - t0 > 6) { await rest(); if (calm()) { await rest(); await rest(); } t0 = performance.now(); mb = 0; } }
+    await this.soak(h); h.hot = 1;
   }
   /** 新厅先在后台一件一件地画过（连影子）：显卡第一次画一种材质要现做一遍准备，全挤在一帧里会顿住。每帧只占几毫秒，旧厅照常动着 */
   async soak(h) {
-    const r = this.renderer, L = [], seen = new Set(), lights = [], LY = 30, S = r.shadowMap; h.scene.traverse((o) => { if (o.isLight) { lights.push(o); return; } if (!(o.isMesh || o.isPoints || o.isSprite || o.isLine) || !o.material) return; const k = [].concat(o.material).map((m) => m.uuid).join() + (o.isInstancedMesh ? "i" : "") + (o.isSkinnedMesh ? "s" : "") + (o.castShadow ? "c" : "") + (o.receiveShadow ? "r" : ""); if (!seen.has(k)) { seen.add(k); L.push(o); } });
+    const r = this.renderer, L = [], seen = new Set(), geo = new Set(), lights = [], LY = 30, S = r.shadowMap; h.scene.traverse((o) => { if (o.isLight) { lights.push(o); return; } if (!(o.isMesh || o.isPoints || o.isSprite || o.isLine) || !o.material) return; const k = [].concat(o.material).map((m) => m.uuid).join() + (o.isInstancedMesh ? "i" : "") + (o.isSkinnedMesh ? "s" : "") + (o.castShadow ? "c" : "") + (o.receiveShadow ? "r" : ""); const g = o.geometry && o.geometry.uuid; if (!seen.has(k)) { seen.add(k); geo.add(g); L.push([o, 1]); } else if (g && !geo.has(g)) { geo.add(g); L.push([o, 0]); } /* 材质一样、模型不一样的，也得把模型先传上去 */ });
     const cam = this.camera.clone(); cam.layers.set(LY); for (const l of lights) l.layers.enable(LY);
-        for (const o of L) {
+        for (const [o, first] of L) {
       const cull = o.frustumCulled, hid = [], au = S.autoUpdate, nu = S.needsUpdate, tg = r.getRenderTarget(), env = h.scene.environment;
       o.layers.enable(LY); o.frustumCulled = false; for (let q = o; q; q = q.parent) if (!q.visible) { hid.push(q); q.visible = true; }
-      h.scene.environment = this.env; S.autoUpdate = o.castShadow; S.needsUpdate = false; r.setRenderTarget(this.composer.renderTarget2); try { r.render(h.scene, cam); } catch (e) { console.warn(e); }
+      h.scene.environment = this.env; S.autoUpdate = !!first && o.castShadow; S.needsUpdate = false; r.setRenderTarget(this.composer.renderTarget2); try { r.render(h.scene, cam); } catch (e) { console.warn(e); }
       r.setRenderTarget(tg); S.autoUpdate = au; S.needsUpdate = nu; h.scene.environment = env; o.layers.disable(LY); o.frustumCulled = cull; for (const q of hid) q.visible = false;
       const w = due(); if (w) await w;
     }

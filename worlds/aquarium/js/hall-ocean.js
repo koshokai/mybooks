@@ -57,7 +57,9 @@ export class OceanHall extends Hall {
     { const sz = WHALE.size[1]; F.goldtrev.u.uE.value.set(0, 0, 0.1, 0); F.goldtrev.place((i, R) => { const sd = i & 1 ? 1 : -1, x = -1.4 + R() * 2.4, o = x > 0.3 ? 0.1 + R() * 0.7 : 1.15 + R() * 0.45; return [x, x > 0.3 ? (R() - 0.5) * 0.8 : -0.9 + R() * 1.4, sd * o * (sz / 8.6), 0]; }); }
     this.NP = NAP[k]; this.naps.forEach((n, i) => { n.k = 0; n.x = this.NP[i][0][0]; n.z = this.NP[i][0][1]; n.yaw = i * 2 + 0.6; });
   }
-  onEnter() { if (this.st.dirt > 0.35 && !this.glass.m.visible) this.glass.soil(clamp(this.st.dirt, 0.4, 1)); if (!this.warm) { this.warm = 1; this.compile(); } }
+  /** 会换着来的几位客人，花纹也提前备好 */
+  texMore() { return ["w-1-c", "w-2-c", "w-3-c", "ocean/manta1-b", "ocean/manta2-b", "ocean/manta3-b"].map(tex); }
+  onEnter() { if (this.st.dirt > 0.35 && !this.glass.m.visible) this.glass.soil(clamp(this.st.dirt, 0.4, 1)); if (!this.warm) { this.warm = 1; if (!this.hot) this.compile(); } }
   /** 趁画面还黑着，把所有着色器和贴图都准备好，之后谁游出来都不会顿一下 */
   compile() { const r = this.ctx.stage.renderer, c = this.ctx.stage.composer, o = r.getRenderTarget(), h = []; this.scene.traverse((m) => { if ((m.isMesh || m.isPoints) && !m.visible) { h.push(m); m.visible = true; } }); for (const n of ["w-1-c", "w-2-c", "w-3-c", "ocean/manta1-b", "ocean/manta2-b", "ocean/manta3-b"]) r.initTexture(tex(n)); this.update(0.016, U.uTime.value); r.setRenderTarget(c.renderTarget1); r.render(this.scene, this.ctx.stage.camera); r.setRenderTarget(o); for (const m of h) m.visible = false; }
   /* ---------------- 来访的鲸鲨和蝠鲼：游到窗外看不见的地方时，可能换一位、换个方向再来 ---------------- */
