@@ -12,7 +12,7 @@ export function pieces(text, width, el) {
   const sp = parseFloat(c.letterSpacing) || 0, W = (s) => cx.measureText(s).width + sp * s.length, max = Math.max(60, width - 4), out = [], s = String(text).trim(); if (W(s) <= max) return [s];
   const cut = (L) => { let a = ""; for (const t of L) { if (a && W((a + t).trimEnd()) > max) { out.push(a.trim()); a = ""; } a += t; } return a; };
   let a = ""; for (const t of s.match(/[^。！？!?；;，,、…—]+[。！？!?；;，,、…—」』”"')）]*\s*|[。！？!?；;，,、…—]+\s*/g) || [s]) {
-    if (W((a + t).trimEnd()) <= max) { a += t; continue; } if (a.trim()) out.push(a.trim());
+    if (W((a + t).trimEnd()) <= max) { a += t; continue; } if (a.trim() && W(a) < max * 0.6 && !/[\u3040-\u30ff\u4e00-\u9fff]/.test(a + t)) { a = cut((a + t).split(/(?<=\s)/)); continue; } if (a.trim()) out.push(a.trim());
     a = W(t.trimEnd()) <= max ? t : cut(/[\u3040-\u30ff\u4e00-\u9fff]/.test(t) ? [...t] : t.split(/(?<=\s)/)); }
   if (a.trim()) out.push(a.trim());
   /* 最后一段只剩一两个字时，从前一段匀一点过来 */
