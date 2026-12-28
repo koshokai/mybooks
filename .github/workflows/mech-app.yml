@@ -29,8 +29,10 @@ jobs:
           APP=$(find build/Build/Products -name '*.app' -maxdepth 2 | head -1); du -sh "$APP"
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;L=[d for r in json.load(sys.stdin)['devices'].values() for d in r if d['name'].startswith('iPhone')];print(([d for d in L if 'Pro' in d['name']] or L)[-1]['udid'])")
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b | tail -2; xcrun simctl install "$ID" "$APP"
-          mkdir -p shots; xcrun simctl launch "$ID" io.github.koshokai.mech; for t in 1 2 3 4; do sleep 12; xcrun simctl io "$ID" screenshot "shots/ios-$t.png"; done
+          mkdir -p shots; xcrun simctl launch "$ID" io.github.koshokai.mech; for t in 1 2 3 4 5; do sleep 15; xcrun simctl io "$ID" screenshot "shots/ios-$t.png"; done
           xcrun simctl spawn "$ID" log show --last 2m --predicate 'process == "App"' --style compact | grep -iE "error|exception|⚡" | tail -40 || true
+      - name: 看看截图上有什么
+        run: swift ci/look.swift shots/*.png
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: mech-ios-shots, path: apps/mech/shots, if-no-files-found: ignore }

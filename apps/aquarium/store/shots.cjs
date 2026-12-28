@@ -1,4 +1,4 @@
-// 商店截图（真实界面，不加边框）：先在仓库根目录开 python3 -m http.server 8123，再 node shots.js phone|pad ocean,river,deep,cave,bay,polar,jelly:breath zh|ja|en
+// 商店截图（真实界面，不加边框）：先在仓库根目录开 python3 -m http.server 8123，再 node shots.cjs phone|pad ocean,river,deep,cave,bay,polar,jelly:breath zh|ja|en
 // 存进当前目录的 shots/；phone 是 1320×2868，pad 是 2064×2752，正好是商店要的尺寸。需要装 playwright
 const { chromium } = require("playwright"); const [,,D,L,G="zh"]=process.argv; const V={phone:[440,956,3],pad:[1032,1376,2]}[D];
 (async()=>{ const b=await chromium.launch({args:["--use-gl=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"]}); const p=await b.newPage({viewport:{width:V[0],height:V[1]},deviceScaleFactor:V[2],hasTouch:true,isMobile:true}); p.on("pageerror",e=>console.log("ERR",e.message));
