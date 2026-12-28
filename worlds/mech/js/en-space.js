@@ -2,6 +2,7 @@
  * 英文词典 · 太空：八段剧情、战斗提示、暂停页、结算。键是中文原文，一字不差才查得到。
  */
 export default {
+  /* 目标条会把「甲 · 乙」拆开查 */ "陆沉舟": "Lu Chenzhou", "录音": "Recording",
   // —— space/index.html
   "弹射": "Launch",
   "升": "Up",
