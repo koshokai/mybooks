@@ -1,47 +1,49 @@
-# 机甲图标：把 mech_src.webp 的金属边框抹掉，补成连续星空，裁成 1024 方图。python3 mech.py 输出.png
-import os, sys; H = os.path.dirname(os.path.abspath(__file__))
-import numpy as np, cv2
-S8 = cv2.imread(H + "/mech_src.webp"); S = S8.astype(np.float32); n = 1024; rs = np.random.default_rng(4); G = lambda a, s: cv2.GaussianBlur(a, (0, 0), s)
-def rr(x0, y0, x1, y1, r): m = np.zeros((n, n), np.uint8); cv2.rectangle(m, (x0 + r, y0), (x1 - r, y1), 255, -1); cv2.rectangle(m, (x0, y0 + r), (x1, y1 - r), 255, -1); [cv2.circle(m, (x, y), r, 255, -1) for x in (x0 + r, x1 - r) for y in (y0 + r, y1 - r)]; return m > 0
-ring = rr(99, 98, 925, 926, 163) & ~rr(172, 171, 851, 851, 122)
-pl = np.zeros((n, n), np.uint8); cv2.fillPoly(pl, [np.array([(10,405),(60,405),(192,470),(192,500),(150,562),(100,553),(10,470)])], 255); cv2.fillPoly(pl, [np.array([(150,655),(172,680),(172,770),(100,830),(0,850),(0,760),(60,690)])], 255); pl = pl > 0; ring0 = ring; ring = ring | pl
-# 干净的边框：上半边没有遮挡，左右镜像补竖条，上下镜像补下半
-F = S.copy(); F[415:512, 95:172] = np.median(S[398:414, 95:172], 0)[None]; F[415:512, 852:929] = np.median(S[398:414, 852:929], 0)[None]; F[512:] = F[:512][::-1]
-E = np.clip(S - np.maximum(F, cv2.dilate(F, np.ones((3, 3)))) - 10, 0, 255); E = cv2.medianBlur(E.astype(np.uint8), 3).astype(np.float32)
-# 只有这些地方有火光压在边框上
-gl = np.zeros((n, n), np.uint8)
-for p in ([(840,738),(930,765),(930,850),(840,815)], [(735,805),(895,862),(895,880),(850,868),(735,828)], [(598,862),(618,862),(634,912),(612,912)]): cv2.fillPoly(gl, [np.array(p)], 255)
-E *= G(gl.astype(np.float32) / 255, 4)[:, :, None]; E[:] = 0
-or_ = np.zeros((n, n), np.uint8); cv2.fillPoly(or_, [np.array([(830,868),(858,832),(872,838),(842,876)])], 255); E *= 1 - G(or_.astype(np.float32) / 255, 1.5)[:, :, None]
-# 压在边框上的实体：机甲、舰艏
-Pm = [[(137,532),(142,515),(162,499),(185,499),(185,570),(152,563),(142,538)], [(79,555),(100,558),(135,565),(150,562),(185,565),(185,640),(157,652),(140,648),(150,616),(140,606),(139,588),(110,578),(82,570)], [(157,652),(185,640),(185,745),(165,737),(142,721),(120,711),(115,692),(127,679),(148,661)], [(170,835),(240,835),(236,890),(222,924),(190,915),(162,898),(148,888),(152,872),(170,862)], [(370,850),(447,850),(448,905),(462,924),(373,924),(366,900)], [(845,433),(859,438),(893,453),(933,470),(958,487),(960,500),(924,518),(905,522),(901,531),(913,563),(902,569),(876,557),(845,546)]]
-gc = np.full((n, n), cv2.GC_BGD, np.uint8); pf = np.zeros((n, n), np.uint8); [cv2.fillPoly(pf, [np.array(p)], 1) for p in Pm]; gc[cv2.dilate(pf, np.ones((7, 7))) > 0] = cv2.GC_PR_BGD; gc[pf > 0] = cv2.GC_PR_FGD; gc[cv2.erode(pf, np.ones((7, 7))) > 0] = cv2.GC_FGD
-cv2.grabCut(S8, gc, None, np.zeros((1, 65)), np.zeros((1, 65)), 4, cv2.GC_INIT_WITH_MASK); fg = np.isin(gc, (1, 3)).astype(np.uint8); fg = cv2.morphologyEx(cv2.morphologyEx(fg, cv2.MORPH_CLOSE, np.ones((5, 5))), cv2.MORPH_OPEN, np.ones((3, 3)))
-[cv2.line(fg, a, b, 1, 2) for a, b in (((846, 549), (868, 562)), ((909, 546), (940, 563)))]
-fa = G(fg.astype(np.float32), .8)[:, :, None]
-# 星空底：低频从两侧扩散过来，再补颗粒和星星
-body = np.zeros((n, n), np.uint8); cv2.fillPoly(body, [np.array([(60,400),(360,440),(420,560),(540,640),(520,800),(480,935),(130,935),(60,830)])], 1); cv2.fillPoly(body, [np.array([(200,330),(420,180),(720,330),(975,480),(975,580),(800,630),(500,520),(230,420)])], 1)
-w = (~cv2.dilate(ring.astype(np.uint8), np.ones((29, 29))).astype(bool) & (body == 0)).astype(np.float32); lum = S.max(2); w *= lum < 130; lo = np.minimum(S, 110)
-acc = np.zeros_like(S); ws = np.zeros((n, n), np.float32)
-for sg in (7, 14, 30, 70, 150): f = G(w, sg); g = np.clip(f * 5, 0, 1) * (1 - ws); acc += G(lo * w[:, :, None], sg) / np.maximum(f, 1e-4)[:, :, None] * g[:, :, None]; ws += g
-acc /= np.maximum(ws, 1e-4)[:, :, None]; t = np.zeros((n, n), np.float32); a = 1
-for o in range(6): t += a * cv2.resize(rs.normal(0, 1, (8 * 2 ** o,) * 2).astype(np.float32), (n, n), interpolation=cv2.INTER_CUBIC); a *= .6
-acc *= (1 + .13 * t)[:, :, None]; st = np.zeros((n, n), np.float32)
-for _ in range(900): x, y = rs.integers(0, n, 2); st[y, x] = rs.uniform(40, 255)
-acc += (G(st, .6) * 1.7)[:, :, None] + rs.normal(0, 1.5, S.shape)
-k = G(ring.astype(np.float32), 2.0)[:, :, None]; k = np.maximum(k, ring[:, :, None]); b2 = body.copy(); cv2.fillPoly(b2, [np.array([(360,600),(560,650),(700,780),(800,860),(850,860),(850,740),(560,700)])], 1); sx = G(cv2.dilate(ring0.astype(np.uint8), np.ones((31, 31))).astype(np.float32), 8) * (1 - np.clip(G(cv2.dilate(b2, np.ones((15, 15))).astype(np.float32), 5), 0, 1)); k = np.maximum(k, sx[:, :, None]); kb = np.zeros((n, n), np.float32); kb[735:905, 790:960] = 1; kb = G(kb, 5) * G(cv2.dilate(ring0.astype(np.uint8), np.ones((17, 17))).astype(np.float32), 9); k = np.maximum(k, kb[:, :, None]); kp = G(cv2.dilate(pl.astype(np.uint8), np.ones((21, 21))).astype(np.float32), 9); k = np.maximum(k, kp[:, :, None] * (1 - G(cv2.dilate(cv2.fillPoly(np.zeros((n, n), np.uint8), [np.array([(142,500),(165,497),(222,510),(268,497),(300,500),(420,560),(470,935),(130,935),(110,700),(130,560)])], 1), np.ones((3, 3))).astype(np.float32), 2)[:, :, None])); 
-yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
-(ax, ay), (bx, by), (cx, cy) = (399., 615.), (566., 685.), (689., 795.); D_ = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by)); ox = ((ax*ax+ay*ay)*(by-cy)+(bx*bx+by*by)*(cy-ay)+(cx*cx+cy*cy)*(ay-by))/D_; oy = ((ax*ax+ay*ay)*(cx-bx)+(bx*bx+by*by)*(ax-cx)+(cx*cx+cy*cy)*(bx-ax))/D_; R_ = np.hypot(ax-ox, ay-oy); q = R_ - np.hypot(xx - ox, yy - oy)
-ins = np.clip(q / 2 + .5, 0, 1)[:, :, None]; pc = np.array((40, 27, 15), np.float32) * (1 + .25 * t)[:, :, None] + (np.exp(-np.clip(q, 0, 999) / 16) * .75 + np.exp(-np.clip(q, 0, 999) / 60) * .3)[:, :, None] * np.array((150, 95, 45)); air = np.exp(-np.clip(-q, 0, 999) / 9)[:, :, None] * np.array((70, 38, 12)); pm_ = np.zeros((n, n), np.float32); pm_[835:, 235:] = 1; pm_ = G(pm_, 4)[:, :, None]; acc = acc * (1 - pm_) + (pc * ins + (acc + air) * (1 - ins)) * pm_
-def plume(dst, tail, wk):
-    o, e = np.array((268., 508.)), np.array((232., 445.)); d0, d1 = e - o, np.array(tail, float) - dst; L0, L1 = np.hypot(*d0), np.hypot(*d1); u0, u1 = d0 / L0, d1 / L1; v0, v1 = np.array((-u0[1], u0[0])), np.array((-u1[1], u1[0])); A = np.outer(u1, u0) * (L1 / L0) + np.outer(v1, v0) * wk; t0 = np.array(dst) - A @ o; M = np.float32(np.c_[A, t0])
-    m = np.zeros((n, n), np.uint8); cv2.fillPoly(m, [np.array([(222,428),(240,430),(292,488),(276,499),(266,514),(262,530),(244,522)])], 255); P = np.clip(S - np.array((62, 34, 40)), 0, 255) * 1.12 * G(m.astype(np.float32) / 255, 2)[:, :, None]; return cv2.warpAffine(P, M, (n, n), flags=cv2.INTER_CUBIC)
-for d_, t_, w_ in (((142, 526), (30, 432), 1.25), ((132, 690), (12, 812), 1.45)): p_ = np.clip(plume(d_, t_, w_), 0, 255); gw = G(p_, 9) * .4; acc = 255 - (255 - np.clip(acc, 0, 255)) * (1 - p_ / 255) * (1 - np.clip(gw, 0, 255) / 255)
-
-yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
-def beam(a, b, w0, w1, col, p=1.):
-    a, b = np.array(a, float), np.array(b, float); l = np.hypot(*(b - a)); u = (b - a) / l; t = (xx - a[0]) * u[0] + (yy - a[1]) * u[1]; d = -(xx - a[0]) * u[1] + (yy - a[1]) * u[0]; f = np.clip(t / l, 0, 1); return (np.exp(-(d / (w0 + (w1 - w0) * f)) ** 2) * (1 - f) ** p * (t > 0))[:, :, None] * np.array(col, np.float32)
-B_ = beam((700, 760), (1010, 846), 34, 12, (215, 105, 28), .75) + beam((700, 760), (985, 836), 11, 3, (190, 140, 70), .7) + beam((760, 772), (960, 812), 3, 1, (150, 130, 80), .6) + beam((740, 814), (806, 838), 1, 1, (0, 0, 0)); o_ = beam((896, 870), (735, 811), 3.2, 1.2, (40, 135, 250), .8) + beam((894, 869), (850, 853), 1.6, .8, (120, 200, 255), .8); acc = 255 - (255 - np.clip(acc, 0, 255)) * (1 - np.clip(B_, 0, 255) / 255) * (1 - np.clip(o_, 0, 255) / 255)
-rl = ring0.astype(np.uint8); rl[:, 125:] = 0; rl[:400] = 0; k = np.maximum(k, G(cv2.dilate(rl, np.ones((25, 25))).astype(np.float32), 8)[:, :, None] * (np.arange(n) < 125)[None, :, None]); base = 255 - (255 - np.clip(acc, 0, 255)) * (1 - E / 255); V = S * (1 - k) + base * k; V = V * (1 - fa) + S * fa
-x0, y0, L = 74, 4, 900; T = np.float32([[n / L, 0, -x0 * n / L], [0, n / L, -y0 * n / L]]); V = cv2.warpAffine(V, T, (n, n), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REPLICATE); V += (V - G(V, 1.1)) * .35
-cv2.imwrite(sys.argv[1], np.clip(V, 0, 255).astype(np.uint8))
+# 机甲图标：从原画里把机甲抠出来放大，换成干净的星空、行星和炮口火光。python3 mech.py 输出.png
+import cv2, numpy as np, os, subprocess, sys, tempfile
+H_ = os.path.dirname(os.path.abspath(__file__)); t_ = tempfile.mkdtemp() + "/clean.png"; subprocess.run([sys.executable, H_ + "/mech_clean.py", t_]); A = cv2.imread(t_); n = 1024; rs = np.random.default_rng(7); G = lambda a, s: cv2.GaussianBlur(a, (0, 0), s)
+k = 2.6; X0, Y0 = 40, 440  # 下面的坐标都量自 2.6 倍的局部放大图
+C = cv2.resize(A[440:940, 40:640], None, fx=k, fy=k, interpolation=cv2.INTER_LANCZOS4); H, W = C.shape[:2]
+P = lambda *p: np.array(p, np.int32)
+body = [P((98,292),(245,322),(262,305),(250,215),(262,175),(320,150),(372,160),(465,228),(485,310),(550,300),(556,262),(600,250),(590,185),(612,150),(665,150),(728,190),(745,330),(760,335),(835,308),(940,318),(935,390),(905,435),(932,505),(900,520),(905,560),(930,560),(965,590),(1130,628),(1150,608),(1218,618),(1250,650),(1250,690),(1225,720),(1212,765),(1240,800),(1215,868),(1165,862),(960,815),(945,835),(880,835),(845,800),(800,810),(870,830),(935,890),(975,960),(1015,955),(1052,985),(1068,1050),(1050,1150),(1095,1252),(850,1252),(850,1190),(860,1080),(830,1035),(740,960),(690,985),(620,970),(600,930),(570,1020),(540,1045),(440,990),(378,900),(400,800),(425,770),(260,735),(195,660),(200,610),(265,590),(290,535),(265,530),(290,440),(245,385),(240,340),(105,315))]
+m0 = np.zeros((H, W), np.uint8); cv2.fillPoly(m0, body, 1)
+gc = np.full((H, W), cv2.GC_BGD, np.uint8); gc[cv2.dilate(m0, np.ones((13, 13))) > 0] = cv2.GC_PR_BGD; gc[m0 > 0] = cv2.GC_PR_FGD; gc[cv2.erode(m0, np.ones((31, 31))) > 0] = cv2.GC_FGD
+cv2.grabCut(C, gc, None, np.zeros((1, 65)), np.zeros((1, 65)), 5, cv2.GC_INIT_WITH_MASK); m = np.isin(gc, (1, 3)).astype(np.uint8)
+m = cv2.morphologyEx(cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((7, 7))), cv2.MORPH_OPEN, np.ones((5, 5)))
+num, lab, st, _ = cv2.connectedComponentsWithStats(m); m = (lab == 1 + st[1:, 4].argmax()).astype(np.uint8)
+n = 1024; G = lambda a, s: cv2.GaussianBlur(a, (0, 0), s); rs = np.random.default_rng(11); P = lambda *p: np.array(p, np.int32); H, W = m.shape
+# 去掉头上的尖角：左边露在外面的直接切掉，右边压在推进器上的补平
+cv2.fillPoly(m, [P((540,240),(560,245),(580,285),(584,302),(572,322),(556,322))], 0)
+q = np.zeros((H, W), np.uint8); cv2.fillPoly(q, [P((738,226),(740,250),(722,300),(714,318),(705,316),(706,290),(722,250))], 255); C = cv2.inpaint(C, q, 7, cv2.INPAINT_TELEA); cv2.fillPoly(m, [P((727,228),(745,225),(745,262),(733,262))], 0)
+L = 960; x0, y0 = 262, 72; s = n / L; M = np.float32([[s, 0, -x0 * s], [0, s, -y0 * s]]); wp = lambda a: cv2.warpAffine(a, M, (n, n), flags=cv2.INTER_CUBIC)
+at = lambda x, y: ((x - x0) * s, (y - y0) * s)
+F = wp(C.astype(np.float32)); a = wp(G(cv2.erode(m, np.ones((3, 3))).astype(np.float32), 1.3)).clip(0, 1)[..., None]
+F += (F - G(F, 1.6)) * .9 + (F - G(F, 5)) * .25; F = F.clip(0, 255); g = F / 255; F = 255 * np.clip((g - .5) * 1.12 + .53, 0, 1); gy = F.mean(2, keepdims=True); F = gy + (F - gy) * 1.22
+yy, xx = np.mgrid[0:n, 0:n].astype(np.float32); t = np.zeros((n, n), np.float32); w_ = 1
+for o in range(7): t += w_ * cv2.resize(rs.normal(0, 1, (4 * 2 ** o,) * 2).astype(np.float32), (n, n), interpolation=cv2.INTER_CUBIC); w_ *= .56
+t = (t - t.min()) / (t.max() - t.min()); ss = lambda a_, b_, x: (lambda u: u * u * (3 - 2 * u))(np.clip((x - a_) / (b_ - a_), 0, 1)); bgr = lambda *c: np.array(c[::-1], np.float32)
+r = np.hypot(xx - 560, (yy - 300) * 1.05) / n; V = {"a": (bgr(8, 12, 40), bgr(46, 40, 150), bgr(40, 150, 235), bgr(170, 235, 255)), "b": (bgr(22, 8, 44), bgr(120, 24, 110), bgr(245, 90, 70), bgr(255, 205, 130))}["a"]
+rr = r + (t - .5) * .42; B = np.zeros((n, n, 3), np.float32) + V[0]
+for c, e0, e1 in ((V[1], .80, .42), (V[2], .52, .16), (V[3], .24, -.10)): k = 1 - ss(e1, e0, rr); B = B * (1 - k[..., None]) + c * k[..., None]
+st = np.zeros((n, n), np.float32)
+for _ in range(260): x, y = rs.integers(0, n, 2); st[y, x] = rs.uniform(90, 255) * (rs.random() ** 2 + .3)
+B += (G(st, 1.1) * 7)[..., None]
+# 右下一颗大行星，亮边朝着光
+px, py, pr = 900, 1330, 660; q = pr - np.hypot(xx - px, yy - py); ins = np.clip(q / 2 + .5, 0, 1)[..., None]; rim = np.exp(-np.clip(q, 0, 9999) / 30)[..., None]; rim2 = np.exp(-np.clip(q, 0, 9999) / 130)[..., None]; B = B * (1 - ins) + ins * (V[0] * .8 + V[2] * rim2 * .55 * (.6 + t[..., None] * .8) + V[3] * rim * .9); B += (np.exp(-np.clip(-q, 0, 9999) / 26)[..., None] * (1 - ins)) * V[2] * .55
+scr = lambda b, x: 255 - (255 - np.clip(b, 0, 255)) * (1 - np.clip(x, 0, 255) / 255)
+def flame(p, d, ln, w, c1, c2):  # 推进器尾焰
+    p = np.array(at(*p)); d = np.array(d, float); d /= np.hypot(*d); u = (xx - p[0]) * d[0] + (yy - p[1]) * d[1]; v = -(xx - p[0]) * d[1] + (yy - p[1]) * d[0]; f = np.clip(u / ln, 0, 1); wd = w * (1 + 1.1 * f) * (1 - f * .55); sk = .72 + .28 * np.sin(v / w * 7 + t * 9 + u * .012); on = ss(-w * .8, w * .2, u) * (1 - f) ** 1.25
+    return (np.exp(-(v / wd) ** 2) * on * sk)[..., None] * c1 * 1.25 + (np.exp(-(v / wd / .45) ** 2) * on ** 1.6)[..., None] * c2 * 1.3
+c1, c2 = bgr(50, 170, 255), bgr(255, 244, 220)
+for p, d_, l, w in (((268, 215), (-.72, -.60), 330, 46), ((604, 205), (-.45, -.89), 250, 36), ((222, 665), (-.80, .56), 300, 48)): B = scr(B, flame(p, d_, l, w, c1, c2))
+B = scr(B, G(a[..., 0], 26)[..., None] * V[2] * .35)
+I = B * (1 - a) + F * a
+# 炮口火光
+mx, my = at(1225, 738); dd = np.hypot(xx - mx, yy - my); an = np.arctan2(yy - my, xx - mx); ray = np.zeros((n, n), np.float32)
+for _ in range(34): c = rs.normal(.22, .55); ray += np.exp(-(np.angle(np.exp(1j * (an - c))) / rs.uniform(.012, .04)) ** 2) * np.exp(-dd / rs.uniform(50, 190)) * rs.uniform(.4, 1)
+I = scr(I, np.exp(-(dd / 150) ** 1.3)[..., None] * bgr(255, 120, 30) * .95); I = scr(I, ray[..., None] * bgr(255, 180, 90)); I = scr(I, np.exp(-(dd / 74) ** 2)[..., None] * bgr(255, 250, 235) * 1.35)
+sp = np.zeros((n, n), np.float32)
+for _ in range(90): c = rs.normal(.3, 1.2); l0 = rs.uniform(70, 330); l1 = l0 + rs.uniform(8, 34); u = np.array((np.cos(c), np.sin(c))); cv2.line(sp, tuple(int(v) for v in (np.array((mx, my)) + u * l0)), tuple(int(v) for v in (np.array((mx, my)) + u * l1)), float(rs.uniform(.4, 1)), int(rs.integers(1, 4)), cv2.LINE_AA)
+I = scr(I, G(sp, .8)[..., None] * bgr(255, 200, 120) * 1.2); I = scr(I, G(sp, 5)[..., None] * bgr(255, 110, 30) * 1.4)
+# 底部压暗，腿收进阴影
+k = ss(.80, 1.02, yy / n)[..., None] * .8; I = I * (1 - k) + V[0] * .6 * k
+hi = np.clip(I - 205, 0, 255) * 2; I = scr(I, G(hi, 9) * .45); cv2.imwrite(sys.argv[1], np.clip(I, 0, 255).astype(np.uint8))
