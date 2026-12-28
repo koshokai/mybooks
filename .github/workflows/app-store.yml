@@ -1,0 +1,57 @@
+# 上传到 App Store Connect。手动点 Run workflow，选一个 App，就会签名、上传到 TestFlight；上架审核还要自己在网页上点提交
+# 要先在仓库的 Settings → Secrets and variables → Actions 里存四样：APPLE_TEAM_ID、ASC_ISSUER_ID、ASC_KEY_ID、ASC_KEY_P8
+# 推送代码时只做到“打出正式包”这一步，用来确认随时能上传，不签名也不上传
+name: 上传 App Store
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: 哪一个 App
+        type: choice
+        options: [aquarium, mech]
+        required: true
+  push:
+    branches: [claude/modest-keller-40uy8e]
+    paths: [".github/workflows/app-store.yml", "apps/*/ios/**"]
+permissions:
+  contents: read
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.app) || '["aquarium","mech"]') }}
+    concurrency: { group: "app-store-${{ matrix.app }}", cancel-in-progress: false }
+    defaults: { run: { working-directory: "apps/${{ matrix.app }}" } }
+    steps:
+      - name: 看看四样钥匙齐不齐
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: .
+        env: { T: "${{ secrets.APPLE_TEAM_ID }}", I: "${{ secrets.ASC_ISSUER_ID }}", K: "${{ secrets.ASC_KEY_ID }}", P: "${{ secrets.ASC_KEY_P8 }}" }
+        run: |
+          M=""; [ -n "$T" ] || M="$M APPLE_TEAM_ID"; [ -n "$I" ] || M="$M ASC_ISSUER_ID"; [ -n "$K" ] || M="$M ASC_KEY_ID"; [ -n "$P" ] || M="$M ASC_KEY_P8"
+          if [ -n "$M" ]; then echo "::error::还没有存这几样：$M。去仓库 Settings → Secrets and variables → Actions 里添加"; exit 1; fi
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci --ignore-scripts && npm rebuild esbuild && npm run build && npx cap sync ios
+      - name: 打出正式包
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath build/App.xcarchive CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} archive | tail -20
+          APP=build/App.xcarchive/Products/Applications/App.app; du -sh "$APP"; plutil -p "$APP/Info.plist" | grep -E "BundleIdentifier|BundleVersion|ShortVersion|DisplayName|DTXcode|MinimumOS"
+      - name: 签名并上传
+        if: github.event_name == 'workflow_dispatch'
+        env: { TEAM: "${{ secrets.APPLE_TEAM_ID }}", ISSUER: "${{ secrets.ASC_ISSUER_ID }}", KEY: "${{ secrets.ASC_KEY_ID }}", P8: "${{ secrets.ASC_KEY_P8 }}" }
+        run: |
+          set -o pipefail; umask 077; K="$RUNNER_TEMP/key.p8"; trap 'rm -f "$K"' EXIT; printf '%s\n' "$P8" > "$K"
+          cat > build/export.plist <<X
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict><key>method</key><string>app-store-connect</string><key>destination</key><string>upload</string><key>signingStyle</key><string>automatic</string><key>teamID</key><string>$TEAM</string><key>manageAppVersionAndBuildNumber</key><false/><key>uploadSymbols</key><true/></dict></plist>
+          X
+          xcodebuild -exportArchive -archivePath build/App.xcarchive -exportPath build/out -exportOptionsPlist build/export.plist -allowProvisioningUpdates -authenticationKeyPath "$K" -authenticationKeyID "$KEY" -authenticationKeyIssuerID "$ISSUER" | tail -40
+          echo "传上去了。十几分钟后在 App Store Connect 的 TestFlight 里能看到" >> "$GITHUB_STEP_SUMMARY"

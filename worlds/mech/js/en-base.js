@@ -35,7 +35,7 @@ export default {
   "图鉴": "Codex",
   "敌人怎么打，和找到的航行记录": "How to beat each enemy, plus the voyage logs you find",
   "巡灯": "Lamp Patrol",
-  "自由漫游": "Free Roam",
+  "自由漫游": "Free Roam", "素材与授权": "Credits & Licenses", "隐私说明": "Privacy",
   "到点亮的星球随便飞": "Fly anywhere on the worlds you have lit",
   "装甲": "Armor",
   "导弹": "Missiles",

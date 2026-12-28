@@ -1,0 +1,13 @@
+{
+  "appId": "io.github.koshokai.mech",
+  "appName": "潮心防线",
+  "webDir": "www",
+  "backgroundColor": "#05080d",
+  "zoomEnabled": false,
+  "loggingBehavior": "debug",
+  "ios": { "contentInset": "never", "scrollEnabled": false, "allowsLinkPreview": false },
+  "android": { "allowMixedContent": false },
+  "plugins": {
+    "SplashScreen": { "launchAutoHide": false, "backgroundColor": "#05080d", "showSpinner": false }
+  }
+}
