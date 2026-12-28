@@ -1,0 +1,43 @@
+# 临时：在 iPhone 模拟器的真 App 里按潮涌，录像抽帧，查按键处发黑。查完就删
+name: 潮涌黑块检查
+on:
+  push:
+    branches: [claude/modest-keller-40uy8e]
+    paths: [".github/probe/**", ".github/workflows/probe-ult.yml"]
+permissions:
+  contents: read
+concurrency: { group: probe-ult, cancel-in-progress: true }
+jobs:
+  ult:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - working-directory: apps/mech
+        run: |
+          set -o pipefail; (HOMEBREW_NO_AUTO_UPDATE=1 brew install ffmpeg > /tmp/brew.log 2>&1 &)
+          npm ci --ignore-scripts && npm rebuild esbuild && npm run build
+          cp ../../.github/probe/probe.js www/probe.js
+          python3 - <<'P'
+          for f in ("www/worlds/mech/index.html", "www/worlds/mech/space/index.html"):
+              s = open(f, encoding="utf-8").read(); assert "</body>" in s; open(f, "w", encoding="utf-8").write(s.replace("</body>", '<script src="/probe.js"></script></body>', 1))
+          open("www/index.html", "w").write('<!doctype html><meta charset="utf-8"><script>localStorage.removeItem("probe");setTimeout(()=>location.replace("/worlds/mech/index.html?test&lang=zh"),800)</script>')
+          P
+          npx cap sync ios
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -3
+      - name: 录像
+        run: |
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;L=[d for r in json.load(sys.stdin)['devices'].values() for d in r if d['name'].startswith('iPhone')];print(([d for d in L if 'Pro' in d['name']] or L)[-1]['udid'])")
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b | tail -1; xcrun simctl install "$ID" apps/mech/build/Build/Products/Release-iphonesimulator/App.app
+          xcrun simctl io "$ID" recordVideo --codec h264 --force ult.mov & V=$!; sleep 3; xcrun simctl launch "$ID" io.github.koshokai.mech
+          sleep 840; kill -INT $V; wait $V; ls -la ult.mov
+      - uses: actions/upload-artifact@v4
+        with: { name: ult-video, path: ult.mov }
+      - name: 抽帧
+        run: |
+          for i in $(seq 40); do which ffmpeg >/dev/null && break; sleep 5; done
+          ffmpeg -v error -i ult.mov -vf "fps=1/8,scale=300:-2,tile=8x14" -frames:v 1 -q:v 6 all.jpg
+          ffprobe -v error -show_entries format=duration -of csv=p=0 ult.mov
+          echo "@@BEGIN all.jpg"; base64 -b 3000 -i all.jpg; echo "@@END"
