@@ -30,8 +30,8 @@ const nrm = (P, i) => { const ux = P[i + 3] - P[i], uy = P[i + 4] - P[i + 1], uz
 /** 喷字：船名、机位号、箭头。画在一张画布上，按格子取 */
 function stencil(an) {
   const c = document.createElement("canvas"); c.width = 1024; c.height = 512; const g = c.getContext("2d"), F = '"Noto Sans SC","PingFang SC","Microsoft YaHei","WenQuanYi Zen Hei",sans-serif'; g.fillStyle = "#000"; g.fillRect(0, 0, 1024, 512); g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle";
-  g.font = "900 208px " + F; g.fillText("长 明", 256, 132); g.font = "800 40px " + F; g.fillText("夜航队 · 第三机库", 256, 236); // 左上 512×256
-  g.font = "900 230px " + F; g.fillText("03", 768, 138); // 右上
+  g.font = "900 208px " + F; g.fillText("长 明", 256, 132); g.font = "800 40px " + F; g.fillText("夜航队 · 第一机库", 256, 236); // 左上 512×256
+  g.font = "900 230px " + F; g.fillText("01", 768, 138); // 右上
   g.font = "800 72px " + F; g.fillText("弹射区 · 禁止停留", 384, 320); g.font = "800 44px " + F; g.fillText("NO STANDING · CATAPULT", 384, 382); // 左下 768×128（y 256..416）
   g.save(); g.translate(896, 340); for (let i = 0; i < 2; i++) { g.beginPath(); g.moveTo(-70, 40 - i * 60); g.lineTo(0, -20 - i * 60); g.lineTo(70, 40 - i * 60); g.lineTo(70, 66 - i * 60); g.lineTo(0, 8 - i * 60); g.lineTo(-70, 66 - i * 60); g.fill(); } g.restore();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.anisotropy = an; return t;

@@ -85,7 +85,7 @@ export const power = (it, e = it ? it.e : 0) => (it ? Math.round(it.a.reduce((n,
 export const totalPower = () => SLOTS.reduce((n, s) => n + power(S.eq[s.id]), 0) + Object.values(S.up).reduce((n, v) => n + v * 9, 0);
 /** 收进背包：满了先分解最弱的低阶件腾位置，腾不出来就分解新捡到的 */
 export function take(it) {
-  S.found++; if (it.x) { const q = book(it.x); q.n++; q.m = 0; } const cur = S.eq[it.s], better = power(it) > power(cur); if (!cur) { S.eq[it.s] = it; save(); return { better: true, on: true }; }
+  S.found++; if (it.x) { const q = book(it.x); q.n++; q.m = 0; } const cur = S.eq[it.s], better = power(it) > power(cur); if (!cur || (cur.st && better)) { /* 出厂件：捡到更好的直接换上，旧的拆成零件 */ if (cur) { it.e = Math.max(it.e, cur.e); gain(cur); } S.eq[it.s] = it; save(); return { better: true, on: true }; }
   if (S.auto > it.r && !better) { const g = gain(it); save(); return { better, broke: g }; }
   let full = null; if (S.bag.length >= S.cap && !it.x) { /* 首领专属不会因为背包满了被拆掉 */ const w = S.bag.filter((x) => !x.k && !x.x && x.r <= Math.min(1, it.r)).sort((a, b) => a.r - b.r || power(a) - power(b))[0]; if (w && (w.r < it.r || power(w) < power(it))) { S.bag.splice(S.bag.indexOf(w), 1); full = gain(w); } else { full = gain(it); save(); return { better, broke: full, full: true }; } }
   S.bag.push(it); save(); return { better, full: !!full };
@@ -110,7 +110,7 @@ export function reforge(it) { if (it.r < 2) return false; const [f, n] = reCost(
 export const pin = (it) => { it.pin = it.pin ? 0 : 1; save(); };
 export const lock = (it) => { it.k = it.k ? 0 : 1; save(); };
 export const level = () => S.lv || 1; export function seen(lv) { if (lv > (S.lv || 1)) { S.lv = lv; save(); } }
-export function equip(id) { const i = S.bag.findIndex((x) => x.id === id); if (i < 0) return; const it = S.bag.splice(i, 1)[0], old = S.eq[it.s]; S.eq[it.s] = it; if (old) { delete old.pin; S.bag.push(old); } save(); }
+export function equip(id) { const i = S.bag.findIndex((x) => x.id === id); if (i < 0) return; const it = S.bag.splice(i, 1)[0], old = S.eq[it.s]; S.eq[it.s] = it; if (old && old.st) { it.e = Math.max(it.e, old.e); gain(old); } else if (old) { delete old.pin; S.bag.push(old); } save(); }
 const all = (sl) => [S.eq[sl], ...S.bag.filter((x) => x.s === sl)].filter(Boolean);
 /** 强化能搬：同一个部位里等级最高的那件，把等级换给 it（两件对调，不花东西）。搬不动返回 null */
 export function heir(it) { const f = all(it.s).filter((x) => x !== it).sort((a, b) => b.e - a.e)[0]; return f && f.e > it.e ? { from: f, e: f.e, p: power(it, f.e) } : null; }
@@ -162,3 +162,8 @@ export const _reset = () => { S = fresh(); save(); }, _state = () => S;
 export const moved = absorb();
 /** 搬家以后第一次回到主页，说一声：返回搬过来几件（没搬过是 -1），只说一次 */
 export function told() { const n = S.told ? S.told - 1 : -1; if (S.told) { delete S.told; save(); } return n; }
+/** 出厂装备：第一次进来，空着的部位都配一件最基础的，机库里不会是六个空格子 */
+export function starter() { if (S.st) return; for (const s of SLOTS) if (!S.eq[s.id]) { const it = make(1, 0, s); it.a = s.main.map((k, i) => [k, +(AFF[k][1] * (i ? 1.2 : 1.9) * 0.8).toFixed(1)]); it.v = 0; it.st = 1; S.eq[s.id] = it; } S.st = 1; save(); }
+/** 先换哪件：只在还穿着普通品质的时候提醒，按对打仗的帮助排先后 */
+export const weakest = () => ["gun", "armor", "core", "pod", "blade", "drive"].map((id) => S.eq[id]).filter((it) => it && it.r === 0 && !it.pin).sort((a, b) => (b.st || 0) - (a.st || 0) || a.lv - b.lv)[0] || null;
+starter();

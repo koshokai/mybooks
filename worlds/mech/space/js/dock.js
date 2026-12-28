@@ -6,7 +6,7 @@ export function createDock() {
   const set = (k, v, f) => { if (last[k] !== v) { last[k] = v; f(v); } };
   return {
     /** 一行警告：文字、颜色、进度（没有就不画条）、要不要闪 */
-    alert(s, c = "#fff", k = -1, hot = false) { set("a", s ? s + c + hot : "", (v) => { A.classList.toggle("on", !!v); if (v) { At.textContent = s; A.style.setProperty("--c", c); A.classList.toggle("hot", hot); } }); set("ak", s ? Math.round(k * 40) : -99, (v) => { Ab.style.transform = `scaleX(${v < 0 ? 0 : v / 40})`; }); },
+    alert(s, c = "#fff", k = -1, hot = false, dg = false) { set("a", s ? s + c + hot + dg : "", (v) => { A.classList.toggle("on", !!v); if (v) { At.textContent = s; A.style.setProperty("--c", c); A.classList.toggle("hot", hot); A.classList.toggle("dg", hot || dg); } }); set("ak", s ? Math.round(k * 40) : -99, (v) => { Ab.style.transform = `scaleX(${v < 0 ? 0 : v / 40})`; }); },
     /** 高端技能：名字、整串拍子、现在该按什么 */
     cue(cs, how) { set("c", cs ? `${cs.name}|${cs.i}|${cs.ok}|${how}` : "", (v) => { C.classList.toggle("on", !!v); if (!v) return; const [w, c] = NM[cs.k]; C.style.setProperty("--c", c); C.innerHTML = `<strong>${w}</strong><div><b>${cs.name}</b><p>${cs.L.map((k, i) => (i < cs.i ? `<i class="${cs.ok[i] ? "y" : "n"}">${cs.ok[i] ? "✓" : "×"}</i>` : `<i class="${i === cs.i ? "c" : ""}" style="--k:${NM[k][1]}">${NM[k][0]}</i>`)).join("")}</p></div><em>${how}</em>`; }); },
     hold(s, k, on) { set("h", s ? s + on : "", (v) => { H.classList.toggle("on", !!v); H.classList.toggle("off", !on); if (v) Ht.textContent = s; }); if (s) set("hk", Math.round(k * 100), (v) => (Hb.style.transform = `scaleX(${v / 100})`)); },

@@ -5,7 +5,9 @@ import { RAR, itemName, cls } from "./gear.js"; import { chips } from "./boss.js
 const $ = (s) => document.querySelector(s), clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 export function createHud() {
   const hintQ = []; let goalR = null, goalAt = -9, hintT = 0, camYaw = 0, stW = ""; const el = { threat: $("#threat"), streak: $("#streak"), hud: $("#hud"), hp: $("#hp i"), hpN: $("#hpN"), ms: $("#ms"), gold: $("#gold"), goldN: $("#gold b"), sigs: $("#sigs"), scope: $("#scope"), scopeB: $("#scope b"), locks: $("#locks"), marks: $("#marks"), inc: $("#inc"), loots: $("#loots"), mis: $("#bMis"), misE: $("#bMis em"), jet: $("#bJet"), jetS: $("#bJet span"), mag: $("#mag"), magN: $("#magN"), tide: $("#bTide"), ring: $("#ring"), rName: $("#rName"), rHp: $("#rHp i"), rDist: $("#rDist"), cross: $("#cross"), radar: $("#radar"), boss: $("#boss"), bossHp: $("#boss i"), bossG: $("#boss u"), goal: $("#goal"), say: $("#say"), sayN: $("#say b"), sayT: $("#say span"), toast: $("#toast"), warn: $("#warn"), big: $("#big"), combo: $("#combo"), dmg: $("#dmg"), hurt: $("#hurtDir"), tut: $("#tut"), lock: $("#bLock"), view: $("#bView"), cock: $("#cock"), skill: $("#bSkill"), skillE: $("#bSkill em"), guard: $("#bGuard"), way: $("#way"), wayB: $("#way b"), wayD: $("#way span"), aset: $("#aset"), posts: $("#posts"), bossN: $("#boss b"), spd: $("#spd"), alt: $("#alt") };
-  const rc = el.radar.getContext("2d"), v = new THREE.Vector3(), nums = []; let toastT = 0, sayT = 0, warnT = 0, sayQ = [], last = {}, tut = null, tutT = 0, hurtT = 0; const seen = {};
+  const rc = el.radar.getContext("2d"), v = new THREE.Vector3(), nums = []; let toastT = 0, sayT = 0, warnT = 0, sayQ = [], last = {}, tut = null, tutT = 0, hurtT = 0, hidT = 0; const seen = {};
+  /* 按键提示被台词、警告盖住时，它的时间也停着（最多等 14 秒），免得没看见就过去了 */
+  const seenDt = (dt) => { if (hidT > 14 || !(document.querySelector("#dock .tk.on") || [el.warn, el.big, el.toast, el.inc].some((q) => q.classList.contains("on")))) return dt; hidT += dt; return 0; };
   for (let i = 0; i < 16; i++) { const d = document.createElement("i"); el.dmg.append(d); nums.push({ d, t: 9, p: new THREE.Vector3(), x: 0 }); } let nc = 0;
   const set = (k, n, f) => { if (last[k] !== n) { last[k] = n; f(n); } };
   const touch = () => document.body.classList.contains("touch");
@@ -15,10 +17,10 @@ export function createHud() {
   const H = {
     el, show(b) { el.hud.classList.toggle("on", b); },
     toast(s, d = 2.2) { el.toast.textContent = tr(s); el.toast.classList.add("on"); toastT = d; },
-    warn(s) { el.warn.textContent = tr(s); el.warn.classList.remove("on"); void el.warn.offsetWidth; el.warn.classList.add("on"); warnT = 1.9; },
+    warn(s) { el.warn.textContent = tr(s); el.warn.classList.remove("on"); void el.warn.offsetWidth; el.warn.classList.add("on"); warnT = 1.9; H.talkWait && H.talkWait(1900); },
     talk: null, say(n, s, d) { s = tr(s); if (H.talk) return H.talk(n, s, d); sayQ.push([n, s, d || 2.2 + s.length * 0.11 * PACE]); if (sayQ.length > 3) sayQ.shift(); }, sayNow(n, s, d) { sayQ = []; sayT = 0; H.say(n, s, d); }, sayClear() { H.talkClear && H.talkClear(); sayQ = []; sayT = 0; el.say.classList.remove("on"); },
     goal(a, b) { el.goal.innerHTML = `<b>${tr(a)}</b><span>${tr(b)}</span>`; el.goal.classList.remove("on"); void el.goal.offsetWidth; el.goal.classList.add("on"); },
-    clear() { el.big.classList.remove("on"); el.warn.classList.remove("on"); el.toast.classList.remove("on"); }, big(a, b, s) { el.big.classList.toggle("sm", !!s); el.big.innerHTML = `<b>${tr(a)}</b><span>${tr(b || "")}</span>`; el.big.classList.remove("on"); void el.big.offsetWidth; el.big.classList.add("on"); },
+    clear() { el.big.classList.remove("on"); el.warn.classList.remove("on"); el.toast.classList.remove("on"); }, big(a, b, s) { el.big.classList.toggle("sm", !!s); el.big.innerHTML = `<b>${tr(a)}</b><span>${tr(b || "")}</span>`; el.big.classList.remove("on"); void el.big.offsetWidth; el.big.classList.add("on"); if (document.body.dataset.mode === "play") H.talkWait && H.talkWait(2300); },
     stage(b) { document.body.classList.toggle("ultra", b); H.talkHold && H.talkHold(b); }, /* 大招演出：按键和提示让开 */
     boss(b) { el.boss.classList.toggle("on", !!b); if (b) el.bossN.textContent = tr((b.opt && b.opt.name) || b.name); }, lock(b) { el.lock.classList.toggle("act", b); }, view(f) { document.body.classList.toggle("fp", f); el.view.classList.toggle("act", f); },
     damage(p, n, big) { const q = nums[nc]; nc = (nc + 1) % nums.length; q.t = 0; q.p.copy(p); q.x = (Math.random() - 0.5) * 46; q.d.textContent = n; q.d.className = big ? "b" : ""; },
@@ -26,12 +28,12 @@ export function createHud() {
     streak(n, w) { if (w) stW = w; if (n < 10) stW = ""; if (n > 2) { el.streak.innerHTML = `${tr("连破")} <b>${n}</b>${stW ? `<em>${tr(stW)}</em>` : ""}`; el.streak.className = "on" + (n >= 50 ? " s3" : n >= 25 ? " s2" : n >= 10 ? " s1" : ""); void el.streak.offsetWidth; el.streak.classList.add("p"); } else el.streak.className = ""; },
     hurtDir(a) { hurtT = 0.7; el.hurt.style.transform = `rotate(${(-a * 180) / Math.PI}deg)`; },
     hint(s) { s ? hintQ.push(s) : ((hintQ.length = 0), (hintT = 0)); },
-    learned(L) { for (const k of L) seen[k] = 1; }, tut(k) { if (seen[k]) return; hintT = 0; seen[k] = 1; tut = k; tutT = 0; el.tut.textContent = tr(TUT[k][0][touch() ? 0 : 1]); el.tut.classList.add("on"); }, tutReset() { tut = null; hintT = 0; hintQ.length = 0; el.tut.classList.remove("on"); for (const k in seen) delete seen[k]; },
+    learned(L) { for (const k of L) seen[k] = 1; }, tut(k) { if (seen[k]) return; hintT = 0; seen[k] = 1; tut = k; tutT = 0; hidT = 0; el.tut.textContent = tr(TUT[k][0][touch() ? 0 : 1]); el.tut.classList.add("on"); }, tutReset() { tut = null; hintT = 0; hintQ.length = 0; el.tut.classList.remove("on"); for (const k in seen) delete seen[k]; },
     update(dt, G, C) {
       const p = G.pl; camYaw = G.cam.yaw; if ((toastT -= dt) <= 0) el.toast.classList.remove("on"); if ((warnT -= dt) <= 0) el.warn.classList.remove("on");
       if ((sayT -= dt) <= 0) { if (sayQ.length) { const [n, s, d] = sayQ.shift(); el.sayN.textContent = n; el.sayT.textContent = s; el.say.classList.add("on"); sayT = d; } else el.say.classList.remove("on"); }
-      if (hintT > 0) { if ((hintT -= dt) <= 0 && !tut) el.tut.classList.remove("on"); } else if (!tut && hintQ.length) { el.tut.textContent = tr(hintQ.shift()); el.tut.classList.add("on"); hintT = 7; }
-      if (tut) { tutT += dt; if ((TUT[tut][1](G) && tutT > 0.8) || tutT > 14) { const n = TUT[tut][2]; tut = null; el.tut.classList.remove("on"); if (n) setTimeout(() => G.mode === "play" && H.tut(n), 500); } }
+      if (hintT > 0) { if ((hintT -= seenDt(dt)) <= 0 && !tut) el.tut.classList.remove("on"); } else if (!tut && hintQ.length) { el.tut.textContent = tr(hintQ.shift()); el.tut.classList.add("on"); hintT = 7; hidT = 0; }
+      if (tut) { tutT += seenDt(dt); if ((TUT[tut][1](G) && tutT > 0.8) || tutT > 14) { const n = TUT[tut][2]; tut = null; el.tut.classList.remove("on"); if (n) setTimeout(() => G.mode === "play" && H.tut(n), 500); } }
       if (p.tide >= 100 && !G.free && !G.school) H.tut("tide");
       const U = G.U; set("hp", Math.round(p.hp) + p.max / 1e5, (n) => { n = Math.round(p.hp); el.hp.style.transform = `scaleX(${n / p.max})`; el.hpN.textContent = n; el.hud.classList.toggle("low", n < p.max * 0.3); }); set("aw", p.awake > 0, (b) => el.hud.classList.toggle("awake", b));
       const sk = G.has("skill"), nx = U.skill.charges || 1; set("skv", sk, (b) => el.skill.classList.toggle("no", !b)); set("gdv", G.has("guard"), (b) => el.guard.classList.toggle("no", !b)); if (sk) { set("skc", p.skN >= nx ? 1 : Math.round((1 - p.skCd / U.skill.cd) * 60) / 60, (k) => el.skill.style.setProperty("--k", k)); set("skn", p.skN, (n) => { el.skill.classList.toggle("rdy", n > 0); el.skillE.textContent = nx > 1 ? n : ""; }); }

@@ -4,7 +4,7 @@
  */
 export const UNITS = [
   {
-    id: "lan", model: "xluan2", jet: "xjluan", code: "TD-03", no: "叁号机", name: "澜", latin: "LAN", role: "均衡 · 剑与枪", accent: "#f0700e",
+    id: "lan", model: "xluan2", jet: "xjluan", code: "TD-01", no: "1号机", name: "澜", latin: "LAN", role: "均衡 · 剑与枪", accent: "#f0700e",
     paint: null, // 用涂装系统
     hp: 1000, armor: 1, speed: 1, dash: 78, dashCd: 0.54, jump: 23, melee: 1, rate: 1, tideK: 1, kb: 1,
     gun: { name: "双枪「汐」", dmg: 10.4, cd: 0.072, mag: 60, reload: 1.1, sp: 350, spread: 0.004, sfx: "shot", vol: 0.5, w: 1, recoil: 1, len: 7.5, home: 14 },
@@ -15,7 +15,7 @@ export const UNITS = [
     stats: { hp: 3, armor: 3, speed: 3, fire: 4, melee: 4, energy: 3 }, weapons: ["双枪「汐」", "潮刃"],
   },
   {
-    id: "sui", model: "xsui2", jet: "xjluan", jetK: [1.12, 1.18, 0.96], code: "TD-01", no: "壹号机", name: "燧", latin: "SUI", role: "重装 · 火力压制", accent: "#e2261a",
+    id: "sui", model: "xsui2", jet: "xjluan", jetK: [1.12, 1.18, 0.96], code: "TD-02", no: "2号机", name: "燧", latin: "SUI", role: "重装 · 火力压制", accent: "#e2261a",
     paint: { id: "sui", name: "燧", A: 0x6b5641, A2: 0x33353a, B: 0x15161a, C: 0xc2402f, G: 0xffb347, metal: 0, fac: "xsui2" },
     hp: 1500, armor: 0.78, speed: 0.84, dash: 64, dashCd: 0.66, jump: 20, melee: 1.35, rate: 0.86, tideK: 1, kb: 0.4,
     gun: { name: "重炮「震」", dmg: 31, cd: 0.21, mag: 24, reload: 1.6, sp: 290, spread: 0.002, sfx: "cannon", sfx2: "boom", vol: 0.8, w: 2.4, recoil: 2.6, len: 11, splash: [10, 14.5], shake: 0.3, home: 7 },
@@ -26,7 +26,7 @@ export const UNITS = [
     stats: { hp: 5, armor: 5, speed: 2, fire: 5, melee: 4, energy: 2 }, weapons: ["重炮「震」", "热斧"],
   },
   {
-    id: "ting", model: "xye", jet: "xjluan", jetK: [1.06, 1.08, 0.98], code: "TD-02", no: "贰号机", name: "霆", latin: "TING", role: "强袭 · 机炮与导弹", accent: "#e3b63a",
+    id: "ting", model: "xye", jet: "xjluan", jetK: [1.06, 1.08, 0.98], code: "TD-03", no: "3号机", name: "霆", latin: "TING", role: "强袭 · 机炮与导弹", accent: "#e3b63a",
     paint: { id: "ting", name: "霆", A: 0x76776b, A2: 0x5e5f54, B: 0x191a18, C: 0xcba230, G: 0xffb43a, metal: 0, fac: "xye" },
     hp: 1080, armor: 0.98, speed: 1.08, dash: 90, dashCd: 0.46, jump: 25, melee: 0.86, rate: 1.24, tideK: 1.2, kb: 0.9,
     gun: { name: "超级加特林「掣」", dmg: 6.2, cd: 0.045, mag: 90, reload: 1.1, sp: 360, spread: 0.014, sfx: "smg", sfx2: "shot", vol: 0.34, w: 0.7, recoil: 0.45, len: 5.5, chain: 8, home: 14 },

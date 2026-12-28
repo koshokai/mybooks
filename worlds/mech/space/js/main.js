@@ -25,6 +25,7 @@ import { createInput } from "./input.js";
 import { createResult, total } from "./result.js";
 import { KEY, crew, valid, names, voice, allyName, localize } from "./cast.js";
 import { LANG, EN, PACE, t as T, known, watch, page } from "../../js/i18n.js";
+import { pieces, share as shareT, FULL } from "../../js/oneline.js";
 import { UNITS } from "../../js/units.js"; import { LEN as ULEN, FIN as UFIN } from "../../js/ultra.js";
 if (LANG !== "zh") { localize({ t: T, known, lang: LANG }); page(); watch(); } // 日文、英文版：页面上的字统一在这里换
 
@@ -116,9 +117,18 @@ function launch(i, quick) { $("#pRe").textContent = "本段重来"; PL.keep(0.5)
 
 // ———————————————— 文字 ————————————————
 const SM = { hangar: "s_deck", calm: "s_cruise", battle: "x_battle", boss: "x_ace", final: "x_final", dawn: "s_dawn" };
-const WHO = { ran: ["岳燃", "#ffb070"], ji: ["白霁", "#9fd8ff"], yan: ["雨燕编队", "#9be8c8"], cap: ["长明号", "#f2e6c0"], zhi: ["沈知潮", "#8fe6ff"], xi: ["阿汐", "#ffd08a"], deng: ["老灯", "#d8dfe4"], shi: ["蚀", "#ff6a52"], wan: ["陆沉舟 · 录音", "#c9f0d8"], gang: ["灯台港", "#ffe0a8"], chao: ["旧信号", "#ff9a7a"], di: ["地球", "#a8ffd8"] }; let sayT = 0, sayN = 0, sayW = []; // 英文句子长：上一句还没来得及看完，新的一句先排队（最多三句）
-function say(who, text, d) { const el = $("#say"); if (!who) { el.classList.remove("on"); sayT = 0; sayW = []; return; } if (EN) { if (sayT > 0 && sayN > 0) { sayW.push([who, text, d]); if (sayW.length < 4) return; [who, text, d] = sayW.shift(); } text = T(text); sayN = 0.9 + text.length / 26; } const [n, c] = WHO[who]; el.querySelector("b").textContent = n; el.style.setProperty("--w", c); el.querySelector("span").textContent = text; el.classList.remove("on"); void el.offsetWidth; el.classList.add("on"); sayT = Math.max(d, 1.2 + text.length * 0.13 * PACE); audio.play("type", 0.4); }
+const WHO = { ran: ["岳燃", "#ffb070"], ji: ["白霁", "#9fd8ff"], yan: ["雨燕编队", "#9be8c8"], cap: ["长明号", "#f2e6c0"], zhi: ["沈知潮", "#8fe6ff"], xi: ["阿汐", "#ffd08a"], deng: ["老灯", "#d8dfe4"], shi: ["蚀", "#ff6a52"], wan: ["陆沉舟 · 录音", "#c9f0d8"], gang: ["灯台港", "#ffe0a8"], chao: ["旧信号", "#ff9a7a"], di: ["地球", "#a8ffd8"] }; let sayT = 0, sayN = 0, sayW = [], sayA = 0, sayC = 0, sayL = null, hintW = 0; // 英文句子长：上一句还没来得及看完，新的一句先排队（最多三句）
+function say(who, text, d) { const el = $("#say"); if (!who) { el.classList.remove("on"); sayT = 0; sayW = []; return; } if (EN) { if (sayT > 0 && sayN > 0) { sayW.push([who, text, d]); if (sayW.length < 4) return; [who, text, d] = sayW.shift(); } text = T(text); sayN = 0.9 + text.length / 26; } const [n, c] = WHO[who]; el.querySelector("b").textContent = n; el.style.setProperty("--w", c); el.querySelector("span").textContent = text; sayA = sayC = 0; sayL = null; el.classList.remove("on", "mini"); void el.offsetWidth; el.classList.add("on"); sayT = Math.max(d, 1.2 + text.length * 0.13 * PACE); audio.play("type", 0.4); }
 const dev = () => (input.touch ? 0 : input.pad ? 2 : 1), KN = { call: ["舰炮", "H", "H"], vent: ["散热", "空格", "B"], scan: ["扫描", "V", "Y"], melee: ["潮刃", "F", "X"], form: ["变形", "G", "Back"], mis: ["导弹", "E", "RB"], guard: ["护盾", "Q", "LB"], boost: ["推进", "Shift", "A"], fire: ["射击", "左键", "RT"] };
+/** 台词被警告、招架读条、评级盖住的时候，先别往下走（最多等三秒） */
+const covered = () => mode === "play" && !cine && ($("#alert").matches(".on.dg") || ["#cue", "#grade", "#big"].some((q) => $(q).classList.contains("on")));
+/** 按键提示被别的话盖住时，它的时间也停着，免得没看见就过去了 */
+const tutHid = () => ["#say", "#alert", "#hold", "#big", "#grade", "#cue"].some((q) => $(q).classList.contains("on"));
+/** 战斗里整句亮够两秒就缩成一行；一行放不下的，分段接着出 */
+function sayLine() {
+  if (sayL) { if ((sayL.t -= sayA - sayL.a) <= 0 && sayL.i < sayL.L.length - 1) { sayL.t += sayL.T[++sayL.i]; $("#say").querySelector("span").textContent = sayL.L[sayL.i]; } sayL.a = sayA; return; }
+  if (sayA * 1000 < FULL || mode !== "play" || cine || sayT < 0.7) return; const el = $("#say"), q = el.querySelector("span"), s = q.textContent; el.classList.add("mini"); const L = pieces(s, q.clientWidth || el.clientWidth - 90, q), T = shareT(L, sayT * 1000).map((x) => x / 1000); q.textContent = L[0]; sayL = { L, T, i: 0, t: T[0], a: sayA }; sayT = Math.max(sayT, T.reduce((a, x) => a + x, 0));
+}
 /** short = 只要键名；否则带「按住」 */
 const kn = (k, short) => (short ? (dev() ? "按 " : "点") + KN[k][dev()] : (dev() ? "按住 " : "按住「") + KN[k][dev()] + (dev() ? " " : "」"));
 const key = (k) => (dev() ? `<kbd>${T(KN[k][dev()])}</kbd>` : `「${T(KN[k][0])}」`), fill = (s) => T(s).replace(/\{(\w+)\}/g, (m, k) => key(k)); // 提示整句翻，键名最后填进去
@@ -241,7 +251,7 @@ let sgT = 0; function tickFrame(raw) { if (mode === "play" && (sgT -= raw) <= 0)
   if (ans !== ansT) { ans += clamp(ansT - ans, -raw * 0.17, raw * 0.17); sky.uAns.value = ans; } if (str.freeing && str.free.value < 3) str.free.value += raw * 0.22;
   // 提示逐条出，互不打断
   if (brOn > 0 && (brOn -= raw) <= 0) { brT = -1e9; sfx("w_ting_end", 0.6); }
-  if (hintT > 0) { hintT -= raw; if (hintT <= 0) $("#tut").classList.remove("on"); } else if (hintQ.length && mode === "play" && !cine && !ultra) { const k = hintK = hintQ.shift(); $("#tut").innerHTML = fill(HINT[k]()); $("#tut").classList.add("on"); hintT = 6.5; } if (sayT > 0) { sayT -= raw; sayN -= raw; if (sayW.length && sayN <= 0) say(...sayW.shift()); else if (sayT <= 0) $("#say").classList.remove("on"); }
+  if (hintT > 0) { if (!(hintW < 14 && tutHid())) hintT -= raw; else hintW += raw; if (hintT <= 0) $("#tut").classList.remove("on"); } else if (hintQ.length && mode === "play" && !cine && !ultra) { const k = hintK = hintQ.shift(); $("#tut").innerHTML = fill(HINT[k]()); $("#tut").classList.add("on"); hintT = 6.5; hintW = 0; } if (sayT > 0 && !(sayC < 3 && covered() && (sayC += raw))) { sayT -= raw; sayN -= raw; sayA += raw; sayLine(); if (sayW.length && sayN <= 0) say(...sayW.shift()); else if (sayT <= 0) $("#say").classList.remove("on"); }
   // 画面
   let extra = null; if (mode === "hub" || mode === "story" || mode === "load") { orbit += raw * 0.05; extra = (cam) => { const a = Math.sin(orbit) * 0.35 + 2.62, wide = cam.aspect > 1.2; if (ship) c1.set(Math.sin(a * 0.5 + 1.2) * 16 + 4, 26, 74).multiplyScalar(LOW.matches ? 0.56 : 0.66).add(P.p); else c1.set(Math.sin(a) * 33, 5, Math.cos(a) * 33).add(P.p); cam.position.copy(c1); c2.copy(P.p); c2.y += 0.5; cam.lookAt(c2); if (wide) cam.rotateY(0.2); }; }
   if (cine && cine.fn) extra = (cam) => { if (cine) { cine.fn(cam, cine.t / cine.d, raw); extra.fov = cine.fov || 0; } };

@@ -1,10 +1,11 @@
 // 演出层：标题卡、机体选择、任务简报、无线电、结算、片尾。版式和太空战场一致：黑底、冷白大字、琥珀色主按钮。
 // 纯 DOM / CSS / SVG；自己挂 <link> 和 #show 根节点，不碰现有 HUD。
 import { t as tr, html, deep, EN, PACE } from "./i18n.js";
+import { pieces, share, FULL } from "./oneline.js";
 import { portrait as makePortrait, hasPortrait } from "./portraits.js";
 
 export const CAST = deep({
-  zhi: { name: "沈知潮", role: "TD-03 PILOT", ac: "#7fb8ff" }, ran: { name: "岳燃", role: "TD-01 PILOT", ac: "#ff8a5c" }, ji: { name: "白霁", role: "TD-02 PILOT", ac: "#e3c35a" },
+  zhi: { name: "沈知潮", role: "TD-01 PILOT", ac: "#7fb8ff" }, ran: { name: "岳燃", role: "TD-02 PILOT", ac: "#ff8a5c" }, ji: { name: "白霁", role: "TD-03 PILOT", ac: "#e3c35a" },
   xi: { name: "阿汐", role: "OPERATOR", ac: "#4fd8ff" }, deng: { name: "老灯", role: "COMMAND", ac: "#d7a23c" }, shi: { name: "「蚀」", role: "UNKNOWN SIGNAL", ac: "#ff4a1c" },
 });
 /** 没指定表情时按台词猜：喊话张嘴，轻松的几句带笑 */
@@ -121,7 +122,7 @@ export function createShow({ sfx = () => {} } = {}) {
       render(0); push(node, ctl);
     }));
   }
-  const num = (u, j) => (String(u.code || "").match(/(\d+)\s*$/) || [0, String(j + 1).padStart(2, "0")])[1];
+  const num = (u, j) => (String(u.code || "").match(/(\d+)\s*$/) || [0, j + 1])[1].toString().replace(/^0+/, "");
 
   // ── 任务简报：左边是这颗星球和故事，右边选难度、看目标 ──
   function brief(o = {}) {
@@ -149,23 +150,32 @@ export function createShow({ sfx = () => {} } = {}) {
   }
 
   // ── 无线电：同一个节点反复用；打字效果是每个字一个 span + 动画延时，战斗中不触发重排 ──
-  const tkWrap = el('<div class="sw-talk" aria-live="polite"><div class="tk"><div class="tk-pt sw-face"></div><div class="tk-bd"><div class="tk-nm"><b></b><span class="sw-m"></span></div><p class="tk-tx"></p></div></div></div>');
+  const tkWrap = el('<div class="sw-talk" aria-live="polite"><div class="tk"><div class="tk-pt sw-face"></div><div class="tk-bd"><div class="tk-nm"><b></b><span class="sw-m"></span></div><p class="tk-tx"></p></div><p class="tk-1" aria-hidden="true"><b></b><span></span></p></div></div>');
   (document.getElementById("dock") || root).append(tkWrap); /* 通讯也排进底部字幕坞 */
-  const tk = tkWrap.firstElementChild, tkPt = tk.querySelector(".tk-pt"), tkNm = tk.querySelector(".tk-nm b"), tkRole = tk.querySelector(".tk-nm span"), tkTx = tk.querySelector(".tk-tx"), tkFaces = {};
-  let tq = [], tOn = false, tT = 0, tS = 0, tY = 0, tFace = null, cur = null, held = false, t0 = 0;
+  const tk = tkWrap.firstElementChild, tkPt = tk.querySelector(".tk-pt"), tkNm = tk.querySelector(".tk-nm b"), tkRole = tk.querySelector(".tk-nm span"), tkTx = tk.querySelector(".tk-tx"), tk1 = tk.querySelector(".tk-1"), tkFaces = {};
+  let tq = [], tOn = false, tT = 0, tS = 0, tY = 0, tFace = null, cur = null, held = false, t0 = 0, tW = 0, tC = 0;
   const tStop = () => { clearTimeout(tT); clearTimeout(tS); clearInterval(tY); if (tFace) tFace.classList.remove("pt-speak"); };
+  /** 计时走完再做 f；中间被警告盖住的时间会补上 */
+  function tWait(ms, f) { clearTimeout(tT); tT = setTimeout(() => { if (tW > 0) { const w = tW; tW = 0; tWait(w, f); } else f(); }, ms); }
+  /** 战斗里：整句亮够两秒，缩成一行，长句一段一段出完 */
+  function tMini(l) {
+    const left = Math.max(0, l.ms - FULL); if (document.body.dataset.mode !== "play" || left < 700) return tWait(left, tNext); clearTimeout(tS); clearInterval(tY); if (tFace) tFace.classList.remove("pt-speak");
+    tk1.firstElementChild.textContent = tkNm.textContent; tk.classList.add("mini"); const box = tk1.lastElementChild, L = pieces(l.text, box.clientWidth, box), T = share(L, left); let i = 0; const go = () => { if (i >= L.length) return tNext(); box.textContent = L[i]; tWait(T[i++], go); }; go();
+  }
   function tNext() {
-    tStop(); if (held) return; const l = (cur = tq.shift()); t0 = performance.now(); if (!l) { tOn = false; tk.classList.remove("on"); return; } tOn = true;
+    tStop(); tW = Math.max(0, Math.min(3200, tC - performance.now())); if (held) return; const l = (cur = tq.shift()); t0 = performance.now(); if (!l) { tOn = false; tk.classList.remove("on"); return; } tOn = true;
     l.text = tr(l.text || ""); if (!l.mood) l.mood = SMILE.test(l.text) ? "smile" : (EN ? /!/ : /！|ッ/).test(l.text) ? "shout" : undefined; const id = CAST[l.who] ? l.who : BY_NAME[l.who], c = CAST[id], chars = [...String(l.text || "")], step = RM() ? 0 : 26 * PACE, typing = chars.length * step;
-    tk.style.setProperty("--ac", c ? c.ac : "#e8eef0"); tk.classList.toggle("np", !c); tkNm.textContent = c ? c.name : String(l.who || ""); tkRole.textContent = c ? c.role : "";
+    tk.style.setProperty("--ac", c ? c.ac : "#e8eef0"); tk.classList.toggle("np", !c); tk.classList.remove("mini"); tkNm.textContent = c ? c.name : String(l.who || ""); tkRole.textContent = c ? c.role : "";
     if (c) { tFace = tkFaces[id] = tkFaces[id] || makePortrait(id, { size: "100%", crop: "face" }); tFace.setMood(l.mood === "talk" ? "calm" : l.mood); if (tkPt.firstChild !== tFace) tkPt.replaceChildren(tFace); if (typing && l.mood !== "hurt") { tFace.classList.add("pt-speak"); tS = setTimeout(() => tFace.classList.remove("pt-speak"), typing); } } else tFace = null;
     tkTx.innerHTML = chars.map((ch, i) => `<span style="animation-delay:${i * step}ms">${esc(ch)}</span>`).join(""); tk.classList.add("on");
     if (typing) { let n = 0; const max = Math.ceil(typing / 80); snd("type"); tY = setInterval(() => { if (++n >= max) clearInterval(tY); else snd("type"); }, 80); }
-    tT = setTimeout(tNext, (l.ms = Math.max(typing + 1100, (l.dur || 2.2 + chars.length * 0.11 * PACE) * 1000, EN ? 1100 + chars.length * 42 : 0)));
+    l.ms = Math.max(typing + 1100, (l.dur || 2.2 + chars.length * 0.11 * PACE) * 1000, EN ? 1100 + chars.length * 42 : 0); if (l.ms > FULL) tWait(FULL, () => tMini(l)); else tWait(l.ms, tNext);
   }
   function talk(who, text, { dur, mood } = {}) { tq.push({ who, text, dur, mood }); if (tq.length > 4) tq.shift(); if (!tOn) { tOn = true; ready.then(tNext); } }
   /** 大招演出时先不说话：没说完的那句留着，放完了重新说 */
   function holdTalk(b) { if (b === held) return; held = b; if (b) { if (tOn && cur && performance.now() - t0 < cur.ms * 0.7) tq.unshift(cur); tStop(); tk.classList.remove("on"); } else if (tq.length) { tOn = true; ready.then(tNext); } else tOn = false; }
+  /** 红字警告盖住台词的那一会儿，台词等着 */
+  const waitTalk = (ms) => { const n = performance.now(); if (tOn) tW = Math.min(3200, tW + Math.max(0, n + ms - Math.max(n, tC))); tC = Math.max(tC, n + ms); };
   function clearTalk() { tq = []; cur = null; tStop(); tOn = false; tk.classList.remove("on"); }
 
   // ── 限制器解除 ──
@@ -226,7 +236,7 @@ export function createShow({ sfx = () => {} } = {}) {
   }
 
   return {
-    el: root, ready, portrait: (id, o) => makePortrait(id, o), card, logo, select, brief, talk, clearTalk, holdTalk, unlock, result, ending, nav,
+    el: root, ready, portrait: (id, o) => makePortrait(id, o), card, logo, select, brief, talk, clearTalk, holdTalk, waitTalk, unlock, result, ending, nav,
     get busy() { return stack.length > 0; },
   };
 }

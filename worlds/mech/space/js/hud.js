@@ -102,9 +102,9 @@ export function createHud(S, camera) {
       // 该躲的时候：准星外闪一圈颜色，字写在底部
       const sn = !cs && S.foes.find((f) => f.st === "charge"), lu = !cs && S.foes.find((f) => (f.st === "lungeT" || f.st === "rushT" || f.st === "lunge") && f.p.distanceTo(P.p) < 300), pulse = (c) => { g.strokeStyle = c; g.lineWidth = 6 * u; g.globalAlpha = bl(20) ? 0.95 : 0.4; arc(cx, cy, 98 * u, 0, TAU); g.globalAlpha = 1; };
       if (info.say && info.say.t > 0) info.say.t -= dt; let al = null;
-      if (sn && P.warn > 0) { al = sn.locked ? ["闪！", RED, -1, true] : ["被狙击锁定 · 找掩体", RED, sn.front]; if (sn.locked) pulse(RED); }
-      else if (lu) { const go = lu.st === "lunge"; al = go ? ["现在！举盾", AM, -1, true] : [lu.kind === "bi" ? "冲撞 · 闪开或弹反" : lu.kind === "duan" ? "要砍过来了 · 举盾或闪开" : "突进 · 准备弹反", AM]; if (go) pulse(AM); }
-      else if (P.out > 0 && !S.travel) al = ["离开战区 · 掉头", AM]; else if (info.say && info.say.t > 0) al = [info.say.s, info.say.c]; else if (tip && !cs) al = tip;
+      if (sn && P.warn > 0) { al = sn.locked ? ["闪！", RED, -1, true] : ["被狙击锁定 · 找掩体", RED, sn.front, false, true]; if (sn.locked) pulse(RED); }
+      else if (lu) { const go = lu.st === "lunge"; al = go ? ["现在！举盾", AM, -1, true] : [lu.kind === "bi" ? "冲撞 · 闪开或弹反" : lu.kind === "duan" ? "要砍过来了 · 举盾或闪开" : "突进 · 准备弹反", AM, -1, false, true]; if (go) pulse(AM); }
+      else if (P.out > 0 && !S.travel) al = ["离开战区 · 掉头", AM, -1, false, true]; else if (info.say && info.say.t > 0) al = [info.say.s, info.say.c]; else if (tip && !cs) al = tip;
       dk.alert(...(al || [""]));
       for (const m of S.missiles) if (m.own === "F" && m.tgt === P) { const d = m.p.distanceTo(P.p); if (d < 420) { const o = pj(m.p); if (onScr(o)) { g.strokeStyle = RED; g.lineWidth = 1.6 * u; dia(o.x, o.y, 7 * u); } else edge(m.p, bl(18) ? RED : WH, "弹", 8); } }
       if (warn.dir) for (const k of info.hurts) { k.t -= dt; if (k.t <= 0) continue; v.copy(k.p).applyMatrix4(camera.matrixWorldInverse); const a = Math.atan2(-v.y, v.x) ; g.strokeStyle = `rgba(255,74,58,${clamp(k.t, 0, 1)})`; g.lineWidth = 6 * u; arc(cx, cy, 82 * u, a - 0.24, a + 0.24); }
