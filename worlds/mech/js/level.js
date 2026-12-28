@@ -71,7 +71,7 @@ export function createRipples(renderer, size = 256, span = 170) {
       void main(){ vec2 p = vUv + off; vec4 c = texture2D(t, p); float s = (texture2D(t, p + vec2(px, 0.0)).r + texture2D(t, p - vec2(px, 0.0)).r + texture2D(t, p + vec2(0.0, px)).r + texture2D(t, p - vec2(0.0, px)).r) * 0.25;
         float v = c.g + (s - c.r) * 1.1; v *= 0.986; float h = (c.r + v) * 0.997;
         for (int i = 0; i < 8; i++) { float r = length(vUv - d[i].xy) / d[i].z; h += d[i].w * exp(-r * r) ; }
-        float e = smoothstep(0.0, 0.08, min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y))); if (!(abs(h) < 50.0)) h = 0.0; if (!(abs(v) < 50.0)) v = 0.0;
+        float e = smoothstep(0.0, 0.08, min(min(vUv.x, 1.0 - vUv.x), min(vUv.y, 1.0 - vUv.y))); if ((floatBitsToUint(h) & 0x7f800000u) == 0x7f800000u) h = 0.0; if ((floatBitsToUint(v) & 0x7f800000u) == 0x7f800000u) v = 0.0;
         float foam = max(c.b * 0.975, smoothstep(0.10, 0.5, abs(v) + abs(h) * 0.35)); gl_FragColor = vec4(clamp(h, -3.0, 3.0) * e, clamp(v, -3.0, 3.0) * e, foam * e, 1.0); }` });
   const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), s = new THREE.Scene(), c = new THREE.Camera(); q.frustumCulled = false; s.add(q);
   const api = { center: new THREE.Vector2(), span, list: [], get texture() { return a.texture; }, uRip: { value: null }, uRipC: { value: new THREE.Vector3(0, 0, span) }, acc: 0,

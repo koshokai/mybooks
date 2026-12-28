@@ -403,6 +403,7 @@ html[lang="ja"] .pads .b span { font-size: 9.5px; letter-spacing: -.06em; white-
 #cut img { width: 62px; height: 62px; border-radius: 50%; object-fit: cover; object-position: 50% 62%; border: 2px solid var(--uc, #35bfe8); background: #dfeaf0; } #cut b { font: 900 24px/1.15 "Noto Sans SC", "PingFang SC", sans-serif; letter-spacing: .04em; color: #fff; text-shadow: 0 2px 8px rgba(0, 0, 0, .7); }
 @keyframes cutin { 0% { opacity: 0; transform: translateX(-16px); } 12%, 78% { opacity: 1; transform: none; } 99% { opacity: 0; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
 #hc { transition: opacity .12s; }
+.ultra .fire::before { display: none; } /* 带遮罩的圆环整个撤掉，不留合成层 */
 .ultra2 #hc, .ultra #hud, .ultra #ult, .ultra #dock, .ultra #toast { visibility: hidden !important; opacity: 0 !important; transition: none !important; animation: none !important; }
 #dock, #toast { transition: opacity .15s; }
 /* 首领专属：血条旁的特性小标记、结算页的「还差几次」 */

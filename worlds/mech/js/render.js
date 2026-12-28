@@ -14,6 +14,14 @@ const TIERS = {
 
 const VS = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
 
+/* 认无效值用位运算：手机显卡的编译器会把“小于某个数”这类判断当成多余的删掉，位运算删不掉。（每个着色器出口的总防护在 shared/gl-safe.js） */
+const OK = "bool bad(vec3 c){ uvec3 b = floatBitsToUint(c) & 0x7f800000u; return any(equal(b, uvec3(0x7f800000u))); }\n";
+/** 顶点颜色只在三角形内部取样：不然开了抗锯齿，远处细小零件的边缘会外推出上万的负数，变成黑点 */
+function inside(gl) {
+  if (gl.wxIn || typeof WebGL2RenderingContext === "undefined" || !(gl instanceof WebGL2RenderingContext)) return; gl.wxIn = true; const put = gl.shaderSource;
+  gl.shaderSource = function (sh, src) { return put.call(gl, sh, src.startsWith("#version 300 es") ? src.replace(/^([ \t]*)varying (vec[34]) vColor;/gm, "$1centroid varying $2 vColor;") : src); };
+}
+
 export function createPipeline(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", stencil: false });
   const gpu = gpuInfo(renderer), choice = getChoice();
@@ -22,6 +30,7 @@ export function createPipeline(canvas) {
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = tierName === "high" ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
   renderer.autoClear = false; renderer.info.autoReset = false; renderer.debug.checkShaderErrors = false; /* 每编一个着色器就停下来问一次对错，手机上会卡 */
 
+  inside(renderer.getContext());
   const rt = (o = {}) => new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, ...o });
   const main = rt({ depthBuffer: true, samples: tier.msaa });
   const N = 5, down = [], up = []; for (let i = 0; i < N; i++) { down.push(rt()); if (i < N - 1) up.push(rt()); }
@@ -30,8 +39,8 @@ export function createPipeline(canvas) {
   const qs = new THREE.Scene(); qs.add(quad); const qc = new THREE.Camera();
   const mat = (fs, uniforms) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: fs, uniforms, depthTest: false, depthWrite: false });
 
-  const mDown = mat(`varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float first;
-    vec3 s(vec2 o){ vec3 c = texture2D(t, vUv + o * px).rgb; if (first > 0.5) { if (!(abs(c.r) + abs(c.g) + abs(c.b) < 1e4)) c = vec3(0.0); c = clamp(c, 0.0, 24.0); float l = max(c.r, max(c.g, c.b)); c *= smoothstep(0.75, 1.9, l); c /= 1.0 + 0.10 * l; } return c; }
+  const mDown = mat(OK + `varying vec2 vUv; uniform sampler2D t; uniform vec2 px; uniform float first;
+    vec3 s(vec2 o){ vec3 c = texture2D(t, vUv + o * px).rgb; if (first > 0.5) { if (bad(c)) c = vec3(0.0); c = clamp(c, 0.0, 24.0); float l = max(c.r, max(c.g, c.b)); c *= smoothstep(0.75, 1.9, l); c /= 1.0 + 0.10 * l; } return c; }
     void main(){ vec3 a = s(vec2(0.0)) * 4.0; a += s(vec2(-1.0,-1.0)) + s(vec2(1.0,-1.0)) + s(vec2(-1.0,1.0)) + s(vec2(1.0,1.0)); gl_FragColor = vec4(a / 8.0, 1.0); }`,
     { t: { value: null }, px: { value: new THREE.Vector2() }, first: { value: 0 } });
   const mUp = mat(`varying vec2 vUv; uniform sampler2D t, b; uniform vec2 px; uniform float k;
@@ -47,9 +56,9 @@ export function createPipeline(canvas) {
     uCA: { value: 0 }, uBars: { value: 0 }, uFade: { value: 1 }, uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uHurt: { value: 0 }, uSat: { value: 1.08 }, uCool: { value: 1 },
     uDim: { value: 0 }, uMono: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) }, uDuo: { value: 0 }, uGrain: { value: 0.009 }, uDith: { value: 0 }, uSharp: { value: 0 }, uPx: { value: new THREE.Vector2(1e-3, 1e-3) }, tOld: { value: null }, uOld: { value: 0 },
   };
-  const mFin = mat(`varying vec2 vUv; uniform sampler2D t, tB, tR, tOld; uniform float uOld, uBloom, uExp, uTime, uAsp, uSpeed, uRadial, uImpact, uCA, uBars, uFade, uHurt, uSat, uCool, uMono, uDuo, uGrain, uDith, uDim, uSharp; uniform vec3 uTint; uniform vec2 uC, uPx; uniform vec3 uImpCol, uImpHi; uniform vec4 uFlash;
+  const mFin = mat(OK + `varying vec2 vUv; uniform sampler2D t, tB, tR, tOld; uniform float uOld, uBloom, uExp, uTime, uAsp, uSpeed, uRadial, uImpact, uCA, uBars, uFade, uHurt, uSat, uCool, uMono, uDuo, uGrain, uDith, uDim, uSharp; uniform vec3 uTint; uniform vec2 uC, uPx; uniform vec3 uImpCol, uImpHi; uniform vec4 uFlash;
     float h1(float n){ return fract(sin(n * 127.1) * 43758.5453); }
-    vec3 g(vec2 p){ vec3 c = texture2D(t, p).rgb; if (!(abs(c.r) + abs(c.g) + abs(c.b) < 1e4)) c = vec3(0.0); return clamp(c, 0.0, 40.0); }
+    vec3 g(vec2 p){ vec3 c = texture2D(t, p).rgb; if (bad(c)) c = texture2D(t, p + uPx * 2.0).rgb; if (bad(c)) c = vec3(0.0); return clamp(c, 0.0, 40.0); }
     vec3 K(vec2 o){ vec3 c = g(vUv + o * uPx); return c / (1.0 + max(c.r, max(c.g, c.b))); }
     vec3 aces(vec3 v){ v = mat3(0.59719,0.07600,0.02840,0.35458,0.90834,0.13383,0.04823,0.01566,0.83777) * v; vec3 a = v * (v + 0.0245786) - 0.000090537; vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081; return clamp(mat3(1.60475,-0.10208,-0.00327,-0.53108,1.10813,-0.07276,-0.07367,-0.00605,1.07602) * (a / b), 0.0, 1.0); }
     void main(){
@@ -63,7 +72,7 @@ export function createPipeline(canvas) {
         vec3 k = -sqrt(clamp(min(a, 1.0 - b) / max(b, 1e-3), 0.0, 1.0)) * 0.2 * uSharp; C = clamp((C + (N + S + E + W) * k) / (1.0 + 4.0 * k), 0.0, 0.975); c = C / (1.0 - max(C.r, max(C.g, C.b)));
       } else c = g(vUv);
       vec3 bl = texture2D(tB, vUv).rgb; float ry = 1.0;
-      if (uDim > 0.001) { /* 大招：四周压暗，只留发光的东西 */ float hi = max(c.r, max(c.g, c.b)); c *= mix(1.0, mix(0.32, 0.66, smoothstep(1.2, 3.6, hi)), uDim); bl *= 1.0 - 0.38 * uDim; ry = 1.0 - 0.75 * uDim; }
+      if (uDim > 0.001) { /* 大招：四周稍微压暗，衬出发光的东西；再暗下去，手机屏上看着就是黑了一块 */ float hi = max(c.r, max(c.g, c.b)); c *= mix(1.0, mix(0.62, 0.84, smoothstep(1.2, 3.6, hi)), uDim); bl *= 1.0 - 0.38 * uDim; ry = 1.0 - 0.75 * uDim; }
       c += bl * uBloom + texture2D(tR, vUv).rgb * ry;
       c *= uExp;
       float l0 = dot(c, vec3(0.2126, 0.7152, 0.0722));

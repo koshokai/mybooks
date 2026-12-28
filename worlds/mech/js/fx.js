@@ -28,7 +28,7 @@ export function createFX(scene, W, tierK = 1, layerHide = []) {
       void main(){ vN = 1.0; float age = uTime - aP.w, k = age / aV.w; vU = uv; vC = aC; float ty = floor(aS.z + 0.5); vD = vec4(k, ty, aS.w, age);
         if (k < 0.0 || k >= 1.0) { gl_Position = vec4(0.0, 0.0, 2.0, 1.0); return; }
         float dr = max(aG.y, 0.001); vec3 p = aP.xyz + aV.xyz * (1.0 - exp(-dr * age)) / dr - vec3(0.0, 0.5 * aG.x * age * age, 0.0);
-        float e = 1.0 - pow(1.0 - k, 3.0); float s = mix(aS.x, aS.y, (ty == 4.0 || ty == 5.0 || ty == 1.0 || ty == 7.0) ? e : k);
+        float e = 1.0 - pow(max(1.0 - k, 0.0), 3.0); float s = mix(aS.x, aS.y, (ty == 4.0 || ty == 5.0 || ty == 1.0 || ty == 7.0) ? e : k);
         if (ty == 5.0) { vec3 q = p + vec3(position.x, 0.0, position.y) * s; gl_Position = projectionMatrix * viewMatrix * vec4(q, 1.0); return; }
         vec4 mv = viewMatrix * vec4(p, 1.0);
         if (ty == 2.0) { vec3 v = aV.xyz * exp(-dr * age) - vec3(0.0, aG.x * age, 0.0); vec3 vv = (viewMatrix * vec4(v, 0.0)).xyz; vec2 d = normalize(vv.xy + vec2(1e-5)); float L = s * (1.0 + length(v) * 0.10); mv.xy += d * position.y * L + vec2(d.y, -d.x) * position.x * s * 0.34; }
@@ -83,7 +83,7 @@ export function createFX(scene, W, tierK = 1, layerHide = []) {
   const BN = 26, bg = new THREE.BufferGeometry(), bp = new Float32Array(BN * 6), bu = new Float32Array(BN * 4), bi = []; for (let i = 0; i < BN - 1; i++) bi.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
   bg.setAttribute("position", new THREE.BufferAttribute(bp, 3)); bg.setAttribute("uv", new THREE.BufferAttribute(bu, 2)); bg.setIndex(bi);
   const bm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uTime, uCol: { value: new THREE.Color(0.3, 0.8, 1) }, uK: { value: 0 } }, vertexShader: "varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `varying vec2 vU; uniform vec3 uCol; uniform float uK, uTime; ${NOISE} void main(){ float a = vU.x, e = vU.y; float n = fb(vec2(a * 5.0, e * 9.0)); float body = smoothstep(a * 0.95, 1.0, e + n * 0.18) * (1.0 - a); float edge = smoothstep(0.86, 0.98, e) * (1.0 - a); float ink = step(0.5, body + n * 0.35 - 0.1); vec3 c = uCol * body * 1.9 + uCol * ink * (1.0 - a) * 0.9 + vec3(1.0) * edge * 2.2 + vec3(1.0) * pow(1.0 - a, 7.0) * body * 1.4; gl_FragColor = vec4(c * uK, 1.0); }` });
+    fragmentShader: `varying vec2 vU; uniform vec3 uCol; uniform float uK, uTime; ${NOISE} void main(){ float a = vU.x, e = vU.y; float n = fb(vec2(a * 5.0, e * 9.0)); float body = smoothstep(a * 0.95, 1.0, e + n * 0.18) * (1.0 - a); float edge = smoothstep(0.86, 0.98, e) * (1.0 - a); float ink = step(0.5, body + n * 0.35 - 0.1); vec3 c = uCol * body * 1.9 + uCol * ink * (1.0 - a) * 0.9 + vec3(1.0) * edge * 2.2 + vec3(1.0) * pow(max(1.0 - a, 0.0), 7.0) * body * 1.4; gl_FragColor = vec4(c * uK, 1.0); }` });
   const blade = add(new THREE.Mesh(bg, bm)); blade.renderOrder = 22; blade.visible = false; const hist = [];
 
   // ———— 刀弧：一笔月牙，先扫开再从尾巴散掉 ————
@@ -95,7 +95,7 @@ export function createFX(scene, W, tierK = 1, layerHide = []) {
   let ac = 0;
 
   // ———— 冲击球 ————
-  const sph = new THREE.IcosahedronGeometry(1, 4), balls = []; for (let i = 0; i < 8; i++) { const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uCol: { value: new THREE.Color() }, uK: { value: 0 }, uSolid: { value: 0 } }, vertexShader: "varying vec3 vN, vV; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }", fragmentShader: "varying vec3 vN, vV; uniform vec3 uCol; uniform float uK, uSolid; void main(){ float f = abs(dot(normalize(vN), vV)); gl_FragColor = vec4(uCol * (pow(1.0 - f, 2.6) * 2.4 + uSolid * f) * uK, 1.0); }" }); const s = add(new THREE.Mesh(sph, m)); s.visible = false; s.renderOrder = 18; balls.push({ s, t: 9, d: 1, r0: 0, r1: 1, k: 1, solid: 0 }); }
+  const sph = new THREE.IcosahedronGeometry(1, 4), balls = []; for (let i = 0; i < 8; i++) { const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uCol: { value: new THREE.Color() }, uK: { value: 0 }, uSolid: { value: 0 } }, vertexShader: "varying vec3 vN, vV; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }", fragmentShader: "varying vec3 vN, vV; uniform vec3 uCol; uniform float uK, uSolid; void main(){ float f = abs(dot(normalize(vN), vV)); gl_FragColor = vec4(uCol * (pow(max(1.0 - f, 0.0), 2.6) * 2.4 + uSolid * f) * uK, 1.0); }" }); const s = add(new THREE.Mesh(sph, m)); s.visible = false; s.renderOrder = 18; balls.push({ s, t: 9, d: 1, r0: 0, r1: 1, k: 1, solid: 0 }); }
   let bc = 0;
   const ball = (p, r0, r1, d, col, k = 1, solid = 0) => { const b = balls[bc]; bc = (bc + 1) % balls.length; Object.assign(b, { t: 0, d, r0, r1, k, solid }); b.s.position.copy(p); b.s.material.uniforms.uCol.value.set(...col); b.s.visible = true; };
 
