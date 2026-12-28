@@ -10,7 +10,7 @@ def smooth_tab(t):
         y = T[:, c]; m = np.gradient(y, x); i = np.clip(np.searchsorted(x, t) - 1, 0, len(x) - 2); h = x[i + 1] - x[i]; u = (t - x[i]) / h
         out.append((2*u**3-3*u**2+1)*y[i] + (u**3-2*u**2+u)*h*m[i] + (-2*u**3+3*u**2)*y[i+1] + (u**3-u**2)*h*m[i+1])
     return out
-L = 5.1; N = 300; START = Vector((-.62, 1.15, -1.75)); D0 = Vector((-.20, -.72, .72)).normalized(); D1 = Vector((.86, -.40, .30)).normalized()
+L = 5.55; N = 300; START = Vector((-.80, 1.25, -1.85)); D0 = Vector((-.20, -.72, .72)).normalized(); D1 = Vector((.86, -.40, .30)).normalized()
 P = [START.copy()]; D = []
 for i in range(N + 1):
     f = i / N; f = f * f * (3 - 2 * f); d = D0.slerp(D1, f); D.append(d)
@@ -50,34 +50,35 @@ blade((-.385, .002, 0), (0, 0, 1), .13, [[0,.02,-.07],[.3,-.012,-.085],[.55,-.04
 eye = mat("eye", (.004, .004, .006), .03, coat=1)
 for sg in (1, -1): t = .134; w = float(np.interp(t, tt, hw)); e = ball(put(.5 - t * .93, -.0035, (w - .0035) * sg), .0072 * L, eye)
 # —— 舷窗：白瓷圈 + 铜螺丝，里面是一面立着的水
-R = 1.42; white = mat("ring", (.93, .96, .98), .16, coat=1); brass = mat("brass", (1, .62, .2), .2, 1); CX, CZ = -.10, -.22
-def lathe(prof, m, n=200):
-    V = [(CX + r * math.cos(a), y, CZ + r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, n, endpoint=False) for r, y in prof]; k = len(prof); o = mesh("l", V, [(i * k + j, i * k + j + 1, ((i + 1) % n) * k + j + 1, ((i + 1) % n) * k + j) for i in range(n) for j in range(k - 1)], m); return o
-c = [(R + .19 + .19 * math.cos(a), -.02 - .2 * max(0, math.sin(a)) ** .6) for a in np.linspace(0, math.pi, 30)]; lathe(c[::-1], white); lathe([(R + .005, -.02), (R + .005, .5)], white); lathe([(R - .035, .05), (R - .035, -.10), (R - .01, -.13), (R + .03, -.13)], brass)
-for i in range(8): a = i / 8 * 2 * math.pi + .39; bpy.ops.mesh.primitive_uv_sphere_add(radius=.062, location=(CX + (R + .19) * math.cos(a), -.215, CZ + (R + .19) * math.sin(a))); o = bpy.context.object; o.scale.y = .5; o.data.materials.append(brass); bpy.ops.object.shade_smooth()
+CX, CZ = 0, 0
 E0 = None
 for i in range(N, -1, -1):
     if P[i].y < .12: E0 = P[i]; break
-n = 260; V = []; C = []
-for i in range(n):
-    for j in range(n):
-        x, z = CX + (i / (n - 1) * 2 - 1) * R * 1.02, CZ + (j / (n - 1) * 2 - 1) * R * 1.02; d = math.hypot(x - E0.x, z - E0.z); w = .055 * math.sin(d * 15) * math.exp(-d * 1.1) + .018 * noise.noise(Vector((x * 1.6, z * 1.6, 3))); V.append((x, .12 - w, z)); k = ss(.2, 1.9, d); C.append(lerp(lerp((.10, .75, .95), (.0, .30, .72), ss(0, .5, k)), (.0, .06, .34), ss(.35, 1, k)))
-F = [(i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1) for i in range(n - 1) for j in range(n - 1) if math.hypot(V[i * n + j][0] - CX, V[i * n + j][2] - CZ) < R + .01]
-mesh("water", V, F, mat("wat", (1, 1, 1), .05, coat=1, vc=True), cols=np.array(C))
+n = 900; V = []; C = []; W = 3.4
+xs = np.linspace(-W, W, n); X, Z = np.meshgrid(xs, xs, indexing="ij"); dd = np.hypot(X - E0.x, Z - E0.z)
+h = .06 * np.sin(dd * 9.5 - .6) * np.exp(-dd * .75) * np.clip(dd / .5, 0, 1); rg = np.random.default_rng(5)
+warp = .35 * np.sin(X * 1.3 + 1.7 * np.sin(Z * .9)) + .25 * np.sin(Z * 1.9 + X * .7)
+for k in range(46):
+    a = rg.normal(.6, .75); f = 1.6 * 1.075 ** k; ph = rg.uniform(0, 6.28); h += .060 / f ** 1.12 * np.sin(f * (X * math.cos(a) + Z * math.sin(a)) + ph + 2.2 * warp * min(1, 2 / f) * 2)
+sst = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+k1 = sst(.2, 1.7, dd)[..., None]; k2 = sst(1.2, 3.9, np.hypot(X - E0.x * .5, Z - E0.z * .5 - .6))[..., None]; col = np.array((.05, .72, .80)) * (1 - k1) + np.array((.0, .24, .50)) * k1; col = col * (1 - k2) + np.array((.0, .045, .20)) * k2
+crest = sst(.035, .14, h)[..., None]; col = col * (1 - .35 * crest) + np.array((.1, .75, .85)) * .35 * crest
+fo = np.zeros_like(X)
+for i in range(0, n, 3):
+    for j in range(0, n, 3):
+        if dd[i, j] < 2.4: q = noise.fractal(Vector((X[i, j] * 2.6, Z[i, j] * 2.6, 8)), .7, 2.1, 6); fo[i:i+3, j:j+3] = max(0, 1 - abs(q) * 5.5) * max(0, 1 - dd[i, j] / 1.9) ** 1.3
+for _ in range(4): fo = (fo + np.roll(fo, 1, 0) + np.roll(fo, -1, 0) + np.roll(fo, 1, 1) + np.roll(fo, -1, 1)) / 5
+fo = np.clip(fo * 1.5, 0, 1)[..., None] * .85; col = col * (1 - fo) + np.array((.93, .99, 1)) * fo; h += .02 * fo[..., 0]
+V = np.stack([X, .12 - h, Z], -1).reshape(-1, 3); idx = np.arange(n * n).reshape(n, n); F = np.stack([idx[:-1, :-1], idx[1:, :-1], idx[1:, 1:], idx[:-1, 1:]], -1).reshape(-1, 4)
+mesh("water", V.tolist(), F.tolist(), mat("wat", (1, 1, 1), .07, coat=1, vc=True), cols=col.reshape(-1, 3))
 # 水花：一圈水冠 + 飞出来的水珠
-dirs = D[N]; u1 = dirs.orthogonal().normalized(); u2 = dirs.cross(u1); wm = mat("drop", (.85, .97, 1), .03, trans=.9, ior=1.33, emit=(.4, .85, 1), es=.10); foam = mat("foam", (.95, .99, 1), .3)
+dirs = D[N]; u1 = dirs.orthogonal().normalized(); u2 = dirs.cross(u1); wm = mat("drop", (.85, .97, 1), .03, trans=.9, ior=1.33, emit=(.4, .85, 1), es=.10); foam = mat("foam", (.95, .99, 1), .15, coat=1)
 V = []; a, b = 180, 26
 for i in range(a):
     g = i / a * 2 * math.pi; H = .34 + .30 * max(0, noise.noise(Vector((math.cos(g) * 2.2, math.sin(g) * 2.2, 1)))) + .34 * max(0, math.sin(g * 8.5 + 2 * math.sin(g * 2))) ** 3
     for j in range(b): f = j / (b - 1); r = .36 + .42 * f ** 1.5 + .03 * math.sin(g * 9) * f; y = .15 - H * math.sin(f * 1.75) ; V.append((E0.x + r * math.cos(g), y, E0.z + r * math.sin(g)))
 o = mesh("crown", V, [(i * b + j, ((i + 1) % a) * b + j, ((i + 1) % a) * b + j + 1, i * b + j + 1) for i in range(a) for j in range(b - 1)], wm); m = o.modifiers.new("s", "SOLIDIFY"); m.thickness = .035
 for i in range(230):
-    g = random.random() * 2 * math.pi; q = random.random(); r = .5 + 1.1 * q ** 1.3; y = -.1 - random.random() * (1.1 - .5 * q); rr = .012 + .075 * random.random() ** 3; ball((E0.x + r * math.cos(g), y, E0.z + r * math.sin(g) + .12), rr, wm if i % 3 else foam, 16)
-# 墙
-n = 420; V = []; C = []
-for i in range(n):
-    for j in range(n): x, z = (i / (n - 1) * 2 - 1) * 5, (j / (n - 1) * 2 - 1) * 5; V.append((x, 0, z)); C.append(lerp((.0, .16, .42), (.05, .72, .86), ss(-2.6, 2.6, z + x * .35)))
-F = [(i * n + j, (i + 1) * n + j, (i + 1) * n + j + 1, i * n + j + 1) for i in range(n - 1) for j in range(n - 1) if math.hypot(V[i * n + j][0] - CX, V[i * n + j][2] - CZ) > R + .1]
-mesh("wall", V, F, mat("wall", (1, 1, 1), .45, coat=.3, vc=True), cols=np.array(C))
+    g = random.random() * 2 * math.pi; q = random.random(); r = .5 + 1.1 * q ** 1.3; y = -.1 - random.random() * (1.1 - .5 * q); rr = .012 + .075 * random.random() ** 3; ball((E0.x + r * math.cos(g), y, E0.z + r * math.sin(g) + .12), rr, wm if i % 7 else foam, 16)
 area((-2.6, -6, 5), (0, 0, 0), 1.6, 1000, (1, .97, .9)); area((4.5, -3.5, -1.5), (0, 0, 0), 3, 170, (.4, .8, 1)); area((.5, -7, .5), (0, 0, 0), 5, 130, (1, 1, 1)); area((E0.x, .1, E0.z - .1), (E0.x, -2, E0.z + .6), .8, 25, (.4, .95, 1))
 cam((.50, -8.2, .0), (.06, 0, -.06), 67); s.render.filepath = OUT; bpy.ops.render.render(write_still=True)
