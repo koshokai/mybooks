@@ -1,6 +1,9 @@
-# 上传到 App Store Connect。手动点 Run workflow，选一个 App，就会签名、上传到 TestFlight；上架审核还要自己在网页上点提交
+# 上传到 App Store Connect 的 TestFlight。两种走法：
+#   自动：改 apps/release.json（写上要发哪几个 App）并推送，先装进模拟器点进去检查，没闪退才签名上传
+#   手动：点 Run workflow，选一个 App，直接签名上传
+# 换 Build、提交审核都要自己在苹果网页上点，这里不碰
 # 要先在仓库的 Settings → Secrets and variables → Actions 里存四样：APPLE_TEAM_ID、ASC_ISSUER_ID、ASC_KEY_ID、ASC_KEY_P8
-# 推送代码时只做到“打出正式包”这一步，用来确认随时能上传，不签名也不上传
+# 其他推送只做到“打出正式包”这一步，用来确认随时能上传，不签名也不上传
 name: 上传 App Store
 on:
   workflow_dispatch:
@@ -12,22 +15,44 @@ on:
         required: true
   push:
     branches: [claude/modest-keller-40uy8e]
-    paths: [".github/workflows/app-store.yml", "apps/*/ios/**"]
+    paths: [".github/workflows/app-store.yml", "apps/*/ios/**", "apps/release.json"]
 permissions:
   contents: read
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs: { apps: "${{ steps.p.outputs.apps }}", upload: "${{ steps.p.outputs.upload }}", auto: "${{ steps.p.outputs.auto }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - id: p
+        env: { ONE: "${{ inputs.app }}", BEFORE: "${{ github.event.before }}" }
+        run: |
+          if [ -n "$ONE" ]; then echo "apps=[\"$ONE\"]" >> "$GITHUB_OUTPUT"; echo "upload=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          git cat-file -e "$BEFORE^{commit}" 2>/dev/null || BEFORE=HEAD^
+          if git diff --name-only "$BEFORE" HEAD | grep -qx apps/release.json; then
+            A=$(jq -ce '.apps | if type == "array" and length > 0 and all(. == "mech" or . == "aquarium") then unique else error("apps 只能写 mech、aquarium") end' apps/release.json)
+            echo "apps=$A" >> "$GITHUB_OUTPUT"; echo "upload=true" >> "$GITHUB_OUTPUT"; echo "auto=true" >> "$GITHUB_OUTPUT"
+          else echo 'apps=["aquarium","mech"]' >> "$GITHUB_OUTPUT"; fi
+  tap:
+    needs: plan
+    if: needs.plan.outputs.auto == 'true'
+    uses: ./.github/workflows/app-boot.yml
+    with: { apps: "${{ needs.plan.outputs.apps }}" }
   ios:
+    needs: [plan, tap]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && (needs.tap.result == 'success' || (needs.tap.result == 'skipped' && needs.plan.outputs.auto != 'true')) }}
     runs-on: macos-26
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        app: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.app) || '["aquarium","mech"]') }}
+        app: ${{ fromJSON(needs.plan.outputs.apps) }}
     concurrency: { group: "app-store-${{ matrix.app }}", cancel-in-progress: false }
     defaults: { run: { working-directory: "apps/${{ matrix.app }}" } }
     steps:
       - name: 看看四样钥匙齐不齐
-        if: github.event_name == 'workflow_dispatch'
+        if: needs.plan.outputs.upload == 'true'
         working-directory: .
         env: { T: "${{ secrets.APPLE_TEAM_ID }}", I: "${{ secrets.ASC_ISSUER_ID }}", K: "${{ secrets.ASC_KEY_ID }}", P: "${{ secrets.ASC_KEY_P8 }}" }
         run: |
@@ -44,7 +69,7 @@ jobs:
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -archivePath build/App.xcarchive CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION=${{ github.run_number }} archive | tail -20
           APP=build/App.xcarchive/Products/Applications/App.app; du -sh "$APP"; plutil -p "$APP/Info.plist" | grep -E "BundleIdentifier|BundleVersion|ShortVersion|DisplayName|DTXcode|MinimumOS"
       - name: 签名并上传
-        if: github.event_name == 'workflow_dispatch'
+        if: needs.plan.outputs.upload == 'true'
         env: { TEAM: "${{ secrets.APPLE_TEAM_ID }}", ISSUER: "${{ secrets.ASC_ISSUER_ID }}", KEY: "${{ secrets.ASC_KEY_ID }}", P8: "${{ secrets.ASC_KEY_P8 }}" }
         run: |
           set -o pipefail; umask 077; K="$RUNNER_TEMP/key.p8"; trap 'rm -f "$K"' EXIT; printf '%s\n' "$P8" > "$K"

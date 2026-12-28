@@ -2,12 +2,15 @@
 name: App 点进去检查
 on:
   workflow_dispatch:
+  workflow_call: # 发新版时由“上传 App Store”叫来，只查要发的那几个
+    inputs:
+      apps: { type: string, required: true }
   push:
     branches: [claude/modest-keller-40uy8e]
     paths: [".github/workflows/app-boot.yml", "apps/uitest/**", "apps/*/ios/**", "apps/*/src/**", "worlds/aquarium/**", "worlds/mech/**", "shared/*.js"]
 permissions:
   contents: read
-concurrency: { group: app-boot, cancel-in-progress: true }
+concurrency: { group: "app-boot-${{ inputs.apps && github.run_id || github.ref }}", cancel-in-progress: true }
 jobs:
   tap:
     runs-on: macos-26
@@ -15,27 +18,25 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { name: mech-old, app: mech, ref: 5fe280528901fe304917054384d6bd1582013fff }
-          - { name: mech, app: mech, ref: "" }
-          - { name: aquarium, app: aquarium, ref: "" }
+        name: ${{ fromJSON(inputs.apps || '["mech-old","mech","aquarium"]') }}
+    env: { APP: "${{ matrix.name == 'mech-old' && 'mech' || matrix.name }}" }
     name: tap (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
-        with: { ref: "${{ matrix.ref || github.sha }}", path: src }
+        with: { ref: "${{ matrix.name == 'mech-old' && '5fe280528901fe304917054384d6bd1582013fff' || github.sha }}", path: src }
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
-      - working-directory: src/apps/${{ matrix.app }}
+      - working-directory: src/apps/${{ env.APP }}
         run: |
           set -o pipefail; npm ci --ignore-scripts && npm rebuild esbuild && npm run build && npx cap sync ios
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -5
       - name: 点进去
-        env: { APP_ID: "io.github.koshokai.${{ matrix.app }}", TEST_RUNNER_APP_ID: "io.github.koshokai.${{ matrix.app }}" }
+        env: { APP_ID: "io.github.koshokai.${{ env.APP }}", TEST_RUNNER_APP_ID: "io.github.koshokai.${{ env.APP }}" }
         run: |
           which xcodegen || brew install xcodegen >/dev/null
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;L=[d for r in json.load(sys.stdin)['devices'].values() for d in r if d['name'].startswith('iPhone')];print(([d for d in L if 'Pro' in d['name']] or L)[-1]['udid'])")
-          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b | tail -1; xcrun simctl install "$ID" src/apps/${{ matrix.app }}/build/Build/Products/Release-iphonesimulator/App.app
+          xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b | tail -1; xcrun simctl install "$ID" src/apps/${{ env.APP }}/build/Build/Products/Release-iphonesimulator/App.app
           cd apps/uitest; xcodegen generate -q; set +e
           xcodebuild test -project TapTest.xcodeproj -scheme TapTest -destination "id=$ID" -resultBundlePath out.xcresult CODE_SIGNING_ALLOWED=NO > test.log 2>&1; R=$?
           grep -E "闪退|error:|Test Case|TEST " test.log | cut -c1-240 | head -30
