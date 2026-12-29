@@ -48,5 +48,5 @@ export const deepOpen = (P, n) => ALL || deep(P.st, n);
 /** 这一关打完以后去哪：战役线上的下一个 */
 export const after = (n) => NODES[NODES.indexOf(n) + 1] || null;
 /** 去太空关的网址（相对 worlds/mech/） */
-export const spaceURL = (n) => `space/?act=${n.act}&at=${n.k}${ALL ? "&all" : ""}`;
+export const spaceURL = (n) => /* 文件名要写全：App 里只写文件夹会被送回首页，黑屏 */ `space/index.html?act=${n.act}&at=${n.k}${ALL ? "&all" : ""}`;
 export { LEVELS, WORLDS };

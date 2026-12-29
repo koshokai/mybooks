@@ -1,4 +1,4 @@
-# 点进去检查：把 App 装进模拟器，像人一样点进游戏，中途闪退就报错。mech-old 是会闪退的旧版，用来证明这个检查真能抓到
+# 点进去检查：把 App 装进模拟器，像人一样点进游戏，中途闪退就报错。mech-old 是会闪退的旧版，用来证明这个检查真能抓到；mech-12 是进太空就黑屏的旧版，用来证明“走一遍”真能抓到
 name: App 点进去检查
 on:
   workflow_dispatch:
@@ -7,24 +7,24 @@ on:
       apps: { type: string, required: true }
   push:
     branches: [claude/modest-keller-40uy8e]
-    paths: [".github/workflows/app-boot.yml", "apps/uitest/**", "apps/*/ios/**", "apps/*/src/**", "worlds/aquarium/**", "worlds/mech/**", "shared/*.js"]
+    paths: [".github/workflows/app-boot.yml", "apps/uitest/**", "apps/ci/**", "apps/*/ios/**", "apps/*/src/**", "worlds/aquarium/**", "worlds/mech/**", "shared/*.js"]
 permissions:
   contents: read
 concurrency: { group: "app-boot-${{ inputs.apps && github.run_id || github.ref }}", cancel-in-progress: true }
 jobs:
   tap:
     runs-on: macos-26
-    timeout-minutes: 35
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        name: ${{ fromJSON(inputs.apps || '["mech-old","mech","aquarium"]') }}
-    env: { APP: "${{ matrix.name == 'mech-old' && 'mech' || matrix.name }}" }
+        name: ${{ fromJSON(inputs.apps || '["mech-old","mech-12","mech","aquarium"]') }}
+    env: { APP: "${{ startsWith(matrix.name, 'mech') && 'mech' || matrix.name }}" }
     name: tap (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
-        with: { ref: "${{ matrix.name == 'mech-old' && '5fe280528901fe304917054384d6bd1582013fff' || github.sha }}", path: src }
+        with: { ref: "${{ matrix.name == 'mech-old' && '5fe280528901fe304917054384d6bd1582013fff' || matrix.name == 'mech-12' && '35567cdae491352dd81ad7fb6b705cbf7c33ef89' || github.sha }}", path: src }
       - uses: actions/setup-node@v4
         with: { node-version: 24 }
       - working-directory: src/apps/${{ env.APP }}
@@ -46,6 +46,14 @@ jobs:
           j=json.loads(open(sys.argv[1]).read().split('\n',1)[1]); I=j['usedImages']; print('崩溃报告',j.get('bundleInfo',{}).get('CFBundleIdentifier'),j['exception'].get('signal'))
           for a in (j.get('lastExceptionBacktrace') or [])[:9]: print('   ',I[a['imageIndex']].get('name'),str(a.get('symbol'))[:120])" "$f"; done
           if [ "${{ matrix.name }}" = mech-old ]; then [ $R != 0 ] && echo "结果：旧版如预期闪退，检查有效" || echo "::warning::旧版没有闪退，这个检查没重现问题"; exit 0; fi
+          exit $R
+      # 真 App 里把整条战役 / 所有展厅走一遍：有一处进不去、黑屏、闪退，就不许上传
+      - name: 走一遍
+        if: ${{ !cancelled() && matrix.name != 'mech-old' }}
+        run: |
+          set +e; ID=$(xcrun simctl list devices booted -j | python3 -c "import json,sys;print([d for r in json.load(sys.stdin)['devices'].values() for d in r][0]['udid'])")
+          apps/ci/walk.sh ${{ env.APP }} "$ID" src/apps/${{ env.APP }}/build/Build/Products/Release-iphonesimulator/App.app apps/uitest/shots; R=$?
+          if [ "${{ matrix.name }}" = mech-12 ]; then [ $R != 0 ] && { echo "结果：build 12 如预期被拦下，检查有效"; exit 0; } || { echo "::error::build 12 的黑屏没被抓到，检查无效"; exit 1; }; fi
           exit $R
       - uses: actions/upload-artifact@v4
         if: always()

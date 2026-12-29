@@ -46,4 +46,7 @@ if (native) {
 const gone = () => SplashScreen.hide({ fadeOutDuration: 400 }).catch(quiet);
 if (native && /land\.html/.test(location.pathname)) { const T = setInterval(() => { try { const D = frames[0] && frames[0].document; if (D && D.querySelector("#load") && D.readyState !== "loading") { clearInterval(T); setTimeout(gone, 250); } } catch (e) {} }, 100); setTimeout(gone, 6000); }
 
+/* 保险：框里要是没打开游戏页面（地址不对、文件没取到），就只剩黑屏。等 6 秒还是空的，自己回主页 */
+if (/land\.html/.test(location.pathname)) { let bad = 0; setInterval(() => { if (document.hidden) return; let ok = false; try { ok = !!frames[0].document.querySelector("#dock, #load"); } catch (e) {} bad = ok ? 0 : bad + 1; if (bad >= 6) { bad = 0; const f = document.getElementById("f"); if (f) f.src = "/worlds/mech/index.html?back"; } }, 1000); }
+
 window.WXNative = { native, platform: Capacitor.getPlatform(), tap, flush, ready: (native ? Promise.race([restore(), new Promise((r) => setTimeout(r, 2500))]) : Promise.resolve()).catch(quiet).then(() => { ready = true; }) };

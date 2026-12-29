@@ -8,7 +8,7 @@ import { NEAR, loadModel } from "../../js/lan.js";
 import { createSound } from "./sound.js";
 import { createQuality } from "./quality.js";
 import { createSim, DEX } from "./sim.js";
-import * as gear from "../../js/gear.js"; import { SIG, sigText, chips } from "../../js/boss.js"; import { cut, ready as cutReady } from "../../js/cut.js";
+import * as gear from "../../js/gear.js"; import { SIG, sigText, chips } from "../../js/boss.js"; import { cut, release, ready as cutReady } from "../../js/cut.js";
 import { after, actOf, chapOf, nodeOf, spaceURL } from "../../js/campaign.js";
 import { kit, DID } from "./kit.js";
 import { createMission, STAGES, OPENING } from "./mission.js";
@@ -40,7 +40,7 @@ const keep = () => { try { localStorage.setItem(SAVE, JSON.stringify(save)); } c
 let unit = valid(share("unit", "")); const DN = Math.min(2, Math.max(0, share("diff", 1) | 0)), diff = DID[DN], DNAME = ["巡航", "标准", "深渊"][DN], RK = (AR[["easy", "rank", "deep"][DN]] ||= []), LVL = (ROUTE ? 2 + (ACT - 6) * 2 : 8 + ACT) + DN * 2; gear.seen(LVL);
 const shell = (() => { try { return parent !== window && parent.__mechShell; } catch { return null; } })();
 
-const canvas = $("#c"), PL = createPipeline(canvas), { renderer, tier, fin } = PL, scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, 1, 0.6, 9000), audio = createSound(), input = createInput($("#ui"), canvas); input.sens = save.sens;
+release($("#c")); const canvas = $("#c"), PL = createPipeline(canvas), { renderer, tier, fin } = PL, scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(58, 1, 0.6, 9000), audio = createSound(), input = createInput($("#ui"), canvas); input.sens = save.sens;
 const sun = new THREE.DirectionalLight(0xfff1de, 4.6), rim = new THREE.DirectionalLight(0x7fb4d8, 0.85); sun.castShadow = true; sun.shadow.mapSize.setScalar(Math.min(tier.shadow, 1536)); sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.07; Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 190 }); rim.position.copy(PLANET).multiplyScalar(100); scene.add(sun, sun.target, rim, rim.target); NEAR.value = 7;
 let solids = null, turn = null, str = null, look = null, ansT = 0, sunC = null, port = null, ship = null, vista = null, S, M, view, hud, sky, rocks, dock, dust, mode = "load", time = 0, last = 0, prS = 1, paused = false, slowT = 0, cine = null, fade = 1, fadeTo = 1, hurts = [], quality, frame = 0, hintQ = [], hintT = 0, seen = {}, nextName = "", ans = 0, lookRing = 0, orbit = 0.5; const LOW = matchMedia("(max-height: 560px)");
 

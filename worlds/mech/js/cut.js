@@ -25,3 +25,5 @@ export async function cut(to, { tr = (s) => s, replace = false } = {}) {
 const back = (v, top) => { try { if (parent !== window && parent.__mechShell && window.frameElement) window.frameElement.style.background = top ? `${top}, ${v}` : v; } catch {} };
 function off() { for (const q of document.querySelectorAll("#cutx, #cutc")) q.remove(); }
 addEventListener("pageshow", (e) => e.persisted && off());
+/** 手机内存紧：离开这一页就马上把显存还回去。两页叠在一起最容易被系统关掉。（打着打着显卡被收走，由 shared/gl-safe.js 管） */
+export const release = (canvas) => addEventListener("pagehide", (e) => { if (!e.persisted) try { const g = canvas.getContext("webgl2") || canvas.getContext("webgl"), x = g && g.getExtension("WEBGL_lose_context"); if (x) x.loseContext(); } catch {} });
