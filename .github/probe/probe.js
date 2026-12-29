@@ -1,6 +1,6 @@
-/* 临时检查用（只在模拟器里注入，不进 App）：六轮自动开局、按潮涌键 */
+/* 临时检查用（只在模拟器里注入，不进 App）：三轮自动开局、按潮涌键 */
 (() => {
-  const R = [["g", "lan"], ["g", "sui"], ["g", "ting"], ["s", "lan"], ["s", "sui"], ["s", "ting"]], n = +(sessionStorage.getItem("probe") || 0), wait = (t) => new Promise((r) => setTimeout(r, t));
+  const R = [["g", "lan"], ["s", "lan"], ["s", "ting"]], n = +(sessionStorage.getItem("probe") || 0), wait = (t) => new Promise((r) => setTimeout(r, t));
   const tag = document.createElement("div"); tag.style.cssText = "position:fixed;left:50%;top:0;z-index:99999;font:700 13px/16px monospace;color:#0f0;background:#003;padding:0 4px"; const say = (s) => { tag.textContent = n + " " + (R[n] || []).join("-") + " " + s; };
   addEventListener("error", (e) => say("ERR " + e.message)); addEventListener("DOMContentLoaded", () => document.body.append(tag)); if (document.body) document.body.append(tag);
   const until = async (f, ms = 60000) => { const t = Date.now(); while (Date.now() - t < ms) { try { if (await f()) return true; } catch {} await wait(100); } return false; };

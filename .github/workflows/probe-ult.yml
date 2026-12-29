@@ -10,7 +10,7 @@ concurrency: { group: probe-ult, cancel-in-progress: true }
 jobs:
   ult:
     runs-on: macos-26
-    timeout-minutes: 55
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,11 +32,11 @@ jobs:
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;L=[d for r in json.load(sys.stdin)['devices'].values() for d in r if d['name'].startswith('iPhone')];print(([d for d in L if 'Pro' in d['name']] or L)[-1]['udid'])")
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b | tail -1; xcrun simctl install "$ID" apps/mech/build/Build/Products/Release-iphonesimulator/App.app
           xcrun simctl io "$ID" recordVideo --codec h264 --force ult.mov & V=$!; sleep 3; xcrun simctl launch "$ID" io.github.koshokai.mech
-          sleep 840; kill -INT $V; wait $V; ls -la ult.mov
+          sleep 380; kill -INT $V; wait $V; ls -la ult.mov
       - name: 抽帧
         run: |
           for i in $(seq 40); do which ffmpeg >/dev/null && break; sleep 5; done
           mkdir fr; ffprobe -v error -show_entries stream=width,height -show_entries format=duration -of csv=p=0 ult.mov
-          seq 6 836 | xargs -P 3 -I{} sh -c 'ffmpeg -v error -ss {} -i ult.mov -frames:v 1 -vf "scale=-2:426,scale=196:426" fr/$(printf %04d {}).png < /dev/null || true'
+          seq 20 0.5 376 | xargs -P 3 -I{} sh -c 'ffmpeg -v error -ss {} -i ult.mov -frames:v 1 -vf "scale=-2:426,scale=196:426" fr/$(printf %06.1f {}).png < /dev/null || true'
           ls fr | wc -l; ffmpeg -v error -pattern_type glob -i 'fr/*.png' -vf "transpose=2,tile=7x20" -q:v 5 all%d.jpg
           for f in all*.jpg; do echo "@@BEGIN $f"; base64 -b 3000 -i $f; echo "@@END"; done

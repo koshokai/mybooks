@@ -6,6 +6,15 @@ import { known } from "./i18n.js";
 /** 整句亮多久（毫秒） */
 export const FULL = 2000;
 let cx = null;
+/**
+ * 字幕区现在亮着哪几条，写在 #dock 的 data-on 上（如 "cue say"），“同一时间只出一条”的样式只看它。
+ * 不用 CSS 的 :has()：iPhone 上子元素换类名后 :has() 有时不更新，两条字会叠着出。
+ * 特别的几个词：dg = 要躲的警告，tk = 地面台词，full = 台词还是整句（没缩成一行）
+ */
+export function markDock(dock) {
+  const f = () => { const L = []; for (const e of dock.children) if (e.id && e.classList.contains("on")) { L.push(e.id); if (e.classList.contains("dg")) L.push("dg"); } const k = dock.querySelector(".tk"); if (k && k.classList.contains("on")) L.push("tk", ...(k.classList.contains("mini") ? [] : ["full"])); const s = L.join(" "); if (dock.dataset.on !== s) dock.dataset.on = s; };
+  new MutationObserver(f).observe(dock, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] }); f();
+}
 /** 按宽度拆句：el 用来取字体 */
 export function pieces(text, width, el) {
   cx ||= document.createElement("canvas").getContext("2d"); const c = getComputedStyle(el); cx.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;

@@ -362,13 +362,13 @@ body:not([data-cue=""])[data-cue] :is(#tut, #big, #goal) { opacity: 0 !important
 #hold i { display: block; height: 100%; background: currentColor; transform: scaleX(0); transform-origin: 0 50%; }
 #grade { display: flex; align-items: center; gap: 16px; padding: 7px 20px 7px 14px; background: rgba(5, 12, 20, .84); border-left: 4px solid var(--g, var(--am)); text-align: left; }
 /* 同一时间只出一条：招架读条 → 要躲的警告 → 评级 → 大字 → 台词 → 一般提示 → 按键提示。占领进度碰上台词时只留一条细线 */
-[data-mode="play"]:not(.schooling) #dock:has(#cue.on) > :not(#cue), [data-mode="play"]:not(.schooling) #dock:has(#alert.on.dg) > :not(#cue, #alert), [data-mode="play"] #dock:has(#grade.on) > :not(#cue, #alert.dg, #grade), [data-mode="play"] #dock:has(#big.on) > :is(#say, #tut, #hold, #alert:not(.dg)), [data-mode="play"] #dock:has(#say.on) > :is(#alert:not(.dg), #tut), #dock:has(#alert.on, #hold.on) > #tut { display: none; }
-#dock:has(#say.on) > #hold.on { padding: 0; background: none; } #dock:has(#say.on) > #hold.on > span { display: none; } #dock:has(#say.on) > #hold.on > p { margin: 0; height: 4px; }
+[data-mode="play"]:not(.schooling) #dock#dock[data-on~="cue"] > :not(#cue), [data-mode="play"]:not(.schooling) #dock#dock[data-on~="dg"] > :not(#cue, #alert), [data-mode="play"] #dock#dock[data-on~="grade"] > :not(#cue, #alert.dg, #grade), [data-mode="play"] #dock#dock[data-on~="big"] > :is(#say, #tut, #hold, #alert:not(.dg)), [data-mode="play"] #dock#dock[data-on~="say"] > :is(#alert:not(.dg), #tut), #dock#dock:is([data-on~="alert"], [data-on~="hold"]) > #tut { display: none; }
+#dock#dock[data-on~="say"] > #hold.on { padding: 0; background: none; } #dock#dock[data-on~="say"] > #hold.on > span { display: none; } #dock#dock[data-on~="say"] > #hold.on > p { margin: 0; height: 4px; }
 #say.mini { width: 100%; display: flex; align-items: baseline; text-align: left; font-size: 15px; } #say.mini span { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
 .touch #dock { left: calc(var(--l) + 230px); right: calc(var(--r) + 248px); width: auto; bottom: calc(var(--b) - 2px); gap: 4px; }
 .schooling .pads :is(.rise, .sink, .call, .part, .aim) { display: none; }
 .schooling #dock #alert.on { display: block !important; }
-.schooling #dock:has(#coach.on) { bottom: calc(var(--b) + 46px); }
+.schooling #dock#dock[data-on~="coach"] { bottom: calc(var(--b) + 46px); }
 .touch.schooling #dock { left: calc(var(--l) + 196px); right: calc(var(--r) + 236px); bottom: calc(var(--b) - 2px); }
 .touch.cine #dock { left: 0; right: 0; bottom: 6vh; width: 70vw; }
 .touch #tut { font-size: 13px; padding: 4px 10px; }
@@ -412,7 +412,7 @@ html[lang="en"] :is(#load, .ttl) h1 { letter-spacing: 0; }
 /* 出招提示：中文是一个字的方块，英文是一个词，方块按词宽撑开 */
 html[lang="en"] #cue strong { width: auto; min-width: 54px; padding: 0 9px; font-size: 19px; } html[lang="en"] #cue p i { width: auto; padding: 0 7px; border-radius: 11px; font-size: 11px; }
 @media (max-height: 460px) { html[lang="en"] #cue strong { font-size: 15px; min-width: 40px; padding: 0 7px; } html[lang="en"] #cue p i { font-size: 10px; padding: 0 6px; } }
-@media (max-height: 460px) { html[lang="en"] .touch.schooling #dock:has(#coach.on) { bottom: calc(var(--b) + 12px); } }
+@media (max-height: 460px) { html[lang="en"] .touch.schooling #dock#dock[data-on~="coach"] { bottom: calc(var(--b) + 12px); } }
 /* 窄屏手机：字幕、横幅、战果格子收紧 */
 html[lang="en"] #say b { white-space: nowrap; }
 @media (max-width: 740px) {

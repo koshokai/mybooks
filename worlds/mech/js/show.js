@@ -159,8 +159,8 @@ export function createShow({ sfx = () => {} } = {}) {
   function tWait(ms, f) { clearTimeout(tT); tT = setTimeout(() => { if (tW > 0) { const w = tW; tW = 0; tWait(w, f); } else f(); }, ms); }
   /** 战斗里：整句亮够两秒，缩成一行，长句一段一段出完 */
   function tMini(l) {
-    const left = Math.max(0, l.ms - FULL); if (document.body.dataset.mode !== "play" || left < 700) return tWait(left, tNext); clearTimeout(tS); clearInterval(tY); if (tFace) tFace.classList.remove("pt-speak");
-    tk1.firstElementChild.textContent = tkNm.textContent; tk.classList.add("mini"); const box = tk1.lastElementChild, L = pieces(l.text, box.clientWidth, box), T = share(L, left); let i = 0; const go = () => { if (i >= L.length) return tNext(); box.textContent = L[i]; tWait(T[i++], go); }; go();
+    const left = Math.max(0, l.ms - FULL); if (document.body.dataset.mode !== "play" || left < 700) return tWait(left, tNext); if (!tk.offsetWidth && (l.hid = (l.hid || 0) + 1) < 16) return tWait(200, () => tMini(l)); /* 正被警告盖着：量不出宽度，等露出来再缩 */ clearTimeout(tS); clearInterval(tY); if (tFace) tFace.classList.remove("pt-speak");
+    tk1.firstElementChild.textContent = tkNm.textContent; tk.classList.add("mini"); const box = tk1.lastElementChild, L = pieces(l.text, box.clientWidth || 300, box), T = share(L, left); let i = 0; const go = () => { if (i >= L.length) return tNext(); box.textContent = L[i]; tWait(T[i++], go); }; go();
   }
   function tNext() {
     tStop(); tW = Math.max(0, Math.min(3200, tC - performance.now())); if (held) return; const l = (cur = tq.shift()); t0 = performance.now(); if (!l) { tOn = false; tk.classList.remove("on"); return; } tOn = true;

@@ -25,7 +25,7 @@ import { createInput } from "./input.js";
 import { createResult, total } from "./result.js";
 import { KEY, crew, valid, names, voice, allyName, localize } from "./cast.js";
 import { LANG, EN, PACE, t as T, known, watch, page } from "../../js/i18n.js";
-import { pieces, share as shareT, FULL } from "../../js/oneline.js";
+import { pieces, share as shareT, FULL, markDock } from "../../js/oneline.js";
 import { UNITS } from "../../js/units.js"; import { LEN as ULEN, FIN as UFIN } from "../../js/ultra.js";
 if (LANG !== "zh") { localize({ t: T, known, lang: LANG }); page(); watch(); } // 日文、英文版：页面上的字统一在这里换
 
@@ -110,7 +110,7 @@ async function start(i) { if (mode !== "hub" || gone) return; if (rookie() || qs
 /** 开场白：一句一句出，点一下跳到下一句 */
 function story(L) { return new Promise((ok) => { const el = $("#story"); el.hidden = false; let i = -1, tm; const next = () => { clearTimeout(tm); i++; if (i >= L.length) { el.hidden = true; el.onclick = null; removeEventListener("keydown", key); ok(); return; } const p = el.querySelector("p"); p.classList.remove("on"); setTimeout(() => { p.textContent = L[i]; void p.offsetWidth; p.classList.add("on"); }, 260); tm = setTimeout(next, 1700 + L[i].length * 125); }, key = (e) => { if (!e.repeat && (e.key === "Enter" || e.key === " ")) next(); }; el.onclick = next; addEventListener("keydown", key); next(); }); }
 /** 入学：第一次出击前先试飞一圈；学完或跳过，回长明号再正式出击 */
-const coach = createCoach({ dock: $("#dock"), tr: T, sfx: (n) => audio.play(n, 0.7), onSkip: () => schoolEnd(true) }); let schNext = -1, schT = 0;
+markDock($("#dock")); const coach = createCoach({ dock: $("#dock"), tr: T, sfx: (n) => audio.play(n, 0.7), onSkip: () => schoolEnd(true) }); let schNext = -1, schT = 0;
 function toSchool(next = -1) { if (mode !== "hub") return; schNext = next; schT = 0; audio.unlock(); audio.preloadBattle(); shell && shell.full(); audio.play("launch", 0.8); PL.keep(0.5); warmUp(); newSim(true); view.reset(); hurts = []; seen = {}; hintQ = []; hint(null); hud.clearNums(); mode = "play"; document.body.dataset.mode = "play"; input.on = true; input.release(); if (!input.touch) input.lockPtr(); fade = fadeTo = 1; slowT = 0; calmScene(); lookRing = 0; $("#goal").innerHTML = ""; $("#goal").classList.remove("on"); $("#pRe").textContent = "跳过入学"; coach.begin(); M.flight(school(coach, { S, M, hud: () => hud, near: () => near(S.P), end: () => schoolEnd(false) })); audio.music(SM.calm); }
 function schoolEnd(skip) { if (!M.school || schT) return; schT = 1; save.school = skip ? 1 : 2; keep(); coach.end(); if (paused) pause(false); if (!skip) { audio.play("mission", 0.9); big("入学完成", "剩下的，打着打着就会了"); } setTimeout(() => { if (!M.school) return; const n = schNext; if (qs.has("school")) { goHome(); return; } PL.keep(0.6); hub(); if (n >= 0) start(n); }, skip ? 0 : 1900); }
 function launch(i, quick) { $("#pRe").textContent = "本段重来"; PL.keep(0.5); /* 旧画面化进战场，不经过黑 */ warmUp(); mark(); if (ACT === 5 && i > 0) { artLoad(6); artLoad(7); } newSim(); view.reset(); hurts = []; seen = save.school === 2 ? { fire: 1, mis: 1, dash: 1, vent: 1, jet: 1, salvage: 1 } : {}; hintQ = []; sayW = []; sayN = 0; hint(null); hud.clearNums(); M.start(i); mode = "play"; document.body.dataset.mode = "play"; input.on = true; input.release(); if (!input.touch) input.lockPtr(); fade = fadeTo = 1; slowT = 0; calmScene(); lookRing = 0; if (!quick) audio.unlock(); }
@@ -127,7 +127,7 @@ const tutHid = () => ["#say", "#alert", "#hold", "#big", "#grade", "#cue"].some(
 /** 战斗里整句亮够两秒就缩成一行；一行放不下的，分段接着出 */
 function sayLine() {
   if (sayL) { if ((sayL.t -= sayA - sayL.a) <= 0 && sayL.i < sayL.L.length - 1) { sayL.t += sayL.T[++sayL.i]; $("#say").querySelector("span").textContent = sayL.L[sayL.i]; } sayL.a = sayA; return; }
-  if (sayA * 1000 < FULL || mode !== "play" || cine || sayT < 0.7) return; const el = $("#say"), q = el.querySelector("span"), s = q.textContent; el.classList.add("mini"); const L = pieces(s, q.clientWidth || el.clientWidth - 90, q), T = shareT(L, sayT * 1000).map((x) => x / 1000); q.textContent = L[0]; sayL = { L, T, i: 0, t: T[0], a: sayA }; sayT = Math.max(sayT, T.reduce((a, x) => a + x, 0));
+  if (sayA * 1000 < FULL || mode !== "play" || cine || sayT < 0.7) return; const el = $("#say"), q = el.querySelector("span"), s = q.textContent; if (!el.offsetWidth) return; /* 正被别的字盖着：量不出宽度，等露出来再缩 */ el.classList.add("mini"); const L = pieces(s, q.clientWidth || el.clientWidth - 90, q), T = shareT(L, sayT * 1000).map((x) => x / 1000); q.textContent = L[0]; sayL = { L, T, i: 0, t: T[0], a: sayA }; sayT = Math.max(sayT, T.reduce((a, x) => a + x, 0));
 }
 /** short = 只要键名；否则带「按住」 */
 const kn = (k, short) => (short ? (dev() ? "按 " : "点") + KN[k][dev()] : (dev() ? "按住 " : "按住「") + KN[k][dev()] + (dev() ? " " : "」"));

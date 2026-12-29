@@ -19,7 +19,7 @@ import { preloadCast, portrait as makePortrait } from "./portraits.js";
 import { createWeather } from "./weather.js";
 import { UNITS, UNLOCKS, unit } from "./units.js";
 import { ENDING, POI, endless, openSea, makeKit } from "./missions.js";
-import { createCoach } from "./coach.js";
+import { createCoach } from "./coach.js"; import { markDock } from "./oneline.js";
 import { school } from "./school.js"; import { legend } from "./legend.js"; import { openLog } from "./log.js";
 import { LEVELS, WORLDS, HUBSAY } from "./levels.js";
 import { MODS, modsOf } from "./stages.js";
@@ -228,7 +228,7 @@ const near = (T, d) => { const p = G.pl.p, l = Math.hypot(T.x - p.x, T.z - p.z) 
 /** 巡灯：每次换一颗去过的星球 */
 function pickPlanet() { const L = WORLDS.filter((w) => lit(w.w)).map((w) => w.id), q = L.filter((p) => p !== lastPlanet); return (lastPlanet = (q.length ? q : L.length ? L : ["sea"])[Math.floor(Math.random() * (q.length || L.length || 1))]); } let lastPlanet = "";
 /** 入学：试机场。没有入场演出，直接站在水面上开始；学完（或跳过）回到长明号，再正式出击 */
-const coach = createCoach({ dock: $("#dock"), tr, sfx: (n) => audio.play(n === "good" ? "relay" : n, 0.7), onSkip: () => schoolEnd(true) }), sfxUi = (n) => audio.play(n, 0.6);
+markDock($("#dock")); const coach = createCoach({ dock: $("#dock"), tr, sfx: (n) => audio.play(n === "good" ? "relay" : n, 0.7), onSkip: () => schoolEnd(true) }), sfxUi = (n) => audio.play(n, 0.6);
 const toSchool = (next) => { if (mode !== "hangar" || show.busy) return; more(false); launch({ school: 1, next: next || null }); };
 async function schoolEnd(skip) { if (!run.school || run.over) return; run.over = 1; const nx = run.next; store.set("school", skip ? 1 : 2); coach.end(); G.school = false; if (paused) pause(false); input.enabled = false; if (!skip) { G.sfx("clear", null, 0.9); hud.big("入学完成", "剩下的，打着打着就会了"); await new Promise((ok) => setTimeout(ok, 1900)); } endPlay("result"); hud.sayClear(); await toHangar(); if (nx && mode === "hangar") sortie(nx); }
 /** 战区第一次用到的东西（地形、敌人、特效）先一件一件备好。都用过的就立刻开始，重来不用等 */
