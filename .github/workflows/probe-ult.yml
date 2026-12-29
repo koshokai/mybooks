@@ -10,7 +10,7 @@ concurrency: { group: probe-ult, cancel-in-progress: true }
 jobs:
   ult:
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -33,8 +33,6 @@ jobs:
           xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b | tail -1; xcrun simctl install "$ID" apps/mech/build/Build/Products/Release-iphonesimulator/App.app
           xcrun simctl io "$ID" recordVideo --codec h264 --force ult.mov & V=$!; sleep 3; xcrun simctl launch "$ID" io.github.koshokai.mech
           sleep 840; kill -INT $V; wait $V; ls -la ult.mov
-      - uses: actions/upload-artifact@v4
-        with: { name: ult-video, path: ult.mov }
       - name: 抽帧
         run: |
           for i in $(seq 40); do which ffmpeg >/dev/null && break; sleep 5; done
