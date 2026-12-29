@@ -262,7 +262,8 @@ body::before { top: 0; transform: translateY(-100%); } body::after { bottom: 0; 
 .dock button.lead { color: #3a2604; background: radial-gradient(circle at 50% 30%, #fff6dc, #ffd98a 85%); animation: lead 1.3s ease-in-out infinite; }
 @keyframes lead { 50% { box-shadow: 0 0 0 7px rgba(255, 217, 138, 0.22); } }
 @media (max-height: 500px) and (orientation: landscape) {
-  .emb .top { top: calc(54px + var(--st)); } .emb .menu, .emb .themes { top: calc(100px + var(--st)); } .emb .meters { top: calc(58px + var(--st)); left: 14px; transform: none; }
+  .emb .top { top: calc(54px + var(--st)); } .emb .menu, .emb .themes { top: calc(54px + var(--st)); right: calc(72px + var(--sr)); max-height: calc(100% - 64px); overflow-y: auto; } .emb .meters { top: calc(58px + var(--st)); } /* 状态条在正中，右上的按钮竖着排成一列 */
+  .emb .top { padding-right: calc(8px + var(--sr)); } .emb .tr { flex-direction: column; align-items: flex-end; gap: 6px; } .emb .card { right: calc(72px + var(--sr)); }
   .emb .dock { left: auto; right: calc(8px + var(--sr)); transform: none; width: auto; } .emb .dock button { flex: none; width: clamp(46px, calc((100vw - var(--sl) - var(--sr) - var(--pn) - 198px) / 6), 64px); } .emb .card { top: calc(54px + var(--st)); max-height: calc(100% - 64px); } .emb #toast { top: 100px; } .emb #hint { bottom: 82px; }
 }
 @media (min-width: 900px) and (min-height: 501px) { .emb .top { top: calc(70px + var(--st)); } .emb .menu, .emb .themes { top: calc(116px + var(--st)); } .emb .meters { top: calc(74px + var(--st)); } .emb #toast { top: 124px; } .emb .dock { bottom: calc(16px + var(--sb)); } .emb #hint { bottom: 100px; } .emb .card { top: calc(118px + var(--st)); } }

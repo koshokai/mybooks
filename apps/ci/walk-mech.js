@@ -4,7 +4,7 @@
   if (!window.frameElement) return; const KEY = "wx.walk", STARTS = [5, 10, 15, 20, 25, 30, 35], wait = (t) => new Promise((r) => setTimeout(r, t)), get = () => JSON.parse(localStorage.getItem(KEY) || '{"n":0,"log":[]}'), put = (q) => localStorage.setItem(KEY, JSON.stringify(q)), j = (k, v) => localStorage.setItem("wx.mech." + k, JSON.stringify(v));
   const note = (s) => { const q = get(); q.log.push(s); put(q); }, fail = async (s) => { note("失败：" + s); await wait(1e9); }, until = async (f, ms) => { const e = Date.now() + ms; while (Date.now() < e) { try { if (f()) return true; } catch (x) {} await wait(200); } return false; }, seen = (s) => [...document.querySelectorAll(s)].find((e) => e.offsetHeight > 0 && !e.hidden);
   const press = () => { for (const b of document.querySelectorAll('.sw-unl button, .sw-brief .sw-pri')) if (b.offsetHeight > 0) b.click(); }; /* 简报页的“出击”、解锁提示 */
-  addEventListener("error", (e) => e.message && note("脚本出错：" + e.message)); const see = async (s) => { await wait(1500); note("看 " + s); await wait(6000); };
+  addEventListener("error", (e) => e.message && note("脚本出错：" + e.message)); const see = async (s) => { await wait(1500); const v = await window.__look(); if (!v.ok) return fail(s + " 画面是空的 " + v.txt); note(`看 ${s}（${v.txt}）`); await wait(6000); };
   (async () => {
     const space = /\/space\//.test(location.pathname);
     if (space) {

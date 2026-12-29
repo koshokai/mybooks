@@ -191,3 +191,9 @@ html[lang="ja"] #ga .gg, html[lang="en"] #ga .gg { line-height: 1.15; }
 }
 /* 手机浏览器横着时上下都有栏，剩得很矮：工具按钮跟着变矮，五个都露在外面 */
 @media (max-height: 380px) and (orientation: landscape) { #dock button { height: clamp(38px, calc((100vh - 94px - var(--st) - var(--sb)) / 5), 54px); height: clamp(38px, calc((100dvh - 94px - var(--st) - var(--sb)) / 5), 54px); gap: 1px; } #dock svg { width: 20px; height: 20px; } }
+/* 手机横屏：信息都以屏幕正中为准（右边一列工具不算进去）。顶上的条子、厅名、照料面板、操作提示同一条中线；水草厅底下还有一排工具，厅名仍排在左边 */
+@media (max-height: 500px) and (orientation: landscape) {
+  #strip, .app #strip { left: calc(158px + max(var(--sl), var(--sr))); right: calc(158px + max(var(--sl), var(--sr))); }
+  body:not(.fr) #pager { left: 50%; transform: translateX(-50%); } #panel { left: 50%; }
+  #hint { left: calc(84px + max(var(--sl), var(--sr))); right: calc(84px + max(var(--sl), var(--sr))); bottom: calc(62px + var(--sb)); } body[data-hall="polar"] #hint { bottom: calc(118px + var(--sb)); }
+}
