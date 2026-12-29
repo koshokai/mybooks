@@ -306,7 +306,7 @@ export function createSim(opt = {}) {
     if (S.foes.length && !S.travel && P.v.lengthSq() < 45 * 45) { P.still = (P.still || 0) + dt; if (P.still > 2 && !(P.stillW > S.t)) { P.stillW = S.t + 9; ev("pinned", {}); } } else P.still = Math.max(0, (P.still || 0) - dt * 3);
     P.p.addScaledVector(P.v, dt); bodyPush(P, P.jet ? BJET : BMAN); const deep = W.push(P.p, 8.5); if (deep > 0) { for (let i = 0; i < 3 && W.push(P.p, 8.5) > 0.05; i++); const vn = P.v.dot(W.outN); if (vn < 0) { P.v.addScaledVector(W.outN, -vn * 1.25); if (-vn > 45) ev("bump", { k: Math.min(1, -vn / 200), p: P.p.clone().addScaledVector(W.outN, -8) }); } }
     for (const f of S.foes) { if (f.T.small) continue; a1.copy(P.p).sub(f.p); const l = a1.length(); if (l < 15 && l > 0.01 && !(P.mel && P.mel.t < 0.3)) { a1.divideScalar(l); P.p.addScaledVector(a1, 15 - l); const vn = P.v.dot(a1); if (vn < 0) P.v.addScaledVector(a1, -vn); } }
-    P.speed = P.v.length(); a1.copy(P.p).sub(S.site.p); const far = a1.length() - S.site.r; P.out = far > 0 ? far : 0; if (far > 0 && !S.travel) { P.v.addScaledVector(a1.normalize(), -Math.min(far * 1.6, 260) * dt); }
+    P.speed = P.v.length(); a1.copy(P.p).sub(S.site.p); const far = a1.length() - S.site.r; P.out = far > 20 ? far : 0; /* 刚擦边不提示 */ if (far > 0 && !S.travel) { P.v.addScaledVector(a1.normalize(), -Math.min(45 + far * 1.6, 260) * dt); }
   }
   // ———— 近战：朝目标突进一刀；对破绽中的残血硬目标 = 处决 ————
   const canExec = (f) => f && elite(f) && !f.T.fix && !f.floor && (f.stag > 0 || f.open > 0) && f.hp < f.max * 0.34 && f.p.distanceTo(P.p) < 130 && f.los; S.canExec = canExec;
