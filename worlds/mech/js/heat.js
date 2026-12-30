@@ -6,6 +6,7 @@
  */
 import * as THREE from "three";
 import { Foe, register } from "./foes.js";
+import { createRig } from "./lan.js";
 export const EYE = { p: null }; // 镜头位置：贴到镜头上的小怪缩掉，不挡画面
 
 const V = THREE.Vector3, PI = Math.PI, R = Math.random, rr = (a, b) => a + (b - a) * R(), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), ex = (dt, k) => 1 - Math.exp(-dt * k);
@@ -28,15 +29,21 @@ export function bodyGeo() {
 /** 发光：独眼 + 尾喷 */
 export function glowGeo() { const P = [], oct = (x, y, z, a, b, c) => { const v = [[a, 0, 0], [-a, 0, 0], [0, b, 0], [0, -b, 0], [0, 0, c], [0, 0, -c]].map((q) => [q[0] + x, q[1] + y, q[2] + z]); for (const [i, j, k] of [[0, 2, 4], [2, 1, 4], [1, 3, 4], [3, 0, 4], [2, 0, 5], [1, 2, 5], [3, 1, 5], [0, 3, 5]]) P.push(...v[i], ...v[j], ...v[k]); }; oct(0, 0.3, 1.5, 0.24, 0.16, 0.5); oct(0, 0, -2.5, 0.26, 0.22, 1.1); oct(0.62, 0.02, -0.1, 0.1, 0.1, 0.8); oct(-0.62, 0.02, -0.1, 0.1, 0.1, 0.8); const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); return g; }
 
+/** 新机身（assets/lan/xgnat）用的发光件：独眼 + 三个喷口，一架一个亮度，要扑过来时先亮 */
+const glowGeo2 = () => { const P = []; for (const [x, y, z, r, l] of [[0, 0.02, 2.88, 0.27, 0.12], [0, 0.06, -2.62, 0.26, 0.7], [1.52, -0.3, -1.68, 0.25, 0.62], [-1.52, -0.3, -1.68, 0.25, 0.62]]) for (let i = 0; i < 8; i++) { const a = (i / 8) * 2 * PI, b = ((i + 1) / 8) * 2 * PI, u = [x + Math.cos(a) * r, y + Math.sin(a) * r, z], v = [x + Math.cos(b) * r, y + Math.sin(b) * r, z]; P.push(...u, ...v, x, y, z + l, ...v, ...u, x, y, z - l); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); return g; };
 let inst = null;
-function makeInst(scene) {
-  const b = new THREE.InstancedMesh(bodyGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.45, roughness: 0.5 }), CAP), g = new THREE.InstancedMesh(glowGeo(), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), CAP);
-  for (const m of [b, g]) { m.frustumCulled = false; m.castShadow = m.receiveShadow = false; for (let i = 0; i < CAP; i++) m.setMatrixAt(i, Z0); scene.add(m); } for (let i = 0; i < CAP; i++) g.setColorAt(i, C0.setRGB(3, 0.6, 0.3)); inst = { b, g, n: 0 };
+function makeInst(scene, model) {
+  let rig = null; if (model) { rig = createRig(model, { physical: false, glow: 3 }); rig.setPaint({ id: "xg", G: 0xff3e18 }); }
+  const b = rig ? new THREE.InstancedMesh(model.geo, rig.mesh.material, CAP) : new THREE.InstancedMesh(bodyGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.45, roughness: 0.5 }), CAP), g = new THREE.InstancedMesh(rig ? glowGeo2() : glowGeo(), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false }), CAP);
+  for (const m of [b, g]) { m.frustumCulled = false; m.castShadow = m.receiveShadow = false; for (let i = 0; i < CAP; i++) m.setMatrixAt(i, Z0); scene.add(m); } for (let i = 0; i < CAP; i++) g.setColorAt(i, C0.setRGB(3, 0.6, 0.3)); inst = { b, g, n: 0, rig };
 }
+
+/** 先用备用外形建过的：真模型一到，整群一起换掉（编号不变，正在飞的也跟着换） */
+function upInst(G) { const o = inst, md = G.models && G.models.xgnat; if (!o || o.rig || !md) return; for (const m of [o.b, o.g]) { G.scene.remove(m); m.dispose(); } makeInst(G.scene, md); inst.n = o.n; inst.dirty = true; }
 
 export class Gnat extends Foe {
   constructor(G, type, model, o) {
-    const g = new THREE.Object3D(); super(G, type, null, o, { shared: { uFlash: { value: 0 }, uScan: { value: 0 } }, group: g, mesh: {}, bones: {}, setGlow() {} }); if (!inst) makeInst(G.scene); this.i = inst.n++; this.light = true; this.roll = 0; this.pv = new V(); this.dir = new V(); this.gl = 0.5;
+    const g = new THREE.Object3D(); super(G, type, null, o, { shared: { uFlash: { value: 0 }, uScan: { value: 0 } }, group: g, mesh: {}, bones: {}, setGlow() {} }); if (!inst) makeInst(G.scene, model || (G.models && G.models.xgnat)); this.i = inst.n++; this.light = true; this.roll = 0; this.pv = new V(); this.dir = new V(); this.gl = 0.5;
   }
   init() { this.st = "chase"; this.seed = R() * 10; this.gl = 0.5; this.pack = this.opt.pack; this.slot = this.opt.slot || 0; this.wait = 0; this.spin = 0; }
   update(dt) {
@@ -61,14 +68,14 @@ export class Gnat extends Foe {
   }
   draw(dt) {
     const v = this.v, l = Math.hypot(v.x, v.z); if (l > 3 || Math.abs(v.y) > 3) t3.copy(v).normalize(); else t3.set(Math.sin(this.yaw), 0, Math.cos(this.yaw)); this.yaw = Math.atan2(t3.x, t3.z); const la = this.pv.x * v.z - this.pv.z * v.x; this.roll += (clamp((la / Math.max(60, l * l)) * 9, -1.2, 1.2) - this.roll) * ex(dt, 6); this.pv.copy(v);
-    M.lookAt(t3, S1.set(0, 0, 0), UP); Q.setFromRotationMatrix(M); Q.multiply(t4.setFromAxisAngle(ZA, this.roll + this.spin)); const s = 1.25 * this.o.sc * Math.min(1, Math.max(0.0001, (EYE.p ? EYE.p.distanceTo(this.p) - 5 : 9) / 7)); M.compose(this.p, Q, S1.set(s, s, s)); inst.b.setMatrixAt(this.i, M); inst.g.setMatrixAt(this.i, M); const f = this.gl; inst.g.setColorAt(this.i, C0.setRGB(2.6 * f + this.fl * 4, 0.55 * f + this.fl * 3, 0.28 * f + this.fl * 3)); inst.dirty = true; this.w[0].copy(this.p);
+    M.lookAt(t3, S1.set(0, 0, 0), UP); Q.setFromRotationMatrix(M); Q.multiply(t4.setFromAxisAngle(ZA, this.roll + this.spin)); const s = 1.25 * this.o.sc * Math.min(1, Math.max(0.0001, (EYE.p ? EYE.p.distanceTo(this.p) - 5 : 9) / 7)); M.compose(this.p, Q, S1.set(s, s, s)); inst.b.setMatrixAt(this.i, M); inst.g.setMatrixAt(this.i, M); const f = this.gl; inst.g.setColorAt(this.i, C0.setRGB(2.6 * f + this.fl * 4, 0.55 * f + this.fl * 3, 0.28 * f + this.fl * 3)); inst.dirty = true; this.w[0].copy(this.p); if (inst.rig && this.st !== "fall" && s > 1 && this.t > 0.2) { const L = (2.6 + Math.min(5, l * 0.05)) * rr(0.8, 1.2); t2.copy(this.p).addScaledVector(t3, -3.6); t1.copy(t2).addScaledVector(t3, -L); this.G.fx.line(t2, t1, 0.75, 0.1, 1.9 + f, 0.6 + f * 0.2, 0.2, 0); }
   }
   upd() { this.w[0].copy(this.p); }
   gone() { this.on = false; if (inst) { inst.b.setMatrixAt(this.i, Z0); inst.g.setMatrixAt(this.i, Z0); inst.dirty = true; } }
   die() { const G = this.G; G.fx.boom(this.p, 0.55, [1.6, 0.42, 0.12]); G.fx.debris(this.p, 3, 26, 0.55); G.heat.snd("boom", this.p, 0.5); G.onKill(this); this.gone(); }
 }
 const t4 = new THREE.Quaternion(), ZA = new V(0, 0, 1);
-register("gnat", { C: Gnat, free: true, name: "飞鳞", hp: 24, r: 3, kb: 0.5, score: 40, tide: 0.7, noPush: true, sc: 1, spheres: [{ o: [0, 0, 0], r: 3.1 }] });
+register("gnat", { C: Gnat, model: "xgnat", free: true, name: "飞鳞", hp: 24, r: 3, kb: 0.5, score: 40, tide: 0.7, noPush: true, sc: 1, spheres: [{ o: [0, 0, 0], r: 3.1 }] });
 
 export function createHeat(G, { fx, hud, low }) {
   const packs = [], orbs = [], q = []; let want = 0, guns = 0, spT = 0, gunT = 0, warT = 0, lastS = {}, stT = 0;
@@ -105,7 +112,7 @@ export function createHeat(G, { fx, hud, low }) {
     },
     update(dt) {
       for (let i = q.length - 1; i >= 0; i--) if (G.time >= q[i][0]) { const f = q[i][1]; q.splice(i, 1); if (G.mode === "play") f(); }
-      if (inst && inst.dirty) { inst.dirty = false; inst.b.instanceMatrix.needsUpdate = inst.g.instanceMatrix.needsUpdate = true; inst.g.instanceColor.needsUpdate = true; }
+      upInst(G); if (inst && inst.dirty) { inst.dirty = false; inst.b.instanceMatrix.needsUpdate = inst.g.instanceMatrix.needsUpdate = true; inst.g.instanceColor.needsUpdate = true; }
       const P = G.pl; for (let i = orbs.length - 1; i >= 0; i--) { const o = orbs[i]; o.t += dt; t1.set(P.p.x, P.p.y + 10, P.p.z).sub(o.p); const d = t1.length(); t1.multiplyScalar((60 + o.t * 260) / Math.max(1, d)); o.v.lerp(t1, ex(dt, 2 + o.t * 14)); t2.copy(o.p); o.p.addScaledVector(o.v, dt); const c = o.g ? GOLD : G.pc(2.6); if (P.jet) o.p.addScaledVector(P.v, dt * Math.min(1, o.t)); fx.line(t2.addScaledVector(o.v, -0.03), o.p, 0.15, o.g ? 0.9 : 0.75, c[0], c[1], c[2], 0); if (d < 6 || o.t > 1.6) { orbs.splice(i, 1); gain(o.hp, o.g); } }
       if (G.mode !== "play" || P.dead) return; if (stT > 0 && (stT -= dt) <= 0) { G.streak = 0; hud.streak && hud.streak(0); }
       // 补充机群

@@ -77,7 +77,7 @@ class Pylon extends Foe {
   }
 }
 
-register("pylon", { C: Pylon, name: "缚潮塔", hp: 900, r: 5, kb: 0, score: 500, tide: 20, body: [5, 22], spheres: [
+register("pylon", { C: Pylon, model: "xpylon", name: "缚潮塔", hp: 900, r: 5, kb: 0, score: 500, tide: 20, body: [5, 22], spheres: [
   { b: "head", o: [0, 2.6, 0.5], r: 3.3 },               // 炮塔头（锁定点）
   { b: "eye", o: [0, 0, 2.3], r: 2.0, weak: 1 },          // 透镜：散热时是弱点
   { o: [0, 11.5, 0], r: 2.6 }, { o: [0, 7, 0], r: 2.9 }, { o: [0, 2.8, 0], r: 3.4 }, // 立柱 / 锚腿根部

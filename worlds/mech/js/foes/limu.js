@@ -89,7 +89,7 @@ class Limu extends Foe {
   die() { this.hp = 0; this.set("dying"); this.G.sfx("alarm", this.p, 0.7); this.G.sfx("core", this.p, 1); }
 }
 
-register("limu", { C: Limu, name: "盾鲎", hp: 700, r: 7, kb: 0.03, score: 450, tide: 26, spheres: [
+register("limu", { C: Limu, model: "xlimu", name: "盾鲎", hp: 700, r: 7, kb: 0.03, score: 450, tide: 26, spheres: [
   { b: "body", o: [0, 0.4, 0], r: 3.0 },                    // 躯干（锁定点）
   { b: "shield", o: [0, -1.2, 3.95], r: 5.0 },               // 正面大盾：从前方把躯干整个挡住（15% 的规则在 damage() 里）
   { b: "body", o: [0, 1.9, -1.9], r: 2.0 },                   // 背上的反应炉（弱点）

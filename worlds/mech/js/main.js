@@ -92,7 +92,7 @@ function useJet() { const id = U.id, n = U.jet, k = U.jetK; G.J.use(id, models[n
 /** 手上的光剑和枪换成身上装备的样子 */
 function gearUp() { const g = G.U.arms; if (!g || !rig) return; const a = outfit(rig, { blade: g.blade, gun: g.gun }); if (a.blade) fx.bladeCol.value.setRGB(...a.blade.col); else fx.bladeCol.value.copy(rig.glowColor); }
 const RIV = { rival: ["xace", "xjet"], "rival.sui": ["xbi2", "xjet"], "rival.ting": ["xyuan", "xjet"] };
-async function needModels(types = []) { const names = [...new Set(types.flatMap((t) => RIV[t] || (SPECS[t] ? [SPECS[t].model || t] : [])))].filter((n) => !models[n]); await Promise.all(names.map(async (n) => { models[n] = await loadModel(n, "assets/lan/"); })); }
+async function needModels(types = []) { const names = [...new Set(["xgnat", "xwing", ...types].flatMap((t) => RIV[t] || (SPECS[t] ? [SPECS[t].model || t] : t[0] === "x" ? [t] : [])))].filter((n) => !models[n]); await Promise.all(names.map(async (n) => { models[n] = await loadModel(n, "assets/lan/"); })); }
 /** 换机体：模型第一次用到时才下载 */
 let unitJob = 0; async function setUnit(id) { const u = unit(id), job = ++unitJob; if (!rigs[id]) { const m = (models[u.model] ||= await loadModel(u.model, "assets/lan/")); rigs[id] ||= mkRig(m); } if (job !== unitJob) return; if (rig) rig.group.visible = false; U = u; ({ rig, anim } = rigs[id]); rig.group.visible = true; paintNext = null; paintK = 9; anim.reset(); G.setUnit(u, rig, anim); useJet(); applyPaint(savedPaint(u)); gearUp(); lights(sceneName); if (mode === "hangar") { G.pl.p.set(0, 0.18, 0); anim.st.power = 0.6; rig.setGlow(0.75); flare(); } refreshUI(); }
 /** 机库亮相：翅膀展开，停一拍，收拢 */

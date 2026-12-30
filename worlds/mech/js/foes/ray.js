@@ -88,4 +88,4 @@ class Ray extends Foe {
   blow(c, k, wet) { const G = this.G; G.fx.boom(c, k); if (wet) G.fx.splash(t1.set(c.x, 0, c.z), 2.6); G.fx.debris(c, 12, 28); G.sfx("boom2", c, 1); G.shake(0.6, c); this.gone(); }
 }
 
-register("ray", { C: Ray, name: "剪鳐", hp: 150, r: 5, kb: 0.3, score: 160, tide: 12, noPush: true, spheres: [{ o: [0, 0.1, -0.3], r: 3.0 }, { b: "wing.L", o: [1.7, 0, -0.4], r: 2.0 }, { b: "wing.R", o: [-1.7, 0, -0.4], r: 2.0 }] });
+register("ray", { C: Ray, model: "xray", name: "剪鳐", hp: 150, r: 5, kb: 0.3, score: 160, tide: 12, noPush: true, spheres: [{ o: [0, 0.1, -0.3], r: 3.0 }, { b: "wing.L", o: [1.7, 0, -0.4], r: 2.0 }, { b: "wing.R", o: [-1.7, 0, -0.4], r: 2.0 }] });

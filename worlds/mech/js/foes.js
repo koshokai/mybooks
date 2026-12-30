@@ -112,8 +112,8 @@ class Boss extends Foe {
 }
 
 export const SPECS = {
-  jelly: { C: Jelly, name: "哨母", hp: 90, r: 3, kb: 0.4, score: 100, spheres: [{ o: [0, 0.2, 0], r: 3.4 }] },
-  crab: { C: Crab, name: "锈蟹", hp: 400, r: 6, kb: 0.05, score: 300, tide: 22, spheres: [{ b: "body", o: [0, 1.2, 0], r: 4.4 }, { b: "turret", o: [0, 1.0, 0.6], r: 2.4, mult: 1.5 }] },
+  jelly: { C: Jelly, model: "xjelly", name: "哨母", hp: 90, r: 3, kb: 0.4, score: 100, spheres: [{ o: [0, 0.2, 0], r: 3.4 }] },
+  crab: { C: Crab, model: "xcrab", name: "锈蟹", hp: 400, r: 6, kb: 0.05, score: 300, tide: 22, spheres: [{ b: "body", o: [0, 1.2, 0], r: 4.4 }, { b: "turret", o: [0, 1.0, 0.6], r: 2.4, mult: 1.5 }] },
   boss: { C: Boss, name: "掘海者", hp: 6400, r: 13, kb: 0, score: 3000, big: 1, body: [9, 24], tide: 40, spheres: [{ b: "upper", o: [0, 3.2, 0], r: 6.2 }, { b: "body", o: [0, -0.5, 0], r: 5.6 }, { b: "upper", o: [7.0, 3.8, -0.9], r: 2.5, weak: 1 }, { b: "upper", o: [-7.0, 3.8, -0.9], r: 2.5, weak: 1 }, { b: "wheel", o: [0, 0, 0], r: 4.6, mult: 0.35 }, { b: "clawU", o: [0, 0, 2], r: 3.0, mult: 0.35 }] },
 };
 /** 新敌人在自己的模块里调用 register("类型", { C: 类, name, hp, r, kb, score, spheres, model?, big?, body?: [半径, 高], tide? }) */

@@ -66,4 +66,4 @@ class Urchin extends Foe {
   ring(c) { if (!this.elite) return; const G = this.G, a0 = R() * 6.28; t1.set(c.x, Math.max(c.y, 2) + 1.5, c.z); for (let i = 0; i < 6; i++) G.enemyShot(t1, t2.set(Math.sin(a0 + i * PI / 3), 0, Math.cos(a0 + i * PI / 3)), 24, 1.0, 40, [4.6, 0.9, 0.25]); }
 }
 
-register("urchin", { C: Urchin, name: "刺胆", hp: 45, r: 2.6, kb: 0.5, score: 60, tide: 6, spheres: [{ o: [0, 0, 0], r: 2.3 }] });
+register("urchin", { C: Urchin, model: "xurchin", name: "刺胆", hp: 45, r: 2.6, kb: 0.5, score: 60, tide: 6, spheres: [{ o: [0, 0, 0], r: 2.3 }] });

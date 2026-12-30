@@ -27,7 +27,8 @@ const SURF = { // 金属度 / 粗糙度 / 磨损亮边 / 清漆
 };
 const FIXED = { F: 0x4c5058, S: 0xb4b6ba, K: 0x15181c, V: 0x0b1016 };
 
-const cache = {}, VER = { xjluan: "?v=3", xluan2: "?v=3", xsui2: "?v=3", xye: "?v=2" }, VNM = { xsui2: "?v=2" }; /* 贴图改过的机体加版本号，免得手机还用旧缓存 */
+/* VBN：外形也重做过的机体，模型和贴图一起换版本 */
+const cache = {}, VBN = { xwing: "?v=4", xjet: "?v=4", xmote: "?v=4" }, VER = { ...VBN, xjluan: "?v=3", xluan2: "?v=3", xsui2: "?v=3", xye: "?v=2" }, VNM = { ...VBN, xsui2: "?v=2" }; /* 贴图改过的机体加版本号，免得手机还用旧缓存 */
 /** 载入一台机体：name = lan（澜）| jelly（哨母）| crab（锈蟹）| boss（掘海者） */
 export async function loadModel(name, base = "assets/lan/", onProgress) {
   if (cache[name]) return cache[name];
@@ -35,8 +36,8 @@ export async function loadModel(name, base = "assets/lan/", onProgress) {
   const tex = (u, srgb) => new Promise((ok, no) => tl.load(base + u, (t) => { t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.anisotropy = 8; onProgress && onProgress(u); ok(t); }, undefined, no));
   const sculpt = name[0] === "x"; // x 开头：雕刻机体，自带颜色 / 法线 / 遮蔽·粗糙·发光三张贴图
   const [meta, buf, mask, decal, tN, tM] = await Promise.all([
-    fetch(base + name + ".json").then((r) => r.json()),
-    fetch(base + name + ".bin").then((r) => r.arrayBuffer()).then((b) => { onProgress && onProgress("bin"); return b; }),
+    fetch(base + name + ".json" + (VBN[name] || "")).then((r) => r.json()),
+    fetch(base + name + ".bin" + (VBN[name] || "")).then((r) => r.arrayBuffer()).then((b) => { onProgress && onProgress("bin"); return b; }),
     tex(name + (sculpt ? "_a.webp" : "_mask.webp") + (VER[name] || ""), sculpt), name === "lan" ? tex("decal.webp", true) : null, sculpt ? tex(name + "_n.webp" + (VNM[name] || ""), false) : null, sculpt ? tex(name + "_m.webp" + (VNM[name] || ""), false) : null,
   ]);
   const c = (cache[name] = { name, meta, buf, mask, decal, tN, tM, geo: null });

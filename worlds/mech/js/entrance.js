@@ -56,7 +56,7 @@ export function entrance(c) {
 
   const hit = () => { landed = true; heat = 0; G.S.dive = 0; p.v.set(0, 0, 0); G.S.boostO = 1; anim.play("touch"); Object.assign(st, { lnd: 0, vdy: 0, dy: -1.6, air: 0.2, mt: 0.02, mw: 1 }); G.shake(id === "lan" ? 1.5 : 2); G.S.spreadO = 1.25; slam(); };
   const slide = () => { const v = (id === "ting" ? 17 : 26) * Math.max(0, 1 - st.mt / 0.75); p.v.set(fw.x * v, 0, fw.z * v); c.plume(v > 2 ? 0.7 : 0); G.S.boostO = v > 1 ? 1 : 0; if (v > 6) for (const s of ["L", "R"]) { rig.bones["foot." + s].getWorldPosition(a1); fx.spray(a1, -fw.x * v * 1.4, -fw.z * v * 1.4, v / 18); if (c.land && Math.random() < 0.6) fx.molten(a1, 3, 26, { x: -fw.x, y: 0.4, z: -fw.z }, 0.3); } };
-  const swarm = () => { const T = c.types.filter((t) => FLY.includes(t) && c.models[t]), n = 6; if (!T.length) return; for (let i = 0; i < n; i++) { const w = at(rr(26, 40) + i * 9, (i % 2 ? 1 : -1) * rr(6, 26), 118 - i * 6 + rr(-8, 8)); const f = G.spawn(T[i % T.length], w[0], w[1], w[2], yaw + Math.PI, {}); f.cinY = w[1]; foes.push(f); } };
+  const swarm = () => { const T = c.types.filter((t) => FLY.includes(t) && c.models["x" + t]), n = 6; if (!T.length) return; for (let i = 0; i < n; i++) { const w = at(rr(26, 40) + i * 9, (i % 2 ? 1 : -1) * rr(6, 26), 118 - i * 6 + rr(-8, 8)); const f = G.spawn(T[i % T.length], w[0], w[1], w[2], yaw + Math.PI, {}); f.cinY = w[1]; foes.push(f); } };
   const kill = (f) => { if (!f || f.dead || !f.on) return; f.center(a1); fx.boom(a1, 1.7); fx.debris(a1, 7, 40, 0.8); f.gone(); G.sfx("boom", a1, 0.9); };
 
   const fall = [
