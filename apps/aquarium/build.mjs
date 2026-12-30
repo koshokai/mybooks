@@ -24,7 +24,7 @@ let p = await readFile(join(SRC, "planted.html"), "utf8");
 p = p.replaceAll("../../shared/gl-safe.js", "js/gl-safe.js").replaceAll("../../shared/arcade.js", "js/arcade.js"); p = cut(p, /\s*<script type="importmap">.*?<\/script>/s); p = cut(p, /<script>if \("serviceWorker".*?<\/script>/s); p = p.replace(/\s*<link rel="manifest"[^>]*>/, ""); p = must(p, "js/main.js", "js/planted.js"); await writeFile(join(OUT, "planted.html"), p);
 let c = await readFile(join(SRC, "credits.html"), "utf8"); c = must(c, "<h2>自制部分</h2>", '<h2>程序</h2><p>画面用 Three.js 绘制（MIT 授权，<a href="three-license.txt">授权全文</a>），手机壳子用 Capacitor（MIT 授权）。</p><h2>自制部分</h2>'); await writeFile(join(OUT, "credits.html"), c);
 await cp(join(SH, "vendor/three/LICENSE"), join(OUT, "three-license.txt"));
-for (const f of ["keeper.css", "aquarium.css", "icon-192.png", "icon-512.png", "privacy.html"]) await cp(join(SRC, f), join(OUT, f));
+for (const f of ["keeper.css", "hud.css", "aquarium.css", "icon-192.png", "icon-512.png", "privacy.html"]) await cp(join(SRC, f), join(OUT, f));
 await cp(join(SRC, "assets"), join(OUT, "assets"), { recursive: true }); await mkdir(join(OUT, "photos")); for (const f of keep) await cp(join(SRC, f), join(OUT, f));
 await writeFile(join(OUT, "photos/CREDITS.md"), (await readFile(join(SRC, "photos/CREDITS.md"), "utf8")).split("\n").filter((l) => !/`[a-z]+-\w+\.jpg`/.test(l) || l.includes("[CC0]")).join("\n").replace("仅使用 CC0、CC BY、CC BY-SA 授权的照片", "仅使用 CC0 授权的照片"));
 

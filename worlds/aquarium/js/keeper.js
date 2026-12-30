@@ -1,4 +1,5 @@
-// 存档与日子：谁在等你、今天照看什么、开门、说晚安、相处的记忆、离开的时间
+// 存档与日子：看鱼是主角，照料是想做才做的事。日子跟着真实日期走，灯只在自己点了「说晚安」的时候才关。
+// 每个厅每天都备着一件可以搭把手的小事，不计数、不催；没人动它，动物也都好好的（老周在照看）
 import { HALLS, HALL, JOBS, QUIZ, WISH, TALK, CODEX, TITLES, SHOP, CRABN, DIARY, ACH } from "./content.js";
 import { PLUGS, PLUG } from "./plug.js";
 import { FRIENDS, NEAR, say } from "./friends.js";
@@ -14,7 +15,7 @@ let uid = Date.now() % 1e6; export const nid = (p) => p + (uid++).toString(36);
 function fresh() {
   const fish = (sp) => ({ id: nid("r"), sp, name: "", hunger: 40, happy: 90, born: 0, v: 0 });
   return {
-    v: 1, created: Date.now(), last: Date.now(), day: 1, phase: "intro", rep: 0, coin: 80, visitors: 0, jobs: [], enc: [], open: null, seen: {}, diary: [], prev: [], frags: [["plate", 1], ["leather", 0]], told: {}, letter: 0,
+    v: 1, created: Date.now(), last: Date.now(), day: 1, phase: "day", turned: dayKey(), rep: 0, coin: 80, visitors: 0, jobs: [], enc: [], open: null, seen: {}, diary: [], prev: [], frags: [["plate", 1], ["leather", 0]], told: {}, letter: 0,
     stat: { quiz: 0, jobs: 0, released: 0, five: 0, swaps: 0 }, dust: { d: "", n: 0 }, gift: "", set: { sound: true, music: true }, wall: "navy", own: { navy: 1 }, hall: "jelly",
     halls: {
       jelly: { flow: 0.5, food: 62, light: "deep", cycle: false, polyp: null, list: [["moon", 1.05], ["moon", 0.85], ["moon", 0.95], ["moon", 0.7], ["moon", 0.8], ["nettle", 0.85]].map(([sp, k]) => ({ id: nid("j"), sp, k })) },
@@ -28,19 +29,22 @@ function fresh() {
 const merge = (d, s) => { for (const k in d) { if (s[k] === undefined) s[k] = d[k]; else if (d[k] && typeof d[k] === "object" && !Array.isArray(d[k]) && s[k] && typeof s[k] === "object") merge(d[k], s[k]); } return s; };
 
 export class Keeper {
-  constructor() { let s = null; try { s = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {} this.isNew = !s || s.v !== 1; this.S = this.isNew ? fresh() : merge(fresh(), s); this.holding = null; this.away = this.isNew ? null : this.catchUp(); if (!this.S.jobs.length && this.S.phase !== "open" && this.S.phase !== "closed") this.plan(); this.save(); }
+  constructor() { let s = null; try { s = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {} this.isNew = !s || s.v !== 1; this.S = this.isNew ? fresh() : merge(fresh(), s); this.holding = null; /** 小手打开着没有：打开了，那件小事才算数 */ this.caring = false; this.cur = null; this.away = this.isNew ? null : this.catchUp(); this.settle(); this.save(); }
+  /** 老存档里还有「上午、开着门、夜里」：都换成一整天；换了日子就轻轻翻过一页 */
+  settle() { const S = this.S; if (S.phase !== "day") { const p = S.phase; S.phase = "day"; S.turned = dayKey(); if (p === "closed") this.nextDay(); else { S.report = null; this.plan(); } } else if (!S.jobs.length) this.plan(); return this.turn(); }
+  /** 真实的日子换了一天，就悄悄写下昨天的日记，翻到新的一天。不关灯，也不弹东西出来 */
+  turn() { const S = this.S, k = dayKey(); if (!S.turned) S.turned = k; if (S.turned === k) return false; S.turned = k; if (!S.report) this.close(); this.nextDay(); return true; }
   save() { this.S.last = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(this.S)); } catch (e) {} }
   reset() { this.S = fresh(); this.plan(); this.save(); }
 
   /* ---------------- 离开的时候，时间照样过，只是很温柔 ---------------- */
-  drift(h) { const H = this.S.halls; if (this.S.own.auto) h *= 0.5; const dn = (o, k, r, lo) => { if (o[k] > lo) o[k] = Math.max(lo, o[k] - r * h); }; dn(H.jelly, "food", 2.4, 28); dn(H.reef, "food", 2.4, 28); dn(H.tide, "food", 1.8, 28); dn(H.horse, "food", 3, 28); H.ocean.dirt = Math.min(0.9, H.ocean.dirt + 0.012 * h); H.reef.salt = Math.min(36.6, H.reef.salt + 0.03 * h); H.reef.ca = Math.max(392, H.reef.ca - 0.8 * h); for (const p of PLUGS) p.drift && p.drift(H[p.hall.id], h); }
+  drift(h) { const H = this.S.halls; if (this.S.own.auto) h *= 0.5; const dn = (o, k, r, lo) => { if (o[k] > lo) o[k] = Math.max(lo, o[k] - r * h); }; dn(H.jelly, "food", 2.4, 28); dn(H.reef, "food", 2.4, 28); dn(H.tide, "food", 1.8, 28); dn(H.horse, "food", 3, 28); H.ocean.dirt = Math.min(0.3, H.ocean.dirt + 0.012 * h); H.reef.salt = Math.min(36.6, H.reef.salt + 0.03 * h); H.reef.ca = Math.max(392, H.reef.ca - 0.8 * h); for (const p of PLUGS) p.drift && p.drift(H[p.hall.id], h); }
   catchUp() { const S = this.S, h = clamp((Date.now() - S.last) / 36e5, 0, 24 * 60); this.drift(Math.min(h, 72)); const r = { h, gift: 0 }; const k = dayKey(); if (S.gift && S.gift !== k) { r.gift = 30; S.coin += 30; if (S.frags.length < 8) { const f = pick(SHOP.reef.frags); S.frags.push([f[0], f[1]]); r.frag = f; } } S.gift = k; return r; }
   live(dt) { this.lt = (this.lt || 0) + dt; if (this.lt > 20) { this.drift(this.lt / 3600); this.lt = 0; this.save(); } }
 
   /* ---------------- 展厅 ---------------- */
-  isOpen(id) { const h = HALL[id]; return !h.day && h.rep === undefined ? true : h.day ? this.S.day >= h.day : this.S.rep >= h.rep || !!this.S.told["un_" + id]; }
-  /** 没正式开放的厅也能先进去看看；救助站要等第一只海龟送来 */
-  canVisit(id) { return this.isOpen(id) || id !== "rescue"; }
+  /** 所有的厅从第一天起就都亮着灯 */ isOpen(id) { return !!HALL[id]; }
+  canVisit(id) { return !!HALL[id]; }
   get halls() { return HALLS.filter((h) => this.isOpen(h.id)); }
   get title() { let t = TITLES[0]; for (const q of TITLES) if (this.S.rep >= q[0]) t = q; const i = TITLES.indexOf(t); return { n: t[1], next: TITLES[i + 1] || null, from: t[0] }; }
 
@@ -51,59 +55,55 @@ export class Keeper {
   bond(f) { const S = this.S, b = (S.bond ||= {})[f.key], p = b ? b.p : 0, lv = NEAR.filter((n) => p >= n).length; return { p, lv, days: b ? S.day - b.d + 1 : 0, met: !!b, last: b ? b.t : 0, habits: (f.habits || []).slice(0, lv) }; }
   /** 看望或照看都会记住；同一天里各算一次。返回刚发现的小习惯 */
   visit(f, kind) { const S = this.S, B = (S.bond ||= {}), b = (B[f.key] ||= { d: S.day, p: 0, t: 0 }), k = "_" + kind; b.t = Date.now(); if (b[k] === S.day) return null; b[k] = S.day; const a = this.bond(f).lv; b.p++; const c = this.bond(f).lv, h = c > a ? f.habits[c - 1] : null; if (h) (S.learn ||= []).push([f.n, h]); this.save(); return h; }
-  /** 现在最想见你的一位：先看今天的状态，再照顾到每个厅轮着来 */
+  /** 开场站在玻璃前的那一位：每个厅轮着来，好久没见的先来。只说它在做什么，不说它缺什么 */
   calling() {
-    const S = this.S, now = Date.now(), morning = S.phase === "morning" || S.phase === "intro", C = (S.called ||= {}), n = (S.calls = (S.calls || 0) + 1), away = this.away ? this.away.h : 0; let best = null;
-    for (const h of this.halls) { const F = this.friends(h.id), j = morning ? S.jobs.filter((q) => !q.done && q.k.startsWith(h.id + "."))[0] : null, d = j && JOBS[j.k], f = d ? F.find((q) => q.id === d.who) || null : F[n % (F.length || 1)] || null, last = Math.max(0, ...F.map((q) => this.bond(q).last)); if (!d && !f) continue;
-      const v = (S.phase === "intro" ? (h.id === "jelly" ? 9 : 0) : 0) + (j ? 0.5 : 0) + this.hunger(h.id) * 0.8 + (last ? clamp((now - last) / 36e5 / 48, 0, 1) * 0.4 : 0.2) + Math.min(8, n - (C[h.id] || 0)) * 0.22; if (!best || v > best.v) best = { v, h: h.id, f, many: !f || /们$/.test(f.n), line: away >= 20 && f && this.bond(f).met ? `${f.back || f.idle}` : d ? d.call || d.t : f.idle || h.s }; }
+    const S = this.S, now = Date.now(), C = (S.called ||= {}), n = (S.calls = (S.calls || 0) + 1), away = this.away ? this.away.h : 0; let best = null;
+    for (const h of this.halls) { const F = this.friends(h.id), f = F[n % (F.length || 1)]; if (!f) continue; const last = Math.max(0, ...F.map((q) => this.bond(q).last));
+      const v = (n === 1 && h.id === "jelly" ? 9 : 0) + (h.id === S.hall ? 0.3 : 0) + (last ? clamp((now - last) / 36e5 / 48, 0, 1) * 0.5 : 0.2) + Math.min(8, n - (C[h.id] || 0)) * 0.22; if (!best || v > best.v) best = { v, h: h.id, f, many: /们$/.test(f.n), line: away >= 20 && this.bond(f).met ? f.back || f.idle : f.idle || h.s }; }
     if (best) { C[best.h] = n; this.caller = best.f && best.f.id; } this.save(); return best;
   }
-  hunger(id) { const H = this.S.halls, p = PLUG[id]; if (p) return p.care ? 1 - clamp(p.care(H[id])[0], 0, 100) / 100 : 0.4; if (id === "ocean") return H.ocean.dirt * 0.7; if (id === "rescue") return 0.6; if (id === "fresh") return 0.4; return 1 - H[id].food / 100; }
   /** 隔了一阵没来，每个厅里最想你的那位会先到玻璃边 */
   get missed() { return this.away && this.away.h >= 8 ? this.friends().filter((f) => this.isOpen(f.h) && this.bond(f).met).sort((a, b) => (b.id === this.caller) - (a.id === this.caller) || this.bond(b).p - this.bond(a).p).filter((f, i, L) => L.findIndex((q) => q.h === f.h) === i) : []; }
 
-  /* ---------------- 今天照看什么 ---------------- */
+  /* ---------------- 每个厅一件小事，想搭把手才做 ---------------- */
   plan() {
-    const S = this.S, d = S.day; let L;
-    if (d === 1) L = ["jelly.flow", "jelly.feed", "reef.salt", "reef.feed", "tide.shell", "fresh.feed"];
-    else {
-      const pool = { jelly: ["jelly.feed", "jelly.bubble", "jelly.flow"], reef: ["reef.salt", "reef.check", "reef.feed", "reef.ca"], tide: ["tide.feed", "tide.clean", "tide.shell"], fresh: ["fresh.feed", "fresh.water"], horse: ["horse.feed", "horse.grass"], ocean: ["ocean.photo", "ocean.wipe", "ocean.net"] };
-      for (const p of PLUGS) pool[p.hall.id] = p.pool(S.halls[p.hall.id], S);
-      if (S.frags.length && d > 2) pool.reef.push("reef.plant"); if (S.halls.horse.grass.length > 8) pool.horse.pop(); L = [];
-      for (const h of this.halls) { if (h.id === "rescue") { L.push("rescue." + ["net", "bath", "feed", "barn", "feed", "release"][S.halls.rescue.step]); continue; }
-        if (h.id === "horse" && S.halls.horse.list.some((q) => q.preg) && !S.prev.includes("horse.feed") === false) { L.push("horse.birth"); continue; }
-        const old = pool[h.id].filter((k) => !S.prev.includes(k)); L.push(pick(old.length ? old : pool[h.id])); }
-      if (d === 2) L = ["rescue.net", PLUG.cold ? "cold.feed" : "jelly.bubble", ...(pool.polar ? [pick(pool.polar)] : []), "reef.check", "tide.feed", "fresh.water"]; const rest = this.halls.filter((h) => pool[h.id]); while (L.length < 5) { const k = pick(pool[pick(rest).id]); if (!L.includes(k)) L.push(k); }
-      if (L.length > 7) { const y = S.prev.map((k) => k.split(".")[0]), w = (k) => (/^rescue/.test(k) ? -2 : !y.includes(k.split(".")[0]) ? -1 : /ocean|horse/.test(k) ? 0 : 1); L = shuffle(L).sort((a, b) => w(a) - w(b)).slice(0, 7); }
-    }
-    S.jobs = L.map((k) => ({ k, done: 0, p: 0 })); S.phase = S.phase === "intro" ? "intro" : "morning";
+    const S = this.S, d = S.day, L = [], pool = { jelly: ["jelly.feed", "jelly.bubble", "jelly.flow"], reef: ["reef.salt", "reef.check", "reef.feed", "reef.ca"], tide: ["tide.feed", "tide.clean", "tide.shell"], fresh: ["fresh.feed", "fresh.water"], horse: ["horse.feed", "horse.grass"], ocean: ["ocean.photo", "ocean.wipe", "ocean.net"] }, first = { jelly: "jelly.feed", reef: "reef.feed", tide: "tide.shell", fresh: "fresh.feed" };
+    for (const p of PLUGS) pool[p.hall.id] = p.pool(S.halls[p.hall.id], S); if (S.frags.length && d > 2) pool.reef.push("reef.plant"); if (S.halls.horse.grass.length > 8) pool.horse.pop();
+    for (const h of HALLS) { if (h.id === "rescue") { L.push("rescue." + ["net", "bath", "feed", "barn", "feed", "release"][S.halls.rescue.step]); continue; } if (d === 1 && first[h.id]) { L.push(first[h.id]); continue; }
+      if (h.id === "horse" && S.halls.horse.list.some((q) => q.preg) && S.prev.includes("horse.feed")) { L.push("horse.birth"); continue; } const P = pool[h.id]; if (!P || !P.length) continue; const old = P.filter((k) => !S.prev.includes(k)); L.push(pick(old.length ? old : P)); }
+    S.jobs = L.map((k) => ({ k, done: 0, p: 0 })); this.invite();
   }
   job(k) { return this.S.jobs.find((j) => j.k === k); }
-  active(k) { const j = this.job(k); return j && !j.done && (this.S.phase === "morning" || this.S.phase === "intro") ? j : null; }
-  get next() { const S = this.S; if (S.phase === "morning" || S.phase === "intro") { const L = S.jobs.filter((j) => !j.done); return (S.day === 2 && L.find((j) => j.k === "rescue.net")) || L.find((j) => j.k.split(".")[0] === S.hall) || L[0] || null; } return null; }
-  get left() { return this.S.jobs.filter((j) => !j.done).length; }
+  /** 小手开着，眼前这个厅的那件事才算数：只是来看鱼的时候，怎么点都不会冒出「照看好了」 */
+  active(k) { const j = this.caring && this.job(k); return j && !j.done ? j : null; }
+  here(h = this.S.hall) { return this.S.jobs.find((j) => !j.done && j.k.split(".")[0] === h) || null; }
+  get next() { return this.caring ? this.here() : null; }
   progress(k, p) { const j = this.active(k); if (j) j.p = Math.max(j.p, clamp(p, 0, 1)); return j; }
   finish(k) { const j = this.active(k); if (!j) return null; const S = this.S; j.done = 1; j.p = 1; const c = JOBS[k].coin; S.coin += c; S.stat.jobs++; for (const f of this.friends(k.split(".")[0])) this.visit(f, "care"); if (k === "jelly.feed") S.halls.jelly.food = 100; if (k === "tide.shell") { S.stat.swaps++; if (S.stat.swaps >= 5) this.ach("swap5"); } const p = PLUG[k.split(".")[0]]; if (p && p.done) p.done(k, S.halls[p.hall.id], S); if (k === "horse.birth") this.ach("birth"); if (k === "ocean.photo" && S.halls.ocean.photos.length >= 6) this.ach("photo6"); this.save(); return { coin: c }; }
   usedFrag() { const S = this.S, h = this.holding; if (!h) return; S.frags.splice(h.i, 1); this.holding = null; this.save(); }
   ach(id) { if (A.unlock("aquarium:keeper-" + id, ACH[id])) this.onAch && this.onAch(ACH[id]); }
 
-  /* ---------------- 开馆 ---------------- */
+  /* ---------------- 客人 ---------------- */
   care() { const H = this.S.halls, v = [H.jelly.food, H.reef.food, H.tide.food, 100 - Math.abs(H.reef.salt - 35) * 25, H.reef.ca >= 405 ? 100 : 60]; if (this.isOpen("horse")) v.push(H.horse.food); if (this.isOpen("ocean")) v.push(100 - H.ocean.dirt * 90); for (const p of PLUGS) if (p.care && this.isOpen(p.hall.id)) v.push(...p.care(H[p.hall.id])); return clamp(v.reduce((a, b) => a + clamp(b, 0, 100), 0) / v.length, 0, 100); }
-  openDoors() {
-    const S = this.S; S.phase = "open"; S.stat.opened = (S.stat.opened || 0) + 1; const hs = this.halls.map((h) => h.id), used = (S.used ||= []); let q = QUIZ.map((x, i) => i).filter((i) => hs.includes(QUIZ[i].h) && !used.includes(i)); if (q.length < 3) { used.length = 0; q = QUIZ.map((x, i) => i).filter((i) => hs.includes(QUIZ[i].h)); }
+  /** 今天有几位客人来走走，想聊才聊 */
+  invite() {
+    const S = this.S, hs = this.halls.map((h) => h.id), used = (S.used ||= []); let q = QUIZ.map((x, i) => i).filter((i) => hs.includes(QUIZ[i].h) && !used.includes(i)); if (q.length < 3) { used.length = 0; q = QUIZ.map((x, i) => i).filter((i) => hs.includes(QUIZ[i].h)); }
     q = shuffle(q); let w = shuffle(WISH.map((x, i) => i).filter((i) => hs.includes(WISH[i].h) && !WISH[i].ok(S.halls[WISH[i].h])));
-    S.halls.reef.blue = 0; const wished = (S.wished ||= []); if (w.length && w.every((i) => wished.includes(i))) wished.length = 0; w = w.filter((i) => !wished.includes(i));
-    S.enc = guestPlan(this, () => { const i = q.shift(); if (i === undefined) return null; used.push(i); return { t: "quiz", i, done: 0, ok: 0 }; }, () => { const i = w.shift(); if (i === undefined) return null; wished.push(i); return { t: "wish", i, done: 0, ok: 0 }; }); this.save();
+    const wished = (S.wished ||= []); if (w.length && w.every((i) => wished.includes(i))) wished.length = 0; w = w.filter((i) => !wished.includes(i));
+    S.enc = guestPlan(this, () => { const i = q.shift(); if (i === undefined) return null; used.push(i); return { t: "quiz", i, done: 0, ok: 0 }; }, () => { const i = w.shift(); if (i === undefined) return null; wished.push(i); return { t: "wish", i, done: 0, ok: 0 }; }); this.cur = null;
   }
   enc(e) { return e.t === "g" ? look(this, e) : e.t === "quiz" ? QUIZ[e.i] : e.t === "wish" ? WISH[e.i] : TALK[e.i]; }
-  get nextEnc() { return this.S.phase === "open" ? this.S.enc.find((e) => !e.done) || null : null; }
+  /** 答应了陪着去的那一位；没有答应谁，就是没有 */
+  get guest() { return this.S.enc.find((e) => !e.done && e.go) || null; }
+  /** 正在说话的那一位 */
+  get nextEnc() { return this.cur && !this.cur.done ? this.cur : this.guest; }
   answer(e, ok) { e.done = 1; e.ok = ok ? 1 : 0; const S = this.S; if (ok && e.t === "quiz") { S.stat.quiz++; if (S.stat.quiz >= 10) this.ach("quiz10"); } S.coin += ok ? 12 : 4; this.save(); return ok ? 12 : 4; }
 
   /* ---------------- 关灯，说晚安 ---------------- */
   close() {
-    const S = this.S, care = this.care(), good = S.enc.filter((e) => e.ok).length, all = S.enc.length || 1; const star = clamp(Math.round((care / 100) * 2.6 + (Math.min(all, good + (S.own.guide ? 1 : 0)) / all) * 2.4), 1, 5), vis = Math.round((16 + Math.min(S.rep, 500) * 0.3 + this.halls.length * 4 + star * 3 + Math.random() * 6) * (S.own.poster ? 1.2 : 1)), coin = Math.round(vis * 0.9), rep = 6 + star * 2, r0 = S.rep;
+    const S = this.S, care = this.care(), good = S.enc.filter((e) => e.ok).length, all = S.enc.length || 1; const star = clamp(Math.round((care / 100) * 2.6 + (Math.min(all, good + (S.own.guide ? 1 : 0)) / all) * 2.4), 1, 5), vis = Math.round((16 + Math.min(S.rep, 500) * 0.3 + this.halls.length * 4 + star * 3 + Math.random() * 6) * (S.own.poster ? 1.2 : 1)), coin = Math.round(vis * 0.9), rep = 6 + star * 2;
     S.rep += rep; S.coin += coin; S.visitors += vis; if (star === 5) { S.stat.five++; this.ach("five"); } const k = dayKey(); if (S.dust.d !== k) S.dust = { d: k, n: 0 }; const dust = clamp(12 - S.dust.n, 0, 3 + star); if (dust) { A.addStardust(dust, "aquarium"); S.dust.n += dust; }
-    const un = HALLS.filter((h) => (h.day && h.day === S.day + 1) || (h.rep && r0 < h.rep && S.rep >= h.rep)); const text = DIARY[S.day - 1] || this.auto(star, good); const page = { g: byes(S).slice(0, 2), d: S.day, date: new Date().toLocaleDateString("zh-CN", { month: "long", day: "numeric" }), star, vis, t: text }; S.diary.push(page); if (S.diary.length > 60) S.diary.shift(); S.phase = "closed"; S.report = { star, vis, coin, rep, dust, care: Math.round(care), good, all, un: un.map((h) => h.id), t: text, nite: this.lull(), bye: byes(S).slice(0, 3), learn: (S.learn || []).slice(0, 2) }; S.learn = []; if (S.day === 1) this.ach("day1"); if (S.day === 7) this.ach("week"); if (typeof A.recordBest === "function") A.recordBest("aquarium", S.rep, "high"); this.save(); return S.report;
+    const did = (h) => S.jobs.some((j) => j.done && j.k.startsWith(h + ".")), need = { 2: "rescue", 4: "rescue", 5: "tide" }[S.day], text = (!need || did(need)) && DIARY[S.day - 1] ? DIARY[S.day - 1] : this.auto(star, good); const page = { g: byes(S).slice(0, 2), d: S.day, date: new Date(S.last || Date.now()).toLocaleDateString("zh-CN", { month: "long", day: "numeric" }), star, vis, t: text }; S.diary.push(page); if (S.diary.length > 60) S.diary.shift(); S.report = { star, vis, coin, rep, dust, care: Math.round(care), good, all, t: text, nite: this.lull(), bye: byes(S).slice(0, 3), learn: (S.learn || []).slice(0, 2) }; S.learn = []; if (S.day === 1) this.ach("day1"); if (S.day === 7) this.ach("week"); if (typeof A.recordBest === "function") A.recordBest("aquarium", S.rep, "high"); this.save(); return S.report;
   }
   /** 睡前的一两句：谁吃得香，谁先睡着 */
   lull() { const S = this.S, L = [], fed = S.jobs.filter((j) => j.done && /feed|supper|hungry/.test(j.k)).map((j) => this.friend(JOBS[j.k].who)).filter(Boolean), F = this.friends().filter((f) => f.night && this.isOpen(f.h)); if (fed.length) { const f = pick(fed); L.push(`${f.n}今天吃得最香。`); } const rest = F.filter((f) => !fed.length || !L[0].startsWith(f.n)); if (rest.length) L.push(pick(rest).night + "。"); return L; }
@@ -112,8 +112,8 @@ export class Keeper {
     const S = this.S, H = S.halls, R = H.rescue; const rj = S.jobs.find((j) => j.k.startsWith("rescue.")); if (rj && rj.done) { R.step++; if (R.step > 5) { R.step = 0; R.n++; } }
     if (S.jobs.some((j) => j.k === "horse.birth" && j.done)) { for (const q of H.horse.list) q.preg = false; H.horse.due = S.day + 4; } if (H.horse.due && S.day >= H.horse.due && H.horse.list.length) { pick(H.horse.list).preg = true; H.horse.due = 0; }
     for (const j of H.jelly.list) if (j.k < 0.8) j.k = Math.min(0.85, j.k + 0.06); if (H.jelly.polyp) H.jelly.polyp.d++; const c = pick(H.tide.crabs); if (c.size < 1.2) c.size = +(c.size + 0.015).toFixed(3);
-    H.jelly.food = Math.max(35, H.jelly.food - 34); H.reef.food = Math.max(35, H.reef.food - 30); H.tide.food = Math.max(35, H.tide.food - 26); H.horse.food = Math.max(35, H.horse.food - 34); H.ocean.dirt = Math.min(0.85, H.ocean.dirt + 0.14); H.reef.salt = clamp(H.reef.salt + 0.25, 33, 37); H.reef.ca = Math.max(395, H.reef.ca - 9); for (const f of H.reef.fish) f.hunger = 60; const dk = S.jobs.filter((j) => j.done).map((j) => j.k); for (const p of PLUGS) p.night && p.night(H[p.hall.id], S, dk);
-    S.prev = S.jobs.map((j) => j.k); S.enc = []; S.report = null; S.day++; dawn(this); S.phase = "morning"; for (const h of HALLS) if (h.rep && S.rep >= h.rep) S.told["un_" + h.id] = 1; this.plan(); this.save();
+    H.jelly.food = Math.max(35, H.jelly.food - 34); H.reef.food = Math.max(35, H.reef.food - 30); H.tide.food = Math.max(35, H.tide.food - 26); H.horse.food = Math.max(35, H.horse.food - 34); H.ocean.dirt = Math.min(0.3, H.ocean.dirt + 0.14); H.reef.salt = clamp(H.reef.salt + 0.25, 33, 37); H.reef.ca = Math.max(395, H.reef.ca - 9); for (const f of H.reef.fish) f.hunger = 60; const dk = S.jobs.filter((j) => j.done).map((j) => j.k); for (const p of PLUGS) p.night && p.night(H[p.hall.id], S, dk);
+    S.prev = S.jobs.map((j) => j.k); S.enc = []; S.report = null; S.day++; dawn(this); this.plan(); this.save();
   }
   /* ---------------- 图鉴与贝壳 ---------------- */
   see(id) { const S = this.S; if (S.seen[id]) return false; S.seen[id] = Date.now(); S.coin += 5; const n = Object.keys(S.seen).length; if (n >= 10) this.ach("codex10"); if (n >= CODEX.length) this.ach("codexAll"); this.save(); return true; }

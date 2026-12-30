@@ -32,8 +32,8 @@ export function makeGuests(A) {
   }
   /** 接住以后的那一页。关上它，下一位再来 */
   function answer(n, g, html, last) {
-    if (n.done) return; const keep = settle(K, n, last); K.answer(n, true); A.coins(); audio.happy(); try { A.sparks.hearts({ x: stage.win.cx, y: stage.win.cy, z: 1.8 }, 7); } catch (e) {}
-    const b = A.sheet(g.who, `<div class="ask end">${html}<button class="btn">${pick(["慢走", "路上慢点", "随时来", "下回见"])}</button></div>`, () => { A.strip(); if (keep) setTimeout(() => { A.toast(`<b>${keep.n}</b><small>留在窗台上了。${keep.t}</small>`, 6000); audio.sparkle(); }, 500); setTimeout(A.arrive, keep ? 4200 : 500); }); b.onclick = null; A.fillPics(b); b.querySelector(".btn").onclick = () => { audio.click(); A.closeSheet(); };
+    if (n.done) return; const keep = settle(K, n, last); K.answer(n, true); audio.happy(); try { A.sparks.hearts({ x: stage.win.cx, y: stage.win.cy, z: 1.8 }, 7); } catch (e) {}
+    const b = A.sheet(g.who, `<div class="ask end">${html}<button class="btn">${pick(["慢走", "路上慢点", "随时来", "下回见"])}</button></div>`, () => { K.cur = null; A.strip(); if (keep) setTimeout(() => { A.toast(`<b>${keep.n}</b><small>留在窗台上了。${keep.t}</small>`, 6000); audio.sparkle(); }, 500);}); b.onclick = null; A.fillPics(b); b.querySelector(".btn").onclick = () => { audio.click(); A.closeSheet(); };
   }
   async function sit(n, g, o) { n.go = 1; audio.click(); A.closeSheet(); A.dropTool(); const f = K.friend(o.f); if (f.h !== S().hall) await A.go(f.h); if (S().hall !== f.h) { n.go = 0; return A.strip(); } A.strip(); await A.quiet({ f: o.f, lines: WATCH[o.f] || [f.idle + "。"], sec: 16, btn: "陪到这儿" }); K.visit(f, "look"); answer(n, g, `<p>${o.e}</p>`, f.n); }
 
@@ -52,8 +52,9 @@ export function makeGuests(A) {
 
   /* ---------------- 信箱和留言本 ---------------- */
   function letter(m, then) { const g = G[m.id]; m.r = 1; K.save(); const x = A.modal(`<div class="let post"><i class="st">${icon(g.it)}</i><div class="k">${g.mail.p.map((p) => `<p>${p}</p>`).join("")}</div><p class="by">${g.mail.by || g.who}</p><button class="btn">收好</button></div>`); audio.page(); x.querySelector("button").onclick = () => { audio.click(); A.noModal(); A.strip(); then && then(); }; }
-  /** 早上：有信就送过来；大海还的东西也在这时候看见 */
-  function morning() { const m = unread(S()), s = gs(S()); const sea = () => { if (s.wash === undefined) return; const k = keeps(S()).at(-1); delete s.wash; K.save(); if (k) { A.toast(`<b>窗台上多了${k.n}</b><small>大海还给你的。${k.t}</small>`, 6000); audio.sparkle(); } }; if (m) letter(m, () => setTimeout(sea, 500)); else sea(); return !!m; }
+  /** 大海还的东西，来的时候在窗台上看见 */
+  function sea() { const s = gs(S()); if (s.wash === undefined) return; const k = keeps(S()).at(-1); delete s.wash; K.save(); if (k) { A.toast(`<b>窗台上多了${k.n}</b><small>大海还给你的。${k.t}</small>`, 5000); audio.sparkle(); } }
+  const waiting = () => !!unread(S()) || A.letters.list().some((l) => !l.r);
   let tab = "mail";
   /** 点开一张照片：可以存到手机里，也可以发给谁 */
   function pic(q) {
@@ -61,11 +62,11 @@ export function makeGuests(A) {
     a.onclick = async () => { a.disabled = true; let r = ""; try { r = await keep(q.u, q.n, sub); } catch (e) {} a.disabled = false; if (r === "file") A.toast("<b>存好了</b><small>在下载的文件里</small>"); else if (!r) A.toast("这次没存成，再点一下试试"); };
   }
   function book(t = tab) {
-    tab = t; const s = gs(S()), M = s.mail.slice().reverse(), P = album(), W = keeps(S()), R = regulars(S()), T = [["mail", "信", M.length], ["pic", "照片", P.length], ["sill", "窗台", W.length], ["reg", "熟客", R.length]];
+    tab = t; const s = gs(S()), M = [...A.letters.list().map((l) => ({ ...l, old: 1 })), ...s.mail].sort((a, b) => b.d - a.d), P = album(), W = keeps(S()), R = regulars(S()), T = [["mail", "信", M.length], ["pic", "照片", P.length], ["sill", "窗台", W.length], ["reg", "熟客", R.length]];
     const no = { mail: "还没有信。陪客人说说话，过几天他们会寄来。", pic: "还没有照片。有客人想留张影的时候，拍下来的都在这儿。", sill: "窗台还空着。常来的客人、还有大海，会留下一些小东西。", reg: "有几位客人会常来，来的次数多了，就熟了。" }[t];
-    const html = t === "mail" ? M.map((m) => `<button class="li" data-l="${s.mail.indexOf(m)}"><i class="ic">${icon(G[m.id].it)}</i><div><b>${G[m.id].mail.by || G[m.id].who}</b><small>第 ${m.d} 天寄到${m.r ? "" : "，还没拆"}</small></div></button>`).join("") : t === "pic" ? `<div class="alb">${P.map((p, i) => `<figure data-p="${i}" role="button" tabindex="0"><img alt="" src="${p.u}"><figcaption>${esc(p.n)}<small>${esc(p.w)}</small></figcaption></figure>`).join("")}</div>` : t === "sill" ? W.map((k) => `<div class="li"><i class="ic">${icon(k.it)}</i><div><b>${k.n}</b><small>${k.t}</small></div></div>`).join("") : R.map((r) => `<div class="li"><i class="ic">${icon(r.a.it)}</i><div><b>${r.a.who}</b><small>来过 ${r.n} 回。${r.bye}</small></div></div>`).join("");
+    const html = t === "mail" ? M.map((m) => m.old ? `<button class="li" data-o="${m.d}"><i class="ic">${icon("key")}</i><div><b>${m.t}</b><small>${m.by}${m.r ? "" : "，还没拆"}</small></div></button>` : `<button class="li" data-l="${s.mail.indexOf(m)}"><i class="ic">${icon(G[m.id].it)}</i><div><b>${G[m.id].mail.by || G[m.id].who}</b><small>第 ${m.d} 天寄到${m.r ? "" : "，还没拆"}</small></div></button>`).join("") : t === "pic" ? `<div class="alb">${P.map((p, i) => `<figure data-p="${i}" role="button" tabindex="0"><img alt="" src="${p.u}"><figcaption>${esc(p.n)}<small>${esc(p.w)}</small></figcaption></figure>`).join("")}</div>` : t === "sill" ? W.map((k) => `<div class="li"><i class="ic">${icon(k.it)}</i><div><b>${k.n}</b><small>${k.t}</small></div></div>`).join("") : R.map((r) => `<div class="li"><i class="ic">${icon(r.a.it)}</i><div><b>${r.a.who}</b><small>来过 ${r.n} 回。${r.bye}</small></div></div>`).join("");
     const b = A.sheet("留言本", `<div class="tabs">${T.map(([k, n, c]) => `<button data-t="${k}" class="${k === t ? "on" : ""}">${n}${c ? ` ${c}` : ""}</button>`).join("")}</div><div class="bk">${{ mail: M, pic: P, sill: W, reg: R }[t].length ? html : `<p class="non">${no}</p>`}</div>`);
-    b.onclick = (e) => { const q = e.target.closest("[data-t]"); if (q) { audio.click(); return book(q.dataset.t); } const f = e.target.closest("[data-p]"); if (f) return pic(P[+f.dataset.p]); const l = e.target.closest("[data-l]"); if (l) { A.closeSheet(); letter(s.mail[+l.dataset.l], () => book("mail")); } };
+    b.onclick = (e) => { const q = e.target.closest("[data-t]"); if (q) { audio.click(); return book(q.dataset.t); } const f = e.target.closest("[data-p]"); if (f) return pic(P[+f.dataset.p]); const o = e.target.closest("[data-o]"); if (o) { A.closeSheet(); return A.letters.open(+o.dataset.o, () => book("mail")); } const l = e.target.closest("[data-l]"); if (l) { A.closeSheet(); letter(s.mail[+l.dataset.l], () => book("mail")); } };
   }
-  return { strip, next, ask, tapped, arrive, morning, book, resize: () => $("#lost") && arrive.put && arrive.put(), nick: (id) => gs(S()).nick[id] || "", icon };
+  return { strip, next, ask, tapped, arrive, sea, unread: waiting, book, resize: () => $("#lost") && arrive.put && arrive.put(), nick: (id) => gs(S()).nick[id] || "", icon };
 }

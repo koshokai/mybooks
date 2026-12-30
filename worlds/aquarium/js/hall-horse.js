@@ -51,7 +51,7 @@ export class HorseHall extends Hall {
   static pre() { return Promise.all([rocks(), pre("sandc", "sandn")]); }
   static bits(ctx) { return ctx.game.S.halls.horse.list.map((d) => () => horseGeo(d.c, d.preg)); }
   constructor(ctx) {
-    super(ctx, "horse"); this.name = "海马厅"; this.water = { ck: 4.0, cc: "#fff6e4", surf: 9 }; this.bloom = [0.3, 0.9];
+    super(ctx, "horse"); this.tall = 1.5; this.name = "海马厅"; this.water = { ck: 4.0, cc: "#fff6e4", surf: 9 }; this.bloom = [0.3, 0.9];
     this.tools = [{ id: "pump", n: "水泵", i: "flow" }, { id: "feed", n: "喂糠虾", i: "pip" }, { id: "grass", n: "种海草", i: "grass" }]; const s = this.scene; s.fog = new THREE.Fog("#5d7f72", 10, 24); this.bd = makeBackdrop(s, { z: -4, top: "#7fa393", mid: "#3f6f68", bot: "#1b3836", rays: 0.18, glow: 0.18 }); makeShafts(s, { z: 1.4, col: "#f2f0d8", k: 0.014 }); makeSnow(s, 120, { col: "#e8ecd8", a: 0.3, size: 0.016 }); this.frame.bot.set("#3c5c50"); this.frame.top.set("#8fae9e");
     this.lights({ sun: 3.2, sunC: "#fff4de", sky: "#c4d8cc", gnd: "#4a4634", hemi: 0.9, front: 0.7, frontC: "#f4ffe8", shadow: true, area: 6 }); this.list = []; this.holds = []; this.grass = [];
     const g = new Geo(), a = col("#ffffff"), b = col("#cfc8b8"); g.grid(100, 40, (u, v) => { const x = (u - 0.5) * 18, z = Math.min(2.55, 2.7 - v * 7), n = fbm3(x * 1.4, z * 1.4, 0, 4, 5); return { p: [x, this.ground(x, z) + n * 0.05 - (v < 0.02 ? 1.2 : 0), z], c: L3(a, b, clamp(0.4 + n * 1.3, 0, 1)) }; }); const m = new THREE.Mesh(g.build(), sea(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, envMapIntensity: 0.2 }), { key: "sand", tri: { c: tex("sandc"), n: tex("sandn"), s: 0.42, k: 1.75, b: 0.7, g: [1.15, 1.02, 0.82], gk: 0.6 } })); m.receiveShadow = true; s.add(m); this.sand = m;

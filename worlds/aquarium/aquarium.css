@@ -251,27 +251,22 @@ body::before { top: 0; transform: translateY(-100%); } body::after { bottom: 0; 
   .tr { gap: 6px; }
 }
 
-/* 嵌在水族馆里（水草厅）：让出顶部的条子和底部的展厅切换 */
-.emb .back, .emb .brand, .emb #intro { display: none !important; }
-.emb .top { top: calc(108px + var(--st)); padding-top: 0; justify-content: flex-end; }
-.emb .menu { top: calc(154px + var(--st)); } .emb .themes { top: calc(154px + var(--st)); }
-.emb .meters { top: calc(156px + var(--st)); }
-.emb #toast { top: calc(196px + var(--st)); }
-.emb .dock { bottom: calc(8px + var(--sb)); } .emb #hint { bottom: calc(136px + var(--sb)); }
-.emb .card { top: calc(112px + var(--st)); }
+/* 嵌在水族馆里（水草厅）：平时只有鱼；馆里点了小爱心，才有状态和工具，位置大小和别的厅一个样 */
+.emb .back, .emb .brand, .emb #intro, .emb #dust { display: none !important; }
+.emb .top, .emb .meters, .emb .dock { opacity: 0 !important; pointer-events: none !important; transition: opacity 0.5s; } .emb.care .top, .emb.care .meters, .emb.care .dock { opacity: 1 !important; } .emb.care .dock button, .emb.care .tr button { pointer-events: auto; }
+.emb .meters { top: calc(48px + var(--st)); left: 50%; right: auto; width: auto; justify-content: center; padding: 0; gap: 12px; background: none; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; } .emb .meter { flex-direction: column; gap: 2px; font-size: 10px; letter-spacing: 0; color: #dbe9f1; text-shadow: 0 1px 2px rgba(0, 12, 22, 0.9); } .emb .meter i { width: 40px; height: 2px; } .emb .clock { display: none; }
+.emb .top { top: auto; bottom: calc(54px + var(--sb)); padding: 0; left: 50%; right: auto; width: auto; transform: translateX(-50%); } .emb .tr { gap: 6px; } .emb .ibtn { width: 38px; height: 38px; background: rgba(6, 26, 38, 0.5); border: 1px solid rgba(200, 232, 255, 0.2); color: #f2f8fb; }
+.emb .menu, .emb .themes { top: auto; bottom: calc(102px + var(--sb)); left: 50%; right: auto; transform: translateX(-50%); max-height: calc(100% - 130px); overflow-y: auto; } .emb .menu button { padding: 8px 14px; font-size: 12.5px; }
+.emb #toast { top: calc(84px + var(--st)); font-size: 12.5px; } .emb #hint { bottom: calc(102px + var(--sb)); font-size: 12px; }
+.emb .card { top: calc(12px + var(--st)); }
+.emb .dock { left: 50%; right: auto; width: auto; bottom: calc(6px + var(--sb)); transform: translateX(-50%); padding: 0; gap: 4px; background: none; border: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; } .emb .dock button { flex: none; width: clamp(40px, calc((100vw - 118px) / 6 - 4px), 58px); height: 44px; border-radius: 13px; gap: 2px; font-size: 10.5px; letter-spacing: 0; font-weight: 400; color: #f2f8fb; background: rgba(6, 26, 38, 0.5); box-shadow: inset 0 0 0 1px rgba(200, 232, 255, 0.2); } .emb .dock svg { width: 18px; height: 18px; flex: none; } .emb .dock span { white-space: nowrap; } .emb .dock button.on { background: rgba(247, 240, 225, 0.94); color: #22313c; } .emb .dock button.lead:not(.on) { background: rgba(6, 26, 38, 0.5); color: #ffe7b0; box-shadow: inset 0 0 0 1px #ffd98a; animation: none; }
+html[lang="en"].emb .dock button { font-size: 10px; }
 .dock button.lead { color: #3a2604; background: radial-gradient(circle at 50% 30%, #fff6dc, #ffd98a 85%); animation: lead 1.3s ease-in-out infinite; }
 @keyframes lead { 50% { box-shadow: 0 0 0 7px rgba(255, 217, 138, 0.22); } }
-@media (max-height: 500px) and (orientation: landscape) {
-  .emb .top { top: calc(54px + var(--st)); } .emb .menu, .emb .themes { top: calc(54px + var(--st)); right: calc(72px + var(--sr)); max-height: calc(100% - 64px); overflow-y: auto; } .emb .meters { top: calc(58px + var(--st)); } /* 状态条在正中，右上的按钮竖着排成一列 */
-  .emb .top { padding-right: calc(8px + var(--sr)); } .emb .tr { flex-direction: column; align-items: flex-end; gap: 6px; } .emb .card { right: calc(72px + var(--sr)); }
-  .emb .dock { left: auto; right: calc(8px + var(--sr)); transform: none; width: auto; } .emb .dock button { flex: none; width: clamp(46px, calc((100vw - var(--sl) - var(--sr) - var(--pn) - 198px) / 6), 64px); } .emb .card { top: calc(54px + var(--st)); max-height: calc(100% - 64px); } .emb #toast { top: 100px; } .emb #hint { bottom: 82px; }
-}
-@media (min-width: 900px) and (min-height: 501px) { .emb .top { top: calc(70px + var(--st)); } .emb .menu, .emb .themes { top: calc(116px + var(--st)); } .emb .meters { top: calc(74px + var(--st)); } .emb #toast { top: 124px; } .emb .dock { bottom: calc(16px + var(--sb)); } .emb #hint { bottom: 100px; } .emb .card { top: calc(118px + var(--st)); } }
-
 /* 能按的都亮着：青色＝可以按，米白＝正在用，金色跳动＝现在就按它（和其他展厅一个样） */
 .dock { gap: 6px; } .dock button { color: #fff; font-weight: 600; letter-spacing: 0.04em; background: linear-gradient(180deg, #2f9aa3, #1b6f7d); box-shadow: inset 0 0 0 1px rgba(168, 244, 238, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 8px rgba(0, 14, 24, 0.45); } .dock button:hover { color: #fff; background: linear-gradient(180deg, #38adb6, #217e8d); } .dock svg { stroke-width: 1.8; }
 .dock button.on { color: #22313c; background: #f7f0e1; box-shadow: 0 0 0 2px #ffd98a, 0 0 18px rgba(255, 217, 138, 0.45); } .dock button.lead:not(.on) { color: #4a2f06; background: linear-gradient(180deg, #ffe7ae, #ffca62); } .dock button:active, .ibtn:active { scale: 0.94; filter: brightness(1.2); }
-.ibtn.glass, .dust.glass { background: rgba(14, 58, 76, 0.82); border-color: rgba(168, 244, 238, 0.55); color: #fff; } .etabs button { color: #dff2f6; background: rgba(47, 154, 163, 0.35); }
+html:not(.emb) .ibtn.glass, .dust.glass { background: rgba(14, 58, 76, 0.82); border-color: rgba(168, 244, 238, 0.55); color: #fff; } .etabs button { color: #dff2f6; background: rgba(47, 154, 163, 0.35); }
 @media (max-width: 520px) { .dock { gap: 4px; } }
 
 /* 日语版、英语版的字体 */
@@ -283,8 +278,6 @@ html.tr body { visibility: hidden; }
 html[lang="ja"] .back b, html[lang="en"] .back b { display: none; } html[lang="en"] .dock button { letter-spacing: 0; }
 html[lang="en"] :is(.brand b, .cspec b, .cbody h4, .shead b, .scard b, .etabs button, .esel b, .mcard h2, .intro-sub, .intro-load, .themes h5, .tlist button) { letter-spacing: 0.03em; padding-left: 0; } html[lang="en"] .shead b { white-space: nowrap; } html[lang="en"] .etabs button, html[lang="en"] .tlist button { padding-left: 12px; }
 html[lang="ja"] :is(.shead b, .mcard h2, .themes h5, .cbody h4) { letter-spacing: 0.08em; }
-/* 嵌在馆里时，左下角是换厅的箭头：工具栏让到它右边 */
-:root { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --pn: 250px; } html[lang="ja"] { --pn: 268px; } html[lang="en"] { --pn: 316px; }
-@media (min-width: 900px) and (max-width: 1340px) and (min-height: 501px) { .emb .dock { left: calc(50% + (var(--pn) + 142px) / 2); } } @media (min-width: 900px) and (max-width: 1010px) and (min-height: 501px) { .emb .dock button { width: 56px; } }
+:root { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); }
 /* 手机上，浮在活动画面上的毛玻璃每一帧都要重算一遍，换成深一点的底色 */
 @media (pointer: coarse) { .meters, #toast, .dock, .etop { -webkit-backdrop-filter: none; backdrop-filter: none; } .meters { background: rgba(4, 16, 24, 0.6); } #toast { background: rgba(6, 24, 34, 0.88); } .dock, .etop { background: rgba(4, 18, 26, 0.78); } }

@@ -794,9 +794,11 @@ if (EMB) addEventListener("message", (e) => {
   if (aqh === "job") { forceWater = v === "water"; for (const b of document.querySelectorAll(".dock button")) b.classList.toggle("lead", !!v && (b.dataset.mode === v || b.dataset.act === v)); if (!v) setMode("view"); }
   if (aqh === "use") { const b = document.querySelector(`.dock [data-mode="${v}"], .dock [data-act="${v}"]`); if (b && !b.classList.contains("on")) b.click(); }
   if (aqh === "mute") { state.settings.mute = v; syncSound(); save(); }
+  if (aqh === "ui") { const c = document.documentElement.classList; if ("care" in v) { c.toggle("care", v.care); if (!v.care) { setMode("view"); for (const k of ["#menu", "#themes"]) $(k).hidden = true; } } }
   if (aqh === "card") openDex();
   if (aqh === "bye") { save(); cancelAnimationFrame(raf); raf = 0; }
 });
+if (EMB) addEventListener("pointerdown", () => tell("tap"), { passive: true, capture: true });
 if (EMB) { let was = null; setInterval(() => { const c = document.body.classList, on = ["#sheet", "#editor", "#away", "#lb"].some((k) => !$(k).hidden) || c.contains("saver") || c.contains("showing") || c.contains("photo") || c.contains("editing"); if (on !== was) { was = on; tell("cover", on); } }, 150); }
 resize();
 dailyCheck();

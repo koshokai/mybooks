@@ -152,14 +152,14 @@ export class Stage {
   }
   resize() { const w = innerWidth, h = innerHeight; this.renderer.setSize(w, h, false); this.composer.setSize(w, h); this.grain.uniforms.uPx.value.set(1 / (w * this.pr), 1 / (h * this.pr)); this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); if (this.hall) this.layout(); }
   layout() {
-    this.fU.uGlow.value = (this.hall && this.hall.glowK) || 1; const w = innerWidth, h = innerHeight, asp = w / h, port = asp < 0.9, I = this.inset, hh = this.hall, W = this.win;
+    this.fU.uGlow.value = (this.hall && this.hall.glowK) || 1; const w = innerWidth, h = innerHeight, asp = w / h, port = asp < 0.9, I = this.inset, hh = this.hall, W = this.win; let { t: It, b: Ib } = I;
     const tan = Math.tan((this.camera.fov * Math.PI) / 360);
     let Hv; // 玻璃平面上可见的高度
-    if (port) { const winW = hh.winW || 3.9; Hv = (winW * (1.075 + 0.15 * (this.home || 0))) / asp; W.x1 = winW / 2; W.x0 = -W.x1; }
+    if (port) { const winW = hh.winW || 3.9; Hv = (winW * (1.075 + 0.15 * (this.home || 0))) / asp; W.x1 = winW / 2; W.x0 = -W.x1; if (hh.tall) { const ex = Math.max(0, h - It - Ib - (winW * hh.tall * h) / Hv); It += ex * 0.45; Ib += ex * 0.55; } }
     else { Hv = hh.landH || 6.1; const mx = Hv * asp / w; W.x1 = Math.min(Hv * asp * 0.5 - mx * (I.r + 14), 7.6); W.x0 = -Math.min(Hv * asp * 0.5 - mx * (I.l + 14), 7.6); }
-    const u = Hv / h; W.y0 = 0; W.y1 = Hv - (I.t + I.b) * u;
+    const u = Hv / h; W.y0 = 0; W.y1 = Hv - (It + Ib) * u;
     this.port = port; this.Hv = Hv; W.cx = (W.x0 + W.x1) / 2; W.cy = (W.y0 + W.y1) / 2; W.hx = (W.x1 - W.x0) / 2; W.hy = (W.y1 - W.y0) / 2;
-    this.dist = Hv / 2 / tan; this.camY = W.y0 + Hv / 2 - I.b * u;
+    this.dist = Hv / 2 / tan; this.camY = W.y0 + Hv / 2 - Ib * u;
     const rt = hh.arch ? (port ? W.hx : W.hy * 0.42) : port ? 0.42 : 0.4, rb = port ? 0.3 : 0.28;
     this.fU.uWin.value.set(W.cx, W.cy, W.hx, W.hy); this.fU.uRad.value.set(rt, rb);
     this.floorY = W.y0 - (port ? 0.34 : 0.3); this.floor.position.set(0, this.floorY, ZF + 15);

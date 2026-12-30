@@ -30,7 +30,7 @@ const OBS = [[-1.75, -0.95, 0.42], [1.9, -1.3, 0.5], [-3.6, -0.5, 0.7], [3.9, -0
 export class ColdHall extends Hall {
   static pre() { return Promise.all([rocks(), pre("sandc", "sandn", "reefc", "reefn")]); }
   constructor(ctx) {
-    super(ctx, "cold"); this.name = "冷海厅"; this.winW = 2.95; this.landH = 4.3; this.glowK = 1.8; this.water = { ck: 1.3, cc: "#cfe6ea", surf: 30 }; this.bloom = [0.22, 0.95];
+    super(ctx, "cold"); this.name = "冷海厅"; this.winW = 2.95; this.tall = 1.5; this.landH = 4.3; this.glowK = 1.8; this.water = { ck: 1.3, cc: "#cfe6ea", surf: 30 }; this.bloom = [0.22, 0.95];
     this.tools = [{ id: "temp", n: "调温", i: "snowf" }, { id: "feed", n: "喂食", i: "feed" }, { id: "cage", n: "隔离罩", i: "cage" }, { id: "wall", n: "隔板", i: "wall" }];
     this.list = []; this.bits = []; const s = this.scene; this.fc = new THREE.Color("#16343f"); s.fog = new THREE.Fog(this.fc, 12, 24);
     this.bd = makeBackdrop(s, { z: -9, top: "#3d7280", mid: "#1f4a57", bot: "#0c2028", rays: 0.8, glow: 0.35, w: 80, h: 40, s: 0.6 });

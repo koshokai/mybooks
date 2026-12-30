@@ -42,7 +42,7 @@
      constructor(ctx) { super(ctx, "polar"); this.name = "极地厅";
        this.tools = [{ id: "feed", n: "喂食", i: "feed" }];   // 最多 5 个；i 用 app.js 里 ICON 的名字，或自己 icons 里的
        this.water = { absK, surf, ck, cc, cc2 };        // 水体参数：吸收、水面高度、焦散强度和颜色；没有水就 { ck: 0 }
-       this.winW = 3.9; this.landH = 6.1;               // 竖屏时玻璃宽、横屏时可见高（世界单位）；this.arch = true 是拱形窗
+       this.winW = 3.9; this.landH = 6.1;               // 竖屏时玻璃宽、横屏时可见高（世界单位）；this.tall 竖屏时玻璃最高是宽的几倍（东西都在底下的厅，别留一大片空水）；this.arch = true 是拱形窗
        this.bloom = [0.2, 0.9]; }                       // 可省；[强度, 阈值]
      onLayout(W, port) {}                               // 窗口尺寸变了：W = { x0, x1, y0, y1, cx, cy, hx, hy }；动物的活动范围用 this.B。玻璃在 z = ZF，动物在它后面（z 更小）
      onEnter() {}  onLeave() {}  sync() {}              // sync：按存档重摆，隔天和来了新住客后会调用；换天后 this.gone 为真会重来
