@@ -422,3 +422,5 @@ html[lang="en"] #say b { white-space: nowrap; }
   html[lang="en"] #end .rw button { font-size: 13px; line-height: 1.2; padding: 4px 6px; }
 }
 @media (max-width: 740px) { html[lang="en"] .touch #cue { gap: 3px 8px; padding: 4px 5px; } html[lang="en"] .touch #cue strong { height: 24px; font-size: 14px; } html[lang="en"] .touch #cue p { gap: 3px; margin-top: 2px; } html[lang="en"] .touch #cue p i { height: 19px; padding: 0 5px; } html[lang="en"] .touch #cue em { font-size: 13px; } }
+/* 显卡画面被系统收走的一小会儿：露出钢蓝色的底，不是黑的 */
+body.nopic { background: linear-gradient(#5f86a6, #2f4d67 60%, #25405a) !important; } #c { transition: opacity 0.5s; } body.nopic #c { opacity: 0; transition: none; }

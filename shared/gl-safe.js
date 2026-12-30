@@ -68,21 +68,42 @@ WXP ${t} wxLog2(WXP ${t} a){ return log2(max(a, 1e-20)); }
     };
   }
 
-  /* 手机显存不够时，系统会直接收走画面，整屏变黑。这时把画质记低一档，请玩家点一下重新载入（存档都在本机） */
-  let shown = false;
+  /*
+   * 手机显存紧张、或切到后台时，系统会把画面整个收走，稍后再还回来。
+   * 页面给了 window.__glBack = { hold, redo, save, at } 的：什么都不盖（hold 先换上自己的底色），等画面还回来就地重做（redo），几秒还没回来就自动重进，
+   *   重进后用 __glCame() 取回 at() 记下的位置；刚重进过又出事，才请人点一下。
+   * 没给的页面：请人点一下重新载入（存档都在本机）。
+   */
+  const WORDS = { zh: ["画面被手机暂停了，点一下就能接着看", "接着看"], ja: ["画面が一時停止しました。タップすると続きを表示します", "続きを見る"], en: ["Your device paused the picture. Tap to pick up where you left off", "Continue"] };
+  const FLAG = "wx.gl.back." + location.pathname, mem = (v) => { try { if (v === undefined) return JSON.parse(sessionStorage.getItem(FLAG) || "null"); sessionStorage.setItem(FLAG, JSON.stringify(v)); return true; } catch { return null; } };
+  window.__glCame = () => { const m = mem(); if (!m || m.used || Date.now() - m.t > 60000) return null; mem({ ...m, used: 1 }); return m.at || null; };
+  let shown = false, bye = false, hidAt = -1e9; addEventListener("pagehide", () => { bye = true; }); addEventListener("pageshow", () => { bye = false; }); /* 离开这一页时主动还掉的，不算 */ document.addEventListener("visibilitychange", () => { hidAt = performance.now(); });
+  const ask = () => {
+    if (shown) return; shown = true; const w = WORDS[(document.documentElement.lang || "zh").slice(0, 2)] || WORDS.zh;
+    const d = document.createElement("div"); d.id = "glLost"; d.setAttribute("role", "alertdialog"); d.setAttribute("translate", "no");
+    d.style.cssText = "position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:rgba(6,12,20,.94);color:#f4f0e8;font:500 16px/1.8 system-ui,'PingFang SC','Microsoft YaHei',sans-serif;text-align:center;padding:24px";
+    d.innerHTML = `<div><p style="margin:0 0 18px">${w[0]}</p><button type="button" style="font:700 16px/1 inherit;padding:15px 34px;border:0;border-radius:999px;background:#f6efe2;color:#1b1712;cursor:pointer">${w[1]}</button></div>`;
+    d.querySelector("button").onclick = () => location.reload();
+    document.body.appendChild(d); d.querySelector("button").focus();
+  };
+  const again = (B) => { const m = mem(); let at = null; try { B.save && B.save(); at = B.at ? B.at() : 1; } catch {} if ((m && Date.now() - m.t < 90000) || !mem({ t: Date.now(), at })) return ask(); location.reload(); };
   addEventListener("webglcontextlost", (e) => {
-    const c = e.target; if (!c || !c.isConnected) return;
-    e.preventDefault();
+    const c = e.target; if (!c || !c.isConnected || bye) return;
+    e.preventDefault(); const away = () => document.hidden || performance.now() - hidAt < 3000;
+    const r = c.getBoundingClientRect(), big = r.width >= innerWidth * 0.4 && r.height >= innerHeight * 0.3, B = window.__glBack;
+    if (B && big) {
+      /* 切到后台被收走的不算显存不够，不降画质 */
+      if (!away()) try { window.__quality && window.__quality.lost(); } catch {}
+      try { B.hold && B.hold(); } catch {}
+      let done = 0, n = 0; c.addEventListener("webglcontextrestored", () => { done = 1; setTimeout(() => { try { B.redo(); } catch (x) { console.warn(x); again(B); } }, 0); }, { once: true });
+      const t = setInterval(() => { if (done || !c.isConnected) return clearInterval(t); if (document.hidden || ++n < 16) return; clearInterval(t); again(B); }, 250);
+      return;
+    }
     setTimeout(() => {
       if (shown || !c.isConnected) return; const r = c.getBoundingClientRect();
       if (r.width < innerWidth * 0.4 || r.height < innerHeight * 0.3) return;
-      shown = true;
       try { window.__quality && window.__quality.lost(); } catch {}
-      const d = document.createElement("div"); d.id = "glLost"; d.setAttribute("role", "alertdialog");
-      d.style.cssText = "position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:rgba(6,12,20,.94);color:#f4f0e8;font:500 16px/1.8 system-ui,'PingFang SC','Microsoft YaHei',sans-serif;text-align:center;padding:24px";
-      d.innerHTML = '<div><p style="margin:0 0 18px">画面被手机暂停了，点一下就能接着看</p><button type="button" style="font:700 16px/1 inherit;padding:15px 34px;border:0;border-radius:999px;background:#f6efe2;color:#1b1712;cursor:pointer">重新载入</button></div>';
-      d.querySelector("button").onclick = () => location.reload();
-      document.body.appendChild(d); d.querySelector("button").focus();
+      ask();
     }, 600);
   }, true);
 })();

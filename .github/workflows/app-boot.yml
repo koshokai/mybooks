@@ -18,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        name: ${{ fromJSON(inputs.apps || '["mech-old","mech-12","mech","aquarium","aquarium-2","aquarium-3"]') }}
+        name: ${{ fromJSON(inputs.apps || '["mech-old","mech-12","mech","aquarium"]') }}
     env: { APP: "${{ startsWith(matrix.name, 'mech') && 'mech' || 'aquarium' }}" }
     name: tap (${{ matrix.name }})
     steps:

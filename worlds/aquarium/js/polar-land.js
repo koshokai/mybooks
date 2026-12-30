@@ -23,7 +23,7 @@ const HEAD = /* glsl */ `
     return mix(uHaze * mix(1.0, 0.07, uNight), c, exp(-max(D - 14.0, 0.0) * uHz)); }`;
 /** 给材质接上水色、焦散、远处的空气；毛发、动物的环境遮蔽也在这里 */
 export function polar(m, { key = "p", ao = false, fur = null, dens = 3, body = false, u = null, col = "", nrm = "", vert = "", wrap = 0, uni = null, pars = "", vpars = "" } = {}) {
-  m.fog = false; if (ENV && m.isMeshStandardMaterial) m.envMap = ENV; m.onBeforeCompile = (s) => {
+  m.fog = false; if (m.isMeshStandardMaterial) { lit.add(m); if (ENV) m.envMap = ENV; } m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, W, u || {}, uni || {}); if (fur) s.uniforms.tHair = { value: fur };
     s.vertexShader = `varying vec3 vPW, vPN; ${body ? "attribute vec3 aT; attribute vec2 aF; varying float vAO; uniform vec3 uWind; uniform float uWet, uLen, uTime;" : ""} ${fur ? "attribute float aH; varying float vH, vFl;" : ""} ${vpars}\n` + s.vertexShader
       .replace("#include <begin_vertex>", `#include <begin_vertex>
@@ -57,12 +57,14 @@ const SKY = /* glsl */ `uniform sampler2D uNT; uniform vec3 uSkA, uSkB, uSkC;
 
 /* 噪声贴图与云：开机算一次 */
 async function noiseTex() { const S = 256, d = new Uint8Array(S * S * 4), per = (x, y, p, s) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), g = (q, w) => h2(((q % p) + p) % p + s, ((w % p) + p) % p + s * 1.7); return lerp(lerp(g(i, j), g(i + 1, j), a), lerp(g(i, j + 1), g(i + 1, j + 1), a), b); }, F = (x, y, b, s) => { let v = 0, a = 0.5, p = b; for (let o = 0; o < 5; o++) { v += a * per((x / S) * p, (y / S) * p, p, s + o); p *= 2; a *= 0.5; } return v; }; const H = new Float32Array(S * S); for (let y = 0; y < S; y++) { const w = due(); if (w) await w; for (let x = 0; x < S; x++) H[y * S + x] = F(x, y, 6, 3); } for (let y = 0; y < S; y++) { const w = due(); if (w) await w; for (let x = 0; x < S; x++) { const i = y * S + x, hx = H[y * S + ((x + 1) % S)] - H[y * S + ((x + S - 1) % S)], hy = H[((y + 1) % S) * S + x] - H[((y + S - 1) % S) * S + x]; d[i * 4] = clamp(128 - hx * 900, 0, 255); d[i * 4 + 1] = clamp(F(x, y, 4, 9) * 255, 0, 255); d[i * 4 + 2] = clamp(128 - hy * 900, 0, 255); d[i * 4 + 3] = clamp(H[i] * 255, 0, 255); } } const t = new THREE.DataTexture(d, S, S, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; return t; }
-let P0 = null, snowN = null, ENV = null;
+let P0 = null, snowN = null, ENV = null; const lit = new Set();
 /** 户外的反光：上面是天，下面是雪。全馆共用的反光图是室内的，照在雪地动物身上不对 */
 export function skyEnv(renderer) {
   if (ENV) return ENV; const s = new THREE.Scene(), g = new THREE.SphereGeometry(10, 48, 24); s.add(new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: "varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: "varying vec3 p; void main(){ vec3 d = normalize(p); vec3 c = mix(vec3(0.80, 0.90, 1.0), vec3(0.26, 0.50, 0.88), smoothstep(0.0, 0.8, d.y)); c = mix(vec3(0.62, 0.70, 0.80), c, smoothstep(-0.12, 0.04, d.y)); c += vec3(1.0, 0.92, 0.80) * 9.0 * smoothstep(0.985, 0.998, dot(d, normalize(vec3(0.45, 0.42, 0.5)))); c += vec3(0.25) * smoothstep(0.75, 1.0, dot(d, normalize(vec3(0.45, 0.42, 0.5)))); gl_FragColor = vec4(c, 1.0); }" })));
   const pm = new THREE.PMREMGenerator(renderer); ENV = pm.fromScene(s, 0.02).texture; pm.dispose(); g.dispose(); return ENV;
 }
+/** 显卡画面被系统收走又还回来以后，反光图得重拍，换到每一种材质上 */
+export function reEnv(renderer) { if (!ENV) return; ENV = null; const e = skyEnv(renderer); for (const m of lit) if (m.envMap) m.envMap = e; }
 export function preLand() { return (P0 ||= (async () => { W.uNT.value = await noiseTex(); snowN = await TL.loadAsync(A + "snow-n.webp"); snowN.wrapS = snowN.wrapT = THREE.RepeatWrapping; snowN.anisotropy = 8; })()); }
 
 /* ---------------- 冰：一块块带棱角的冰，朝上的面积着雪 ---------------- */

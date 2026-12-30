@@ -136,3 +136,5 @@ html[lang="en"] .row { grid-template-columns: 54px 1fr 70px; } html[lang="en"] .
 @media (max-height: 460px) { html[lang="en"] .st { width: 232px; } html[lang="en"] :is(#tut, #toast) { font-size: 13px; padding: 5px 14px; } html[lang="en"] :is(#warn, #inc) { font-size: 14px; padding: 4px 26px; } }
 /* 矮屏（小手机横放）：标题和“正在连接”错开 */ @media (max-height: 340px) { #load { --cy0: 34%; --e: min(50vh, 74vw); } #gtSay { top: 60%; } .gt-ft { height: 36px; } .gt-ld { align-self: end; font-size: 11px; } #gtGo { height: 36px; font-size: 15px; } }
 @media (max-height: 460px) { html[lang="en"] #gtSay { top: 65%; } html[lang="en"] #gtSay p { font-size: clamp(15px, 4.3vh, 20px); line-height: 1.45; letter-spacing: .05em; } html[lang="en"] #gtSay small { margin-top: 2px; } }
+/* 显卡画面被系统收走的一小会儿：露出钢蓝色的底，不是黑的 */
+body.nopic { background: linear-gradient(#5f86a6, #2f4d67 60%, #25405a) !important; } #c { transition: opacity 0.5s; } body.nopic #c { opacity: 0; transition: none; }

@@ -56,7 +56,7 @@ const camera = new THREE.PerspectiveCamera(38, innerWidth / innerHeight, 0.1, 20
 const target = new THREE.Vector3(0, 2.75, 0.4);
 
 // 环境光照（给湿润鱼体、眼睛和玻璃提供柔和的反射）
-{
+function relight() {
   const es = new THREE.Scene();
   const sky = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({ side: THREE.BackSide,
     vertexShader: "varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
@@ -65,6 +65,9 @@ const target = new THREE.Vector3(0, 2.75, 0.4);
   const pm = new THREE.PMREMGenerator(renderer);
   scene.environment = pm.fromScene(es, 0.03).texture; pm.dispose();
 }
+relight();
+/* 显卡画面被系统收走又还回来：反光重拍一张，接着看 */
+window.__glBack = { hold() { document.body.classList.add("nopic"); }, redo() { relight(); q.reset(); q.pause(4); document.body.classList.remove("nopic"); } };
 say("正在铺底床…");
 const env = new Env(scene);
 const scape = new Scape(scene, env);

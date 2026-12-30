@@ -46,6 +46,7 @@ export function createCockpit(env) {
     tx.needsUpdate = true;
   };
   return {
+    relight(e) { scene.environment = e; },
     scene, camera, rig,
     update(dt, G, k, cam) { // k：开机进度
       t += dt; const S = G.S, I = G.I || { mx: 0, my: 0 }; gl.material.color.setRGB(0.5 * k, 2.2 * k, 2.9 * k); fill.intensity = 0.35 * k + 0.05; const tilt = clamp(S.vx * 0.004, -0.1, 0.1); br += (tilt - br) * ex(dt, 5); by += (clamp(-G.cam.pitch * 0.5, -0.4, 0.4) - by) * ex(dt, 6); bx += (clamp(S.vz * 0.0008 + (G.pl.boost ? 0.02 : 0), -0.05, 0.06) - bx) * ex(dt, 4);

@@ -185,6 +185,8 @@ export class Stage {
   keep() { this.melt(0); this.render(); const r = this.renderer, s = r.getDrawingBufferSize(new THREE.Vector2()), t = new THREE.FramebufferTexture(s.x, s.y); t.minFilter = t.magFilter = THREE.LinearFilter; t.generateMipmaps = false; r.copyFramebufferToTexture(new THREE.Vector2(), t); this.old = t; this.melt(1); }
   /** 旧画面还剩几成；到 0 就扔掉 */
   melt(k) { const u = this.grain.uniforms; if (!this.old) { u.uOld.value = 0; return; } u.tOld.value = this.old; u.uOld.value = k * k * (3 - 2 * k); if (k <= 0) { u.tOld.value = null; u.uOld.value = 0; this.old.dispose(); this.old = null; } }
+  /** 显卡画面被系统收走又还回来：图和模型会自己重新上传，只有当场拍的反光图要重拍 */
+  reborn() { if (this.old) { this.old = null; this.grain.uniforms.tOld.value = null; this.grain.uniforms.uOld.value = 0; } this.env = this.makeEnv(); if (this.hall) this.hall.scene.environment = this.env; for (const f of this.born || []) f(this.renderer); this.shNew = true; this.q.reset(); this.q.pause(4); }
   /** 去水草厅时，把大厅的画布内存先还回去，回来会自动再建 */
   free() { this.composer.renderTarget1.dispose(); this.composer.renderTarget2.dispose(); }
   /** 在后台画一遍，不上屏 */

@@ -281,3 +281,5 @@ html[lang="ja"] :is(.shead b, .mcard h2, .themes h5, .cbody h4) { letter-spacing
 :root { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); }
 /* 手机上，浮在活动画面上的毛玻璃每一帧都要重算一遍，换成深一点的底色 */
 @media (pointer: coarse) { .meters, #toast, .dock, .etop { -webkit-backdrop-filter: none; backdrop-filter: none; } .meters { background: rgba(4, 16, 24, 0.6); } #toast { background: rgba(6, 24, 34, 0.88); } .dock, .etop { background: rgba(4, 18, 26, 0.78); } }
+/* 显卡画面被系统收走的一小会儿：露出海水的颜色，不是黑的 */
+body.nopic { background: linear-gradient(#3d8fb4, #15506f 60%, #0f3e59) !important; } #scene { transition: opacity 0.6s; } body.nopic #scene { opacity: 0; transition: none; }

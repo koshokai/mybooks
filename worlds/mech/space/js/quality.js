@@ -28,7 +28,7 @@ export function createQuality({ id, top, set, soft = 0, floor = 0.8 }) {
     /** 真实间隔 → 平滑后的间隔。误差记在账上慢慢还，时间不会越走越偏 */
     pace(raw) { if (raw > 0.05) { bank = 0; return raw; } if (raw < 0.0125) per += (raw - per) * 0.02; else if (raw < 0.021) per += (1 / 60 - per) * 0.1; const k = Math.max(1, Math.round(raw / per)), s = k * per; if (Math.abs(raw - s) > per * 0.3) { bank = 0; return raw; } bank += raw - s; const b = Math.max(-0.0006, Math.min(0.0006, bank * 0.1)); bank -= b; return s + b; },
     /** 显存不够、画面被系统收走：记低一档，重新载入后生效 */
-    lost() { try { localStorage.setItem(cap, Math.max(1, pr * 0.75).toFixed(2) + "@" + Date.now()); } catch {} },
+    lost() { top = Math.max(1, pr * 0.75); try { localStorage.setItem(cap, top.toFixed(2) + "@" + Date.now()); } catch {} },
     reset() { locked = 0; test = null; wait = 10; go(top); },
   };
   set(pr); if (typeof window !== "undefined") window.__quality = api; return api;

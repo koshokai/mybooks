@@ -7,7 +7,7 @@ import { pre, rocks, rockList, rockMats, tex } from "./real.js";
 import { sea } from "./corals.js";
 import { Geo, fbm3, col } from "./gfx.js";
 import { Beluga, preBeluga } from "./beluga.js";
-import { W as PW, preLand, skyEnv, Shore, polar, iceMat, chunk, n2, preShore } from "./polar-land.js";
+import { W as PW, preLand, skyEnv, reEnv, Shore, polar, iceMat, chunk, n2, preShore } from "./polar-land.js";
 import { model, wrap, R } from "./polar-rig.js";
 import { Quad, Penguin, Pinni } from "./polar-cast.js";
 
@@ -98,7 +98,7 @@ export class PolarHall extends Hall {
   static bits() { return [() => chunk(61, { flat: 0.8, cuts: 11 }), ...[71, 72, 73].map((s) => () => chunk(s, { flat: 0.4, cuts: 12 }))]; }
   static pre() { return Promise.all([preLand(), preBeluga(), rocks(), pre("sandc", "sandn", "reefc", "reefn"), preFish(), model("bear")]); }
   constructor(ctx) {
-    super(ctx, "polar"); this.name = "极地厅"; this.water = { ck: 3.2, cc: "#dcf2f4", surf: 20 }; this.bloom = [0.12, 3]; this.landH = 5.6; skyEnv(ctx.stage.renderer);
+    super(ctx, "polar"); this.name = "极地厅"; this.water = { ck: 3.2, cc: "#dcf2f4", surf: 20 }; this.bloom = [0.12, 3]; this.landH = 5.6; skyEnv(ctx.stage.renderer); (ctx.stage.born ||= []).push(reEnv);
     this.tools = [{ id: "fish", n: "鲱鱼", i: "feed" }, { id: "target", n: "浮球", i: "ball" }, { id: "ice", n: "冻鱼冰", i: "ice" }, { id: "light", n: "小手电", i: "torch" }, { id: "night", n: "极光夜", i: "aurora" }];
     this.lights({ sun: 2.5, sunC: "#e2f4f4", sky: "#9fd0d8", gnd: "#23444c", hemi: 0.75, front: 0.45, frontC: "#a8ccd4", pos: [1.5, 12, 4], shadow: true, area: 5.2 }); this.L.sun.shadow.camera.far = 40; this.buildWater(); this.buildFrost(); this.habs = {}; this.hab = null; this.ices = []; this.toss = []; this.fed = new Set(); this.touch = 0; this.seen = new Set(); this.night = 0; this.nk = 0;
     this.iceG = chunk(61, { flat: 0.8, cuts: 11 }); this.iceM = iceMat({ transparent: true, opacity: 0.82 }); this.make("bear", { bear: null });
