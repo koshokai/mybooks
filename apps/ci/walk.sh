@@ -27,7 +27,7 @@ for f in ("save-a.json","save-b.json"):
 for x in json.loads((b or {}).get("data",{}).get("wx.walk",'{"log":[]}'))["log"]: print(x.replace("\n"," "))
 P
   m=$(wc -l < /tmp/walk.txt | tr -d ' '); [ "$m" -gt "$n" ] || continue; quiet=0; tail -n +$((n+1)) /tmp/walk.txt; n=$m
-  case "$(tail -1 /tmp/walk.txt)" in "看 "*) xcrun simctl io "$ID" screenshot --type=jpeg "$OUT/walk-$(printf %02d $n).jpg" >/dev/null 2>&1;; "走完了"*) R=0; break;; "失败"*) break;; esac
+  case "$(tail -1 /tmp/walk.txt)" in "看 "*) xcrun simctl io "$ID" screenshot --type=jpeg "$OUT/walk-$(printf %02d $n).jpg" >/dev/null 2>&1; echo "  截好 walk-$(printf %02d $n) $(date +%T)";; "走完了"*) R=0; break;; "失败"*) break;; esac
 done
 xcrun simctl io "$ID" screenshot --type=jpeg "$OUT/walk-end.jpg" >/dev/null 2>&1; [ $quiet -lt 75 ] || echo "失败：卡住了，150 秒没有进展。最后一步：$(tail -1 /tmp/walk.txt)"
 grep -E "^脚本出错" /tmp/walk.txt && R=1

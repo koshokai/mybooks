@@ -33,6 +33,20 @@ for f in files {
   let ok: Bool = dev > 6 && part > 0.05
   let name = String(f.split(separator: "/").last ?? "")
   print(ok ? "有画面" : "失败：黑屏", name, "亮度", Int(mean), "起伏", Int(dev), "有内容", Int(part * 100), "%")
-  if !ok { bad = true }
+  if !ok {
+    bad = true // 黑的那张画成字符图，日志里就能看出黑的是哪一块
+    let ramp = Array(" .:-=+*#%@")
+    for y in stride(from: 0, to: n, by: 4) {
+      var row = ""
+      for x in stride(from: 0, to: n, by: 3) {
+        var m: Double = 0
+        for dy in 0..<4 { for dx in 0..<3 { let i = ((y + dy) * n + x + dx) * 4; m += Double(px[i]) * 0.3; m += Double(px[i + 1]) * 0.6; m += Double(px[i + 2]) * 0.1 } }
+        row.append(ramp[min(9, Int(m / 12 / 25.6))])
+      }
+      print("  |" + row + "|")
+    }
+    let c = ((n / 2) * n + n / 2) * 4
+    print("  正中的颜色", px[c], px[c + 1], px[c + 2])
+  }
 }
 exit(bad ? 1 : 0)
