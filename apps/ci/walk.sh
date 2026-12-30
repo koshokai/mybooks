@@ -3,8 +3,8 @@
 # 走不完、画面一片黑、App 中途没了，都算失败
 set -u; A=$1; ID=$2; APP=$3; OUT=$4; HERE=$(cd "$(dirname "$0")" && pwd); BID=io.github.koshokai.$A; mkdir -p "$OUT"
 python3 - "$A" "$APP/public" "$HERE" <<'P'
-import sys
-a,pub,here=sys.argv[1:]; open(f"{pub}/walk.js","w",encoding="utf-8").write("".join(open(f"{here}/{x}.js",encoding="utf-8").read()+"\n" for x in ("look","walk-"+a)))
+import os,sys
+a,pub,here=sys.argv[1:]; open(f"{pub}/walk.js","w",encoding="utf-8").write("".join(open(f"{here}/{x}.js",encoding="utf-8").read()+"\n" for x in ("look","walk-"+a)) + ""); os.environ.get("NOSHOCK") and open(f"{pub}/walk.js","a",encoding="utf-8").write("\nwindow.__shock = async () => '';\n") # 旧版对照：那时还没有“收走再接上”，跳过
 def sub(f,x,y):
     s=open(f,encoding="utf-8").read(); assert x in s,(f,x); open(f,"w",encoding="utf-8").write(s.replace(x,y,1))
 if a=="mech":

@@ -52,7 +52,7 @@ jobs:
         if: ${{ !cancelled() && matrix.name != 'mech-old' }}
         run: |
           set +e; ID=$(xcrun simctl list devices booted -j | python3 -c "import json,sys;print([d for r in json.load(sys.stdin)['devices'].values() for d in r][0]['udid'])")
-          apps/ci/walk.sh ${{ env.APP }} "$ID" src/apps/${{ env.APP }}/build/Build/Products/Release-iphonesimulator/App.app apps/uitest/shots | tee walk.log; R=${PIPESTATUS[0]}
+          NOSHOCK=${{ matrix.name == 'mech-12' && '1' || '' }} apps/ci/walk.sh ${{ env.APP }} "$ID" src/apps/${{ env.APP }}/build/Build/Products/Release-iphonesimulator/App.app apps/uitest/shots | tee walk.log; R=${PIPESTATUS[0]}
           if [ "${{ matrix.name }}" = mech-12 ]; then grep -q "失败：卡住了.*打完 1-5" walk.log && { echo "结果：build 12 如预期被拦下，检查有效"; exit 0; } || { echo "::error::build 12 的黑屏没被抓到，检查无效"; exit 1; }; fi
           exit $R
       - uses: actions/upload-artifact@v4
