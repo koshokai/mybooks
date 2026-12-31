@@ -39,16 +39,29 @@ export const SIGNS = {
   bikeped: { d: (g) => { blue(g); man(g, 128, 82, 0.95, WH, -1); bike(g, 128, 176, 1.05, WH); }, n: ["自転車及び歩行者専用", "自行车和行人专用", "Bicycles and pedestrians only"], t: ["この歩道は自転車も通る。横切るときは自転車にも注意。", "这条人行道自行车也走，横穿时要留意。", "Bicycles use this pavement too. Watch for them when you cross it."] },
   prio: { d: (g) => { rr(g, 4, 34, 248, 188, 8, WH); rr(g, 9, 39, 238, 178, 6, BLUE); g.fillStyle = WH; g.fillRect(110, 52, 36, 152); g.fillRect(52, 122, 58, 14); g.fillRect(146, 122, 58, 14); }, n: ["優先道路", "优先道路", "Priority road"], t: ["この道路が優先。ただし、交差点では必ず左右に気を配る。", "这条路优先，但过路口仍要注意左右。", "This road has priority. Still check at every junction."] },
   buss: { d: (g) => { rr(g, 58, 4, 140, 248, 12, WH); C(g, 128, 66, 54, "#e4672c"); txt(g, "バス", 128, 68, 44, WH, 900); txt(g, "さくら通り", 128, 142, 26, BK, 800); g.fillStyle = "#999"; for (let i = 0; i < 5; i++) g.fillRect(74, 166 + i * 15, 108, 4); }, n: ["バス停", "公交站", "Bus stop"], t: ["停留所から 10m 以内は駐停車禁止。発進しようとするバスの合図は妨げない。", "站牌 10 米以内不能停车。公交打灯要出站时必须让。", "No stopping within 10 m. Give way to a bus signalling to pull out."] },
+  s10: { d: speed("10"), x: 1, n: ["最高速度 10", "最高速度 10", "Speed limit 10"], t: ["", "", ""] },
+  tcrossR: { d: (g) => { g.save(); g.translate(256, 0); g.scale(-1, 1); SIGNS.tcross.d(g); g.restore(); }, n: ["ト形道路交差点あり（右）", "右侧有路接进来", "Side road on the right"], t: ["右から道が合流してくる。出てくる車に注意。", "右侧有路接进来，注意有车出来。", "A side road joins from the right."] },
+  tjunc: { d: (g) => { dia(g); g.fillStyle = BK; g.fillRect(66, 90, 124, 24); g.fillRect(116, 100, 24, 92); }, n: ["T形道路交差点あり", "前方丁字路口（走到头）", "T-junction ahead"], t: ["この先は突き当たり。早めに合図を出し、曲がる側へ寄っておく。", "前面走到头。提前打灯，靠到要转的那一侧。", "The road ends ahead. Signal early and move to the side you will turn to."] },
+  noturn: { d: (g) => { ring(g); g.strokeStyle = BK; g.lineWidth = 20; g.beginPath(); g.moveTo(162, 196); g.lineTo(162, 116); g.arc(128, 116, 34, 0, Math.PI, true); g.lineTo(94, 132); g.stroke(); arrow(g, 94, 128, PI4 * 4, 56, 20, BK, 2.7); slash2(g); }, n: ["転回禁止", "禁止掉头", "No U-turns"], t: ["U ターンしてはいけない。", "不许掉头。", "Do not make a U-turn."] },
+  nocross: { d: (g) => { ring(g); man(g, 128, 130, 1.35, BK, -1); slash2(g); }, n: ["歩行者等横断禁止", "禁止行人横穿", "No pedestrian crossing"], t: ["歩行者はここを渡れない。それでも飛び出しには備える。", "行人不能在这里横穿。但仍要防着有人冲出来。", "Pedestrians may not cross here. Still be ready for someone who does."] },
+  notruck: { d: (g) => { ring(g); g.fillStyle = "#123a8c"; g.fillRect(66, 88, 78, 62); poly(g, [[150, 104], [176, 104], [192, 128], [192, 150], [150, 150]], "#123a8c"); C(g, 92, 156, 14, WH); C(g, 92, 156, 11, "#123a8c"); C(g, 168, 156, 14, WH); C(g, 168, 156, 11, "#123a8c"); slash2(g); }, n: ["大型貨物自動車等通行止め", "大型货车禁止通行", "No large trucks"], t: ["大型の貨物車は通れない。普通自動車は通れる。", "大型货车不能走，普通小汽车可以。", "Closed to large trucks. Ordinary cars may pass."] },
+  animal: { d: (g) => { dia(g); txt(g, "!", 128, 132, 150, BK, 900); }, n: ["その他の危険", "其他危险", "Other hazard"], t: ["この先に注意すべきことがある。下の補助標識を読む。", "前面有要注意的情况，看下面的小牌。", "A hazard ahead. Read the small plate below."] },
+  /* 以下不进图鉴：补助标识、线形诱导、教习场的牌子 */
+  chevR: { x: 1, d: (g) => { rr(g, 24, 8, 208, 240, 8, "#f6f6f2"); for (const y of [0, 112]) poly(g, [[60, 24 + y], [120, 24 + y], [196, 72 + y], [120, 120 + y], [60, 120 + y], [136, 72 + y]], RED); } }, chevL: { x: 1, d: (g) => { g.save(); g.translate(256, 0); g.scale(-1, 1); SIGNS.chevR.d(g); g.restore(); } },
+  route: { d: (g) => { poly(g, [[68, 22], [188, 22], [248, 128], [188, 234], [68, 234], [8, 128]], WH, WH, 6); poly(g, [[72, 30], [184, 30], [238, 128], [184, 226], [72, 226], [18, 128]], "#0a56a5"); txt(g, "県道", 128, 62, 40, WH, 700); txt(g, "27", 128, 132, 92, WH, 800); txt(g, "みなと", 128, 196, 36, WH, 700); }, n: ["都道府県道番号", "县道编号", "Prefectural route number"], t: ["六角形は都道府県道の番号。", "六角形是县道的编号。", "A hexagon shows a prefectural route number."] },
 };
+/* 补助标识：横条小牌。值 = [文字, 字号] */
+const AUX = { x_in: ["区 間 内", 50], x_from: ["ここから", 50], x_50: ["この先 50m", 44], x_100: ["この先 100m", 40], x_rail: ["踏切注意", 50], x_school: ["通学路", 56], x_stop: ["この先 一時停止", 33], x_nopass: ["追越し禁止", 46], x_curve: ["カーブ速度落せ", 34], x_ped: ["歩行者注意", 46], x_blind: ["見通し悪し", 46], x_time: ["8 - 20", 56], x_boat: ["左右確認", 50], x_go: ["発着点", 56], x_sji: ["S 字", 60], x_crk: ["クランク", 52], x_bay: ["方向変換", 50], x_par: ["縦列駐車", 50], x_hill: ["坂道発進", 50] };
+for (const k in AUX) SIGNS[k] = { x: 1, aux: 1, d: (g) => { rr(g, 4, 84, 248, 88, 6, WH); g.strokeStyle = "#222"; g.lineWidth = 4; g.strokeRect(9, 89, 238, 78); txt(g, AUX[k][0], 128, 130, AUX[k][1], BK, 800, 226); }, n: ["", "", ""], t: ["", "", ""] };
 function slash2(g) { g.save(); g.beginPath(); g.arc(128, 128, 119, 0, 7); g.clip(); g.translate(128, 128); g.rotate(PI4); g.fillStyle = RED; g.fillRect(-125, -9, 250, 18); g.restore(); }
-const KEYS = Object.keys(SIGNS), N = 6; export const signKeys = KEYS;
+const KEYS = Object.keys(SIGNS), N = Math.ceil(Math.sqrt(KEYS.length)); export const signKeys = KEYS;
 /** 画一张标识（图鉴、提示用） */
 export function signCanvas(k, px = 256) { const c = document.createElement("canvas"); c.width = c.height = px; const g = c.getContext("2d"); g.scale(px / 256, px / 256); SIGNS[k].d(g); return c; }
 export const uvOf = (k) => { const i = KEYS.indexOf(k); return [(i % N) / N, 1 - (Math.floor(i / N) + 1) / N, 1 / N]; };
 export function signAtlas(cell = 256) {
-  const mkc = () => { const c = document.createElement("canvas"); c.width = c.height = cell * N; return c; }, a = mkc(), b = mkc(), g = a.getContext("2d"), h = b.getContext("2d");
+  const mkc = (k = 1) => { const c = document.createElement("canvas"); c.width = c.height = cell * N * k; return c; }, a = mkc(), b = mkc(0.5), g = a.getContext("2d"), h = b.getContext("2d");
   KEYS.forEach((k, i) => { const s = signCanvas(k, cell); g.drawImage(s, (i % N) * cell, Math.floor(i / N) * cell); });
-  h.drawImage(a, 0, 0); h.globalCompositeOperation = "source-in"; h.fillStyle = "#8d9296"; h.fillRect(0, 0, b.width, b.height);
+  h.drawImage(a, 0, 0, b.width, b.height); h.globalCompositeOperation = "source-in"; h.fillStyle = "#8d9296"; h.fillRect(0, 0, b.width, b.height);
   // 透明处填上同色边，远看不发黑
   const T = (c) => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }; return { front: T(a), back: T(b) };
 }

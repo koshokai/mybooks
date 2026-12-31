@@ -10,7 +10,7 @@ const PI = Math.PI, D = PI / 180, col = (h) => { const c = new THREE.Color(h); r
 /* 三面镜子：位置、大小、朝外偏多少、视角 */
 const MIR = { room: { p: V(0.0, 1.372, -1.71), w: 0.25, h: 0.068, tw: 640, th: 176, fov: 9.5, yaw: 0, cam: V(0.0, 1.3, 0.8), pitch: -1.6, r: 0.02 }, L: { p: V(-0.985, 1.0, -1.93), w: 0.205, h: 0.142, tw: 400, th: 277, fov: 19, yaw: -7.2, cam: V(-0.99, 1.0, -1.85), pitch: -4, r: 0.035 }, R: { p: V(0.985, 1.0, -1.93), w: 0.205, h: 0.142, tw: 400, th: 277, fov: 19, yaw: 7.2, cam: V(0.99, 1.0, -1.85), pitch: -4, r: 0.035 } };
 /* 眼睛能去的地方：yaw 向右为正（度） */
-export const LOOK = { front: [0, -3.5], room: [-34, 14], L: [-61.5, -14], R: [40.5, -15], eyeL: [-132, -7], eyeR: [135, -8], left: [-72, -3], right: [66, -3], back: [-168, -4], meter: [0, -21], down: [-52, -44] };
+export const LOOK = { front: [0, -3.5], room: [-34, 14], L: [-61.5, -14], R: [40.5, -15], eyeL: [-132, -7], eyeR: [95, -9], left: [-72, -3], right: [66, -3], back: [-168, -4], meter: [0, -21], down: [-52, -44] };
 
 export class Cockpit {
   constructor(A, env) {
