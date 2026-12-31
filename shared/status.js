@@ -13,6 +13,7 @@ window.WX_READY = {
   bloom: true,
   aquarium: true,
   mech: true,
+  drive: true,  // 驾照练习
   // 游戏厅里的游戏
   quest: true,
   racing: true,

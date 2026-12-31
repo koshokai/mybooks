@@ -683,6 +683,34 @@ function mech(k, att, ctx) {
   k.colBox(2 * r + 0.6, L, 0, cz);
 }
 
+/* ======================= 确认よし教习所 ======================= */
+function drive(k, att) {
+  const W = 11, D = 9.5, H = 7.2, BLUE = "#1f5fae", WHITE = "#f4f3ee", GREY = "#4a5058";
+  k.box(W + 0.6, 0.4, D + 0.6, "#cfc9bd", 0, 0, -D / 2, { key: "stone" });
+  k.box(W, H, D, WHITE, 0, 0.3, -D / 2, { key: "plaster" });
+  k.box(W + 0.24, 0.7, D + 0.24, BLUE, 0, 3.7, -D / 2, { key: "paint", bevel: 0.04 });          // 楼层之间的蓝带
+  k.box(W + 0.7, 0.35, D + 0.7, "#dfe3e6", 0, H + 0.3, -D / 2, { key: "paint", bevel: 0.05 });
+  for (const sx of [-1, 1]) {
+    k.box(2.5, 2.1, 0.12, "#cfe6f5", sx * 3.7, 1.3, 0.04, { key: "win" });
+    k.box(2.7, 0.12, 0.3, GREY, sx * 3.7, 1.2, 0.1, { key: "metal", bevel: false }); k.box(0.1, 2.1, 0.18, GREY, sx * 3.7, 1.3, 0.1, { key: "metal", bevel: false });
+  }
+  doorway(k, att, 3.0, 3.0, 0, "#e9edf0");
+  k.box(4.6, 0.22, 1.8, BLUE, 0, 3.62, 0.95, { key: "paint", bevel: 0.04 });
+  mainSign(k, att, 9.6, 1.9, 0, 5.9, 0.12, { bg: "#ffffff", fg: BLUE, accent: BLUE, sub: "DRIVING PRACTICE", glow: 0, glowGain: 1, titleSize: 0.46, font: FONT_SANS });
+  // 门口左边：红绿灯；右边：止まれ
+  const L = k.at(-5.0, 0, 1.7);
+  L.cyl(0.09, 0.11, 3.9, "#aeb4b8", 0, 0, 0, { seg: 12, key: "metal" }); L.box(1.75, 0.62, 0.3, "#2b3034", 0.5, 3.5, 0.1, { key: "paint", bevel: 0.08 });
+  ["#2fe0a0", "#6a5a20", "#6a2420"].forEach((c, i) => { L.cyl(0.2, 0.2, 0.06, c, 0 + i * 0.5, 3.81, 0.28, { seg: 20, rx: Math.PI / 2, key: i ? "paint" : "neon" }); });
+  const T = k.at(5.0, 0, 1.7);
+  T.cyl(0.06, 0.06, 3.3, "#d7dadd", 0, 0, 0, { seg: 10, key: "metal" });
+  T.sign(1.25, 1.1, (c, w, h) => { // 逆三角的「止まれ」
+    c.clearRect(0, 0, w, h); c.lineJoin = "round"; const tri = (m) => { c.beginPath(); c.moveTo(m, m * 0.8); c.lineTo(w - m, m * 0.8); c.lineTo(w / 2, h - m * 1.1); c.closePath(); };
+    tri(w * 0.05); c.fillStyle = c.strokeStyle = "#fff"; c.lineWidth = w * 0.05; c.fill(); c.stroke(); tri(w * 0.1); c.fillStyle = "#c8161d"; c.fill();
+    c.fillStyle = "#fff"; c.textAlign = "center"; c.textBaseline = "middle"; c.font = `800 ${Math.round(w * 0.2)}px ${FONT_SANS}`; c.fillText("止まれ", w / 2, h * 0.3);
+  }, 0, 2.95, 0.09, { px: 256, glow: 1, double: true });
+  k.colBox(W, D, 0, -D / 2); k.colBox(0.5, 0.5, -5, 1.7); k.colBox(0.5, 0.5, 5, 1.7);
+}
+
 /* ======================= 游戏亭 ======================= */
 function kiosk(k, g, ctx) {
   k.box(2.4, 2.3, 1.8, "#1e1230", 0, 0, -0.9, { key: "paint" });
@@ -706,4 +734,4 @@ function kiosk(k, g, ctx) {
   k.colBox(2.4, 1.9, 0, -0.9);
 }
 
-const BUILDERS = { tide, cosmos, flora, aquarium, gallery, bloom, colors, arcade, mech };
+const BUILDERS = { tide, cosmos, flora, aquarium, gallery, bloom, colors, arcade, mech, drive };

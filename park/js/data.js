@@ -29,6 +29,8 @@ export const ATTRACTIONS = [
     href: "worlds/gallery/", desc: "闭馆之后，灯只为你亮着。走进七个展厅，凑近看一百多幅名画的笔触，再布置一间自己的展厅。", foot: [22, 18], front: 0.6 },
   { id: "bloom", pic: ["worlds/bloom/img/gown.webp", 0.3], a: 242, name: "镜花坊", sub: "BEAUTY · TAROT · COUTURE", glyph: "花", color: "#f29ab2", badge: "新开放",
     href: "worlds/bloom/", desc: "三间小店：做穿戴甲、抽塔罗看星盘、缝高定礼服。", foot: [18, 14], front: 0.6 },
+  { id: "drive", pic: ["hub/img/drive.webp", 0.45], a: 260, name: "确认よし教习所", sub: "DRIVING PRACTICE", glyph: "驾", color: "#4f9bf0", badge: "新开放",
+    href: "worlds/drive/", desc: "为考日本普通车（AT）驾照准备的驾驶练习：第一视角，先看镜子和死角，确认完了方向盘才转得动。八节课和模拟路考，中文 / 日本語 / English。", foot: [12, 11], front: 0.6 },
   { id: "colors", pic: ["hub/img/colors.webp", 0.85], a: 278, name: "绛唇 · 口红工坊", sub: "LIPSTICK ATELIER", glyph: "唇", color: "#e0685a",
     href: "worlds/colors/", desc: "用胭脂、朱砂、绛紫这些老颜色，亲手做一支口红：称色粉、化蜡、浇模、刻字、系丝带。", foot: [18, 14], front: 0.6 },
   { id: "mech", pic: ["worlds/mech/assets/door2.webp", 0.4], a: 315, name: "机甲机库", sub: "MECH HANGAR", glyph: "机", color: "#ffb000", badge: "新开放", ownBack: true,

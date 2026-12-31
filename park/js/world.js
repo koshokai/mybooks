@@ -191,16 +191,19 @@ export function buildWorld(ctx, mats) {
     lamp(k, x, z, lamps, -a * DEG);
   }
   // 景点之间：树丛 + 绿篱 + 花坛
-  for (let i = 0; i < ATTRACTIONS.length; i++) {
-    const a0 = ATTRACTIONS[i].a, a1 = i + 1 < ATTRACTIONS.length ? ATTRACTIONS[i + 1].a : 360 + ATTRACTIONS[0].a;
+  const GAP = ATTRACTIONS.filter((a) => a.id !== "drive"); // 教习所盖在镜花坊和绛唇之间的空地上，那一丛树让位
+  for (let i = 0; i < GAP.length; i++) {
+    const a0 = GAP[i].a, a1 = i + 1 < GAP.length ? GAP[i + 1].a : 360 + GAP[0].a, lot = a0 < 260 && a1 > 260;
     const mid = (a0 + a1) / 2;
     for (let j = 0; j < 9; j++) {
       const a = mid + (R() - 0.5) * (a1 - a0) * 0.35, r = 64 + R() * 17;
       if ((a % 360) < 16 || (a % 360) > 344) continue;
+      if (lot) { R(); continue; }
       const [x, z] = polar(a, r);
       tree(k, x, z, j % 4 === 0 ? 2 : j % 3 === 0 ? 1 : 0, 0.85 + R() * 0.4, { collide: true });
     }
-    if ((mid % 360) > 16 && (mid % 360) < 344) {
+    if (lot) for (const [a, r] of [[251.4, 78], [268.6, 78], [260, 80]]) { const [x, z] = polar(a, r); tree(k, x, z, 0, 0.8, { collide: true }); }
+    else if ((mid % 360) > 16 && (mid % 360) < 344) {
       const [x, z] = polar(mid, 63.6);
       k.put(hedgeGeo(6.5, 0.9, 1.0, i), null, x, 0, z, { key: "leaf", ry: mid * DEG + Math.PI / 2 });
       k.colBox(6.5, 1.0, x, z, mid * DEG + Math.PI / 2);

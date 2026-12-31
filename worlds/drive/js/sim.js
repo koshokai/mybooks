@@ -15,7 +15,7 @@ export class Sim {
   step(dt, o) {
     const S = this, kmh = S.v * 3.6; S.sigT = S.sig ? S.sigT + dt : 0;
     /* ---- 踏板 ---- */
-    if (Math.abs(S.v) < 0.03 && S.inBrk > 0.05) S.hold = true; let g = S.inGas, b = S.inBrk; if (S.auto > 0) { S.auto -= dt; g = 0; b = Math.max(b, 0.75); if (Math.abs(S.v) < 0.03 && !S.soft) S.hold = true; } else S.soft = false;
+    if (Math.abs(S.v) < 0.03 && S.inBrk > 0.05) S.hold = true; let g = S.inGas, b = S.inBrk; if (S.cap && S.v > S.cap && b < 0.3) { g = 0; b = 0.3; } if (S.auto > 0) { S.auto -= dt; g = 0; b = Math.max(b, 0.75); if (Math.abs(S.v) < 0.03 && !S.soft) S.hold = true; } else S.soft = false;
     if (S.hold) { if (g > 0.03 && !S.lock.go) S.hold = false; else { b = Math.max(b, 0.5); g = 0; } } if (S.lock.go && Math.abs(S.v) < 0.05) { b = Math.max(b, 0.6); if (g > 0.03) { S.blocked = "go"; g = 0; } }
     S.gas += cl(g - S.gas, -dt * 6, dt * 2.6); S.brk += cl(b - S.brk, -dt * 7, dt * 4.5);
     /* ---- 前后方向 ---- */

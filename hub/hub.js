@@ -26,6 +26,9 @@
     { id: "bloom", glyph: "花", name: "镜花坊", en: "Beauty & Tarot", tag: "美甲 · 占卜 · 高定", color: "#f29ab2", deep: "#2b0f20",
       desc: "三间小店，三款原创游戏：《指尖》做穿戴甲，《月下占》抽塔罗看星盘，《云裳》缝高定礼服。",
       stats: [["漂亮", 99], ["好玩", 95], ["解压", 97]], href: "../worlds/bloom/" },
+    { id: "drive", glyph: "驾", name: "确认よし", en: "Driving Practice", tag: "日本驾照 · 普通车 AT", color: "#5aa2f2", deep: "#0a1830",
+      desc: "为考日本驾照准备的驾驶练习。坐进右舵车，先看镜子和死角，确认完了方向盘才转得动。五点确认、三点倒车、铁道口、S 弯，还有按警察厅标准扣分的模拟路考。",
+      stats: [["认真", 99], ["实用", 97], ["安心", 95]], href: "../worlds/drive/" },
     { id: "mech", glyph: "机", name: "机甲机库", en: "Mech Hangar", tag: "潮心防线 · 七颗星球", color: "#ff9a4a", deep: "#0d141c",
       desc: "机甲战役《潮心防线》：四十年前，归灯号在回家路上留下七座灯站，现在灯一盏一盏地灭了。三台原创机甲，五十四关一条线，从七颗星球的地面一直打到太空。中文 / 日本語。",
       stats: [["热血", 99], ["爽快", 97], ["帅气", 98]], href: "../worlds/mech/" },
@@ -39,7 +42,7 @@
   try { if (!localStorage.getItem("wx.tide.seen")) { sel = 0; localStorage.setItem("wx.tide.seen", "1"); } } catch {}
 
   /* ---------- 卡面：各世界的实机画面（构图重心不同，单独给纵向位置） ---------- */
-  const COVER = { tide: ["img/tide.webp", 0], gallery: ["img/gallery.webp", 40], cosmos: ["img/cosmos.webp", 92], flora: ["img/flora.webp", 40], colors: ["img/colors.webp", 60], game: ["../worlds/arcade/shots/racing.webp", 60], aquarium: ["img/aquarium-2.webp", 45], bloom: ["../worlds/bloom/img/gown.webp", 20], mech: ["../worlds/mech/assets/door2.webp", 30] };
+  const COVER = { tide: ["img/tide.webp", 0], gallery: ["img/gallery.webp", 40], cosmos: ["img/cosmos.webp", 92], flora: ["img/flora.webp", 40], colors: ["img/colors.webp", 60], game: ["../worlds/arcade/shots/racing.webp", 60], aquarium: ["img/aquarium-2.webp", 45], bloom: ["../worlds/bloom/img/gown.webp", 20], drive: ["img/drive.webp", 45], mech: ["../worlds/mech/assets/door2.webp", 30] };
   const scene = (w) => `<div class="sc"><i style="--img:url(${COVER[w.id][0]});--py:${COVER[w.id][1]}%"></i></div>`;
 
   roster.innerHTML = WORLDS.map((w, i) => `
