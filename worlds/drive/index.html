@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <script src="../../shared/gl-safe.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#cfe2ee" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="确认よし" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>確認よし！ · 日本普通驾照路考练习</title>
+  <meta name="description" content="为考日本普通自动车驾照做的第一视角驾驶练习：先确认，后动作。没看镜子、没看死角，方向盘就转不动。按警察厅的採点基準模拟路考。" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="stylesheet" href="drive.css" />
+  <script>if (/[?&]app=1\b/.test(location.search) || matchMedia("(display-mode: standalone)").matches || navigator.standalone) document.documentElement.classList.add("app");</script>
+  <script type="importmap">{"imports":{"three":"../../shared/vendor/three/three.module.min.js","three/addons/":"../../shared/vendor/three/addons/"}}</script>
+</head>
+<body class="boot">
+  <div id="view"><canvas id="scene" aria-label="驾驶席视野"></canvas></div>
+  <div id="load"><b>確認よし！</b><i><u></u></i><p></p></div>
+  <div id="menu" hidden></div>
+  <div id="game" hidden>
+    <div id="hud"><button id="bPause" aria-label="暂停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button><div id="spd"><canvas id="lim" width="96" height="96"></canvas><b>0</b><small>km/h</small></div></div>
+    <div id="deck">
+      <div id="say" role="status" aria-live="polite"><p></p><small lang="ja"></small></div>
+      <div id="strip"><header><b></b><span></span></header><ol></ol></div>
+      <div id="padL" class="pad"></div><div id="padR" class="pad"></div>
+      <div id="acts"></div>
+      <div id="wheel" role="slider" aria-label="方向盘" aria-valuenow="0"><svg viewBox="-60 -60 120 120"><circle r="50" class="rim"/><path class="sp" d="M-48 -4C-30 -8-22-10-16-10h32c6 0 14 2 32 6v9C30 5 20 9 17 16L8 48H-8L-17 16C-20 9-30 5-48 5z"/><circle r="4" class="mk" cy="-50"/></svg><em>🔒</em></div>
+      <div id="mid"><button id="sgL" aria-label="左转向灯"><svg viewBox="0 0 24 24"><path d="M11 4L3 12l8 8v-5h10V9H11z"/></svg></button><button id="sgR" aria-label="右转向灯"><svg viewBox="0 0 24 24"><path d="M13 4l8 8-8 8v-5H3V9h10z"/></svg></button><div id="gear"><button>P</button><button>R</button><button>N</button><button>D</button></div><button id="hb"></button><button id="win"></button></div>
+      <div id="ped"><button id="brk"><span></span><i></i></button><button id="gas"><span></span><i></i></button></div>
+    </div>
+  </div>
+  <div id="sheet" hidden></div>
+  <script>
+    (() => { const p = document.querySelector("#load p"), l = (navigator.language || "zh").slice(0, 2); let q = null; try { q = localStorage.getItem("wx.lang"); } catch {} const g = new URLSearchParams(location.search).get("lang") || q || l, t = { zh: ["正在铺路、立标识……", "没载入成功，点这里再试一次"], ja: ["道路と標識を準備しています……", "読み込めませんでした。タップでもう一度"], en: ["Laying the road…", "Loading failed. Tap to try again"] }[g] || ["Laying the road…", "Loading failed. Tap to try again"]; p.textContent = t[0]; window.__bad = (e) => { console.error(e); p.textContent = t[1]; p.onclick = () => location.reload(); }; setTimeout(() => import("./js/main.js").catch(window.__bad), 30); })();
+    if ("serviceWorker" in navigator && !document.documentElement.classList.contains("app") && (location.protocol === "https:" || /[?&]sw\b/.test(location.search))) navigator.serviceWorker.register("../../sw.js", { scope: "../../" }).catch(() => {});
+  </script>
+</body>
+</html>
