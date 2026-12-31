@@ -14,4 +14,6 @@
 | Leafy Grass | Charlotte Baglioni |
 | Rectangular Facade Tiles | Charlotte Baglioni |
 
+`tree/` 里的叶片、树皮取自 Poly Haven 的扫描树 Jacaranda Tree（CC0，作者见 `park/assets/CREDITS.md`），已裁切、拼合、调亮；树形由程序生成，`far.webp` 是用生成的树拍的照片。
+
 街道、房屋、车辆、标识牌、路面标示和声音都由程序生成；店名、路口名均为虚构。标识的样子依据日本《道路標識、区画線及び道路標示に関する命令》。
