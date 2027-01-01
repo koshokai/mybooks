@@ -232,7 +232,7 @@ export function createGame(E) { // E: scene, camera, fx, rig, anim, hud, audio, 
   // ———— 新招式 ————
   const muzzle = (o) => { if (rig.gunset) return rig.gunset.muzzle(o, pl.mz || 0); const D = rig.arm && rig.arm.gun; return rig.bones.rifle.localToWorld(o.set(...(D ? D.mz[(pl.mz || 0) % D.mz.length] : (rig.ext && rig.ext.muzzle) || [0, 0.28, 6.2]))); };
   function blast(c, r, d, skip, gun) { for (const f of alive()) { if (f === skip) continue; if (f.w[0].distanceTo(c) < r + f.r) { a4.copy(f.w[0]).sub(c).setY(0).normalize(); dealt(f, f.damage(gun ? d * X.gun(f) : d, f.w[0], a4, true), f.w[0], true); } } }
-  G.blast = blast;
+  G.blast = blast; G.lens = E.camera;
   function bolt(a, b, w = 1, col) { const pts = [a.clone()], n = Math.max(3, Math.min(9, Math.round(a.distanceTo(b) / 9))); for (let i = 1; i < n; i++) pts.push(new V().lerpVectors(a, b, i / n).add(a4.set(rr(-1, 1), rr(-1, 1), rr(-1, 1)).multiplyScalar(2.6 * w))); pts.push(b.clone()); bolts.push({ pts, t: 0, w, col: col || pc(3) }); }
   G.bolt = bolt;
   function chain(f, p) { let T = null, bd = 50; for (const q of alive()) { if (q === f) continue; const d = q.w[0].distanceTo(p); if (d < bd) { bd = d; T = q; } } if (!T) return; bolt(p, T.w[0], 0.6); dealt(T, T.damage(24, T.w[0], null), T.w[0]); G.sfx(snd("bolt", "tick"), p, 0.4); }

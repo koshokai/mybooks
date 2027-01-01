@@ -35,4 +35,5 @@
 /* 简报：操纵杆底下的字条 */
 .bf-nt, .bf-nt * { text-shadow: none !important; } .bf-nt { margin-top: 14px; max-width: 30em; padding: 10px 16px 11px; background: #e9e2d0; color: #2c2b28; transform: rotate(-.6deg); box-shadow: 0 3px 12px rgba(0, 0, 0, .35); } .bf-nt em { display: block; font-style: normal; font-size: 12px; color: #6e6654; } .bf-nt p { margin: 3px 0 0 !important; font-size: 17px !important; line-height: 1.5 !important; color: #23221f !important; font-family: "Noto Serif SC", "Noto Serif JP", "Songti SC", "Hiragino Mincho ProN", serif; min-height: 1.5em; }
 @media (max-height: 460px) { .bf-nt, .bf-nt * { text-shadow: none !important; } .bf-nt { margin-top: 8px; padding: 6px 12px 7px; } .bf-nt p { font-size: 14.5px !important; } }
-.bf-kt { color: var(--kc) !important; } .sm-pl s.kt, #sm s.kt { color: var(--kc); }
+.bf-kt, s.kt, s.kt * { color: var(--kc) !important; }
+html[lang="en"] .sm-n span s.kt::before { background: var(--kc) !important; }
