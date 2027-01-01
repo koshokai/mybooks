@@ -107,7 +107,7 @@ export function createTactics(G, H) {
     if (f._tac) return; f._tac = 1; const base = f.damage;
     f.damage = function (d, p, dir, melee) {
       if (!T.on || f.light || d >= 5000 || !f.on || f.dead) return base.call(f, d, p, dir, melee); const s = now(melee), good = s.a && s.a === f.wk; let m = 1;
-      if (f.shM) { m = f.tb > 0 ? 1.5 : good || !s.a ? 1 : 0.75; f.bal = 0; f.poise = 0; if (f.wear && f.type !== "shield") f.wear = 0; } else if (s.a) m = good ? 1.35 : 0.9; if (f.cond > 0) m *= 1.25;
+      if (f.shM) { m = f.tb > 0 ? 1.5 : good || !s.a ? 1 : 0.75; f.bal = 0; f.poise = 0; if (f.wear && f.type !== "shield") f.wear = 0; } else if (s.a) m = good ? 1.35 : 0.9; if (f.cond > 0) m *= 1.25; if (good) m *= G.X.weak();
       const r = base.call(f, d * m, p, dir, melee); if (!r || f.dead) return r; if (f.shM) { f.bal = 0; f.poise = 0; if (!(f.tb > 0) && s.a) { f.sh -= (r / m) * (PEEL[s.k] || 1) * (good ? 1 : 0.3); f.calm = 0; f.good = good ? 1 : 0; if (f.sh <= 0) crack(f); } }
       if (s.a && MARKS.has(s.k) && !f.dead) mark(f, s); return r;
     };

@@ -6,9 +6,11 @@
  */
 import { look, shape } from "./arms.js";
 import { SIG, SIGAT, WAKE } from "./boss.js";
+import { KITS, KIDS, STEP } from "./kits.js";
 const KEY = "wx.mech.gear", R = Math.random, rr = (a, b) => a + (b - a) * R();
-const fresh = () => ({ gold: 0, up: {}, eq: {}, bag: [], id: 1, found: 0, parts: 0, sl: 0, se: 0, cap: 24, pl: 0, pe: 0, auto: 0, pod: "swarm", mod: "mirror", unl: {}, want: "", abs: 0, bx: {} });
+const fresh = () => ({ gold: 0, up: {}, eq: {}, bag: [], id: 1, found: 0, parts: 0, sl: 0, se: 0, cap: 24, pl: 0, pe: 0, auto: 0, pod: "swarm", mod: "mirror", unl: {}, want: "", line: "", abs: 0, bx: {} });
 let S = fresh(); try { S = { ...fresh(), ...JSON.parse(localStorage.getItem(KEY) || "{}") }; } catch {}
+for (const it of [...Object.values(S.eq), ...S.bag]) if (it && it.r && !it.g) it.g = KIDS[it.id % 3]; /* 出套装以前捡到的，也分一个流派 */
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
 
 export const RAR = [{ id: "n", name: "普通", col: "#c9d3d8", rgb: [1.6, 1.8, 1.9] }, { id: "r", name: "稀有", col: "#4fb4ff", rgb: [0.6, 1.8, 4.2] }, { id: "l", name: "传奇", col: "#ffab2e", rgb: [4.4, 2.1, 0.4] }, { id: "e", name: "神级", col: "#e05cff", rgb: [3.6, 0.8, 4.6] }];
@@ -58,10 +60,12 @@ export function roll(lv, luck = 1, min = 0) {
   const q = R() / luck; let r = q < RATE[3] ? 3 : q < RATE[3] + RATE[2] ? 2 : q < RATE[3] + RATE[2] + RATE[1] ? 1 : 0; r = Math.max(r, min); S.pl++; S.pe++; if (S.pe >= PITY[1]) r = 3; else if (S.pl >= PITY[0]) r = Math.max(r, 2); if (r >= 2) S.pl = 0; if (r === 3) S.pe = 0; const w = S.want && R() < 0.4 ? slot(S.want) : null; return make(lv, r, w || SLOTS[Math.floor(R() * SLOTS.length)]);
 }
 export const RATE = [0.64, 0.28, 0.07, 0.01], PITY = [36, 130];
-function make(lv, r, s) {
+/** 这一关多掉哪一套（空的 = 三套一样多） */
+let src = ""; export const setSrc = (k) => { src = k || ""; };
+function make(lv, r, s, g) {
   const aff = [], used = new Set(s.main), val = (k, m = 1) => +(AFF[k][1] * m * rr(0.8, 1.15) * (1 + 0.5 * r) * (1 + 0.07 * lv)).toFixed(k === "reg" ? 2 : 1);
   s.main.forEach((k, i) => aff.push([k, val(k, i ? 1.2 : 1.9)])); const pool = Object.keys(AFF).filter((k) => !used.has(k)); for (let i = 0; i < r; i++) aff.push(((k) => [k, val(k)])(pool.splice(Math.floor(R() * pool.length), 1)[0]));
-  return { id: S.id++, s: s.id, r, lv, e: 0, a: aff, v: r && (s.id === "blade" || s.id === "gun") ? Math.floor(R() * 2) : 0 };
+  return { id: S.id++, s: s.id, r, lv, e: 0, a: aff, v: r && (s.id === "blade" || s.id === "gun") ? Math.floor(R() * 2) : 0, ...(r ? { g: g || (src && R() < 0.75 ? src : KIDS[Math.floor(R() * 3)]) } : {}) };
 }
 /** 首领专属：第一次打倒必掉；之后四成（深渊六成），连着两次没掉，第三次必掉。规则见 boss.js，次数记在 S.bx */
 const book = (x) => ((S.bx ||= {})[x] ||= { n: 0, m: 0 }), SURE = 3;
@@ -86,7 +90,7 @@ export const totalPower = () => SLOTS.reduce((n, s) => n + power(S.eq[s.id]), 0)
 /** 收进背包：满了先分解最弱的低阶件腾位置，腾不出来就分解新捡到的 */
 export function take(it) {
   S.found++; if (it.x) { const q = book(it.x); q.n++; q.m = 0; } const cur = S.eq[it.s], better = power(it) > power(cur); if (!cur || (cur.st && better)) { /* 出厂件：捡到更好的直接换上，旧的拆成零件 */ if (cur) { it.e = Math.max(it.e, cur.e); gain(cur); } S.eq[it.s] = it; save(); return { better: true, on: true }; }
-  if (S.auto > it.r && !better) { const g = gain(it); save(); return { better, broke: g }; }
+  if (S.auto > it.r && !better && !(S.line && it.g === S.line)) { const g = gain(it); save(); return { better, broke: g }; }
   let full = null; if (S.bag.length >= S.cap && !it.x) { /* 首领专属不会因为背包满了被拆掉 */ const w = S.bag.filter((x) => !x.k && !x.x && x.r <= Math.min(1, it.r)).sort((a, b) => a.r - b.r || power(a) - power(b))[0]; if (w && (w.r < it.r || power(w) < power(it))) { S.bag.splice(S.bag.indexOf(w), 1); full = gain(w); } else { full = gain(it); save(); return { better, broke: full, full: true }; } }
   S.bag.push(it); save(); return { better, full: !!full };
 }
@@ -102,7 +106,7 @@ export function setAuto(n) { S.auto = n; save(); }
 /** 兑换：零件 → 传奇碎片 → 神级碎片；锻造：碎片 → 指定部位的传奇 / 神级 */
 export const SWAP = { sl: ["parts", 40], se: ["sl", 8] }, FORGE = { 2: ["sl", 30], 3: ["se", 30] };
 export function swap(k) { const [f, n] = SWAP[k]; if (S[f] < n) return false; S[f] -= n; S[k]++; save(); return true; }
-export function forge(r, sl, lv) { const [f, n] = FORGE[r]; if (S[f] < n) return null; if (S.bag.length >= S.cap && S.eq[sl]) return "full"; S[f] -= n; const it = make(lv, r, slot(sl)); if (S.eq[sl]) S.bag.push(it); else S.eq[sl] = it; save(); return it; }
+export function forge(r, sl, lv) { const [f, n] = FORGE[r]; if (S[f] < n) return null; if (S.bag.length >= S.cap && S.eq[sl]) return "full"; S[f] -= n; const it = make(lv, r, slot(sl), S.line); if (S.eq[sl]) S.bag.push(it); else S.eq[sl] = it; save(); return it; }
 /** 重铸：传奇、神级的副词条重掷一次 */
 export const reCost = (it) => (it.r === 3 ? ["se", 2] : ["sl", 4]);
 export function reforge(it) { if (it.r < 2) return false; const [f, n] = reCost(it); if (S[f] < n) return false; S[f] -= n; const m = slot(it.s).main.length, x = it.x ? makeSig(it.x, it.lv, it.r) : make(it.lv, it.r, slot(it.s)); it.a = [...it.a.slice(0, m), ...x.a.slice(m)]; save(); return true; }
@@ -116,14 +120,14 @@ const all = (sl) => [S.eq[sl], ...S.bag.filter((x) => x.s === sl)].filter(Boolea
 export function heir(it) { const f = all(it.s).filter((x) => x !== it).sort((a, b) => b.e - a.e)[0]; return f && f.e > it.e ? { from: f, e: f.e, p: power(it, f.e) } : null; }
 export function inherit(it) { const h = heir(it); if (!h) return null; h.from.e = it.e; it.e = h.e; save(); return h; }
 /** 一个部位里最强的那件：把强化搬过去之后比。返回 { it, p } */
-export function top(sl) { let b = null; for (const it of all(sl)) { const h = heir(it), p = h ? h.p : power(it); if (!b || p > b.p || (p === b.p && it === S.eq[sl])) b = { it, p, h }; } return b; }
-export const better = (sl) => { if (S.eq[sl] && S.eq[sl].pin) return false; const b = top(sl); return !!b && b.p > power(S.eq[sl]); };
+export function top(sl) { let b = null; for (const it of all(sl)) { const h = heir(it), p = (h ? h.p : power(it)) * lk(it); if (!b || p > b.p || (p === b.p && it === S.eq[sl])) b = { it, p, h }; } return b; }
+export const better = (sl) => { if (S.eq[sl] && S.eq[sl].pin) return false; const b = top(sl); return !!b && b.p > power(S.eq[sl]) * lk(S.eq[sl]); };
 /** 一键装最强：每个部位都换上最强的，强化跟着搬过去。返回换了哪些 */
 export function best() { const L = []; for (const s of SLOTS) { if (!better(s.id)) continue; const b = top(s.id), old = S.eq[s.id], p0 = power(old); if (b.h) inherit(b.it); if (b.it !== old) equip(b.it.id); L.push({ s: s.id, it: b.it, d: power(b.it) - p0, h: !!b.h }); } save(); return L; }
 /** 三合一：三件同品质的合成一件高一档的；同一个部位就还是那个部位。身上的、上锁的不算 */
 export const fuseCost = (r) => [{ parts: 10 }, { parts: 40 }, { parts: 90, se: 10 }][r];
 export const fusable = (r) => S.bag.filter((x) => x.r === r && !x.k && !x.x).sort((a, b) => power(a) - power(b));
-export function fuse(ids) { const L = ids.map((i) => S.bag.find((x) => x.id === i)); if (L.length !== 3 || L.some((x) => !x || x.k || x.x || x.r !== L[0].r) || L[0].r > 2) return null; const c = fuseCost(L[0].r); for (const k in c) if (S[k] < c[k]) return null; for (const k in c) S[k] -= c[k]; const same = L.every((x) => x.s === L[0].s), it = make(Math.max(...L.map((x) => x.lv)), L[0].r + 1, same ? slot(L[0].s) : SLOTS[Math.floor(R() * SLOTS.length)]); it.e = Math.max(...L.map((x) => x.e)); S.bag = S.bag.filter((x) => !L.includes(x)); S.bag.push(it); save(); return it; }
+export function fuse(ids) { const L = ids.map((i) => S.bag.find((x) => x.id === i)); if (L.length !== 3 || L.some((x) => !x || x.k || x.x || x.r !== L[0].r) || L[0].r > 2) return null; const c = fuseCost(L[0].r); for (const k in c) if (S[k] < c[k]) return null; for (const k in c) S[k] -= c[k]; const same = L.every((x) => x.s === L[0].s), it = make(Math.max(...L.map((x) => x.lv)), L[0].r + 1, same ? slot(L[0].s) : SLOTS[Math.floor(R() * SLOTS.length)], L.every((x) => x.g && x.g === L[0].g) ? L[0].g : S.line); it.e = Math.max(...L.map((x) => x.e)); S.bag = S.bag.filter((x) => !L.includes(x)); S.bag.push(it); save(); return it; }
 /** 升阶：把旧装备的等级提到现在打到的地方，词条按比例变大 */
 export const liftCost = (it) => { const d = Math.max(0, level() - it.lv); return { d, gold: 60 * d * (it.r + 1), parts: 6 * d * (it.r + 1) }; };
 export function lift(it) { const c = liftCost(it); if (!c.d || S.gold < c.gold || S.parts < c.parts) return false; S.gold -= c.gold; S.parts -= c.parts; const k = (1 + 0.07 * (it.lv + c.d)) / (1 + 0.07 * it.lv); it.a = it.a.map(([q, v]) => [q, +(v * k).toFixed(q === "reg" ? 2 : 1)]); it.lv += c.d; save(); return true; }
@@ -136,9 +140,17 @@ export const itemName = (it) => { const D = look(it); return it.x ? SIG[it.x].na
 /** 共振：身上传奇以上的件数达到 2 / 4 / 6 时生效；六件全是神级 = 潮神 */
 export const SETS = [{ n: 2, d: "共振 2 件：全部伤害 +8%", a: { dmg: 8 } }, { n: 4, d: "共振 4 件：装甲 +10%，释放速度 +8%", a: { hp: 10, as: 8 } }, { n: 6, d: "共振 6 件：移动速度 +8%，暴击率 +8%", a: { spd: 8, crit: 8 } }, { n: 6, e: 1, d: "潮神（六件神级）：全部伤害 +25%，机体泛起潮光", a: { dmg: 25 } }];
 export const setOn = (s) => SLOTS.filter((q) => S.eq[q.id] && S.eq[q.id].r >= (s.e ? 3 : 2)).length >= s.n;
+/** 流派套装：每套身上有几件。首领专属算进件数最多的那一套 */
+export function kits() { const n = { tide: 0, forge: 0, mist: 0 }; let w = 0; for (const s of SLOTS) { const it = S.eq[s.id]; if (!it) continue; if (it.x) w++; else if (it.g) n[it.g]++; } const top = KIDS.reduce((a, b) => (n[b] > n[a] || (n[b] === n[a] && b === S.line) ? b : a)); n[top] += w; return n; }
+export const line = () => S.line || "", setLine = (k) => { S.line = S.line === k ? "" : k; save(); };
+/** 主修流派的装备（和首领专属）在比强弱时多算三成半，免得一键装最强把套装拆了 */
+export const lk = (it) => (it && S.line && (it.x || it.g === S.line) ? 1.35 : 1);
+export const shiftCost = (it) => it.r + 1;
+export function shift(it) { const c = shiftCost(it); if (!S.line || !it.r || it.x || it.g === S.line || S.sl < c) return false; S.sl -= c; it.g = S.line; save(); return true; }
 /** 总加成（百分比之和） */
 export function sum() { const t = {}; for (const k in AFF) t[k] = 0; const uq = new Set(), sg = {}; for (const s of SLOTS) { const it = S.eq[s.id]; if (!it) continue; if (it.x) sg[it.x] = it.w || 1; for (const [k, v] of it.a) t[k] += v * (1 + it.e * 0.08); if (it.r === 3) uq.add(s.id); }
   for (const s of SETS) if (setOn(s)) for (const k in s.a) t[k] += s.a[k];
+  const kn = kits(); for (const k of KIDS) { if (kn[k] >= STEP[0]) for (const q in KITS[k].a) t[q] += KITS[k].a[q]; if (kn[k] >= STEP[1]) sg["k_" + k] = kn[k]; }
   const u = upLv; t.gun += u("gun") * 8; t.blade += u("blade") * 8; t.as += u("as") * 3; t.spd += u("spd") * 3; t.hp += u("hp") * 8; t.def += u("def") * 3; t.reg += u("reg") * 0.4; t.mD += u("mD") * 14; t.mT += u("mT") * 14; t.mR += u("mR") * 12; return { t, uq, sg }; }
 export function derive(u) {
   const { t, uq, sg } = sum(), p = (k, cap = 999) => 1 + Math.min(cap, t[k]) / 100, as = p("as", 90), all = p("dmg"), sp = p("spd", 45);

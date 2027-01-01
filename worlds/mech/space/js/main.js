@@ -60,6 +60,7 @@ async function boot() {
 }
 const HERE = () => nodeOf(`s${ACT}.${Math.min(STAGES.length - 1, Math.max(0, mode === "hub" ? sel : M ? M.i : 0))}`);
 /** 这一关的首领守着的那件：每趟每关只掷一次；没掉就记下来，结算页告诉你还差几次 */
+gear.setSrc(""); /* 太空三套都掉 */
 const sigRoll = (k) => { const id = gear.sigAt(`s${ACT}.${k}`); if (!id || haul.sig[k]) return null; const it = gear.rollSig(id, LVL, DN === 2); haul.sig[k] = 1; if (!it) haul.miss = id; return it; };
 /** plain：入学时用出厂装备，不掉东西 */
 function newSim(sch) { S = createSim({ seed: 7, unit, touch: input.touch, diff: sch ? "easy" : diff, auto: save.auto, kit: kit(!!sch), scanned: { ...save.dex }, recGot: save.rec, recs: Object.keys(save.rec).length, loot: sch ? null : (luck, min) => gear.roll(LVL, luck, min), sig: sch ? null : sigRoll }); if (solids) S.W.add(solids); M = createMission(S); if (view) view.bind(S); if (view) hud = createHud(S, camera), hud.resize(); }

@@ -81,6 +81,13 @@ export function createSim(opt = {}) {
     burn: (f, d) => { if (f.hp > 0 && !(f.inv > 0)) { ev("burn", { f, p: f.p.clone() }); damage(f, d, null, null, { kind: "burn", pen: 0.6 }); } },
     flock: (n) => { const L = S.foes.filter((f) => !(f.inv > 0) && !f.dead && f.p.distanceTo(P.p) < 1400).sort((a, b) => a.p.distanceToSquared(P.p) - b.p.distanceToSquared(P.p)).slice(0, n); if (!L.length) return; for (let i = 0; i < n; i++) launch("P", local(P, i % 2 ? 5 : -5, 6, -3, new V()), new V().copy(P.X).multiplyScalar(i % 2 ? 1 : -1).addScaledVector(P.U, 1 + (i >> 1) * 0.4).normalize(), 240, L[i % L.length], { dmg: 40 * Z.dmg, turn: 4.2, r: 11, life: 7, delay: i * 0.07 }); ev("missiles", { n }); },
     cue: (id) => ev("sig", { id }),
+    /** 流派套装 4 / 6 件的出手：和地面同一套规则，数值按太空的尺度 */
+    kit: (k, f) => {
+      const near = (r) => S.foes.filter((q) => !(q.inv > 0) && !q.dead && q.p.distanceTo(P.p) - q.r < r), hurt = (q, d, kind) => damage(q, d, null, null, { kind, pen: 0.6, p: q.p });
+      if (k === "shock") { ev("blast", { p: P.p.clone() }); for (const q of near(150)) hurt(q, 120 * Z.dmg, "kit"); } else if (k === "snipe") { if (f && f.hp > 0 && !(f.inv > 0)) { ev("chain", { a: f.p.clone().addScaledVector(P.U, 160), b: f.p.clone() }); ev("pop", { p: f.p.clone() }); hurt(f, 110 * Z.gunK, "kit"); } }
+      else if (k === "edge") { for (const q of near(230)) { if (new V().copy(q.p).sub(P.p).normalize().dot(P.F) < 0.7) continue; ev("chain", { a: P.p.clone(), b: q.p.clone() }); hurt(q, 130 * Z.mel, "kit"); } }
+      else for (const q of near(200).sort((a, b) => a.p.distanceToSquared(P.p) - b.p.distanceToSquared(P.p)).slice(0, 3)) { ev("chain", { a: q.p.clone().addScaledVector(P.X, 14), b: q.p.clone().addScaledVector(P.X, -14) }); hurt(q, 34 * Z.mel, "kit"); }
+    },
   });
   const ev = (t, d = {}) => { d.t = t; if (S.ev.length < 400) S.ev.push(d); return d; };
   X.set(Z.sg); const alive = () => S.foes;
@@ -150,7 +157,7 @@ export function createSim(opt = {}) {
       const arm = op || back ? 1 : lerp(f.T.front, 1, Math.max(pen, S.scanned[f.kind] ? 0.12 : 0)); // 正面装甲：扫描过的目标能找到接缝
       if (part && part.id) { k = part.id === "core" ? (op ? 2.0 : 0.8 * arm) : 0.65 * (op ? 1.2 : 1) * (part.id === "thr" ? 1 : lerp(arm, 1, 0.6)); crit = part.id === "core" && op ? 1 : 0; if (part.hp < 1e8) { part.hp -= d * (op ? 1.2 : 1) * (part.id === "thr" ? 1 : lerp(arm, 1, 0.5)); if (part.hp <= 0 && !part.off) breakPart(f, part); } if (part.id === "thr" && back) k *= 1.25; }
       else k = 0.75 * arm * (op ? 1.35 : 1) * (back ? 1.3 : 1);
-      if (f.brk > 0) k *= 1.6;
+      if (f.brk > 0) k *= 1.6; if (kind !== "ally" && (crit || back)) k *= X.weak(); /* 晶雾狙击：打中要害 */
       if (melee) { k *= back ? 1.5 : 1; if (S.cast && S.cast.f === f) S.cast.cut = 9; } else if (kind === "mis" && S.cast && S.cast.f === f) S.cast.cut++;
     }
     const n = d * k; f.hp -= n; if (f.floor && f.hp <= f.floor) { f.hp = f.floor; if (!f.yield) { f.yield = 1; f.inv = 1e9; ev("yield", { f }); } } ev("dmg", { f, n, p: (p || f.p).clone(), crit: crit || cr || back && !f.T.small || kind === "ult" ? 1 : 0, weak: k < 0.45 && kind !== "ult" ? 1 : 0, part: part && part.id, kind, q }); if (f.hp <= 0) kill(f); else if (f.kind === "ace" && f.phase !== 2 && f.hp < f.max * 0.5) phase2(f); return n;

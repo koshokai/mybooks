@@ -2,6 +2,7 @@
  * 星图：整条战役线都在这一张图上。上面一排是七颗星球，中间夹着航路；拐过归墟往回走，是归灯号的五幕，最后回到地球。
  * 点一章 → 右边列出那里的关卡 → 点一关，返回那个节点。自带样式，不依赖页面。
  */
+import { KITS, kitOf } from "./kits.js";
 import { CHAPS, NODES, WORLDS, actOf } from "./campaign.js"; import { SIG } from "./boss.js"; import { sigAt, sigGot } from "./gear.js";
 const PI = Math.PI, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const CO = document.documentElement.lang === "en" ? ":" : ""; // 英文里“标签: 内容”要冒号，中日文用空格就够
@@ -77,7 +78,7 @@ export function createStarmap({ sfx = () => {}, t: T = (s) => s, base = new URL(
       const el = document.createElement("div"); el.className = "sm"; const port = innerHeight > innerWidth, W = port ? VPOS : POS, nc = CHAPS[P.next.ch], litN = CHAPS.filter((c) => c.kind === "g" && P.chDone(c.i)).length, last = CHAPS.length - 1;
       const nw = CHAPS.find((c) => c.i > nc.i && !c.route && !P.chDone(c.i)), boss = (c) => { const n = NODES.find((q) => q.ch === c.i && sigAt(q.key)); return n ? SIG[sigAt(n.key)] : null; };
       /** 星球下面写清楚：首领是谁、掉什么（拿过的打勾） */
-      const info = (c) => { const q = c.route ? null : boss(c); if (!q) return ""; const id = sigAt(NODES.find((x) => x.ch === c.i && sigAt(x.key)).key); return `<s><em>${esc(T("首领"))}${CO} </em>${esc(T(q.foe))}</s><s class="dr"><em>${esc(T("掉落"))}${CO} </em>${esc(T(q.name))}${sigGot(id) ? " ✓" : ""}</s>`; };
+      const info = (c) => { const q = c.route ? null : boss(c); if (!q) return ""; const id = sigAt(NODES.find((x) => x.ch === c.i && sigAt(x.key)).key); return `<s><em>${esc(T("首领"))}${CO} </em>${esc(T(q.foe))}</s><s class="dr"><em>${esc(T("掉落"))}${CO} </em>${esc(T(q.name))}${sigGot(id) ? " ✓" : ""}</s>${KITS[kitOf(c.w)] ? `<s class="kt" style="--kc:${KITS[kitOf(c.w)].col}">${esc(T(KITS[kitOf(c.w)].n))}</s>` : ""}`; };
       const sub = (c) => (!P.chOpen(c.i) ? T(c === nw ? "下一站" : "未到达") : c.kind === "g" ? T(P.chDone(c.i) ? "已打开" : WORLDS[c.w - 1].lamp) : T(P.chDone(c.i) ? "已打通" : c.label)), seg = CHAPS.slice(1).map((c, i) => { const [a, b] = W[i], [x, y] = W[i + 1], ok = P.chDone(i) && (P.chDone(i + 1) || c.route); return `<path d="${!port && i === 9 ? `M${a} ${b}C${a + 8} ${b + 14} ${x + 14} ${y - 14} ${x} ${y}` : `M${a} ${b}L${x} ${y}`}" vector-effect="non-scaling-stroke" fill="none" stroke="${ok ? "#ffb84a" : "rgba(170,205,225,.38)"}" stroke-width="${ok ? 2.4 : 1.6}" ${ok ? "" : 'stroke-dasharray="3 7"'} />`; }).join("");
       el.innerHTML = `<canvas class="sm-sky"></canvas><div class="sm-map"><svg viewBox="0 0 100 100" preserveAspectRatio="none">${seg}</svg>
         ${CHAPS.map((c, i) => `<button class="sm-n ${c.kind === "g" ? "orb" : c.route ? "rt" : "sp"}${P.chDone(i) ? " lit" : ""}${P.chOpen(i) ? "" : " lk"}${c === nc ? " nx" : c === nw ? " nw" : ""}" data-w="${i}" style="left:${W[i][0]}%;top:${W[i][1]}%;--d:${c.route ? "24px" : port ? "15vw" : "clamp(46px, min(9.4vw, 16.5vh), 128px)"}"><b></b>${c.kind === "s" && !c.route ? `<img src="${pic(c)}" alt="">` : ""}<span>${esc(c.route ? T("航路") : nameC(c))}<i>${esc(sub(c))}</i>${info(c)}</span></button>`).join("")}</div>

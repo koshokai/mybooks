@@ -11,7 +11,7 @@ import { NEAR, HOT } from "./lan.js";
 import { EYE, createHeat } from "./heat.js";
 import { createJet } from "./jet.js";
 import { createSalvo } from "./salvo.js";
-import { createLoot } from "./loot.js"; import { SIG, createTraits } from "./boss.js";
+import { createLoot } from "./loot.js"; import { SIG, createTraits } from "./boss.js"; import { KITS } from "./kits.js";
 import { derive, foeScale } from "./gear.js";
 import { createFire } from "./firepower.js";
 import { createUltra, plan, share, stage, facing, slide, SLIDE, LEN, MAXT } from "./ultra.js"; /* 潮涌的演出，地面和太空共用 */
@@ -65,8 +65,17 @@ export function createGame(E) { // E: scene, camera, fx, rig, anim, hud, audio, 
     hp: () => (pl.dead ? 0 : pl.hp / pl.max), heal: (k) => { if (!pl.dead && pl.hp > 0) pl.hp = Math.min(pl.max, pl.hp + pl.max * k); },
     burn: (f, d) => { if (!f.on || f.dead) return; const p = f.w[0].clone(); for (let i = 0; i < 4; i++) fx.emit(p.x + rr(-3, 3), p.y + rr(-2, 3), p.z + rr(-3, 3), 0, rr(5, 11), 0, 0.5, 2.4, 0.4, 4, 4.2, 1.7, 0.35); dealt(f, f.damage(d, p, null), p, false, true); },
     flock: (n) => { const L = alive().sort((a, b) => a.p.distanceToSquared(pl.p) - b.p.distanceToSquared(pl.p)).filter((f) => f.p.distanceTo(pl.p) < 900).slice(0, n); if (!L.length) return; for (let i = 0; i < n; i++) G.later(i * 0.07, () => { if (G.mode === "play") salvo.launch(L[i % L.length], i, n); }); G.sfx(snd("missiles", "missile"), null, 0.6); },
+    kit: (k, f, deep) => kitHit(k, f, deep),
     cue: (id) => { const c = SIG[id].rgb; a5.set(pl.p.x, pl.p.y + 9, pl.p.z); if (Math.abs(G.time - (X.at || -9)) > 0.3) { X.at = G.time; fx.ball(a5.clone(), 2, 10, 0.24, [c[0] * 0.16, c[1] * 0.16, c[2] * 0.16], 0.3, 0.05); fx.spark(a5.clone(), 12, 34, c); } if (id !== "zero" || X.st.zero > 0) G.sfx(snd("heal", "tick"), null, 0.35); },
   }));
+  /** 流派套装 4 / 6 件的出手 */
+  function kitHit(k, f, deep) {
+    const c = KITS[k === "shock" ? "forge" : k === "snipe" ? "mist" : "tide"].rgb, o = new V(pl.p.x, pl.p.y + 8, pl.p.z);
+    if (k === "shock") { fx.ball(o, 4, 56, 0.42, [c[0] * 0.4, c[1] * 0.4, c[2] * 0.4], 0.8, 0.05); fx.spark(o, 30, 80, c); G.wave(o, 58, 110, 0); G.sfx("boom2", null, 0.75); G.shake(0.7); G.later(0.02, () => { for (const q of alive()) if (q.w[0].distanceTo(o) < 58 + q.r) { if (deep) T_.peel(q, 0.25); dealt(q, q.damage(230 * U.melee, q.w[0], a4.copy(q.w[0]).sub(o).setY(0).normalize(), true), q.w[0], true); } }); }
+    else if (k === "snipe") { if (!f || !f.on || f.dead) return; G.later(0.22, () => { if (!f.on || f.dead) return; const p = f.w[0].clone(), a = p.clone().add(new V(rr(-16, 16), 130, rr(-16, 16))); fx.line(a, p, 3, 0.3, c[0], c[1], c[2]); bolt(a, p, 0.5, c); fx.hit(p, c, 3); fx.spark(p, 26, 84, c); G.sfx(snd("w_ting_hit", "boom"), p, 1); dealt(f, f.damage(300 * U.gunK, p, null), p, true); }); }
+    else if (k === "edge") { const dx = Math.sin(pl.body), dz = Math.cos(pl.body), L = alive().filter((q) => { const x = q.w[0].x - o.x, z = q.w[0].z - o.z, t = x * dx + z * dz; return t > -6 && t < 96 && Math.abs(x * dz - z * dx) < 15 + q.r; }); for (let i = 1; i < 7; i++) G.later(i * 0.03, () => { const p = new V(o.x + dx * i * 15, o.y, o.z + dz * i * 15), s = new V(dz, 0, -dx); fx.line(p.clone().addScaledVector(s, -14), p.clone().addScaledVector(s, 14), 2.6, 0.24, c[0], c[1], c[2]); fx.spark(p, 8, 50, c); }); G.sfx("cleave2", null, 1); G.shake(0.5); for (const q of L) { const p = q.w[0].clone(); G.later(Math.hypot(p.x - o.x, p.z - o.z) / 520, () => { if (q.on && !q.dead) { dealt(q, q.damage(280 * U.melee, p, null, true), p, true); fx.hit(p, c, 2.4); } }); } }
+    else { const L = alive().filter((q) => q.w[0].distanceTo(o) < 80).sort((a, b) => a.w[0].distanceToSquared(o) - b.w[0].distanceToSquared(o)).slice(0, 3); for (const q of L) { const p = q.w[0].clone(), s = new V(rr(-1, 1), rr(-0.6, 0.6), rr(-1, 1)).normalize().multiplyScalar(9 + q.r); fx.line(p.clone().sub(s), p.clone().add(s), 2, 0.3, c[0], c[1], c[2]); fx.spark(p, 8, 40, c); dealt(q, q.damage(75 * U.melee, p, null, true), p, false); } if (L.length) G.sfx("cleave", L[0].p, 0.4); }
+  }
   const T_ = (G.tac = createTactics(G, { fx, hud, snd, stats: (id) => derive(unitOf(id)), wear: (id) => E.wear(id), power: () => Math.sqrt(U.gunK * (U.melee / U.base.melee)), blast: (c, r, d) => blast(c, r, d), enter: (id) => enter(id) }));
   G.animMove = () => anim.st.move; /* 正在挥刀：敌人的刀砍过来时算拼刀 */ G.slashing = () => { const m = anim.st.move, D = m && MOVES[m]; return !!D && !!D.hit && anim.st.mt < D.hit[1] + 0.06; }; G.animStop = () => anim.stop(); G.flap = (k) => anim.flap(k); G.wing = (s, o) => rig.bones["wing." + (s > 0 ? "L" : "R")].localToWorld(o);
   G.shot = (p, d, g, dmg) => shots.push({ p: p.clone(), v: d.clone().multiplyScalar(g.sp), t: 0, T: G.target, g, dmg });

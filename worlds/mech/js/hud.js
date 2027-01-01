@@ -1,4 +1,5 @@
 /* 驾驶界面：全是 DOM / SVG，跟着画面每帧更新 */
+import { KITS } from "./kits.js";
 import * as THREE from "three";
 import { t as tr, PACE } from "./i18n.js";
 import { RAR, itemName, cls } from "./gear.js"; import { chips } from "./boss.js"; import { EL, ELOF } from "./tactics.js"; import { unit } from "./units.js"; import { portrait } from "./portraits.js"; let sgT = 0;
@@ -66,7 +67,7 @@ export function createHud() {
       H.radar(G, dt);
     },
     gold(n) { el.goldN.textContent = n; el.gold.classList.remove("p"); void el.gold.offsetWidth; el.gold.classList.add("p"); },
-    thumb: null, loot(it, r) { if (it.r < 1 && !r.better && el.loots.children.length > 1) return; const d = document.createElement("div"); d.className = "lt " + cls(it); d.innerHTML = `<img src="${H.thumb(it)}" alt=""><b>${tr(itemName(it))}</b><span>${it.x ? tr("首领专属") + " · " : ""}${tr(RAR[it.r].name)}　${tr(r.on ? "已装备" : r.full && r.broke ? "背包已满，已分解" : r.broke ? "已分解" : r.better ? "比身上的强" : "放进背包")}</span>`; el.loots.append(d); while (el.loots.children.length > 3) el.loots.firstChild.remove(); setTimeout(() => d.remove(), 3700); if (it.r > 1) H.big(tr(itemName(it)), it.x ? "首领专属" : RAR[it.r].name, 1); },
+    thumb: null, loot(it, r) { if (it.r < 1 && !r.better && el.loots.children.length > 1) return; const d = document.createElement("div"); d.className = "lt " + cls(it); d.innerHTML = `<img src="${H.thumb(it)}" alt=""><b>${tr(itemName(it))}</b><span>${it.x ? tr("首领专属") + " · " : it.g ? tr(KITS[it.g].n) + " · " : ""}${tr(RAR[it.r].name)}　${tr(r.on ? "已装备" : r.full && r.broke ? "背包已满，已分解" : r.broke ? "已分解" : r.better ? "比身上的强" : "放进背包")}</span>`; el.loots.append(d); while (el.loots.children.length > 3) el.loots.firstChild.remove(); setTimeout(() => d.remove(), 3700); if (it.r > 1) H.big(tr(itemName(it)), it.x ? "首领专属" : RAR[it.r].name, 1); },
     /** 导弹架、锁定框、来袭警告、变形键、远处地标 */
     arms(dt, G, C, p, U) {
       const S = G.salvo, n = U.ms.n, W = innerWidth, Hh = innerHeight; set("msN", n, () => { el.ms.innerHTML = "<u></u>".repeat(n); last.msK = null; }); const k = p.mis >= n ? 0 : Math.round((1 - p.misT / U.ms.cd) * 12) / 12; set("msK", p.mis + k, () => { [...el.ms.children].forEach((u, i) => u.style.setProperty("--k", i < p.mis ? 1 : i === p.mis ? k : 0)); el.mis.style.setProperty("--k", p.mis > 0 ? 1 : k); el.misE.textContent = p.mis; });
