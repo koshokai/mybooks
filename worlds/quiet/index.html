@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <script src="../../shared/gl-safe.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#dfe8ec" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="静区" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>静区 · 盐湖天文台五对五</title>
+  <meta name="description" content="原创五对五战术射击：盐湖上一座不许出声的天文台，回声队要把信号送出去，静默队要拦住。攒钱买枪、压枪急停、听脚步、烟闪配合。手机和电脑都能玩。" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="stylesheet" href="quiet.css" />
+  <script>if (/[?&]app=1\b/.test(location.search) || matchMedia("(display-mode: standalone)").matches || navigator.standalone) document.documentElement.classList.add("app"); if (matchMedia("(pointer:coarse)").matches || /[?&]touch\b/.test(location.search)) document.documentElement.classList.add("touch");</script>
+  <script type="importmap">{"imports":{"three":"../../shared/vendor/three/three.module.min.js","three/addons/":"../../shared/vendor/three/addons/"}}</script>
+</head>
+<body class="boot">
+  <div id="view"><canvas id="scene" aria-label="游戏画面"></canvas></div>
+  <div id="fxl"><i id="scope"></i><i id="haze"></i><i id="white"></i><i id="hurt"></i></div>
+  <div id="load"><b></b><i><u></u></i><p></p></div>
+  <div id="menu" hidden></div>
+  <div id="game" hidden>
+    <div id="cross"><i></i><i></i><i></i><i></i><b></b></div><div id="hm"><i></i><i></i><i></i><i></i></div><div id="dir"></div>
+    <div id="tl"><button id="bPause" aria-label="暂停"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button><canvas id="radar" width="260" height="260"></canvas></div>
+    <div id="top"><div class="s0"><em></em><b>0</b></div><div id="clock"><span>0:00</span><i></i></div><div class="s1"><b>0</b><em></em></div></div>
+    <div id="feed"></div>
+    <div id="ban" role="status" aria-live="polite"><b></b><span></span></div>
+    <div id="lookpad"></div><div id="stick"><i></i></div>
+    <div id="bar"><div id="use"></div><div id="row"><div id="hp"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg><b>100</b><u><i></i></u></div><div id="arm"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg><b>0</b></div><button id="cash"></button><div id="wp"></div><button id="ammo"><b>0</b><span>0</span></button></div></div>
+    <div id="acts"><button id="fire" aria-label="开火"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></button><button id="fire2" aria-label="左手开火"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg></button><button id="aim" aria-label="开镜"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button><button id="jump" aria-label="跳"><svg viewBox="0 0 24 24"><path d="M12 19V6M6 12l6-6 6 6"/></svg></button><button id="duck" aria-label="蹲下"><svg viewBox="0 0 24 24"><path d="M12 4v10M6 9l6 6 6-6M5 20h14"/></svg></button></div>
+    <button id="team" aria-label="招呼队友"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 16 0M8 12a4 4 0 0 1 8 0M12 12v8"/></svg></button><div id="ord" hidden></div>
+    <div id="spec" hidden><span></span><button></button></div>
+  </div>
+  <div id="sheet" hidden></div>
+  <script>
+    (() => { const p = document.querySelector("#load p"), n = document.querySelector("#load b"), l = (navigator.language || "zh").slice(0, 2); let q = null; try { q = localStorage.getItem("wx.lang"); } catch {} let g = new URLSearchParams(location.search).get("lang") || q || l; if (!["zh", "ja", "en"].includes(g)) g = "en"; window.__lang = g; document.documentElement.lang = g === "zh" ? "zh-CN" : g; const t = { zh: ["静区", "正在进入盐湖…", "没载入成功，点这里再试一次"], ja: ["静寂区域", "塩湖へ向かっています…", "読み込めませんでした。タップでもう一度"], en: ["Quiet Zone", "Crossing the salt lake…", "Loading failed. Tap to try again"] }[g]; n.textContent = t[0]; p.textContent = t[1]; window.__bad = (e) => { console.error(e); p.textContent = t[2]; p.onclick = () => location.reload(); }; setTimeout(() => import("./js/main.js").catch(window.__bad), 30); })();
+    if ("serviceWorker" in navigator && !document.documentElement.classList.contains("app") && (location.protocol === "https:" || /[?&]sw\b/.test(location.search))) navigator.serviceWorker.register("../../sw.js", { scope: "../../" }).catch(() => {});
+  </script>
+</body>
+</html>
