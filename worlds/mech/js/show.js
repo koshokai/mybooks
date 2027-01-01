@@ -65,7 +65,7 @@ export function createShow({ sfx = () => {} } = {}) {
   function cardNode(o, inner) {
     return el(`<div class="sw-scr sw-card" style="--ac:${esc(o.accent || "#ffb84a")};--n:${o.n || wide(o.title)}${o.img ? `;--bg:url(${new URL(`../assets/planet/${o.img}.webp`, import.meta.url).href})` : ""}"><div class="cd-bg"><i></i><i></i></div>${inner}</div>`);
   }
-  const cardBody = (o) => `<div class="cd-top">${EMB}<b>长明号</b><span class="sw-m">Ever Bright</span><span class="sw-sp"></span><span class="sw-m">Seven Lamps</span></div>
+  const cardBody = (o) => `<div class="cd-top">${EMB}<b>长明号</b><span class="sw-m">Ever Bright</span><span class="sw-sp"></span><span class="sw-m">Night Patrol</span></div>
     ${o.no ? `<div class="cd-no ${sf(o.no)}">${esc(o.no)}</div>` : ""}
     <div class="cd-ttl ${sf(o.title)}">${o.seal ? `<span class="lg-seal">${esc(o.seal)}</span>` : ""}<h1>${esc(o.title)}</h1></div>
     <div class="cd-line"></div>
