@@ -390,7 +390,7 @@ export function createLife(scene, mats, ctx, opts) {
   }
   if (ctx.mech) { // 机甲机库：门里的实机画面 + 门口的「澜」立像（9000 面，109 KB）
     const at = ctx.mech, tl = new THREE.TextureLoader();
-    tl.load("worlds/mech/assets/door2.webp", (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(10.2, 8.4), new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(1.15, 1.15, 1.15), fog: false })); m.position.copy(at.door); m.rotation.y = at.ry; scene.add(m); });
+    tl.load("worlds/mech/assets/door3.webp", (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const m = new THREE.Mesh(new THREE.PlaneGeometry(10.2, 8.4), new THREE.MeshBasicMaterial({ map: t, color: new THREE.Color(1.15, 1.15, 1.15), fog: false })); m.position.copy(at.door); m.rotation.y = at.ry; scene.add(m); });
     fetch("park/assets/luan_statue.bin").then((r) => r.arrayBuffer()).then((buf) => {
       const n = new Uint32Array(buf, 0, 1)[0], h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))); let o = 4 + n; const P = new Int16Array(buf, o, h.nv * 3); o += h.nv * 6; o += (4 - (o % 4)) % 4; const I = new Uint16Array(buf, o, h.nf * 3), K = new Uint8Array(buf, o + h.nf * 6, h.nf * 3), k = h.m / 32767;
       const pos = new Float32Array(h.nf * 9), col = new Float32Array(h.nf * 9); for (let i = 0; i < h.nf * 3; i++) for (let j = 0; j < 3; j++) pos[i * 3 + j] = P[I[i] * 3 + j] * k;

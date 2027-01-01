@@ -743,6 +743,7 @@ export default {
   "路标": "Road sign",
   "登记簿": "The register",
   "最后的值班室": "The last duty room",
+  "敌人怎么打，和找到的回声": "How to beat each enemy, and the echoes you have found",
   "打开第一道门之后开放无尽防线": "Open Gate One to unlock Endless Line",
   "用标准难度打开一道门，就能开放深渊": "Open a gate on Standard to unlock Abyss",
   "打开第一道门后开放": "Unlocks after Gate One",

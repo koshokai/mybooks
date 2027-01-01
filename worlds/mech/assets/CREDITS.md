@@ -54,3 +54,6 @@
 - 界面字体 Chakra Petch、Noto Sans SC、Noto Sans JP（SIL OFL 1.1），由 Google Fonts 提供
 
 - 启动大门与灯塔徽章（assets/gate）：本站自制，`src/gate.py`（Blender）渲染。
+
+## 主页封面画
+`home/bg.webp`、`home/lan.webp`、`door3.webp`、`poster.jpg`：以本游戏主页的截图为底，由作者用 AI 修图工具增强成一张画，再由本项目分层、补全背景、缩放。放大用 [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN)（BSD-3-Clause）。三台机体的颜色贴图（`lan/xluan2_a`、`xsui2_a`、`xye_a`）是本项目自己的贴图，也用它放大过。没有使用任何第三方作品的图片。
