@@ -1,4 +1,4 @@
-/* 太空里的章节：1–5 是归灯号五幕，6–8 是星球之间的航路。每一章有自己的战场布局、天色、光线。
+/* 太空里的章节：1–5 是五段回声（第 3、9、17、26、38 次循环的记录），6–8 是星球之间的航路。每一章有自己的战场布局、天色、光线。
    一次只载入一章（换章会重新打开页面），手机内存不会越积越多。章节名、简介在 ../../js/campaign.js。 */
 import { Vector3 as V, Quaternion, Euler } from "three";
 const q = typeof location !== "undefined" ? new URLSearchParams(location.search).get("act") : null; let sv = null; try { sv = (JSON.parse(localStorage.getItem("wx.mech.space")) || {}).act; } catch {}
@@ -6,19 +6,19 @@ export const ACT = Math.max(1, Math.min(8, Math.floor(+(globalThis.__ACT ?? q ??
 /** 敌人有多难：航路在战役前半段，按最浅的算。FAR = 有碎行星、死太阳的那两章 */
 export const ROUTE = ACT > 5, HARD = ROUTE ? 1 : ACT, DEADSUN = ACT === 4 || ACT === 5;
 /** 第二种结局 */
-export const END2 = ["第十二章 · 赢家", "我们赢了。灯，全灭了。"];
-/** 归还结局要找到多少条航行记录 */
+export const END2 = ["回声 · 第三十八次", "赢了。然后，门也没了。"];
+/** 好结局要找到多少段回声 */
 export const REC_NEED = 5;
 
 export const ACTS = [null,
-  { name: "碎环", lead: "七盏灯连成一线，归灯号沉默四十年的信标，自己亮了。", end: ["第八章 · 碎环", "它们知道我们在哪了。"] },
-  { name: "熄灯的船", lead: "货单上写着四十一块潮心。送回地球的，只有一块。", end: ["第九章 · 熄灯的船", "有人签过字。"] },
-  { name: "四十架", lead: "飞出去四十架无人机。今天，它们一起回来了。", end: ["第十章 · 四十架", "门关上了。"] },
-  { name: "空巢", lead: "去归灯号动手的地方，看一颗熄掉的太阳。", end: ["第十一章 · 空巢", "是我们先动的手。"] },
-  { name: "还火", lead: "少了四十一块。它来要最后一块。", end: ["第十二章 · 还火", "灯，是我们自己点的。"] },
+  { name: "第三次", lead: "她一个人去了归墟。", end: ["回声 · 第三次", "她一个人进了归墟。然后，又是离港那天。"] },
+  { name: "第九次", lead: "有一艘船，没有开灯。", end: ["回声 · 第九次", "三台出去，两台回来。"] },
+  { name: "第十七次", lead: "有人把潮心打碎了。", end: ["回声 · 第十七次", "灯灭了。可是第二天，又是离港的日子。"] },
+  { name: "第二十六次", lead: "他们打开了第六道门。", end: ["回声 · 第二十六次", "第六道门开了。氧气先用完了。"] },
+  { name: "第三十八次", lead: "三个人第一次打赢了它。", end: ["回声 · 第三十八次", "差一点，就到家了。"] },
   { name: "离港", lead: "", end: ["航路 · 离港", "长明号跳过去了。"] },
   { name: "信使", lead: "", end: ["航路 · 信使", "这一次，它们不知道我们来。"] },
-  { name: "沉船道", lead: "", end: ["航路 · 沉船道", "四百一十二个人，都看见你们过去了。"] },
+  { name: "沉船道", lead: "", end: ["航路 · 沉船道", "四十一艘船，都看着你们过去了。"] },
 ];
 
 const s = (x, y, z, r) => ({ p: new V(x, y, z), r });

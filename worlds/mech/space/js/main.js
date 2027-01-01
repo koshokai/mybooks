@@ -117,7 +117,7 @@ function launch(i, quick) { $("#pRe").textContent = "本段重来"; PL.keep(0.5)
 
 // ———————————————— 文字 ————————————————
 const SM = { hangar: "s_deck", calm: "s_cruise", battle: "x_battle", boss: "x_ace", final: "x_final", dawn: "s_dawn" };
-const WHO = { ran: ["岳燃", "#ffb070"], ji: ["白霁", "#9fd8ff"], yan: ["雨燕编队", "#9be8c8"], cap: ["长明号", "#f2e6c0"], zhi: ["沈知潮", "#8fe6ff"], xi: ["阿汐", "#ffd08a"], deng: ["老灯", "#d8dfe4"], shi: ["蚀", "#ff6a52"], wan: ["陆沉舟 · 录音", "#c9f0d8"], gang: ["灯台港", "#ffe0a8"], chao: ["旧信号", "#ff9a7a"], di: ["地球", "#a8ffd8"] }; let sayT = 0, sayN = 0, sayW = [], sayA = 0, sayC = 0, sayL = null, hintW = 0; // 英文句子长：上一句还没来得及看完，新的一句先排队（最多三句）
+const WHO = { ran: ["岳燃", "#ffb070"], ji: ["白霁", "#9fd8ff"], yan: ["雨燕编队", "#9be8c8"], cap: ["长明号", "#f2e6c0"], zhi: ["沈知潮", "#8fe6ff"], xi: ["阿汐", "#ffd08a"], deng: ["老灯", "#d8dfe4"], shi: ["蚀", "#ff6a52"], wan: ["录音", "#c9f0d8"], gang: ["候潮站", "#ffe0a8"], chao: ["旧信号", "#ff9a7a"], di: ["长明号 · 广播", "#a8ffd8"] }; let sayT = 0, sayN = 0, sayW = [], sayA = 0, sayC = 0, sayL = null, hintW = 0; // 英文句子长：上一句还没来得及看完，新的一句先排队（最多三句）
 function say(who, text, d) { const el = $("#say"); if (!who) { el.classList.remove("on"); sayT = 0; sayW = []; return; } if (EN) { if (sayT > 0 && sayN > 0) { sayW.push([who, text, d]); if (sayW.length < 4) return; [who, text, d] = sayW.shift(); } text = T(text); sayN = 0.9 + text.length / 26; } const [n, c] = WHO[who]; el.querySelector("b").textContent = n; el.style.setProperty("--w", c); el.querySelector("span").textContent = text; sayA = sayC = 0; sayL = null; el.classList.remove("on", "mini"); void el.offsetWidth; el.classList.add("on"); sayT = Math.max(d, 1.2 + text.length * 0.13 * PACE); audio.play("type", 0.4); }
 const dev = () => (input.touch ? 0 : input.pad ? 2 : 1), KN = { call: ["舰炮", "H", "H"], vent: ["散热", "空格", "B"], scan: ["扫描", "V", "Y"], melee: ["潮刃", "F", "X"], form: ["变形", "G", "Back"], mis: ["导弹", "E", "RB"], guard: ["护盾", "Q", "LB"], boost: ["推进", "Shift", "A"], fire: ["射击", "左键", "RT"] };
 /** 台词被警告、招架读条、评级盖住的时候，先别往下走（最多等三秒） */
@@ -170,7 +170,7 @@ function onEv(e) {
     case "rift": big("蚀隙", "它们从这里进来 · 封住它", "red"); sfx("riftx", 1); sfx("horn", 0.3); break; case "riftOpen": sfx("riftx", 0.6, e.f.p, 1.3); if (!seen.riftO) { seen.riftO = 1; toast("裂口张开了 · 现在打最疼", "ok"); } break;
     case "heartOpen": sfx("riftx", 0.9, e.f.p, 0.8); toast("潮晶张开了 · 全力打", "ok"); break; case "heart2": sfx("roar", 0.7, null, 0.8); toast("它加快了", "bad"); break; case "yield": sfx("good", 1); break; case "haz": sfx("inbound", 0.5, e.h.p); break; case "hazHit": sfx("boom2", 0.8, e.p); break;
     case "dark": port.dark = 1; sfx("relay", 1, null, 0.6); break; case "city": if (ACT === 5) ansT = e.k; else str.wake = e.k; sfx("relay", 0.6, null, 1.2); break; case "free": str.freeing = 1; sfx("tide", 1); break; case "settle": sfx("clear", 0.5); break;
-    case "rec": save.rec[e.r.id] = 1; keep(); say("wan", e.r.text, 6); { const el = $("#say b"); el.textContent = e.r.name; } toast(`航行记录 ${Object.keys(save.rec).length}/${RECS.length}`, "un"); sfx("relay", 0.8); break;
+    case "rec": save.rec[e.r.id] = 1; keep(); say("wan", e.r.text, 6); { const el = $("#say b"); el.textContent = e.r.name; } toast(`回声 ${Object.keys(save.rec).length}/${RECS.length}`, "un"); sfx("relay", 0.8); break;
     case "riftEnd": sfx("boom2", 1, e.p); sfx("clear", 0.8); big("裂口封住了", "后面的过不来了"); break;
     case "strike": sfx("salvo", 1); toast("长明号 · 齐射已出膛", "ok"); break; case "callNo": sfx("empty", 0.7); toast(e.why, "bad"); break;
     case "sos": sfx("alarm", 0.5); toast(`${allyName(e.a)}求援 · 靠过去掩护`, "bad"); break; case "ahit": sfx("block", 0.4, e.p, 0.8); break;
@@ -219,7 +219,7 @@ function end() {
     const o = AR.best, best = whole && (!o || s.time < o.time); if (best) AR.best = { time: s.time, diff }; keep();
     const pct = (v) => Math.round(v) + "%", m1 = gear.mats(), m0 = haul.m || m1;
     result.show({ rank: total(G.map((g) => g.r)), ranks: G.map((g) => ({ r: g.r, t: STAGES[g.i].title })), bonus, loot: haul.list, gold: haul.gold, sig: haul.miss ? known(`${T(SIG[haul.miss].name)} · ${T(gear.sigNeed(haul.miss) > 1 ? "这次没掉，再打两次必掉" : "这次没掉，下一次必掉")}`) : "", parts: m1.parts - m0.parts, wait: pic ? 3.6 : 0,
-      rows: [["用时", sec, mm, best && o ? "新纪录" : ""], ["受到伤害", s.dmg, null, s.dmg < 1 ? "无伤" : ""], ["命中率", s.shots ? Math.min(100, s.hits / s.shots * 100) : 0, pct], ["击破", s.kills], ["破招", s.brk || 0, null, s.perf ? `精准 ${s.perf}` : ""], ["弹反", s.parry], ["处决", s.exec], ["完美散热", s.vent], ["打坏部位", s.parts], ACT > 1 && !ROUTE ? ["航行记录", Object.keys(save.rec).length, (v) => `${Math.round(v)}/${RECS.length}`] : ["过热", s.over]] });
+      rows: [["用时", sec, mm, best && o ? "新纪录" : ""], ["受到伤害", s.dmg, null, s.dmg < 1 ? "无伤" : ""], ["命中率", s.shots ? Math.min(100, s.hits / s.shots * 100) : 0, pct], ["击破", s.kills], ["破招", s.brk || 0, null, s.perf ? `精准 ${s.perf}` : ""], ["弹反", s.parry], ["处决", s.exec], ["完美散热", s.vent], ["打坏部位", s.parts], ACT > 1 && !ROUTE ? ["回声", Object.keys(save.rec).length, (v) => `${Math.round(v)}/${RECS.length}`] : ["过热", s.over]] });
     if (!input.touch) setTimeout(() => mode === "end" && (nx ? bn : $("#bGear")).focus({ preventScroll: true }), pic ? 4000 : 1600);
   }, 2200);
 }

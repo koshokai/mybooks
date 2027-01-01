@@ -111,9 +111,9 @@ export function extend(K, hud) {
     const q = o.fixed ? { x, z } : K.spot(x, z, 15); if (o.kind) P.put(o.kind, q.x, q.z); const s = G.addZone(q.x, q.z, { name, T: o.T || 11 }); let m = 0; G.way = { x: q.x, z: q.z, label: name }; if (o.goal) K.goal(...o.goal); while (!s.done) { if (!m && s.t > s.T * 0.35) { m = 1; o.mid && o.mid(q); } yield 0; } G.way = null; return q;
   };
 
-  /** 点灯：站到灯站底下，把灯重新点起来。灯一亮，蚀就会来 */
+  /** 开门：站到星门底下，把门打开。门一动，蚀就会来拦 */
   K.relight = function* (no, o = {}) {
-    const [x, , z] = K.POI.lamp; G.lamp("off"); K.goal(`${tr("重启")}${tr(no)}`, "站到灯站脚下，直到灯重新亮起来"); yield* K.capture(no, x, z, { fixed: 1, T: o.T || 13, mid: o.mid }); G.lamp("spin"); G.sfx("lamp", null, 1.2); G.shake(0.5); G.fx.ball(new V(x, 56, z), 4, 90, 1.2, [1.9, 1.3, 0.6], 0.9, 0.04); G.big(no, "已点亮", 1); pl.tide = Math.min(100, pl.tide + 40); K.heal(0.5, "灯亮了：装甲修复"); yield 1.6;
+    const [x, , z] = K.POI.lamp; G.lamp("off"); K.goal(`${tr("打开")}${tr(no)}`, "站到星门脚下，直到门打开"); yield* K.capture(no, x, z, { fixed: 1, T: o.T || 13, mid: o.mid }); G.lamp("spin"); G.sfx("lamp", null, 1.2); G.shake(0.5); G.fx.ball(new V(x, 42, z), 4, 90, 1.2, [0.7, 1.5, 2.1], 0.9, 0.04); G.big(no, "已打开", 1); pl.tide = Math.min(100, pl.tide + 40); K.heal(0.5, "门开了：装甲修复"); yield 1.6;
   };
 
   /** 大型头目：放大的精英，有登场镜头和血条；血到 2/3、1/3 时叫人 */

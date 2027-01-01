@@ -11,7 +11,7 @@ export const UNITS = [
     skill: { id: "missiles", name: "鱼群", desc: "八枚追踪导弹，自动分配目标", cd: 9, key: "E" },
     ult: { id: "lances", name: "潮汐枪阵", desc: "二十四道光枪在身后列阵，成对射出，最后天降一道巨枪" },
     finisher: { id: "wave", name: "潮切", desc: "连斩第四击 · 飞出一道剑气" },
-    pilot: { id: "zhi", name: "沈知潮", age: 17, sex: "女", blurb: "灯台港长大的孩子。话不多，从不迟到。", quote: "「灯会亮的。我说的。」" },
+    pilot: { id: "zhi", name: "沈知潮", age: 17, sex: "女", blurb: "一号机驾驶员。话不多，从不迟到。答应过的事，会一直做到做成为止。", quote: "「这一次，一定到。」" },
     stats: { hp: 3, armor: 3, speed: 3, fire: 4, melee: 4, energy: 3 }, weapons: ["双枪「汐」", "潮刃"],
   },
   {
@@ -22,7 +22,7 @@ export const UNITS = [
     skill: { id: "grenades", name: "榴霰", desc: "五发榴弹覆盖目标区域", cd: 11, key: "E" },
     ult: { id: "beam", name: "燎原", desc: "一道炮光从左扫到右，扫过的地方烧成一条线，一起炸开" },
     finisher: { id: "erupt", name: "裂地", desc: "连斩第四击 · 前方三连爆" },
-    pilot: { id: "ran", name: "岳燃", age: 19, sex: "男", blurb: "前拆船工。嗓门大，护短，饭量是别人的三倍。", quote: "「挡在前面的，交给我。」" },
+    pilot: { id: "ran", name: "岳燃", age: 19, sex: "男", blurb: "前拆船工。嗓门大，护短，饭量是别人的三倍。最怕别人替他受伤。", quote: "「挡在前面的，交给我。」" },
     stats: { hp: 5, armor: 5, speed: 2, fire: 5, melee: 4, energy: 2 }, weapons: ["重炮「震」", "热斧"],
   },
   {
@@ -33,7 +33,7 @@ export const UNITS = [
     skill: { id: "blink", name: "瞬步", desc: "闪到目标身后斩一刀，可连用两次", cd: 5, charges: 2, key: "E" },
     ult: { id: "storm", name: "千雷", desc: "站定扫射，导弹全部升空，停一拍，同时砸在每个敌人头上" },
     finisher: { id: "fan", name: "雷扇", desc: "连斩第四击 · 扇形落雷" },
-    pilot: { id: "ji", name: "白霁", age: 16, sex: "男", blurb: "天才。枪准，话少，飞行记录全队第一，从来不提。", quote: "「太慢了。」" },
+    pilot: { id: "ji", name: "白霁", age: 16, sex: "男", blurb: "天才。枪准，话少。什么都要算一遍，算不出来的，会一个人想很久。", quote: "「太慢了。」" },
     stats: { hp: 4, armor: 3, speed: 4, fire: 4, melee: 3, energy: 4 }, weapons: ["超级加特林「掣」", "盾下重刃"],
   },
 ];

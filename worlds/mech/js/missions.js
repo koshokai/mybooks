@@ -1,5 +1,5 @@
 /*
- * 《潮心防线》地面关的编排工具、巡灯（无尽）、自由漫游、结局。
+ * 《潮心防线》地面关的编排工具、无尽防线（无尽）、自由漫游、结局。
  * 七颗星球三十五关的脚本在 levels.js，各种玩法（竞速、护送、打捞……）在 stages.js，世界观见 ../世界观.md。
  */
 import * as THREE from "three";
@@ -49,7 +49,7 @@ export function makeKit(G, hud) {
     /** 同级机体：kit lan / sui / ting；intro = [标题, 副标题] 时有登场镜头。打完才继续 */
     *rival(kit, o = {}) { if (o.learn > 1) { const s = habit.line(o.learn); G.later(6, () => G.mode === "play" && G.rival && K.say(mate(G, 1) === "ran" ? "xi" : "ji", s)); } const L = Array.isArray(kit) ? kit : [kit], F = L.map((k, i) => { const a = G.cam.yaw + (o.a || 0) + (i - (L.length - 1) / 2) * 0.9, q = new V(pl.p.x + Math.sin(a) * (o.d || 90), 0, pl.p.z + Math.cos(a) * (o.d || 90)), l = Math.hypot(q.x, q.z); if (l > G.R - 40) q.multiplyScalar((G.R - 40) / l); G.world.push(q, 14, 2); return G.spawn("rival", q.x, 70 + i * 20, q.z, a + PI, { kit: k, hpK: o.hpK || 1, elite: o.elite, name: (o.names && o.names[i]) || o.name, ally: o.ally === 1 || (o.ally === 2 && i === 1), learn: o.learn, sig: o.sig && !i }); }); G.rival = F[0]; if (o.intro) { yield 0; G.rivalIntro(F[0], ...o.intro); yield 0; while (G.mode !== "play") yield 0; } else { G.sfx("alarm", null, 0.6); G.sfx("alien", null, 0.7); hud.warn("同级机体接近"); } if (o.goal) K.goal(...o.goal); while (true) { const A = F.filter((f) => f.on && !f.dead && f.type === "rival"); if (!A.length) break; if (!A.includes(G.rival)) { G.rival = A[0]; } yield 0; } G.rival = null; yield 1; if (F[0].st === "yield" && F[0].on) yield* K.turn(F[0]); },
     /** 镜头慢慢转过去看着它 */
-    *turn(f) { for (let t = 0; t < 1.6 && f.on; t += 1 / 40) { const w = Math.atan2(f.p.x - pl.p.x, f.p.z - pl.p.z) + 0.16, e = Math.atan2(Math.sin(w - G.cam.yaw), Math.cos(w - G.cam.yaw)); G.cam.yaw += e * 0.07; G.cam.pitch += (-0.02 - G.cam.pitch) * 0.07; yield 0; } },
+    *turn(f) { for (let t = 0; t < 1.6 && f.on; t += 1 / 40) { const w = Math.atan2(f.p.x - pl.p.x, f.p.z - pl.p.z) + 0.44, e = Math.atan2(Math.sin(w - G.cam.yaw), Math.cos(w - G.cam.yaw)); G.cam.yaw += e * 0.07; G.cam.pitch += (-0.02 - G.cam.pitch) * 0.07; if (!pl.jet) { const b = w - 0.44, h = Math.atan2(Math.sin(b - pl.body), Math.cos(b - pl.body)); pl.body += h * 0.08; } yield 0; } },
     heal(k = 0.4, why = "无人机投送：装甲修复") { pl.hp = Math.min(pl.max, pl.hp + pl.max * k); G.tac.mend(k); if (why) hud.toast(why); G.sfx("heal", null, 0.8); },
     support: (w, n) => G.support(w, n), POI, tale,
     /** 三次选择之一：记下来，再把选完以后的话说完。L = [{k, t, d, say}] */
@@ -61,27 +61,27 @@ export function makeKit(G, hud) {
   };
   return extend(K, hud);
 }
-/** 无尽模式：巡灯。沿着点亮的灯一路飞过去，能撑多久撑多久 */
+/** 无尽模式：无尽防线。守着星门，能撑多久撑多久；每五波，来的蚀影多学会你一样 */
 export function* endless(K) {
-  const G = K.G; let w = 0; K.goal("巡灯", "能撑几波算几波"); yield 1.5;
+  const G = K.G; let w = 0; K.goal("无尽防线", "它们每打一波，就多记住你一点"); yield 1.5;
   while (true) {
     w++; G.waveN = w; G.loot.lv = Math.max(G.loot.lv, 3 + Math.floor(w / 2)); gear.seen(G.loot.lv); G.hard = 1 + w * 0.05; hudBig(G, `第 ${w} 波`); K.heat(7 + w * 1.4, Math.min(2.4, 0.2 + w * 0.14)); K.pack(5 + Math.min(7, w), ["front", "back", "sky", "sea"][w % 4]);
     if (w % 5 === 0) { yield 3; K.cool(); G.music("boss"); yield* K.boss("boss", G.pl.p.x * 0.4, G.pl.p.z * 0.4 + 30, { hpK: 0.45 + w * 0.05, heat: [6 + w * 0.6, 0.3 + w * 0.04] }); G.music("battle"); }
-    else if (w % 5 === 4) { const L = ["lan", "sui", "ting"].filter((k) => G.models[SHADE[k]]); yield 2; yield* K.rival(w > 9 ? [L[w % L.length], L[(w + 1) % L.length]] : L[Math.floor(R() * L.length)], { hpK: 0.55 + w * 0.05, elite: w > 12, goal: ["击败蚀影", "掉落更好的装备"] }); K.goal("巡灯", "能撑几波算几波"); }
-    else if (w % 5 === 3) { K.goal("追上信使", "打下来有额外装甲"); const a = R() * 6.28, P = []; for (let i = 0; i < 8; i++) P.push([Math.sin(a + i * 0.8) * (210 + (i % 3) * 70), Math.cos(a + i * 0.8) * (210 + (i % 3) * 70)]); if (yield* K.chase("信使", P, { hpK: 1.2 + w * 0.08 })) K.heal(0.3); K.goal("巡灯", "能撑几波算几波"); }
+    else if (w % 5 === 4) { const L = ["lan", "sui", "ting"].filter((k) => G.models[SHADE[k]]); yield 2; yield* K.rival(w > 9 ? [L[w % L.length], L[(w + 1) % L.length]] : L[Math.floor(R() * L.length)], { hpK: 0.55 + w * 0.05, elite: w > 12, learn: Math.min(4, 1 + Math.floor(w / 5)) /* 每五波多学一样 */, goal: ["击败蚀影", "掉落更好的装备"] }); K.goal("无尽防线", "它们每打一波，就多记住你一点"); }
+    else if (w % 5 === 3) { K.goal("追上信使", "打下来有额外装甲"); const a = R() * 6.28, P = []; for (let i = 0; i < 8; i++) P.push([Math.sin(a + i * 0.8) * (210 + (i % 3) * 70), Math.cos(a + i * 0.8) * (210 + (i % 3) * 70)]); if (yield* K.chase("信使", P, { hpK: 1.2 + w * 0.08 })) K.heal(0.3); K.goal("无尽防线", "它们每打一波，就多记住你一点"); }
     else { let p = 4 + w * 2, a = 0; const pool = [["jelly", 1], ["urchin", 0.6], ["wing", 1.5], ["ray", 1.6], ["blade", 2.4], ["crab", 2.2], ["shield", 3.2], ["limu", 3.4], ["gunner", 2.6]]; pool.splice(1, 0, ["yi", 0.8], ["yi", 0.8]); if (w > 2) pool.splice(4, 0, ["ding", 0.9]); if (w > 4) pool.splice(6, 0, ["chui", 2.2]); pool.length = Math.min(pool.length, 3 + Math.floor(w / 1.2)); const m = {}; while (p > 0.5) { const [t, c] = pool[Math.floor(R() * pool.length)]; if ((m[t] || 0) >= (TROOP.has(t) || t === "chui" ? 2 : t === "limu" ? 3 : t === "ding" ? 3 : 6)) { p -= 0.5; continue; } m[t] = (m[t] || 0) + 1; p -= c; } for (const t in m) K.spawn(t, m[t], { a: (a += 1.3), w: 1.4, elite: w > 5 && R() < 0.3 }); yield* K.clear(); }
     K.heal(0.22, "装甲修复 +22%"); yield 1.6;
   }
 }
 /** 自由漫游（澄海）：八处遗迹是据点，天上有战机编队和悬赏王牌，海面漂着补给箱。没有终点，想走就走 */
-const ACES = [["断轨之鬼", "lan"], ["赤尾", "ting"], ["守夜人", "sui"], ["猎潮者", "lan"], ["哑雷", "ting"], ["沉锚", "sui"], ["第八盏灯", "lan"], ["残响", "ting"]];
+const ACES = [["断轨之鬼", "lan"], ["赤尾", "ting"], ["守夜人", "sui"], ["猎潮者", "lan"], ["哑雷", "ting"], ["沉锚", "sui"], ["第八次的我", "lan"], ["残响", "ting"]];
 export function* openSea(K) {
   const G = K.G, pl = G.pl, fx = G.fx, S = SITES.map((s) => ({ ...s, label: s.name, st: 0, L: [], t: 0 })), P = []; let t = 0, ev = 16, dg = 0, ace = null, an = 0, beep = 0, lastEv = -1; const lv0 = G.loot.lv, dist = (o) => Math.hypot(o.x - pl.p.x, o.z - pl.p.z), water = (x, z, r = 12) => { const q = new V(x, 0, z); G.world.push(q, r, 2); return q; };
-  G.cleared = G.aces = 0; G.marks = S; K.goal("自由漫游", "橙色标记是据点，光柱是补给箱。想去哪就去哪"); K.tut("jet"); K.heat(4, 0); yield 1; K.say("xi", "外面我都标好了，八处遗迹。变形飞过去最快。"); G.later(9, () => G.mode === "play" && K.say("deng", "……何渡以前老说，最远那圈礁石后面好看。看见什么，回来讲给我听。"));
+  G.cleared = G.aces = 0; G.marks = S; K.goal("自由漫游", "橙色标记是据点，光柱是补给箱。想去哪就去哪"); K.tut("jet"); K.heat(4, 0); yield 1; K.say("xi", "外面我都标好了，八处遗迹。变形飞过去最快。"); G.later(9, () => G.mode === "play" && K.say("deng", "最远那圈礁石后面，日落很好看。……别问我怎么知道的。"));
   const put = (type, x, y, z, o = {}) => { const f = G.spawn(type, x, y, z, Math.atan2(pl.p.x - x, pl.p.z - z), o); return f; };
   /** 据点守军 */
   const guard = (s) => { s.st = 1; s.L = []; const n = Math.min(4, 1 + Math.floor(dg / 2)), add = (type, k, r0, y, o) => { for (let i = 0; i < k; i++) { const a = (i / k) * 6.283 + R(), q = y ? new V(s.x + Math.sin(a) * r0, y + R() * 20, s.z + Math.cos(a) * r0) : water(s.x + Math.sin(a) * r0, s.z + Math.cos(a) * r0); s.L.push(put(type, q.x, q.y, q.z, o)); } }; add("pylon", s.nest ? 3 : 1, s.nest ? 120 : 40); add("wing", 1 + n, s.r, 90); add(["crab", "limu", "ray", "urchin"][s.id.length % 4], ["crab", "limu"][s.id.length % 4] ? 2 : 3, s.r * 0.7); add("blade", Math.min(2, n), s.r * 0.6); add("jelly", 3, s.r * 0.6, 50); if (s.nest) { add("rival", 1, 90, 60, { kit: "ting", hpK: 0.7 }); add("rival", 1, 70, 60, { kit: "sui", hpK: 0.7 }); } G.sfx("horn", null, 0.8); G.big(s.name, s.nest ? "蚀的老巢 · 非常危险" : "蚀的据点", 1); K.goal(s.name, "清掉守军，打开补给舱"); K.pack(6, "front"); };
-  const reward = (s) => { s.st = 2; s.t = 260; G.cleared++; dg += s.nest ? 2 : 0.7; const p = new V(pl.p.x, pl.p.y + 9, pl.p.z).addScaledVector(new V(Math.sin(pl.body), 0, Math.cos(pl.body)), 40); G.loot.lv = lv0 + Math.floor(dg); gear.seen(G.loot.lv); G.heat.coins(p, 8, 14 * (4 + G.loot.lv)); for (let i = 0; i < (s.nest ? 4 : 2); i++) G.loot.drop(p, gear.roll(G.loot.lv, 1.6, s.nest ? (i ? 1 : 2) : i ? 0 : 1)); hudBig2(G, "据点清空", `${G.cleared} / 8`); G.sfx("clear", null, 0.8); K.heal(0.35, "补给舱打开：装甲修复"); if (G.cleared === 8) { K.say("deng", "八处都亮了绿灯。……老何要是在，今天该放两钩。"); let first = true; try { first = !localStorage.getItem("wx.mech.sea8"); localStorage.setItem("wx.mech.sea8", "1"); } catch {} G.loot.drop(p, gear.roll(G.loot.lv + 2, 1.6, first ? 3 : 2)); /* 史诗只在第一次清完八处时必出 */ } else if (G.cleared === 1) K.say("xi", "这里清干净了。过一阵子它们还会回来的，趁现在。"); };
+  const reward = (s) => { s.st = 2; s.t = 260; G.cleared++; dg += s.nest ? 2 : 0.7; const p = new V(pl.p.x, pl.p.y + 9, pl.p.z).addScaledVector(new V(Math.sin(pl.body), 0, Math.cos(pl.body)), 40); G.loot.lv = lv0 + Math.floor(dg); gear.seen(G.loot.lv); G.heat.coins(p, 8, 14 * (4 + G.loot.lv)); for (let i = 0; i < (s.nest ? 4 : 2); i++) G.loot.drop(p, gear.roll(G.loot.lv, 1.6, s.nest ? (i ? 1 : 2) : i ? 0 : 1)); hudBig2(G, "据点清空", `${G.cleared} / 8`); G.sfx("clear", null, 0.8); K.heal(0.35, "补给舱打开：装甲修复"); if (G.cleared === 8) { K.say("deng", "八处都清干净了。……要是能在这儿住下来，也不错。"); let first = true; try { first = !localStorage.getItem("wx.mech.sea8"); localStorage.setItem("wx.mech.sea8", "1"); } catch {} G.loot.drop(p, gear.roll(G.loot.lv + 2, 1.6, first ? 3 : 2)); /* 史诗只在第一次清完八处时必出 */ } else if (G.cleared === 1) K.say("xi", "这里清干净了。过一阵子它们还会回来的，趁现在。"); };
   const EV = [
     () => { const n = 2 + Math.min(4, Math.floor(1 + dg * 0.6)); K.say(mate(G), "战机编队，冲着你来的！"); G.sfx("alarm", null, 0.4); K.spawn("wing", n, { a: R() * 6.28, w: 0.7, d: 800 }); },
     () => { const k = ACES[an++ % ACES.length]; if (!G.models[SHADE[k[1]]]) return; const a = R() * 6.28, d = 420; ace = put("rival", pl.p.x + Math.sin(a) * d, Math.max(80, pl.p.y), pl.p.z + Math.cos(a) * d, { kit: k[1], name: k[0], hpK: 0.75 + dg * 0.08, elite: dg > 5 }); G.rival = ace; G.sfx("alien", null, 0.9); G.big(k[0], "悬赏王牌 · 正在猎杀你", 1); K.say("xi", "同级机体，高速接近。它是专门来找你的。"); },
@@ -100,16 +100,5 @@ export function* openSea(K) {
   }
 }
 const hudBig2 = (G, a, b) => G.big(a, b, 1), hudToast = (G, s) => G.hud.toast(s, 3);
-const hudBig = (G, a) => G.big(a, "巡灯");
+const hudBig = (G, a) => G.big(a, "无尽防线");
 
-/** 结局 */
-export const ENDING = {
-  lines: [
-    { who: "xi", text: "……它停了。所有频道都停了。" }, { who: "ran", text: "赢了？我们赢了？" }, { who: "ji", text: "七盏。都亮着。真好看。" },
-    { who: "zhi", text: "你说灯亮了，就都告诉我。" }, { who: "deng", text: "七座灯站，七个人。都是自己举的手。我是第八个，最后把手放下了。" }, { who: "deng", text: "灯站守的不是路。蚀追着潮心走，灯亮着，它就围着灯转，找不到地球。四十年，是他们替我们挡的。" },
-    { who: "zhi", text: "那蚀追的，到底是谁的潮心？" }, { who: "deng", text: "…………" },
-    { who: "xi", text: "等一下。七盏灯连成一条线，线的那一头有东西在回应。" }, { who: "xi", text: "识别码是……归灯号。" }, { who: "deng", text: "不可能。她四十年前就沉了。" }, { who: "zhi", text: "舰长，把航向对准那里。" },
-  ],
-  credits: [["故事 · 设计", "守灯人"], ["TD-01 澜", "沈知潮"], ["TD-02 燧", "岳燃"], ["TD-03 霆", "白霁"], ["火控台", "阿汐"], ["机务长", "老灯"], ["一号灯", "何渡"], ["二号灯", "苏黎"], ["三号灯", "段铁山"], ["四号灯", "林听"], ["五号灯", "裴寒"], ["六号灯", "顾望"], ["七号灯", "没有留下名字"], ["机体 · 星球 · 音乐", "原创制作"], ["地面与岩石材质", "Poly Haven（CC0）"], ["角色底模", "VRoid Project 示例模型"], ["字体", "思源宋体（OFL）"], ["引擎", "three.js（MIT）"], ["驾驶员", "你"]],
-  final: { title: "七灯连线", sub: "七盏灯连成一条线。线的尽头，有东西回了话" },
-};

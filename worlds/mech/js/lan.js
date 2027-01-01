@@ -28,7 +28,7 @@ const SURF = { // 金属度 / 粗糙度 / 磨损亮边 / 清漆
 const FIXED = { F: 0x4c5058, S: 0xb4b6ba, K: 0x15181c, V: 0x0b1016 };
 
 /* VBN：外形也重做过的机体，模型和贴图一起换版本 */
-const cache = {}, VBN = { xwing: "?v=4", xjet: "?v=4", xmote: "?v=4" }, VER = { ...VBN, xjluan: "?v=3", xluan2: "?v=3", xsui2: "?v=3", xye: "?v=2" }, VNM = { ...VBN, xsui2: "?v=2" }; /* 贴图改过的机体加版本号，免得手机还用旧缓存 */
+const cache = {}, VBN = { xwing: "?v=4", xjet: "?v=4", xmote: "?v=4" }, VER = { ...VBN, xjluan: "?v=3", xluan2: "?v=4", xsui2: "?v=4", xye: "?v=3" }, VNM = { ...VBN, xsui2: "?v=2" }; /* 贴图改过的机体加版本号，免得手机还用旧缓存 */
 /** 载入一台机体：name = lan（澜）| jelly（哨母）| crab（锈蟹）| boss（掘海者） */
 export async function loadModel(name, base = "assets/lan/", onProgress) {
   if (cache[name]) return cache[name];

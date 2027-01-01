@@ -9,19 +9,19 @@
   var ALL = { zh: "zh-CN", ja: "ja", en: "en" }, FILES = ["base", "story", "space", "school", "tale"], NAMES = { base: "-base", story: "", space: "-space", school: "-school", tale: "-tale" };
   var W = {
     ja: {
-      t: "潮心防衛線", d: "四十年前、帰灯号は帰り道に七つの灯台ステーションを残した。いま、その灯がひとつずつ消えていく。機体を選び、七つの星へ。灯を、もう一度ともせ。地上から宇宙まで、五十四ステージ。",
-      gate: { t: "潮心防衛線", sub: "TIDE HEART", ms: 78, go: "タップして起動", key: "クリック / Enter で起動", ld: "長明号に接続中", L: ["四十年前、帰灯号が遠い宇宙から帰ってきた。", "帰り道に七つの灯台ステーションを残した。<br>どの灯にも「潮心」のかけらが燃えている。", "潮心を追いつづけるものがいる。名は「蝕」。<br>灯があるかぎり、蝕は灯のまわりを回り、地球を見つけられない。", "その灯が、ひとつずつ消えはじめた。", "三機の機体。三人のパイロット。七つの星。", "灯を、もう一度ともせ。"] },
+      t: "潮心防衛線", d: "怪物を倒しているつもりだった。ほんとうの相手は、四十一回失敗した自分たち。変形する機体に乗り、三人と一隻の船で、七つの星門へ。地上から宇宙まで五十四ステージ。三つの選択、三つの結末。",
+      gate: { t: "潮心防衛線", sub: "TIDE HEART", ms: 78, go: "タップして起動", key: "クリック / Enter で起動", ld: "長明号に接続中", L: ["人類最後の船、長明号。<br>乗っているのは四百十二人。", "帰り道には、七つの星門。<br>どの門の前にも、行く手をふさぐものがいる。", "私たちは、それを「蝕」と呼ぶ。", "酸素は、あと九十日。", "三機の機体。三人のパイロット。", "今度こそ、最後までたどり着く。"] },
       fail: "読み込みに失敗しました。通信を確認して再読み込みしてください", retry: "通信が不安定です。自動で再試行しています", clear: "キャッシュを消して再試行", check: "自己診断", ok: "ファイルはすべて取得できました",
-      to: "移動中 · ", acts: { 1: ["第八章", "砕けた環"], 2: ["第九章", "灯の消えた船"], 3: ["第十章", "四十機"], 4: ["第十一章", "空の巣"], 5: ["第十二章", "火を返す"], 6: ["航路", "出港"], 7: ["航路", "伝令"], 8: ["航路", "沈船の道"] },
-      tips: ["推進を押しつづけると、当たりにくい", "熱が黄色に入ったら排熱。一気に冷える", "盾持ちは正面から撃ち抜けない。背後の噴射口を撃とう", "飛行形態は速い。伝令にも追いつける", "ミサイルを長押しすると、円の中を次々とロック", "止まると狙い撃ちされる。飛びながら撃とう", "緑の光は航行記録。近づいてスキャンを長押し", "敵が多いときは、長明号の艦砲を呼ぼう"],
+      to: "移動中 · ", acts: { 1: ["残響", "三回目"], 2: ["残響", "九回目"], 3: ["残響", "十七回目"], 4: ["残響", "二十六回目"], 5: ["残響", "三十八回目"], 6: ["航路", "出港"], 7: ["航路", "伝令"], 8: ["航路", "沈船の道"] },
+      tips: ["推進を押しつづけると、当たりにくい", "熱が黄色に入ったら排熱。一気に冷える", "盾持ちは正面から撃ち抜けない。背後の噴射口を撃とう", "飛行形態は速い。伝令にも追いつける", "ミサイルを長押しすると、円の中を次々とロック", "止まると狙い撃ちされる。飛びながら撃とう", "緑の光は残響。近づいてスキャンを長押し", "敵が多いときは、長明号の艦砲を呼ぼう"],
       all: "星図へ移動中。すべてのステージが開いています",
     },
     en: {
-      t: "Tideheart Line", d: "Forty years ago, on her way home, the Homeward left seven lamp stations behind. Now the lamps are going out, one by one. Choose a mech, go to seven planets, and light them again. Fifty-four stages, from the ground all the way into space.",
-      gate: { t: "Tideheart Line", sub: "SEVEN LAMPS", ms: 38, go: "Tap to Start", key: "Click or press Enter", ld: "Linking to the Ever Bright", L: ["Forty years ago, the Homeward came back from very far away.", "On the way she left seven lamp stations.<br>In each lamp burns a sliver of tideheart.", "Something hunts tidehearts. We call it the Eclipse.<br>While the lamps burn, it circles them and can't find Earth.", "Now the lamps are going out, one by one.", "Three mechs. Three pilots. Seven planets.", "Go and light them again."] },
+      t: "Tideheart Line", d: "You think you are fighting monsters. You are fighting yourselves, from the forty-one times you failed. Three pilots, three transforming mechs, one ship and seven Stargates. Fifty-four stages from the ground into space, three choices, three endings.",
+      gate: { t: "Tideheart Line", sub: "THE FORTY-SECOND", ms: 38, go: "Tap to Start", key: "Click or press Enter", ld: "Linking to the Ever Bright", L: ["The last ship of humankind is the Ever Bright.<br>She carries 412 people.", "On the way home stand seven Stargates.<br>At every one, something bars our way.", "We call it the Eclipse.", "Ninety days of oxygen left.", "Three mechs. Three pilots.", "This time, we go all the way."] },
       fail: "Failed to load. Check your connection and refresh", retry: "Connection unstable. Retrying automatically", clear: "Clear cache and retry", check: "Self-check", ok: "all files reachable",
-      to: "En route · ", acts: { 1: ["Chapter 8", "Broken Ring"], 2: ["Chapter 9", "The Dark Ship"], 3: ["Chapter 10", "Forty"], 4: ["Chapter 11", "Empty Nest"], 5: ["Chapter 12", "Return the Fire"], 6: ["The Route", "Departure"], 7: ["The Route", "The Courier"], 8: ["The Route", "Wreck Passage"] },
-      tips: ["Hold Boost and keep moving. You are much harder to hit", "Vent when the heat reaches the yellow zone and you cool all at once", "You can't shoot through a Bulwark's front. Get behind it and hit the thruster", "Go jet to move fast. Fast enough to catch a courier", "Hold Missiles and the targets in the circle lock one by one", "Sit still and everyone aims at you. Keep flying while you shoot", "A green light is a voyage log. Get close and hold Scan", "Too many of them? Call the Ever Bright's Barrage"],
+      to: "En route · ", acts: { 1: ["Echo", "The Third"], 2: ["Echo", "The Ninth"], 3: ["Echo", "The Seventeenth"], 4: ["Echo", "The Twenty-Sixth"], 5: ["Echo", "The Thirty-Eighth"], 6: ["The Route", "Departure"], 7: ["The Route", "The Courier"], 8: ["The Route", "Wreck Passage"] },
+      tips: ["Hold Boost and keep moving. You are much harder to hit", "Vent when the heat reaches the yellow zone and you cool all at once", "You can't shoot through a Bulwark's front. Get behind it and hit the thruster", "Go jet to move fast. Fast enough to catch a courier", "Hold Missiles and the targets in the circle lock one by one", "Sit still and everyone aims at you. Keep flying while you shoot", "A green light is an echo. Get close and hold Scan", "Too many of them? Call the Ever Bright's Barrage"],
       all: "Opening the star map with every stage unlocked",
     },
   };

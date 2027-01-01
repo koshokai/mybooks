@@ -34,7 +34,7 @@ export const ATTRACTIONS = [
   { id: "colors", pic: ["hub/img/colors.webp", 0.85], a: 278, name: "绛唇 · 口红工坊", sub: "LIPSTICK ATELIER", glyph: "唇", color: "#e0685a",
     href: "worlds/colors/", desc: "用胭脂、朱砂、绛紫这些老颜色，亲手做一支口红：称色粉、化蜡、浇模、刻字、系丝带。", foot: [18, 14], front: 0.6 },
   { id: "mech", pic: ["worlds/mech/assets/door2.webp", 0.4], a: 315, name: "机甲机库", sub: "MECH HANGAR", glyph: "机", color: "#ffb000", badge: "新开放", ownBack: true,
-    href: "worlds/mech/", desc: "机甲战役《潮心防线》：归灯号在回家路上留下七座灯站，现在灯一盏一盏地灭了。三台原创机甲，五十四关一条线，从七颗星球的地面一直打到太空。中文 / 日本語。", foot: [24, 24], front: 0.6 },
+    href: "worlds/mech/", desc: "机甲战役《潮心防线》：你以为自己在消灭怪物，其实打的是前四十一次失败的自己。三台原创机甲，七道星门，五十四关，从地面一直打到太空；三次选择，三个结局。中文 / 日本語。", foot: [24, 24], front: 0.6 },
 ];
 
 /** 游戏厅门口的五台小亭子，直接进游戏（护照算在游戏厅） */
