@@ -47,7 +47,7 @@ export class Trooper extends Foe {
   go(s) { this.st = s; this.stT = 0; this.did = 0; }
   get duel() { return true; } /* 会近身对砍的敌人：锁定和挥刀都优先找它 */
   open() { return this.st === "rec" || this.st === "stag" || this.st === "dash"; }
-  stagger(t = 1.5) { this.bal = 0; this.wear = 0; this.stagT = t; this.go("stag"); this.an.stop(); this.an.hurt(1.7, 0, 1); this.G.fx.ball(this.w[0], 2, 16, 0.3, [2, 1.3, 0.6], 0.85); this.G.sfx("break", this.p, 0.8); }
+  stagger(t = 1.5) { if (this.tb > 0) t = Math.max(t, this.tb); /* 破防还没结束，别的踉跄不许把它缩短 */ this.bal = 0; this.wear = 0; this.stagT = t; this.go("stag"); this.an.stop(); this.an.hurt(1.7, 0, 1); this.G.fx.ball(this.w[0], 2, 16, 0.3, [2, 1.3, 0.6], 0.85); this.G.sfx("break", this.p, 0.8); }
   damage(d, p, dir, melee) {
     if (!this.on || this.dead) return 0; const G = this.G, K = this.K; if (this.st === "in") d *= 0.3;
     if (dir && !melee && !this.broke && K.block < 1 && !this.open() && this.st !== "in" && -(dir.x * Math.sin(this.yaw) + dir.z * Math.cos(this.yaw)) > 0.25) { // 正面挡枪：挡得多了会破防；重炮一发就能震开
@@ -78,7 +78,7 @@ export class Trooper extends Foe {
       case "dash": { face = Math.atan2(this.lx, this.lz); boost = true; gl = 4; const u = this.stT; if (u < K.dash) { const v = this.reach / K.dash; this.v.x = this.lx * v; this.v.z = this.lz * v; if (this.ly > this.p.y + 5) { this.v.y = clamp((this.ly - this.p.y) / 0.2, 0, 90); this.gr = false; } ac = 0; } else ac = 10; if (!this.ram()) this.blade(1); if (u > K.dash * 0.5 && !this.arc && !this.ram()) { this.arc = 1; fx.arc(this.p, 10, face, [0.22, -1.35][this.n % 2], 15, 0.32, 0.1, HOT); }
         const near = Math.hypot(P.p.x - this.p.x, P.p.z - this.p.z);
         if (!this.hitP && u < K.dash + 0.12 && near < 11 + gr && Math.abs(P.p.y - this.p.y) < 14) { this.hitP = 1;
-          if (me && G.slashing && G.slashing()) { t1.set((P.p.x + this.p.x) / 2, P.p.y + 10, (P.p.z + this.p.z) / 2); fx.hit(t1, [6, 4, 2], 2.6); fx.spark(t1, 34, 80, [5, 3, 1.2]); fx.flash(t1, [3, 2, 1], 50, 0.25, 1.4); G.sfx("parry", null, 1); G.slow(0.12, 0.22); G.shake(0.6); this.kx -= this.lx * 60; this.kz -= this.lz * 60; P.inv = Math.max(P.inv || 0, 0.5); G.hud.toast("拼刀 · 把它弹开了", 1.2); G.clash = (G.clash || 0) + 1; this.stagger(1.7); return this.fin(dt, 0, 0, 5, face, false, false, 2); }
+          if (me && G.slashing && G.slashing()) { t1.set((P.p.x + this.p.x) / 2, P.p.y + 10, (P.p.z + this.p.z) / 2); fx.hit(t1, [6, 4, 2], 2.6); fx.spark(t1, 34, 80, [5, 3, 1.2]); fx.flash(t1, [3, 2, 1], 50, 0.25, 1.4); G.sfx("parry", null, 1); G.slow(0.12, 0.22); G.shake(0.6); this.kx -= this.lx * 60; this.kz -= this.lz * 60; P.inv = Math.max(P.inv || 0, 0.5); G.hud.toast("拼刀 · 把它弹开了", 1.2); G.clash = (G.clash || 0) + 1; G.tac && G.tac.clash(this); this.stagger(1.7); return this.fin(dt, 0, 0, 5, face, false, false, 2); }
           if (G.hurt(K.dmg, this.w[0], K.kb)) { fx.hit(t1.set(P.p.x, P.p.y + 9, P.p.z), [5, 1.6, 0.6], 2); G.sfx("cleave", P.p, 0.8); } else if (G.parried) { G.parried = false; this.stagger(2.2); return this.fin(dt, 0, 0, 5, face, false, false, 1); } }
         if (u > K.dash + 0.3) { if (this.elite && ++this.combo < 2 && d < 40 && this.type === "blade") { const c = this.combo; this.go("wind"); this.combo = c; this.did = 1; an.play(K.moves[this.n++ % 2]); this.stT = K.wind * 0.5; } else { this.go("rec"); if (this.type === "shield") this.v.multiplyScalar(0.2); } } break; }
       case "rec": gl = 0.35; ac = 8; if (this.stT > K.rec) { this.go("hunt"); this.cd = rr(1.7, 3); } break; // 收刀：破绽

@@ -84,11 +84,12 @@ export function createHeat(G, { fx, hud, low }) {
     kills: 0, get on() { return want > 0 || guns > 0; }, count: () => gnats().length,
     snd(n, p, k) { if (G.time - (lastS[n] || -1) > 0.06) { lastS[n] = G.time; G.sfx(n, p, k); } },
     /** 数量按难度放大；guns = 每秒炮击强度（1 ≈ 五秒一轮） */
-    set(n, g = 0) { want = Math.min(cap, Math.round(n * G.mass * 1.35)); guns = g * G.gunK; spT = Math.min(spT, 0.2); gunT = Math.min(Math.max(gunT, 1.2), 2.5); },
+    set(n, g = 0) { want = n > 0 ? Math.min(7, 4 + Math.round(n * 0.2 * G.mass)) : 0; guns = g * G.gunK * (G.tac.on ? 0.55 : 0.8); spT = Math.min(spT, 0.2); gunT = Math.min(Math.max(gunT, 1.2), 2.5); },
     /** 放一群：from = sea 海里窜出 / back 从背后 / sky 从天上 / front 正面 */
+    /** 每一群都有一台指挥机，飞鳞全靠它牵着：打掉它，整群一起掉下来。同时最多两群 */
     pack(n, from) {
-      const P = G.pl; n = Math.min(n, cap - gnats().length); if (n < 1) return; from = P.p.y > 45 ? "air" : from || ["sea", "back", "sky", "sea"][Math.floor(R() * 4)]; const a = from === "back" ? G.cam.yaw + PI + rr(-0.6, 0.6) : from === "front" ? G.cam.yaw + rr(-0.5, 0.5) : G.cam.yaw + rr(-1.4, 1.4), d = from === "back" ? 95 : 125, o = new V(P.p.x + Math.sin(a) * d, 0, P.p.z + Math.cos(a) * d), l = Math.hypot(o.x, o.z); if (from === "air") o.addScaledVector(P.v, 1.2); else if (l > G.R - 10 && !P.far) o.multiplyScalar((G.R - 10) / l); const up = from === "sky" || from === "air"; if (!up) G.world.push(o, 10, 2);
-      const K = { a: a + PI, s: R() < 0.5 ? 1 : -1, n0: n, L: [], cd: rr(1.6, 2.6), fire: 0, org: new V(), side: new V(), last: "" }; packs.push(K); if (!up) { fx.splash(o, 2); H.snd("screech", o, 0.5); } if (from === "back") hud.threat && hud.threat(P.p, o);
+      const P = G.pl; if (packs.filter((k) => k.cmd).length > 1) return; n = Math.min(7, Math.max(4, Math.round(n * 0.6))); n = Math.min(n, cap - gnats().length); if (n < 1) return; from = P.p.y > 45 ? "air" : from || ["sea", "back", "sky", "sea"][Math.floor(R() * 4)]; const a = from === "back" ? G.cam.yaw + PI + rr(-0.6, 0.6) : from === "front" ? G.cam.yaw + rr(-0.5, 0.5) : G.cam.yaw + rr(-1.4, 1.4), d = from === "back" ? 95 : 125, o = new V(P.p.x + Math.sin(a) * d, 0, P.p.z + Math.cos(a) * d), l = Math.hypot(o.x, o.z); if (from === "air") o.addScaledVector(P.v, 1.2); else if (l > G.R - 10 && !P.far) o.multiplyScalar((G.R - 10) / l); const up = from === "sky" || from === "air"; if (!up) G.world.push(o, 10, 2);
+      const K = { a: a + PI, s: R() < 0.5 ? 1 : -1, n0: n, L: [], cd: rr(1.6, 2.6), fire: 0, org: new V(), side: new V(), last: "" }; packs.push(K); { const ty = G.models.xjelly || !G.models.xwing ? "jelly" : "wing", c = (K.cmd = G.spawn(ty, o.x, up ? 90 : 4, o.z, a + PI, { elite: true, hpK: 0.8 })); c.cmd = K; c.name = "指挥机"; c.prio = 1; if (ty === "jelly") c.R0 = rr(44, 58); } if (!up) { fx.splash(o, 2); H.snd("screech", o, 0.5); } if (from === "back") hud.threat && hud.threat(P.p, o);
       for (let i = 0; i < n; i++) q.push([G.time + i * 0.06, () => { const y = from === "air" ? Math.max(20, P.p.y + rr(-25, 45)) : from === "sky" ? 95 + R() * 20 : 1.5, f = G.spawn("gnat", o.x + rr(-6, 6), y, o.z + rr(-6, 6), a + PI, { pack: K, slot: i }); f.v.set(-Math.sin(a) * 40 + rr(-14, 14), up ? -20 : rr(26, 48), -Math.cos(a) * 40 + rr(-14, 14)); K.L.push(f); if (!up) fx.splash(f.p, 0.7); }]);
     },
     // ———— 炮击 ————
@@ -100,13 +101,17 @@ export function createHeat(G, { fx, hud, low }) {
       else if (kind === "wall") { const gap = Math.floor(rr(1, 6)); for (let i = 0; i < 8; i++) if (i !== gap) { const u = (i - 3.5) * 13; sh(P.p.x + fx_ * 48 - fz_ * u, P.p.z + fz_ * 48 + fx_ * u, i * 0.03, 1.2); } } // 前路一道水墙，留一个缺口
       else for (let i = 0; i < 5; i++) q.push([G.time + i * 0.17, () => { const c = new V(P.p.x + P.v.x * 0.5 + rr(-7, 7), P.p.y + 8 + P.v.y * 0.2 + rr(-5, 5), P.p.z + P.v.z * 0.5 + rr(-7, 7)); fx.emit(c.x, c.y, c.z, 0, 0, 0, 0.85, 26, 3, 5, 3.4, 0.7, 0.3); fx.emit(c.x, c.y, c.z, 0, 0, 0, 0.85, 1, 6, 6, 4, 1, 0.4); q.push([G.time + 0.85, () => { fx.boom(c, 1.0, [1.2, 0.5, 0.2]); H.snd("boom", c, 0.8); G.shake(0.4, c); if (Math.hypot(P.p.x - c.x, P.p.z - c.z) < 11 && Math.abs(P.p.y + 8 - c.y) < 13) G.hurt(34, c, 0.4); }]); }]);
     },
+    /** 指挥机倒了：它牵着的那一群全部失控 */
+    headless(c) { const K = c.cmd; c.cmd = null; if (!K) return; K.cmd = null; H.heads++; const L = K.L.filter((f) => f.on && !f.dead && f.st !== "fall"); L.forEach((f, i) => q.push([G.time + 0.08 + i * 0.06, () => { if (f.on && !f.dead) { fx.hit(f.p, RED, 0.8); f.set("fall"); H.drop(f.p, 1, 0.006); } }])); if (L.length) { hud.toast("指挥机倒了 · 整群失控", 1.6); G.sfx("screech", c.w[0], 0.7); } if (spT < 16) spT = 16; },
+    heads: 0,
     /** 收工：剩下的失控坠海 */
-    cool() { want = guns = 0; let i = 0; for (const f of gnats()) { const f0 = f; q.push([G.time + 0.1 + i++ * 0.05, () => { if (f0.on && !f0.dead) { f0.set("fall"); f0.passive = false; } }]); } },
+    cool() { want = guns = 0; for (const K of packs) if (K.cmd && K.cmd.on && !K.cmd.dead) { const c = K.cmd; K.cmd = c.cmd = null; c.damage(9999, c.w[0].clone()); } let i = 0; for (const f of gnats()) { const f0 = f; q.push([G.time + 0.1 + i++ * 0.05, () => { if (f0.on && !f0.dead) { f0.set("fall"); f0.passive = false; } }]); } },
     clear() { want = guns = 0; packs.length = orbs.length = q.length = 0; G.streak = 0; stT = 0; },
     /** 击破修复：光点飞回机体；coins = 金币光点 */
     drop(p, n, hp, g = 0) { for (let i = 0; i < n; i++) { if (orbs.length > 44) { gain(hp, g); continue; } orbs.push({ p: p.clone(), v: new V(rr(-1, 1), rr(0.2, 1), rr(-1, 1)).multiplyScalar(g ? 42 : 30), t: -R() * (g ? 0.35 : 0.15), hp, g }); } },
     coins(p, n, g) { H.drop(p, n, 0, g); },
     kill(f) {
+      if (f.cmd) H.headless(f);
       H.kills += f.light ? 1 : 0; G.streak = (G.streak || 0) + 1; G.maxStreak = Math.max(G.maxStreak || 0, G.streak); stT = 3.6; if (f.light) H.drop(f.w[0], 1, 0.006 * (G.healK ?? 1)); else H.drop(f.w[0], f.big ? 0 : 4, 0.013 * (G.healK < 1 ? 0.6 : 1)); if (G.U.uq.has("core") && G.streak % 25 === 0) { G.pl.mis = G.U.ms.n; G.pl.hp = Math.min(G.pl.max, G.pl.hp + G.pl.max * 0.1); hud.toast("共鸣 · 导弹全满", 1); }
       const m = { 10: "怒涛", 25: "狂澜", 50: "灭顶", 100: "潮神" }[G.streak]; if (m) { G.pl.tide = Math.min(100, G.pl.tide + 8); G.sfx("parry", null, 0.6); } hud.streak && hud.streak(G.streak, m);
     },
@@ -116,7 +121,8 @@ export function createHeat(G, { fx, hud, low }) {
       const P = G.pl; for (let i = orbs.length - 1; i >= 0; i--) { const o = orbs[i]; o.t += dt; t1.set(P.p.x, P.p.y + 10, P.p.z).sub(o.p); const d = t1.length(); t1.multiplyScalar((60 + o.t * 260) / Math.max(1, d)); o.v.lerp(t1, ex(dt, 2 + o.t * 14)); t2.copy(o.p); o.p.addScaledVector(o.v, dt); const c = o.g ? GOLD : G.pc(2.6); if (P.jet) o.p.addScaledVector(P.v, dt * Math.min(1, o.t)); fx.line(t2.addScaledVector(o.v, -0.03), o.p, 0.15, o.g ? 0.9 : 0.75, c[0], c[1], c[2], 0); if (d < 6 || o.t > 1.6) { orbs.splice(i, 1); gain(o.hp, o.g); } }
       if (G.mode !== "play" || P.dead) return; if (stT > 0 && (stT -= dt) <= 0) { G.streak = 0; hud.streak && hud.streak(0); }
       // 补充机群
-      spT -= dt; if (want > 0 && spT <= 0) { const n = gnats().length + q.length; if (n < want * 0.85) { const m = Math.min(Math.max(5, want - n), 11); H.pack(m); spT = 1.1 / G.aggr; } else spT = 0.3; }
+      spT -= dt; if (want > 0 && spT <= 0) { if (gnats().length + q.length < 2 && !packs.some((k) => k.cmd)) { H.pack(want / 0.6); spT = 16 / G.aggr; } else spT = 0.5; }
+      for (const K of packs) { const c = K.cmd; if (!c) continue; if (!c.on || c.dead) { K.cmd = null; continue; } for (const f of K.L) if (f.st !== "fall") fx.line(c.w[0], f.p, 0.16, 0.05, 1.5, 0.3, 0.12, 0); } /* 牵引线：一眼看出谁在指挥 */
       // 每群轮流出招
       let busy = 0; for (const K of packs) if (K.st) busy++;
       for (let i = packs.length - 1; i >= 0; i--) {

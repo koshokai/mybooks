@@ -95,7 +95,7 @@ class Rival extends Foe {
   ground(dt, d, D) {
     const G = this.G, P = G.pl, S = this.S, K = this.K, an = this.an, w = G.world, ux = (P.p.x - this.p.x) / Math.max(1, d), uz = (P.p.z - this.p.z) / Math.max(1, d), dy = P.p.y - this.p.y; let tx = 0, tz = 0, ac = 3.2, face_ = Math.atan2(ux, uz), boost = false, hov = false, aim = false; const mv = an.st.move;
     this.cd -= dt * G.aggr; this.sc -= dt * G.aggr;
-    if (this.st === "stag") { if (this.stT > 1.9) this.go("hunt"); if (R() < dt * 26) G.fx.spark(this.w[0], 4, 30, [5, 2, 0.6]); }
+    if (this.st === "stag") { if (this.stT > (this.stagT || 1.9)) { this.stagT = 0; this.go("hunt"); } if (R() < dt * 26) G.fx.spark(this.w[0], 4, 30, [5, 2, 0.6]); }
     else if (this.st === "slash") { // 亮刀 → 冲 → 斩，最多三连
       if (this.stT < 0.46) { if (!this.did) { this.did = 1; G.sfx("charge", this.p, 0.8); G.threat(this.p); } ac = 5; this.fxBlade(dt); const k = this.stT / 0.46; t1.copy(this.w[0]); G.fx.flash(t1, [2.4 * k, 0.6 * k, 0.2], 26, 0.06, 0.7); if (R() < 0.5) G.fx.emit(t1.x + rr(-5, 5), t1.y + rr(-4, 4), t1.z + rr(-5, 5), 0, 0, 0, 0.18, 1.6, 0.3, 6, 4, 1.4, 0.5); this.lx = P.p.x + P.v.x * 0.2 - this.p.x; this.lz = P.p.z + P.v.z * 0.2 - this.p.z; this.ly = P.p.y; }
       else { if (this.did === 1) { this.did = 2; const l = Math.hypot(this.lx, this.lz) || 1; this.lx /= l; this.lz /= l; this.reach = Math.min(l + 12, 95); an.play(["slash1", "slash2", "slash3"][this.combo % 3]); G.sfx("slash", this.p, 0.9); this.arc = 0; this.hitP = 0; } const u = this.stT - 0.46; face_ = Math.atan2(this.lx, this.lz); if (u < 0.3) { const v = this.reach / 0.3; this.v.x = this.lx * v; this.v.z = this.lz * v; this.v.y = clamp((this.ly - this.p.y) / 0.25, -90, 90); this.gr = false; ac = 0; boost = true; } else ac = 9;
