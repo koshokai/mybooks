@@ -29,8 +29,8 @@ export const SHELL = { blade: 0.3, shield: 0.34, gunner: 0.26, chui: 0.32, crab:
 /** 数量少了，每一台都更结实 */
 export const TOUGH = { yi: 1.5, ding: 1.5, jelly: 1.6, ray: 2.2, wing: 1.4, blade: 2.4, shield: 2.0, gunner: 2.5, chui: 2.5, crab: 2.8, limu: 1.9 };
 /** 各种出手削护壳的倍率 */
-export const PEEL = { shot: 1, melee: 1.6, skill: 2.2, fin: 2, iai: 2.6, enter: 2.6, ult: 2.6 };
-const MARKS = new Set(["skill", "fin", "iai", "enter", "ult"]);
+export const PEEL = { shot: 1, melee: 1.6, skill: 2.2, heavy: 3.4, fin: 2, iai: 2.6, enter: 2.6, ult: 2.6 };
+const MARKS = new Set(["skill", "heavy", "fin", "iai", "enter", "ult"]);
 /** 两种印记碰到一起 */
 export const REACT = {
   "burn+flow": { id: "steam", n: "汽爆", d: "炸开一圈，周围的护壳一起掉", c: [2.6, 2.2, 1.8] },
@@ -62,11 +62,11 @@ export function createTactics(G, H) {
     /** 直接削护壳（弹反、拼刀、反应） */
     peel(f, k) { if (!T.on || !f || !f.on || f.dead || !f.shM || f.tb > 0) return; f.sh -= f.shM * k; f.calm = 0; if (f.sh <= 0) crack(f); },
     /** 换人窗口 */
-    open(why) { if (!T.on || T.squad.length < 2) return; const t = WIN[why]; if (T.win && T.win.t > t) return; T.win = { t, T: t, why, used: new Set([G.U.id]) }; },
+    open(why) { if (!T.on || T.squad.length < 2) return; const t = WIN[why] + (quick() ? 1.2 : 0); if (T.win && T.win.t > t) return; T.win = { t, T: t, why, used: new Set([G.U.id]) }; },
     can: (q) => T.on && q && !q.down && q.u !== G.U.id && T.lock <= 0 && (q.cd <= 0 || (T.win && !T.win.used.has(q.u))),
     swap(u, force) {
       const q = T.squad.find((x) => x.u === u), me = T.me(); if (!q || !me || q === me || q.down || (!force && !T.can(q))) return false;
-      const link = !force && T.win && !T.win.used.has(u); Object.assign(me, { hp: pl.hp, max: pl.max, tide: pl.tide, mag: pl.mag, skN: pl.skN, skCd: pl.skCd, cd: SWAPCD }); H.wear(u); Object.assign(pl, { hp: q.hp, max: q.max, tide: q.tide, mag: q.mag, skN: q.skN, skCd: q.skCd }); tide0 = pl.tide; T.lock = 0.35; T.stat.swaps++; shotTag = {};
+      const link = !force && T.win && !T.win.used.has(u); Object.assign(me, { hp: pl.hp, max: pl.max, tide: pl.tide, mag: pl.mag, skN: pl.skN, skCd: pl.skCd, cd: quick() ? 3.8 : SWAPCD }); H.wear(u); Object.assign(pl, { hp: q.hp, max: q.max, tide: q.tide, mag: q.mag, skN: q.skN, skCd: q.skCd }); tide0 = pl.tide; T.lock = 0.35; T.stat.swaps++; shotTag = {};
       const c = EL[ELOF[u]].c, p = new V(pl.p.x, pl.p.y + 9, pl.p.z); fx.ball(p, 2, 20, 0.28, [c[0] * 0.4, c[1] * 0.4, c[2] * 0.4], 0.75, 0.05); fx.spark(p, 18, 60, c); G.sfx(snd("blink", "dash"), null, 0.8); pl.inv = Math.max(pl.inv, 0.6);
       if (link) { T.win.used.add(u); T.win.t = Math.max(T.win.t, 2.2); T.stat.chains++; hud.word && hud.word(p, "连携", "ch"); H.enter(u); } return true;
     },
@@ -82,7 +82,7 @@ export function createTactics(G, H) {
         if (!f.shM) continue; f.calm += dt; if (f.tb > 0) { if ((f.tb -= dt) <= 0) mend(f); } else if (f.sh <= 0) crack(f); else if (f.calm > 6) f.sh = Math.min(f.shM, f.sh + f.shM * 0.1 * dt); }
     },
   };
-  let tide0 = 0, shotTag = {};
+  let tide0 = 0, shotTag = {}; const quick = () => G.plan && G.plan.ting;
   const now = (melee) => cur || (shotTag[melee ? 1 : 0] ||= { a: ELOF[G.U.id], u: G.U.id, k: melee ? "melee" : "shot", hit: null }); T.shot = () => now(false);
   /** 护壳碎了 */
   function crack(f) {

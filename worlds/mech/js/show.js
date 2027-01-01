@@ -1,5 +1,6 @@
 // 演出层：标题卡、机体选择、任务简报、无线电、结算、片尾。版式和太空战场一致：黑底、冷白大字、琥珀色主按钮。
 // 纯 DOM / CSS / SVG；自己挂 <link> 和 #show 根节点，不碰现有 HUD。
+import { EL } from "./tactics.js";
 import { t as tr, html, deep, EN, PACE } from "./i18n.js";
 import { pieces, share, FULL } from "./oneline.js";
 import { portrait as makePortrait, hasPortrait } from "./portraits.js";
@@ -127,15 +128,18 @@ export function createShow({ sfx = () => {} } = {}) {
   // ── 任务简报：左边是这颗星球和故事，右边选难度、看目标 ──
   function brief(o = {}) {
     return ready.then(() => new Promise((res) => {
-      const u = o.unit && typeof o.unit === "object" ? o.unit : null, p = o.pilot && typeof o.pilot === "object" ? o.pilot : (u && u.pilot) || {}, pid = p.id, thr = Math.max(0, Math.min(5, o.threat | 0)), ul = o.unlock, T = o.tiers || [];
+      const u = o.unit && typeof o.unit === "object" ? o.unit : null, p = o.pilot && typeof o.pilot === "object" ? o.pilot : (u && u.pilot) || {}, pid = p.id, thr = Math.max(0, Math.min(5, o.threat | 0)), ul = o.unlock, T = o.tiers || [], IN = o.intel || [], uOf = (id) => o.units.find((q) => q.id === id), gly = (a) => `<svg viewBox="0 0 24 24"><use href="#e-${a}"/></svg>`;
       let tier = o.tier | 0;
       const node = el(`<div class="sw-scr sw-brief" style="--ac:#ffb84a"><i class="bf-bg"></i>
         <div class="bf-body"><div class="bf-l"><div class="bf-no">${esc(o.no || "")}</div><div class="bf-ttl"><h1>${esc(o.title)}</h1>${o.en ? `<span class="sw-m">${esc(o.en)}</span>` : ""}</div>
             <div class="bf-meta">${o.type ? `<em>${esc(o.type)}</em>` : ""}${o.place ? `<span>${ICO.pin}${esc(o.place)}</span>` : ""}${o.time ? `<span>${ICO.time}${esc(o.time)}</span>` : ""}</div><div class="bf-tx">${(o.text || []).map((t) => `<p>${esc(t)}</p>`).join("")}</div></div>
-          <div class="bf-r">${T.length ? `<div><div class="sw-cap">难度</div><div class="bf-tier">${T.map((x, i) => `<button data-t="${i}" class="${x.locked ? "lk" : ""}"><b>${esc(x.name)}</b><span>${x.locked ? "先用标准打通这一章" : x.rank ? `<i>${esc(x.rank)}</i>` : "未完成"}</span></button>`).join("")}</div><div class="bf-mods">${(o.mods || []).map((m) => `<p><b>${esc(m.name)}</b><span>${esc(m.desc)}</span></p>`).join("")}</div></div>` : ""}
+          <div class="bf-r">${IN.length || o.plans ? `<div class="bf-tabs" role="tablist"><button data-p="0" class="on">目标</button>${IN.length ? '<button data-p="1">敌情</button>' : ""}${o.plans ? '<button data-p="2">战法</button>' : ""}</div>` : ""}
+            ${IN.length ? `<div class="bf-pane" data-pane="1" hidden><ul class="bf-in">${IN.map((x) => { const q = uOf(x.u); return `<li class="${x.a}"><span class="wk ${x.a}">${gly(x.a)}</span><div><b>${esc(x.name)}</b><em>弱点</em><em class="w">${esc(EL[x.a].n)}</em><em>${esc(q.name)}</em><em>${esc(q.pilot.name)}</em><p>${esc(x.tip)}</p>${x.turn ? "<p>每破一次防，弱点会换一种。看图标再换人。</p>" : ""}</div></li>`; }).join("")}<li><span class="wk">${gly("cmd")}</span><div><b>指挥机</b><p>飞鳞由它牵着。先打掉它，整群一起掉下来。</p></div></li></ul></div>` : ""}
+            ${o.plans ? `<div class="bf-pane" data-pane="2" hidden>${Object.keys(o.plans.def).map((k) => `<div class="bf-pl" data-u="${k}"><div class="sw-cap">${esc(uOf(k).name)}</div><div>${o.plans.def[k].map((x, i) => `<button data-pl="${i}"><b>${esc(x.n)}</b><span>${esc(x.d)}</span></button>`).join("")}</div></div>`).join("")}</div>` : ""}
+            <div class="bf-pane bf-p0" data-pane="0">${T.length ? `<div><div class="sw-cap">难度</div><div class="bf-tier">${T.map((x, i) => `<button data-t="${i}" class="${x.locked ? "lk" : ""}"><b>${esc(x.name)}</b><span>${x.locked ? "先用标准打通这一章" : x.rank ? `<i>${esc(x.rank)}</i>` : "未完成"}</span></button>`).join("")}</div><div class="bf-mods">${(o.mods || []).map((m) => `<p><b>${esc(m.name)}</b><span>${esc(m.desc)}</span></p>`).join("")}</div></div>` : ""}
             ${(o.goals || []).length ? `<div><div class="sw-cap">作战目标</div><ol class="bf-goals">${o.goals.map((g) => `<li>${esc(g)}</li>`).join("")}</ol></div>` : ""}
             ${ul ? `<div class="bf-ul"><b>限制器解除 · ${esc(ul.name)}</b><p>${esc(ul.desc || "")}</p>${ul.how ? `<p>${esc(pick(ul.how))}</p>` : ""}</div>` : ""}
-            <div class="bf-row"><div><div class="sw-cap">威胁</div><div class="bf-thr">${[1, 2, 3, 4, 5].map((k) => `<i${k <= thr ? ' class="f"' : ""}></i>`).join("")}</div></div>${o.haz ? `<div class="bf-hz"><div class="sw-cap">环境</div><b>${esc(o.haz)}</b><p>${esc(o.tip || "")}</p></div>` : ""}</div></div></div>
+            <div class="bf-row"><div><div class="sw-cap">威胁</div><div class="bf-thr">${[1, 2, 3, 4, 5].map((k) => `<i${k <= thr ? ' class="f"' : ""}></i>`).join("")}</div></div>${o.haz ? `<div class="bf-hz"><div class="sw-cap">环境</div><b>${esc(o.haz)}</b><p>${esc(o.tip || "")}</p></div>` : ""}</div></div></div></div>
         <div class="sw-bot"><button class="sw-btn" data-a="back">返回</button><button class="sw-btn" data-a="map">星图</button><div class="bf-unit"><div data-face></div><div><b>${esc(u ? u.name : "")}</b><span>${esc(p.name || "")}</span></div></div><button class="sw-btn sw-pri" data-a="go">出击</button></div></div>`);
       if (o.art) node.querySelector(".bf-bg").style.backgroundImage = `url("${new URL(`../assets/story/${o.art}.webp`, import.meta.url).href}")`;
       if (o.planet) node.querySelector(".bf-bg").style.backgroundImage = `url("${new URL(`../assets/planet/${o.planet}.webp`, import.meta.url).href}")`;
@@ -144,7 +148,9 @@ export function createShow({ sfx = () => {} } = {}) {
       const row = focusRow([...node.querySelectorAll(".sw-bot .sw-btn")], 2);
       let gone = 0; const done = (v) => { if (ctl.dead || gone) return; snd("ui"); if (v === "go" && o.hold) { gone = 1; res(v); setTimeout(() => pop(ctl), 1500); return; } /* hold：换页用。简报留在原地，直到换场的画面盖上来，机库不会闪回 */ pop(ctl).then(() => res(v)); };
       const ctl = { nav: (d) => { if (d === "left") row.move(-1); else if (d === "right") row.move(1); else if (d === "up" || d === "down") setT(Math.max(0, Math.min(2, tier + (d === "up" ? -1 : 1)))); else if (d === "ok") row.click(); else done("back"); } };
-      node.addEventListener("click", (e) => { const t = e.target.closest("button"); if (!t) return; if (t.dataset.t) setT(+t.dataset.t); else done(t.dataset.a); });
+      node.addEventListener("click", (e) => { const t = e.target.closest("button"); if (!t) return; if (t.dataset.t) setT(+t.dataset.t); else if (t.dataset.a) done(t.dataset.a); });
+      const drawP = () => { if (!o.plans) return; for (const g of node.querySelectorAll(".bf-pl")) g.querySelectorAll("button").forEach((b, i) => { const on = o.plans.now[g.dataset.u] === i; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); }; drawP();
+      node.addEventListener("click", (e) => { const b = e.target.closest(".bf-r button"); if (!b) return; if (b.dataset.p) { snd("ui"); node.querySelectorAll(".bf-tabs button").forEach((x) => x.classList.toggle("on", x === b)); node.querySelectorAll(".bf-pane").forEach((x) => (x.hidden = x.dataset.pane !== b.dataset.p)); node.querySelector(".bf-r").scrollTop = 0; } else if (b.dataset.pl) { snd("ui"); o.plans.now[b.closest(".bf-pl").dataset.u] = +b.dataset.pl; o.plans.set(o.plans.now); drawP(); } });
       push(node, ctl); snd("mission");
     }));
   }
