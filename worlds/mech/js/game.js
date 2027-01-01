@@ -2,6 +2,7 @@
  * 战斗：驾驶手感、镜头、武器、敌方弹药、波次与剧情
  */
 import * as THREE from "three";
+import { tale } from "./tale.js";
 import { WATER_Y, SUN } from "./level.js";
 import { MOVES } from "./anim.js";
 import { makeFoe, SPECS } from "./foes.js";
@@ -77,7 +78,7 @@ export function createGame(E) { // E: scene, camera, fx, rig, anim, hud, audio, 
   G.sfx = (n, p, k = 1) => { let g = k, pan = 0; if (p) { const d = sx.copy(p).sub(E.camera.position).length(); g *= 1 / (1 + d * d / 9000); sx.normalize(); const rx = E.camera.matrixWorld.elements; pan = clamp(sx.x * rx[0] + sx.z * rx[2], -1, 1) * 0.6; } E.audio.play(n, g, pan); };
   G.shake = (k, p) => { if (pl.ult > 0) k *= 0.08; /* 大招期间镜头钉住，只有收尾那一下才震 */ const d = p ? E.camera.position.distanceTo(p) : 0; cam.shake = Math.min(1.6, Math.max(cam.shake, k / (1 + d * d / 6000))); if (k > 0.5 && navigator.vibrate && E.haptic) navigator.vibrate(Math.min(60, k * 40)); };
   G.slow = (k, t) => { slow.k = k; slow.t = t; };
-  G.warn = (s) => hud.warn(s); G.say = (n, s, d) => hud.say(n, s, d);
+  G.warn = (s) => hud.warn(s); G.say = (n, s, d) => (n === "ran" && tale.away(G.chap) ? 0 : hud.say(n, s, d));
   G.canAttack = (b) => { if (G.mode !== "play") return false; if (b) return true; if (atkT > 0) return false; atkT = 0.42 / G.aggr; return true; };
   G.lead = (o, sp, k = 0.8) => { const q = G.pl, t = o.distanceTo(q.p) / sp; return a3.set(q.p.x + q.v.x * t * k, q.p.y + 10, q.p.z + q.v.z * t * k).sub(o).normalize().clone(); };
   G.enemyShot = (p, d, sp, r, dmg, col) => { if (eshots.length < 110) eshots.push({ p: p.clone(), v: d.clone().multiplyScalar(sp), r, dmg, col, t: 0 }); };
@@ -107,7 +108,7 @@ export function createGame(E) { // E: scene, camera, fx, rig, anim, hud, audio, 
   G.onBossDown = (b) => E.finisher(b);
 
   G.spawn = (type, x, y, z, yaw, opt) => { if (!SPECS[type] || (!SPECS[type].free && !E.models[SPECS[type].model || type])) type = { ray: "jelly", urchin: "jelly", limu: "crab", pylon: "crab", eel: "boss", maw: "boss", blade: "crab", shield: "limu", gunner: "ray", yi: "urchin", ding: "jelly", chui: "crab" }[type] || "jelly"; const L = pool[type] || (pool[type] = []); const md = E.models[SPECS[type].model || type] || null; /* 模型还没到时用备用外形建的，到了就扔掉重建，不许一直用下去 */ if (md && SPECS[type].model) for (let i = L.length - 1; i >= 0; i--) if (!L[i].on && L[i].bare) { const o = L[i]; L.splice(i, 1); G.foes.splice(G.foes.indexOf(o), 1); o.g.parent && o.g.parent.remove(o.g); } let f = L.find((q) => !q.on); if (!f) { f = makeFoe(G, type, md); f.bare = !!SPECS[type].model && !md && type !== "rival" && type !== "gnat"; L.push(f); G.foes.push(f); } f.cmd = null; if (type !== "rival") f.name = SPECS[type].name; f.goal = null; f.agg = 0; f.passive = false; f.sig = opt && opt.sig ? 1 : 0; f.stun = f.bal = 0; f.prio = 0; f.inc = 0; f.spawn(x, y, z, yaw, opt); T_.meet(f); f.hpO = f.hp; return f; };
-  G.warm = () => { for (const t in SPECS) if (!(pool[t] && pool[t].length)) { if (t === "rival" ? !Object.values(SHADE).some((k) => E.models[k]) : (!SPECS[t].free || SPECS[t].model) && !E.models[SPECS[t].model || t]) continue; const f = G.spawn(t, 0, -200, 0); f.upd(); } };
+  G.warm = (types = []) => { const rv = types.filter((t) => /^rival/.test(t)).map((t) => t.split(".")[1] || "lan"); for (const t in SPECS) if (!(pool[t] && pool[t].length)) { if (t === "rival" ? !Object.values(SHADE).some((k) => E.models[k]) : (!SPECS[t].free || SPECS[t].model) && !E.models[SPECS[t].model || t]) continue; const f = G.spawn(t, 0, -200, 0); f.upd(); } if (rv.length) { const f = G.foes.find((q) => q.on && q.type === "rival") || G.spawn("rival", 0, -200, 0); f.ready(rv); f.upd(); } };
   G.clear = () => { ultEnd(true); cam.uk = 0; pl.tq = 0; for (const f of G.foes) f.gone(); for (const l of [shots, eshots, mortars, missiles, waves, timers, pp, bolts, G.assets, G.zones]) l.length = 0; heat.clear(); J.off(); salvo.reset(); loot.list.length = 0; G.onClear && G.onClear(); G.rival = null; G.way = null; G.marks = null; G.alT = 0; pl.ult = 0; pl.chg = 0; pl.awake = 0; pl.guard = 0; G.target = null; G.boss = null; script = null; slow.t = 0; hud.boss(null); };
 
   const alive = () => G.foes.filter((f) => f.on && !f.dead && !f.passive);
@@ -191,7 +192,7 @@ export function createGame(E) { // E: scene, camera, fx, rig, anim, hud, audio, 
   }
   /** 换人：在 player() 之前处理，这一帧就用新机体走 */
   function relay() {
-    if (T_.squad.length < 2 || G.mode !== "play" || pl.dead || pl.ult > 0 || J.on || J.k > 0) return; let u = null; T_.squad.forEach((q, i) => { if (input.pressed("u" + (i + 1))) u = q.u; }); const B = T_.bench(); if (input.pressed("swA") && B[0]) u = B[0].u; if (input.pressed("swB") && B[1]) u = B[1].u; if (!u || u === U.id) return;
+    if (G.choosing || T_.squad.length < 2 || G.mode !== "play" || pl.dead || pl.ult > 0 || J.on || J.k > 0) return; let u = null; T_.squad.forEach((q, i) => { if (input.pressed("u" + (i + 1))) u = q.u; }); const B = T_.bench(); if (input.pressed("swA") && B[0]) u = B[0].u; if (input.pressed("swB") && B[1]) u = B[1].u; if (!u || u === U.id) return;
     if (!T_.can(T_.squad.find((q) => q.u === u))) return G.sfx("empty", null, 0.4); if (anim.st.move) anim.stop(); pl.chg = pl.dash = pl.guard = pl.hold = pl.queue = 0; pl.reload = 0; T_.swap(u);
   }
   const gcol = (k) => (U.gun.col ? U.gun.col.map((c) => c * k + 0.1) : pc(k));

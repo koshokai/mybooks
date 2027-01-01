@@ -8,7 +8,7 @@ const ML = (typeof window !== "undefined" && window.mechLang) || {}, PK = ML.pac
 export const LANG = PK ? ML.lang : "zh", JA = LANG === "ja", EN = LANG === "en";
 export function setLang(l) { try { localStorage.setItem("wx.mech.lang", l); } catch {} try { parent !== window && parent.__mechShell && parent.__mechShell.lang(l); } catch {} const u = new URL(location.href); u.searchParams.set("lang", l); location.replace(u); }
 const D = {}, P = [];
-if (PK) { const { base, story, space, school } = PK; Object.assign(D, base.default); for (const k in school.default) if (!(k in D) && !(k in story.default)) D[k] = school.default[k]; Object.assign(D, space.default, story.default); /* 同一句以剧情文件为准 */ P.push(...space.rules(t), ...base.rules(t, D), ...story.rules(t)); }
+if (PK) { const { base, story, space, school, tale } = PK; Object.assign(D, base.default); for (const k in school.default) if (!(k in D) && !(k in story.default)) D[k] = school.default[k]; Object.assign(D, space.default, story.default, tale.default); /* 同一句以剧情文件为准，新故事（tale）排最后 */ P.push(...space.rules(t), ...base.rules(t, D), ...story.rules(t)); }
 const HAN = /[\u4e00-\u9fff]/, KANA = /[\u3040-\u30ff]/, NUM = /\d+(?:\.\d+)?/g, SEP = /(\s*·\s*|\s*[：|]\s*|\u3000+|\s{2,}|\s*▸\s*|\s*「|」\s*)/, OUT = new Set(Object.values(D)), cache = new Map(); if (typeof window !== "undefined") window.__miss = new Set();
 /** 英文版：拼句子时留下的全角标点换成半角的，再收拾多出来的空格 */
 const WIDE = /[\u3001\u3002\u300c-\u300f\u3000\uff01-\uff5e]/, HALF = { "：": ": ", "「": " “", "」": "” ", "『": " “", "』": "” ", "（": " (", "）": ") ", "，": ", ", "。": ". ", "、": ", ", "；": "; ", "\u3000": "\u2003" };

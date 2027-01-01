@@ -9,6 +9,7 @@ import { SITES } from "./far.js";
 import * as gear from "./gear.js";
 import { extend } from "./stages.js";
 import { POI, mate } from "./poi.js";
+import { tale, habit } from "./tale.js";
 export { POI, mate };
 const V = THREE.Vector3, PI = Math.PI, R = Math.random;
 /** 机甲敌人：从天上砸下来，一次最多三台 */
@@ -24,7 +25,7 @@ export function makeKit(G, hud) {
   const lean = (type, n) => (G.tac.on ? Math.max(1, Math.round(n * (LEAN[type] || 1))) : n), pl = G.pl, K = {
     G, say: (w, t) => G.say(w, t), goal: (a, b) => hud.goal(a, b), tut: (k) => hud.tut(k), wait: function* (n) { yield n; },
     /** 连续台词，等说完 */
-    *talk(L) { for (const [w, t0] of L) { const t = tr(t0); G.say(w, t); yield 1.5 + t.length * 0.105 * PACE; } },
+    *talk(L) { for (const [w, t0] of L) { if (w === "ran" && tale.away(G.chap)) continue; const t = tr(t0); G.say(w, t); yield 1.5 + t.length * 0.105 * PACE; } },
     /** 刷怪：type, 数量, {d 距离, a 相对镜头角度, w 扇面宽, at:[x,z], y, goal, elite, gap} */
     spawn(type, n = 1, o = {}) { if (GRUNT.has(type)) return K.mob(type, n, o); n = lean(type, n); if (n > 1 && type !== "limu") n = Math.min(TROOP.has(type) ? 3 : 9, Math.round(n * (type === "crab" || TROOP.has(type) ? (G.mass + 1) / 2 : G.mass))); for (let i = 0; i < n; i++) G.later(i * (o.gap ?? 0.35), () => { if (G.mode !== "play") return; const u = n > 1 ? i / (n - 1) - 0.5 : 0, c = o.at || [pl.p.x, pl.p.z], a = o.at ? (i / n) * 6.283 + R() : G.cam.yaw + (o.a || 0) + u * (o.w ?? 1.3), d = o.at ? (o.r ?? 26) : (o.d ?? (type === "wing" ? 300 : TROOP.has(type) ? 105 : type === "crab" || type === "limu" ? 125 : 175)), q = new V(c[0] + Math.sin(a) * d, 0, c[1] + Math.cos(a) * d), l = Math.hypot(q.x, q.z); if (l > G.R - 25 && type !== "wing") q.multiplyScalar((G.R - 25) / l); const fly = type === "jelly" || type === "ray" || type === "wing"; if (!fly) G.world.push(q, 9, 2); const y = fly ? o.y ?? (type === "wing" ? Math.max(70, pl.p.y) + R() * 40 : 48 + R() * 25) : type === "crab" ? -5 : 0, f = G.spawn(type, q.x, y, q.z, Math.atan2(pl.p.x - q.x, pl.p.z - q.z), { elite: o.elite || (G.mods.has("elite") && R() < 0.25) }); if (o.goal) f.goal = o.goal; if (!fly && !TROOP.has(type)) { G.fx.splash(new V(q.x, 0, q.z), 2.2); G.sfx("slam", q, 0.8); } }); K.pend = G.time + n * (o.gap ?? 0.35) + 0.1; },
     pend: 0,
@@ -46,9 +47,17 @@ export function makeKit(G, hud) {
     *reach(x, z, r, label) { G.way = { x, z, r, label }; while (Math.hypot(pl.p.x - x, pl.p.z - z) > r) yield 0; G.way = null; G.sfx("ui", null, 0.6); },
     *boss(type, x, z, opt) { G.bossIntro(type, x, z, opt || {}); let t = 0, h = 0; const [n = 7, g = 0.3] = opt && opt.heat || []; while (!G.boss || !G.boss.gone_) { const b = G.boss; if (G.mode === "play" && b && b.on && !b.dead) { t += G.dt || 0.03; const w = b.pinned ? 3 : t < 9 ? 0 : b.phase >= 2 ? 2 : 1; if (w !== h) { h = w; if (w === 3 || !w) G.heat.cool(); else G.heat.set(n * (w === 2 ? 1.5 : 1), g * (w === 2 ? 1.8 : 1)); } } yield 0; } G.heat.cool(); G.boss = null; },
     /** 同级机体：kit lan / sui / ting；intro = [标题, 副标题] 时有登场镜头。打完才继续 */
-    *rival(kit, o = {}) { const L = Array.isArray(kit) ? kit : [kit], F = L.map((k, i) => { const a = G.cam.yaw + (o.a || 0) + (i - (L.length - 1) / 2) * 0.9, q = new V(pl.p.x + Math.sin(a) * (o.d || 90), 0, pl.p.z + Math.cos(a) * (o.d || 90)), l = Math.hypot(q.x, q.z); if (l > G.R - 40) q.multiplyScalar((G.R - 40) / l); G.world.push(q, 14, 2); return G.spawn("rival", q.x, 70 + i * 20, q.z, a + PI, { kit: k, hpK: o.hpK || 1, elite: o.elite, name: o.name, sig: o.sig && !i }); }); G.rival = F[0]; if (o.intro) { yield 0; G.rivalIntro(F[0], ...o.intro); yield 0; while (G.mode !== "play") yield 0; } else { G.sfx("alarm", null, 0.6); G.sfx("alien", null, 0.7); hud.warn("同级机体接近"); } if (o.goal) K.goal(...o.goal); while (true) { const A = F.filter((f) => f.on && !f.dead && f.type === "rival"); if (!A.length) break; if (!A.includes(G.rival)) { G.rival = A[0]; } yield 0; } G.rival = null; yield 1; },
+    *rival(kit, o = {}) { if (o.learn > 1) { const s = habit.line(o.learn); G.later(6, () => G.mode === "play" && G.rival && K.say(mate(G, 1) === "ran" ? "xi" : "ji", s)); } const L = Array.isArray(kit) ? kit : [kit], F = L.map((k, i) => { const a = G.cam.yaw + (o.a || 0) + (i - (L.length - 1) / 2) * 0.9, q = new V(pl.p.x + Math.sin(a) * (o.d || 90), 0, pl.p.z + Math.cos(a) * (o.d || 90)), l = Math.hypot(q.x, q.z); if (l > G.R - 40) q.multiplyScalar((G.R - 40) / l); G.world.push(q, 14, 2); return G.spawn("rival", q.x, 70 + i * 20, q.z, a + PI, { kit: k, hpK: o.hpK || 1, elite: o.elite, name: (o.names && o.names[i]) || o.name, ally: o.ally === 1 || (o.ally === 2 && i === 1), learn: o.learn, sig: o.sig && !i }); }); G.rival = F[0]; if (o.intro) { yield 0; G.rivalIntro(F[0], ...o.intro); yield 0; while (G.mode !== "play") yield 0; } else { G.sfx("alarm", null, 0.6); G.sfx("alien", null, 0.7); hud.warn("同级机体接近"); } if (o.goal) K.goal(...o.goal); while (true) { const A = F.filter((f) => f.on && !f.dead && f.type === "rival"); if (!A.length) break; if (!A.includes(G.rival)) { G.rival = A[0]; } yield 0; } G.rival = null; yield 1; if (F[0].st === "yield" && F[0].on) yield* K.turn(F[0]); },
+    /** 镜头慢慢转过去看着它 */
+    *turn(f) { for (let t = 0; t < 1.6 && f.on; t += 1 / 40) { const w = Math.atan2(f.p.x - pl.p.x, f.p.z - pl.p.z) + 0.16, e = Math.atan2(Math.sin(w - G.cam.yaw), Math.cos(w - G.cam.yaw)); G.cam.yaw += e * 0.07; G.cam.pitch += (-0.02 - G.cam.pitch) * 0.07; yield 0; } },
     heal(k = 0.4, why = "无人机投送：装甲修复") { pl.hp = Math.min(pl.max, pl.hp + pl.max * k); G.tac.mend(k); if (why) hud.toast(why); G.sfx("heal", null, 0.8); },
-    support: (w, n) => G.support(w, n), POI,
+    support: (w, n) => G.support(w, n), POI, tale,
+    /** 三次选择之一：记下来，再把选完以后的话说完。L = [{k, t, d, say}] */
+    *choose(key, q, L) { hud.sayClear(); G.choosing = 1; const Y = G.foes.find((f) => f.on && f.st === "yield"); if (Y) yield* K.turn(Y); const k = yield* G.choice.ask(q, L); G.choosing = 0; tale.set(key, k); const o = L.find((x) => x.k === k); if (o.say) yield* K.talk(o.say); return k; },
+    /** 换到指定的机体（剧情要求）；它倒下了就先扶起来 */
+    enter(u) { if (G.U.id === u || !G.tac.squad.length) return; const q = G.tac.squad.find((x) => x.u === u); if (q) { q.down = 0; q.hp = Math.max(q.hp, q.max * 0.7); G.tac.swap(u, true); } },
+    /** 这一场谁不能上（u = null 全员回来） */
+    bar(u) { for (const q of G.tac.squad) q.off = q.u === u ? 1 : 0; },
   };
   return extend(K, hud);
 }

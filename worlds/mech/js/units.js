@@ -47,4 +47,4 @@ export const UNLOCKS = [
   { k: "finisher", ch: 8, name: "第四击", desc: "三连斩之后再按一次，放出机体的终结技", how: ["连点四下「潮刃」", "连按四下右键 / F"] },
   { k: "awaken", ch: 11, name: "满潮", desc: "必杀之后十秒：伤害、射速与刀速提高，瞬闪更快", how: ["放出「潮涌」后自动进入", "放出潮涌（R）后自动进入"] },
 ];
-export const CAST = { zhi: "沈知潮", ran: "岳燃", ji: "白霁", xi: "阿汐", deng: "老灯", shi: "蚀" };
+export const CAST = { zhi: "沈知潮", ran: "岳燃", ji: "白霁", xi: "阿汐", deng: "老灯", shi: "蚀", one: "沈知潮", ran2: "岳燃" };

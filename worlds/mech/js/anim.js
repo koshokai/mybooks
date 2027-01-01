@@ -91,6 +91,9 @@ function spring(x, v, to, w, z, dt) {
   SP[0] = to + e * (d * co + (v + z * w * d) * si); SP[1] = e * (v * co - (z * w * v + w * w * d) * si); return SP;
 }
 
+/** 机库里的站姿：重心压在右腿，左脚跨开；右手斜提着枪，左手空着握拳，头偏向枪口那边。[x, y, z] */
+export const SHOW = { L: [3.0, -0.3], R: [1.3, 1.4], dy: -0.75, pitch: 0.02, roll: -0.05, yaw: 0.02,
+  b: { spine: [0.02, 0.08, 0.05], chest: [0.05, 0.16, 0.06], neck: [0.05, -0.2, 0], head: [0.14, -0.34, -0.06], "clav.R": [0, 0, 0.05], "upperarm.R": [0.05, 0.2, -0.62], "forearm.R": [-0.45, 0, 0.1], "hand.R": [-0.18, -0.5, 0], "upperarm.L": [0.18, 0, 0.44], "forearm.L": [-0.5, 0, -0.18], "hand.L": [0.05, 0, 0], "f1.L": [-1.25, 0, 0], "f2.L": [-1.35, 0, 0] } };
 export function createAnimator(rig) {
   const B = rig.bones, names = Object.keys(B);
   // 腿长从模型骨骼里量，机体身材不同也能踩稳
@@ -137,7 +140,7 @@ export function createAnimator(rig) {
       const k = (p - stance) / (1 - stance); return [half * (-1 + 2 * sm(k)), 0.9 * (1 - k) * (1 - k) + Math.sin(k * PI) * 2.0, lerp(0.5, -0.24, sm(clamp(k * 1.25, 0, 1)))];
     };
     const fl = foot(ph - 0.02), fr = foot(ph - 0.52), Ft = {};
-    const idleL = [0.55, 1.35, 0], idleR = [1.0, -0.85, 0];
+    const pz = (st.pz = e(st.pz || 0, S.show && !st.move ? 1 : 0, S.show ? 5 : 30)), idleL = [lerp(0.55, SHOW.L[0], pz), lerp(1.35, SHOW.L[1], pz), 0], idleR = [lerp(1.0, SHOW.R[0], pz), lerp(-0.85, SHOW.R[1], pz), 0];
     for (const [s, w, id, bz, bx, bp] of [["L", fl, idleL, 2.7, 0.55, 0], ["R", fr, idleR, -3.1, 0.9, 0.42]]) {
       const sx = s === "L" ? 1 : -1; let x = lerp(id[0], 0.05, W) + dirx * w[0] * W * sx, z = lerp(id[1], 0, W) + dirz * w[0] * W, y = w[1] * W, p = w[2] * W * (dirz >= -0.2 ? 1 : -0.6);
       const sk = Math.sin(t * 2.1 + (s === "L" ? 0 : 1.7)) * 0.25; x = lerp(x, bx + sk * 0.3, st.boost); z = lerp(z, bz + sk, st.boost); y = lerp(y, s === "R" ? 0.55 : 0, st.boost); p = lerp(p, bp, st.boost);
@@ -167,6 +170,8 @@ export function createAnimator(rig) {
     // 持法（见 firepower.js）：双枪 = 两臂一起举；双手端 = 侧身，左肩在前，两只手都在枪上
     const H = rig.hold, two = !!H && H.mode === "two", dual = !!H && H.mode === "dual", busy = S.blade || S.guard || st.move; st.hw = e(st.hw || 0, two && !busy ? 1 : 0, two && !busy ? 11 : 26);
     if (dual) { const a = st.aim, b = (1 - a) * (1 - st.blade); mix("hand.R", -0.42 - st.boost * 0.35, 0, 0, b); mix("hand.L", -0.42 - st.boost * 0.35, 0, 0, b); mix("forearm.L", -0.42 - W * 0.1, 0, 0, b * (1 - st.boost) * (1 - st.air)); if (a > 0.01) { mix("upperarm.R", -0.95 - pt * 0.8, 0.12, -0.56, a); mix("forearm.R", -0.74, 0, 0, a); mix("upperarm.L", -0.95 - pt * 0.8, -0.12, 0.56, a); mix("forearm.L", -0.74, 0, 0, a); mix("clav.L", 0, -0.12, 0, a); } }
+    if (dual && cool > 0.01) { const a = cool * (1 - pz); mix("upperarm.L", -0.28 + br * 0.02, 0, 0.34, a); mix("forearm.L", -0.98 + br * 0.03, 0, -0.16, a); mix("hand.L", -0.1, 0, 0, a); mix("upperarm.R", 0.2, 0, -0.36, a); mix("forearm.R", -0.3, 0, 0.06, a); mix("chest", 0.02, -0.12 + tw * 0.55, 0.04, a); mix("head", 0.02 - pt * 0.55, 0.06, -0.02, a); }
+    if (pz > 0.01 && dual) { const k = Math.sin(t * 0.9), q = Math.sin(t * 0.37 + 1); dy = lerp(dy, SHOW.dy + br * 0.06, pz); pitch = lerp(pitch, SHOW.pitch, pz); roll = lerp(roll, SHOW.roll + q * 0.004, pz); yaw = lerp(yaw, SHOW.yaw + q * 0.015, pz); for (const n in SHOW.b) { const b = SHOW.b[n]; mix(n, b[0], b[1], b[2], pz); } T.chest[0] += br * 0.014 * pz; T.head[1] += q * 0.05 * pz; T["upperarm.R"][0] += k * 0.012 * pz; T["forearm.L"][0] -= k * 0.02 * pz; } if (dual && H.left) H.left.visible = pz < 0.5;
     if (st.hw > 0.01) { const a = st.hw, y = H.yaw || 0.6; T.spine[1] -= y * 0.4 * a; T.chest[1] -= y * 0.6 * a; T.neck[1] += y * 0.35 * a; T.head[1] += y * 0.55 * a; mix("clav.L", 0, -0.14, 0, a); dy -= (0.35 + 0.75 * st.aim) * a * (1 - st.air) * (1 - W * 0.6); }
     // 举盾：左臂横在身前，沉腰
     st.guard = e(st.guard || 0, S.guard ? 1 : 0, S.guard ? 26 : 10); if (st.guard > 0.01) { const a = st.guard; mix("upperarm.L", -1.25, 0.45, -0.25, a); mix("forearm.L", -1.35, 0, 0, a); mix("chest", 0.12, -0.35, 0, a); mix("head", 0, 0.3, 0, a); dy -= 0.9 * a * (1 - st.air); }

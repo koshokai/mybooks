@@ -12,6 +12,6 @@ export const savePlan = (p) => { try { localStorage.setItem(KEY, JSON.stringify(
 const ORD = ["maw", "eel", "boss", "rival", "limu", "shield", "chui", "crab", "gunner", "blade"];
 /** 情报：带护壳的敌人，最难的排前面，最多五条 */
 export function intel(c) {
-  if (!c) return []; const seen = new Set(), L = []; for (const k of c.foes) { const [type, kit] = k.split("."); if (!SHELL[type] || !LAND[type] || seen.has(k)) continue; seen.add(k); const a = weakOf(type, kit || (type === "rival" ? "lan" : null), 0); L.push({ type, name: LAND[type].name + (type === "rival" ? " · " + { lan: "澜", sui: "燧", ting: "霆" }[kit || "lan"] : ""), a, u: EL[a].u, tip: LAND[type].tip, turn: type === "boss" || type === "eel" || type === "maw" }); }
+  if (!c) return []; const seen = new Set(), L = []; for (const k of c.foes) { const [type, kit0] = k.split("."), own = /2$|^one$/.test(kit0 || ""), kit = kit0 === "one" ? "lan" : kit0 && kit0.replace("2", ""); if (!SHELL[type] || !LAND[type] || seen.has(k)) continue; seen.add(k); const a = weakOf(type, kit || (type === "rival" ? "lan" : null), 0); L.push({ type, name: own ? (kit0 === "one" ? "第一次的沈知潮" : "黑色的" + { lan: "澜", sui: "燧", ting: "霆" }[kit]) : LAND[type].name + (type === "rival" ? " · " + { lan: "澜", sui: "燧", ting: "霆" }[kit || "lan"] : ""), a, u: EL[a].u, tip: LAND[type].tip, turn: type === "boss" || type === "eel" || type === "maw" }); }
   return L.sort((a, b) => ORD.indexOf(a.type) - ORD.indexOf(b.type)).slice(0, 5);
 }

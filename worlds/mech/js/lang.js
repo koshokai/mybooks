@@ -6,7 +6,7 @@
  * 载入页的字也在这里（那时候词典还没到）。加 data-shell 的网页（横屏外壳）只换标题，不取词典。
  */
 (function () {
-  var ALL = { zh: "zh-CN", ja: "ja", en: "en" }, FILES = ["base", "story", "space", "school"], NAMES = { base: "-base", story: "", space: "-space", school: "-school" };
+  var ALL = { zh: "zh-CN", ja: "ja", en: "en" }, FILES = ["base", "story", "space", "school", "tale"], NAMES = { base: "-base", story: "", space: "-space", school: "-school", tale: "-tale" };
   var W = {
     ja: {
       t: "潮心防衛線", d: "四十年前、帰灯号は帰り道に七つの灯台ステーションを残した。いま、その灯がひとつずつ消えていく。機体を選び、七つの星へ。灯を、もう一度ともせ。地上から宇宙まで、五十四ステージ。",

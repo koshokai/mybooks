@@ -2,7 +2,7 @@
  * 星球：七颗星球 = 七个战场。天空、地表、岩石、残骸、碰撞盒、长影子全部在进关时由代码生成，只下载两三张小材质。
  *   PLANETS[id]    每颗星球的数据（天色、太阳、天体、地表、地貌、天气）
  *   createPlanets  管理当前星球：load(id) → 换天空、换地表、换地貌；同一时间显存里只留一颗
- * 布局跟着任务点走：起点、灯站、供氧塔、中继塔、首领场地四周留空，其余地方撒石头，石头之间一定走得过去。
+ * 布局跟着任务点走：起点、星门、供氧塔、中继塔、首领场地四周留空，其余地方撒石头，石头之间一定走得过去。
  */
 import * as THREE from "three";
 import { SUN, SKY_GLSL, FOG_GLSL, tex } from "./level.js";
@@ -232,7 +232,8 @@ function layout(id, S) {
   /* 浅滩：高出水面一米的礁盘，能直接走上去 */
   if (S.shoal) for (let i = 0, m = 0; i < 900 && m < S.shoal; i++) { const a = R() * 6.283, d = Math.sqrt(rr(0.02, 1)) * (OUT - 30), hx = rr(20, 46), hz = hx * rr(0.5, 0.85), x = Math.cos(a) * d, z = Math.sin(a) * d; if (Math.hypot(x - 15, z - 25) < 60 + hx || !ok(x, z, hx * 0.7, 2)) continue; out.push({ x, z, hx, hz, rot: R() * PI, h: 1.15, shoal: 1 }); F.push({ x, z, r: hx * 0.8 }); m++; }
   for (let i = 0; i < 52; i++) { const a = R() * 6.283, d = rr(OUT + 90, OUT + 720), r = rr(30, 66), x = Math.cos(a) * d, z = Math.sin(a) * d; if (!ok(x, z, r, 24)) continue; const L = put(x, z, r, rr(S.H[1] * 0.7, S.H[1] * 1.9)); for (const b of L) b.far = 1; out.push(...L); }
-  return { list: out, R, forms: F, outs };
+  /* 星门脚下留空：环要立得下，正面要看得见 */ const open = out.filter((b) => b.shoal || Math.hypot(b.x - 70, b.z - 300) > 58 + Math.max(b.hx, b.hz) * 0.8);
+  return { list: open, R, forms: F, outs };
 }
 
 // ———————————————— 材质 ————————————————
@@ -292,7 +293,7 @@ function groundMaterial(W, X, low, floor) {
       { vec3 g = uGlowP.xyz - vP; float d2 = dot(g, g); c += (al + 0.015) * uGlowC * max(dot(N, normalize(g)), 0.0) * exp(-d2 / (uGlowP.w * uGlowP.w)); } c += em; gl_FragColor = vec4(applyFog(c, vP), 1.0); }`,
   });
 }
-/** 灯站、供氧塔、中继塔这些人造物的材质（far.js 的远处遗迹也用它） */
+/** 星门、供氧塔、中继塔这些人造物的材质（far.js 的远处遗迹也用它） */
 export function propMaterial(W) {
   return new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: W, vertexColors: true, vertexShader: "varying vec3 vP, vN, vC; void main(){ vP = position; vN = normal; vC = color; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
     fragmentShader: `varying vec3 vP, vN, vC; uniform float uAmb; uniform vec4 uMe; ${SKY_GLSL}${FOG_GLSL}${N2}
@@ -304,20 +305,23 @@ export function propMaterial(W) {
 
 // ———————————————— 人造物 ————————————————
 const MW = [0.40, 0.41, 0.42], MD = [0.10, 0.105, 0.12], MO = [0.46, 0.20, 0.06], LC = [0.30, 0.95, 1.15], LO = [1.5, 0.62, 0.16];
-/** 灯站：三条腿的细高塔，塔顶一圈环，环里悬着灯（灯本身在 weather.js，亮不亮由剧情决定） */
-function lampStation(k, x, z) {
-  for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.4, c = Math.cos(a), s = Math.sin(a); k.loft([[3, 3.4, 3.4, x + c * 15, z + s * 15], [-10, 2.2, 2.2, x + c * 8.4, z + s * 8.4], [-24, 1.6, 1.6, x + c * 2.6, z + s * 2.6]], MD, { axis: "y", c: 0.3 }); k.loft([[3, 6, 6, x + c * 15, z + s * 15], [-1.8, 5, 5, x + c * 15, z + s * 15]], MW, { axis: "y", c: 0.2 }); }
-  k.loft([[3, 7.4, 7.4, x, z], [-6, 6.4, 6.4, x, z], [-7, 4.4, 4.4, x, z], [-30, 3.0, 3.0, x, z], [-31, 4.0, 4.0, x, z], [-33, 4.0, 4.0, x, z], [-34, 2.4, 2.4, x, z], [-46, 1.5, 1.5, x, z]], MW, { axis: "y", c: 0.36 });
-  for (const y of [12, 19, 26]) k.loft([[-y, 5.0, 5.0, x, z], [-y - 0.8, 5.0, 5.0, x, z]], MO, { axis: "y", c: 0.36 });
-  k.ring(56, 9.6, 1.5, MW, { glow: false, n: 30, axis: "z", x, z }); k.ring(56, 7.7, 0.35, LC, { n: 30, axis: "z", x, z }); for (const s of [-1, 1]) k.box(x + s * 10.2, 56, z, 2.4, 3.6, 2.6, MO); k.box(x, 47, z, 3.2, 3.4, 3.2, MD);
+/** 星门：立着的大环，人能从中间走过去。平时是暗的，门开了中间升起一道竖直的蓝光（光在 weather.js） */
+const GATE = { r: 46, y: 42 };
+function starGate(k, x, z) {
+  const { r, y } = GATE, O = (a, d, t, h) => { const c = Math.cos(a), s = Math.sin(a); return [x + c * d - s * t, y + s * d + c * t, z + h]; }, slab = (a, d0, d1, t0, t1, h, m) => { const p = [O(a, d0, -t0, -h), O(a, d0, t0, -h), O(a, d1, t1, -h), O(a, d1, -t1, -h), O(a, d0, -t0, h), O(a, d0, t0, h), O(a, d1, t1, h), O(a, d1, -t1, h)]; for (const [i, j, u, v] of [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [3, 2, 6, 7], [1, 2, 6, 5], [0, 3, 7, 4]]) { k.tri(p[i], p[j], p[u], m); k.tri(p[i], p[u], p[v], m); } };
+  k.ring(y, r, 4.6, MW, { glow: false, n: 56, axis: "z", x, z }); for (const h of [-2.9, 2.9]) { k.ring(y, r + 1.6, 1.5, MD, { glow: false, n: 56, axis: "z", x, z: z + h }); k.ring(y, r - 3.4, 1.2, MD, { glow: false, n: 56, axis: "z", x, z: z + h }); } k.ring(y, r - 4.9, 0.5, LC, { n: 56, axis: "z", x, z });
+  for (let i = 0; i < 16; i++) { const a = (i / 16) * 2 * PI + 0.196, big = i % 4 === 1; slab(a, r - 5.4, r + (big ? 7.5 : 3.6), 2.6, big ? 3.8 : 2.9, big ? 5.2 : 4.3, big ? MO : MW); slab(a, r - 6.2, r - 5.3, 1.1, 1.5, 2.4, MD); }
+  for (const s of [-1, 1]) { k.loft([[4, 15, 11, x + s * 47, z], [-2, 14, 10, x + s * 47, z], [-4, 10, 8, x + s * 47, z], [-26, 6.4, 6.4, x + s * 50, z]], MW, { axis: "y", c: 0.28 }); k.loft([[-8, 10.4, 8.4, x + s * 47.6, z], [-9.4, 10.4, 8.4, x + s * 47.8, z]], MO, { axis: "y", c: 0.28 }); for (const d of [-1, 1]) k.loft([[4, 4, 4, x + s * 38, z + d * 15], [-20, 2, 2, x + s * 46, z + d * 4]], MD, { axis: "y", c: 0.3 }); }
 }
+/** 环上挡人的地方：两边的斜段、底座、头顶那一段。中间四十米宽是空的 */
+const gateCols = (x, z) => { const L = []; for (const s of [-1, 1]) { L.push([x + s * 48, z, 9, 6, 0, 84], [x + s * 36, z, 4, 5, 0, 18], [x + s * 36, z, 4, 5, 0, 84, 66], [x + s * 26, z, 6.5, 5, 0, 10], [x + s * 26, z, 6.5, 5, 0, 90, 74]); } L.push([x, z, 20, 5, 0, 92, 80]); return L; };
 /** 供氧塔：矮胖的罐体 + 顶上的竖轴风轮 */
 function airTower(k, x, z) { k.loft([[3, 15, 15, x, z], [-3, 15, 15, x, z], [-4, 12.4, 12.4, x, z], [-16, 12.4, 12.4, x, z], [-19, 8, 8, x, z], [-20, 4, 4, x, z], [-27, 3, 3, x, z]], MW, { axis: "y", c: 0.36 }); for (const y of [7, 11]) k.loft([[-y, 12.9, 12.9, x, z], [-y - 0.9, 12.9, 12.9, x, z]], MO, { axis: "y", c: 0.36 }); for (let i = 0; i < 3; i++) { const a = i * 2.094, c = Math.cos(a), s = Math.sin(a); k.loft([[-26, 1.1, 1.1, x, z], [-27.4, 1.1, 1.1, x + c * 7, z + s * 7]], MD, { axis: "y" }); k.loft([[-22, 1.8, 1.8, x + c * 7, z + s * 7], [-36, 1.5, 1.5, x + c * 6.4, z + s * 6.4]], MW, { axis: "y", c: 0.4 }); k.loft([[1, 2.6, 2.6, x + c * 11, z + s * 11], [-13, 2.6, 2.6, x + c * 11, z + s * 11], [-15, 1.2, 1.2, x + c * 11, z + s * 11]], MD, { axis: "y", c: 0.4 }); } k.ring(17.4, 5.4, 0.7, LC, { n: 18, x, z }); }
 /** 中继塔：桁架杆 + 三面碟形天线 */
 function relayMast(k, x, z) { for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) k.loft([[3, 1.1, 1.1, x + a * 4.2, z + b * 4.2], [-44, 0.8, 0.8, x + a * 1.6, z + b * 1.6]], MW, { axis: "y", c: 0.2 }); for (let y = 6; y < 44; y += 7.5) { const q = 4.2 - (y / 44) * 2.6; for (const s of [-1, 1]) { k.box(x + s * q, y, z, 0.6, 0.6, q * 2, MD); k.box(x, y, z + s * q, q * 2, 0.6, 0.6, MD); } } k.box(x, 46, z, 6, 4, 6, MD); k.loft([[-48, 1, 1, x, z], [-62, 0.4, 0.4, x, z]], MW, { axis: "y" }); for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.5, c = Math.cos(a), s = Math.sin(a), cx = x + c * 6.4, cz = z + s * 6.4, y = 46, n = 12, P = (r, h) => (j) => { const t = (j / n) * 2 * PI, u = Math.cos(t) * r, v = Math.sin(t) * r; return [cx + c * h - s * u, y + v, cz + s * h + c * u]; }; const R0 = P(0.6, 0), R1 = P(3.4, 0.7), R2 = P(5.4, 2.2); for (let j = 0; j < n; j++) { k.tri(R0(j), R0(j + 1), R1(j + 1), MW); k.tri(R0(j), R1(j + 1), R1(j), MW); k.tri(R1(j), R1(j + 1), R2(j + 1), MW); k.tri(R1(j), R2(j + 1), R2(j), MW); } } k.ring(43, 3.6, 0.5, LC, { n: 16, x, z }); }
 /** 每颗星球摆哪些人造物；返回要加的碰撞盒 */
 function props(id, k, POI) {
-  const C = [], [lx, , lz] = POI.lamp; lampStation(k, lx, lz); C.push([lx, lz, 4, 4, 0, 46]);
+  const C = [], [lx, , lz] = POI.lamp; starGate(k, lx, lz); C.push(...gateCols(lx, lz));
   if (id === "dunes") for (const [x, z] of POI.pumps) { airTower(k, x, z); C.push([x, z, 6.4, 6.4, 0, 21]); }
   if (id === "crystal") for (const [x, z] of POI.relays) { relayMast(k, x + 19, z + 15); C.push([x + 19, z + 15, 5, 5, 0, 46]); }
   return C;
@@ -346,7 +350,7 @@ export function createPlanets({ renderer, W, sky, water, tier, POI, low }) {
   }
   let cur = null, job = 0, live = null; const breathe = () => new Promise((ok) => setTimeout(ok, 0));
   const drop = (o) => { if (!o) return; group.remove(o.g); o.g.traverse((m) => { if (m.geometry) m.geometry.dispose(); if (m.isInstancedMesh) m.dispose(); }); };
-  /** 生成一颗星球。seed 不同，石头的摆法就不同（巡灯每次都换一张地图） */
+  /** 生成一颗星球。seed 不同，石头的摆法就不同（无尽防线每次都换一张地图） */
   async function load(id, seed = 0) {
     const S0 = PLANETS[id], key = id + ":" + seed; if (live && live.key === key) return live; const me = ++job, S = { ...S0, seed: S0.seed + seed * 101 }; const [tr, tg] = await Promise.all([need(S.rock), S.ground ? need(S.ground) : null]); if (me !== job) return null;
     const { list, R, forms, outs } = layout(id, S), BG = new Map(), bag = (x, z) => { const k = Math.round(x / 520) * 100 + Math.round(z / 520); let q = BG.get(k); if (!q) BG.set(k, (q = new Bag())); return q; }, rr = (a, b) => a + (b - a) * R(), D = low ? 0.72 : 1; let k = 0, spanTone = 0.5;

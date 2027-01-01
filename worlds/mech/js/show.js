@@ -8,6 +8,7 @@ import { portrait as makePortrait, hasPortrait } from "./portraits.js";
 export const CAST = deep({
   zhi: { name: "沈知潮", role: "TD-01 PILOT", ac: "#7fb8ff" }, ran: { name: "岳燃", role: "TD-02 PILOT", ac: "#ff8a5c" }, ji: { name: "白霁", role: "TD-03 PILOT", ac: "#e3c35a" },
   xi: { name: "阿汐", role: "OPERATOR", ac: "#4fd8ff" }, deng: { name: "老灯", role: "COMMAND", ac: "#d7a23c" }, shi: { name: "「蚀」", role: "UNKNOWN SIGNAL", ac: "#ff4a1c" },
+  one: { name: "沈知潮", role: "THE FIRST", ac: "#bfe9ff", f: "zhi" }, ran2: { name: "岳燃", role: "TD-02 · OPEN CHANNEL", ac: "#ff8a5c", f: "ran" },
 });
 /** 没指定表情时按台词猜：喊话张嘴，轻松的几句带笑 */
 const SMILE = /灯亮了。$|天要亮了|所以我飞得快|报到|跑快点就行|想看看那盏灯|灯は点いた|夜が明ける|だから速く|着任|走りゃ|あの灯を見て|I'll just run faster/;
@@ -132,7 +133,7 @@ export function createShow({ sfx = () => {} } = {}) {
       let tier = o.tier | 0;
       const node = el(`<div class="sw-scr sw-brief" style="--ac:#ffb84a"><i class="bf-bg"></i>
         <div class="bf-body"><div class="bf-l"><div class="bf-no">${esc(o.no || "")}</div><div class="bf-ttl"><h1>${esc(o.title)}</h1>${o.en ? `<span class="sw-m">${esc(o.en)}</span>` : ""}</div>
-            <div class="bf-meta">${o.type ? `<em>${esc(o.type)}</em>` : ""}${o.place ? `<span>${ICO.pin}${esc(o.place)}</span>` : ""}${o.time ? `<span>${ICO.time}${esc(o.time)}</span>` : ""}</div><div class="bf-tx">${(o.text || []).map((t) => `<p>${esc(t)}</p>`).join("")}</div></div>
+            <div class="bf-meta">${o.type ? `<em>${esc(o.type)}</em>` : ""}${o.place ? `<span>${ICO.pin}${esc(o.place)}</span>` : ""}${o.time ? `<span>${ICO.time}${esc(o.time)}</span>` : ""}</div><div class="bf-tx">${(o.text || []).map((t) => `<p>${esc(t)}</p>`).join("")}</div>${o.note ? `<div class="bf-nt"><em>${o.note.n ? `操纵杆底下的字条 · 第 ${o.note.n} 次` : "操纵杆底下的字条"}</em><p>${esc(o.note.t)}</p></div>` : ""}</div>
           <div class="bf-r">${IN.length || o.plans ? `<div class="bf-tabs" role="tablist"><button data-p="0" class="on">目标</button>${IN.length ? '<button data-p="1">敌情</button>' : ""}${o.plans ? '<button data-p="2">战法</button>' : ""}</div>` : ""}
             ${IN.length ? `<div class="bf-pane" data-pane="1" hidden><ul class="bf-in">${IN.map((x) => { const q = uOf(x.u); return `<li class="${x.a}"><span class="wk ${x.a}">${gly(x.a)}</span><div><b>${esc(x.name)}</b><em>弱点</em><em class="w">${esc(EL[x.a].n)}</em><em>${esc(q.name)}</em><em>${esc(q.pilot.name)}</em><p>${esc(x.tip)}</p>${x.turn ? "<p>每破一次防，弱点会换一种。看图标再换人。</p>" : ""}</div></li>`; }).join("")}<li><span class="wk">${gly("cmd")}</span><div><b>指挥机</b><p>飞鳞由它牵着。先打掉它，整群一起掉下来。</p></div></li></ul></div>` : ""}
             ${o.plans ? `<div class="bf-pane" data-pane="2" hidden>${Object.keys(o.plans.def).map((k) => `<div class="bf-pl" data-u="${k}"><div class="sw-cap">${esc(uOf(k).name)}</div><div>${o.plans.def[k].map((x, i) => `<button data-pl="${i}"><b>${esc(x.n)}</b><span>${esc(x.d)}</span></button>`).join("")}</div></div>`).join("")}</div>` : ""}
@@ -172,7 +173,7 @@ export function createShow({ sfx = () => {} } = {}) {
     tStop(); tW = Math.max(0, Math.min(3200, tC - performance.now())); if (held) return; const l = (cur = tq.shift()); t0 = performance.now(); if (!l) { tOn = false; tk.classList.remove("on"); return; } tOn = true;
     l.text = tr(l.text || ""); if (!l.mood) l.mood = SMILE.test(l.text) ? "smile" : (EN ? /!/ : /！|ッ/).test(l.text) ? "shout" : undefined; const id = CAST[l.who] ? l.who : BY_NAME[l.who], c = CAST[id], chars = [...String(l.text || "")], step = RM() ? 0 : 26 * PACE, typing = chars.length * step;
     tk.style.setProperty("--ac", c ? c.ac : "#e8eef0"); tk.classList.toggle("np", !c); tk.classList.remove("mini"); tkNm.textContent = c ? c.name : String(l.who || ""); tkRole.textContent = c ? c.role : "";
-    if (c) { tFace = tkFaces[id] = tkFaces[id] || makePortrait(id, { size: "100%", crop: "face" }); tFace.setMood(l.mood === "talk" ? "calm" : l.mood); if (tkPt.firstChild !== tFace) tkPt.replaceChildren(tFace); if (typing && l.mood !== "hurt") { tFace.classList.add("pt-speak"); tS = setTimeout(() => tFace.classList.remove("pt-speak"), typing); } } else tFace = null;
+    if (c) { tFace = tkFaces[id] = tkFaces[id] || makePortrait(c.f || id, { size: "100%", crop: "face" }); tFace.setMood(l.mood === "talk" ? "calm" : l.mood); if (tkPt.firstChild !== tFace) tkPt.replaceChildren(tFace); if (typing && l.mood !== "hurt") { tFace.classList.add("pt-speak"); tS = setTimeout(() => tFace.classList.remove("pt-speak"), typing); } } else tFace = null;
     tkTx.innerHTML = chars.map((ch, i) => `<span style="animation-delay:${i * step}ms">${esc(ch)}</span>`).join(""); tk.classList.add("on");
     if (typing) { let n = 0; const max = Math.ceil(typing / 80); snd("type"); tY = setInterval(() => { if (++n >= max) clearInterval(tY); else snd("type"); }, 80); }
     l.ms = Math.max(typing + 1100, (l.dur || 2.2 + chars.length * 0.11 * PACE) * 1000, EN ? 1100 + chars.length * 42 : 0); if (l.ms > FULL) tWait(FULL, () => tMini(l)); else tWait(l.ms, tNext);

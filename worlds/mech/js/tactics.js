@@ -63,7 +63,7 @@ export function createTactics(G, H) {
     peel(f, k) { if (!T.on || !f || !f.on || f.dead || !f.shM || f.tb > 0) return; f.sh -= f.shM * k; f.calm = 0; if (f.sh <= 0) crack(f); },
     /** 换人窗口 */
     open(why) { if (!T.on || T.squad.length < 2) return; const t = WIN[why] + (quick() ? 1.2 : 0); if (T.win && T.win.t > t) return; T.win = { t, T: t, why, used: new Set([G.U.id]) }; },
-    can: (q) => T.on && q && !q.down && q.u !== G.U.id && T.lock <= 0 && (q.cd <= 0 || (T.win && !T.win.used.has(q.u))),
+    can: (q) => T.on && q && !q.down && !q.off && q.u !== G.U.id && T.lock <= 0 && (q.cd <= 0 || (T.win && !T.win.used.has(q.u))),
     swap(u, force) {
       const q = T.squad.find((x) => x.u === u), me = T.me(); if (!q || !me || q === me || q.down || (!force && !T.can(q))) return false;
       const link = !force && T.win && !T.win.used.has(u); Object.assign(me, { hp: pl.hp, max: pl.max, tide: pl.tide, mag: pl.mag, skN: pl.skN, skCd: pl.skCd, cd: quick() ? 3.8 : SWAPCD }); H.wear(u); Object.assign(pl, { hp: q.hp, max: q.max, tide: q.tide, mag: q.mag, skN: q.skN, skCd: q.skCd }); tide0 = pl.tide; T.lock = 0.35; T.stat.swaps++; shotTag = {};
@@ -71,7 +71,7 @@ export function createTactics(G, H) {
       if (link) { T.win.used.add(u); T.win.t = Math.max(T.win.t, 2.2); T.stat.chains++; hud.word && hud.word(p, "连携", "ch"); H.enter(u); } return true;
     },
     /** 这一台倒了：有人能顶上就顶上，都倒了返回 false */
-    fallen() { const me = T.me(); if (!me) return false; const q = T.bench().filter((x) => !x.down).sort((a, b) => b.hp / b.max - a.hp / a.max)[0]; if (!q) return false; me.down = 1; T.swap(q.u, true); me.hp = 0; me.down = 1; pl.inv = 2.2; return true; },
+    fallen() { const me = T.me(); if (!me) return false; const q = T.bench().filter((x) => !x.down && !x.off).sort((a, b) => b.hp / b.max - a.hp / a.max)[0]; if (!q) return false; me.down = 1; T.swap(q.u, true); me.hp = 0; me.down = 1; pl.inv = 2.2; return true; },
     /** 修复：后备的也修一半，倒下的站起来 */
     mend(k) { for (const q of T.bench()) { if (q.down) { q.down = 0; q.hp = q.max * Math.max(0.3, k * 0.6); } else q.hp = Math.min(q.max, q.hp + q.max * k * 0.6); } },
     dodge() { T.stat.dodges++; T.open("dodge"); }, parry(f) { if (f) T.peel(f, 0.3); T.open("parry"); }, clash(f) { T.peel(f, 0.25); T.open("clash"); },

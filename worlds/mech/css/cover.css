@@ -1,0 +1,10 @@
+/* 主页封面：分层的画，盖在三维画布上面、界面下面 */
+#cov { position: fixed; inset: 0; overflow: hidden; opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .38s, visibility .38s; background: #0d131b; }
+.covd #cov { opacity: 1; visibility: visible; }
+#cov > div, #cov .cv-me, #cov canvas, #cov i { position: absolute; } #cov img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: none; user-select: none; -webkit-user-drag: none; }
+#cov .cv-bg { animation: cvBg 17s ease-in-out infinite alternate; will-change: transform; } @keyframes cvBg { from { transform: translate3d(-.32%, 0, 0); } to { transform: translate3d(.32%, 0, 0); } }
+#cov .cv-me { transform-origin: 50% 100%; animation: cvMe 4.2s ease-in-out infinite alternate; will-change: transform; } @keyframes cvMe { from { transform: scale3d(1, 1, 1); } to { transform: scale3d(1.0012, 1.0055, 1); } }
+#cov .cv-g { border-radius: 50%; animation: cvG 2.9s ease-in-out infinite; } @keyframes cvG { 0%, 100% { opacity: .22; } 50% { opacity: .8; } }
+#cov .cv-s { border-radius: 50%; background: radial-gradient(closest-side, rgba(208, 222, 236, .34), rgba(208, 222, 236, .12) 55%, rgba(208, 222, 236, 0)); animation: cvS 5.6s ease-out infinite; } @keyframes cvS { 0% { opacity: 0; transform: translate3d(0, 24%, 0) scale(.55); } 25% { opacity: .85; } 100% { opacity: 0; transform: translate3d(16%, -72%, 0) scale(1.5); } }
+body:not(.covd) #cov * { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { #cov * { animation: none !important; } #cov .cv-s { opacity: 0; } }
