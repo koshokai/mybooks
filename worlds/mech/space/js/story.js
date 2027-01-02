@@ -9,9 +9,9 @@ import { REC_NEED } from "./acts.js";
 import { names } from "./cast.js";
 
 export const STORY = {
-  6: { par: [150], stages: [{ title: "护航", sub: "长明号甲板外 · 跳跃充能中" }], opening: [] },
-  7: { par: [150], stages: [{ title: "截击", sub: "熔原与晶雾之间的陨石带" }], opening: [] },
-  8: { par: [170], stages: [{ title: "穿行", sub: "四十一艘长明号的残骸" }], opening: [] },
+  6: { par: [230], stages: [{ title: "护航", sub: "长明号甲板外 · 跳跃充能中" }], opening: [] },
+  7: { par: [230], stages: [{ title: "截击", sub: "熔原与晶雾之间的陨石带" }], opening: [] },
+  8: { par: [260], stages: [{ title: "穿行", sub: "四十一艘长明号的残骸" }], opening: [] },
   2: { par: [170, 200, 130], stages: [{ title: "黑匣子的航线", sub: "照着上一次的黑匣子飞" }, { title: "第八次的长明号", sub: "四百三十米长，一盏灯都没有" }, { title: "看门的人", sub: "它们守着这艘船，不让我们进去" }], opening: ["第九次出航，第八十三天。", "雷达上出现了另一艘长明号。船号一样，补丁的位置也一样。", "它没有开灯，没有应答。黑匣子还在跳，里面存着它最后一段航线。", "长明号放出三艘救援艇。也许，里面还有人。"] },
   3: { par: [150, 210, 180], stages: [{ title: "雁阵", sub: "四十架无人机，从同一个方向飞来" }, { title: "候潮站", sub: "第四道门外，唯一还能住人的地方" }, { title: "断后", sub: "一艘和长明号一模一样的黑船" }], opening: ["第十七次出航，第五十二天。", "白霁算出了一个结果：只要潮心还在跳，我们就会一直失败下去。", "昨天放出去四十架「夜鹭」无人机，没有一架回来。今天早上，它们一起回来了，炮口朝着我们。", "四百一十二个人，已经撤到候潮站。"] },
   4: { par: [150, 200, 210], stages: [{ title: "来路", sub: "第六道门，就在这条路的尽头" }, { title: "碎星", sub: "这里曾经是一颗行星" }, { title: "重铸场", sub: "蚀在这里造机甲，照着我们的样子" }], opening: ["第二十六次出航，第八十五天。三个人都还活着。", "前五道门都开了。没有一次走得这么远。", "越靠近第六道门，碎石越多。大蚀把这一带的时间搅乱了。", "有些石头，昨天还是一颗行星。"] },
@@ -30,6 +30,8 @@ export function flows(act, c) {
   const home = () => (S.base = { p: CARRIER.p.clone().add(new V(0, 30, 0)), hp: 100, max: 100, name: "长明号", ship: 1 });
   /** 护送：n 艘小艇沿直线飞 */
   const convoy = (n, from, to, sp, name) => { const d = to.clone().sub(from); return (S.base = { p: from.clone(), hp: 100, max: 100, name, pod: n, dir: d.clone().normalize(), to, sp, len: d.length(), mov: 1 }); };
+  /** 航路关的拦路王牌：一上来就很凶，重炮、导弹、变飞机都会 */
+  const lord = function* (nm, hp, line, tip) { const f = foe("ace", 320, 0.15, 30, { nm, hp, max: hp, here: 1 }); f.quiet = 3.2; f.inv = 2.6; f.caT = 3.5; e("aceIn", { f }); music(null); yield 1.2; say(...line); yield 2.2; music("boss"); e("intro", { f, big: 1 }); goal("击败「" + nm + "」", tip); tut("ace"); watch(() => f.dead || f.phase === 2, () => { if (!f.dead) { music("final"); say("xi", "它急了！炮会连着打两下！", 2.4); } }); yield () => f.dead; yield clear(); yield 1.2; };
   const here = () => S.base && S.base.p.distanceTo(S.base.to) < 6;
 
   if (act === 6) return [
@@ -39,7 +41,8 @@ export function flows(act, c) {
       goal("护住长明号", "撑到跳跃充能完成。橙色标记的会直扑舰体，先打它们"); music("battle"); pack(8, 330, 0, 0.8); tut("fire"); yield 9; siege(4, 320, 0.8); yield () => S.foes.length <= 3 || S.t - t0 > 24;
       say("deng", "右舷又来一片。它们不急着打你，急着打引擎。", 3); pack(6, 310, -0.6, 0.8); siege(5, 330, 1); tut("mis"); yield () => S.foes.length <= 3 || S.t - t0 > 46; say("xi", "蚀翼。它俯冲的时候别站着。", 2.4); pack(3, 330, 0.4, 0.9, "wing"); pack(4, 300, -0.4, 0.7); tut("dash");
       yield () => S.foes.length <= 3 || S.t - t0 > 64; siege(6, 330, 1.2); pack(5, 310, 0.8, 0.8); say("ran", "最后一股！别让它们贴上甲板！", 2.6); yield () => S.t - t0 > T; yield clear(2);
-      music("calm"); say("cap", "充能完成。全员回舰。夜航一号，你最后一个上来。", 3.6); yield 3.4; say("zhi", "收到。", 1.4); yield 1.6;
+      yield* lord("破舷", 1500, ["cap", "充能完成——等等，有一台站在航线正中间。它的炮口比我们的舷窗还大。", 3.6], "它的重炮一下能打掉你三分之一的装甲。红线停住就闪，变成飞机就咬住它");
+      music("calm"); say("cap", "航线清了。全员回舰。夜航一号，你最后一个上来。", 3.6); yield 3.4; say("zhi", "收到。", 1.4); yield 1.6;
     },
   ];
 
@@ -49,6 +52,7 @@ export function flows(act, c) {
       music("battle"); goal("清掉护卫", "石头能挡子弹，也会撞坏你"); pack(7, 320, 0, 0.9); yield clear(2); pack(4, 340, 0.4, 0.9, "wing"); pack(4, 300, -0.5, 0.6); yield clear(1); yield 0.6;
       say("xi", "找到了！信使！它往外跑了！", 2.4); const k = courier(34); goal("截住信使", "变成飞机追上去。贴到 240 米内子弹才打得穿"); tut("jet"); yield () => k.dead; if (k.fledOut) { say("deng", "跑了。它带了人回来，准备接。", 2.6); pack(8, 320, 0, 1.6); pack(2, 340, 1, 1, "wing"); yield clear(1); } else { say("ran", "漂亮！", 1.4); yield 1; }
       say("ji", "还有一台。它们是成对飞的。", 2.4); const q = courier(34); foe("duan", 320, -0.5); pack(4, 310, 0.6, 0.9); goal("截住第二台信使", "拎刀的那台会拦你。举盾弹开，或者甩掉它"); tut("sword"); yield () => q.dead; if (q.fledOut) pack(6, 320, 0, 1.6); yield clear(); yield 0.8;
+      yield* lord("断讯", 1650, ["ji", "还有一台。信使是它派的。它会变成飞机，比信使快。", 3.2], "它在飞机和人形之间来回切。变成飞机就借石头甩开，落回人形再还手");
       music("calm"); say("xi", "信号断了。它们不知道我们在哪了。", 3); yield 3; say("deng", "那下一颗星球，总算能比它们先到一步。", 3); yield 2.8;
     },
   ];
@@ -58,6 +62,7 @@ export function flows(act, c) {
       music("calm"); e("cat", {}); A.carrier(CARRIER.p); yield 3; say("deng", "四十一艘。每一艘都叫长明号，每一艘都是四百一十二个人。", 4); yield 4; say("xi", "船骨中间有动静。慢一点飞。", 2.6); yield 2; jets(2);
       music("battle"); goal("清出航道", "船骨能挡住狙击的红线。被瞄上就躲到后面"); pack(8, 320, 0, 1); yield clear(2); const y = foe("yuan", 410, 0.5, 60); y.cd = 3; e("intro", { f: y }); say("xi", "红线！有一台在远处瞄你！躲到船骨后面！", 3); tut("cover"); pack(5, 300, -0.5, 0.8); yield () => y.dead; yield 0.8;
       say("ran", "还有一台扛盾的，堵在航道正中间。我来牵住它！", 2.8); ran(); const b = foe("bi", 290, 0); e("intro", { f: b }); goal("打掉守在中间的「壁」", "正面打不穿。岳燃牵住它，你绕到背后打喷口"); tut("flank"); later(6, () => pack(5, 320, 0.7, 0.8)); later(12, () => pack(3, 340, -0.9, 0.9, "wing")); yield () => b.dead; yield clear(); yield 0.8;
+      yield* lord("沉锚", 1800, ["deng", "船骨后面那个影子……不是残骸。它一直在这儿等。", 3.2], "船骨能挡住它的重炮。听到锁定声就绕到后面，等它开完火再上");
       music("calm"); say("cap", "航道通了。长明号，全舰降半旗，慢速通过。", 3.4); yield 3.6; say("deng", "……再过几天，就不用他们等了。", 2.4); yield 2.6;
     },
   ];

@@ -140,9 +140,13 @@ export function createAnimator(rig) {
       const k = (p - stance) / (1 - stance); return [half * (-1 + 2 * sm(k)), 0.9 * (1 - k) * (1 - k) + Math.sin(k * PI) * 2.0, lerp(0.5, -0.24, sm(clamp(k * 1.25, 0, 1)))];
     };
     const fl = foot(ph - 0.02), fr = foot(ph - 0.52), Ft = {};
-    const pz = (st.pz = e(st.pz || 0, S.show && !st.move ? 1 : 0, S.show ? 5 : 30)), idleL = [lerp(0.55, SHOW.L[0], pz), lerp(1.35, SHOW.L[1], pz), 0], idleR = [lerp(1.0, SHOW.R[0], pz), lerp(-0.85, SHOW.R[1], pz), 0];
+    const HT = !!rig.hold && rig.hold.mode === "two", pz = (st.pz = e(st.pz || 0, S.show && !st.move ? 1 : 0, S.show ? 5 : 30)), idleL = [lerp(0.55, SHOW.L[0], pz), lerp(1.35, SHOW.L[1], pz), 0], idleR = [lerp(1.0, SHOW.R[0], pz), lerp(-0.85, SHOW.R[1], pz), 0];
+    /* 架势：端起枪就沉腰、跨步、一脚在前，重心一直在两腿之间挪，不会直挺挺站着打。双手重炮的两台蹲得更低更宽 */
+    if (HT) { idleL[0] = lerp(idleL[0], 3.3, pz); idleL[1] = lerp(idleL[1], 1.0, pz); idleR[0] = lerp(idleR[0], 2.0, pz); idleR[1] = lerp(idleR[1], -1.2, pz); }
+    const bt = (st.bt = e(st.bt || 0, g && !st.move ? Math.max(S.stance || 0, st.aim * 0.85) * (1 - W) * (1 - st.boost) : 0, 7)) * (1 - pz), shf = Math.sin(t * 1.15), BT = HT ? [2.3, 2.3, 2.5, -2.6, -2.15] : [1.7, 2.7, 2.1, -3.0, -1.8];
+    idleL[0] = lerp(idleL[0], BT[0], bt); idleL[1] = lerp(idleL[1], BT[1], bt); idleR[0] = lerp(idleR[0], BT[2], bt); idleR[1] = lerp(idleR[1], BT[3], bt); idleR[2] = lerp(0, 0.3, bt);
     for (const [s, w, id, bz, bx, bp] of [["L", fl, idleL, 2.7, 0.55, 0], ["R", fr, idleR, -3.1, 0.9, 0.42]]) {
-      const sx = s === "L" ? 1 : -1; let x = lerp(id[0], 0.05, W) + dirx * w[0] * W * sx, z = lerp(id[1], 0, W) + dirz * w[0] * W, y = w[1] * W, p = w[2] * W * (dirz >= -0.2 ? 1 : -0.6);
+      const sx = s === "L" ? 1 : -1; let x = lerp(id[0], 0.05, W) + dirx * w[0] * W * sx, z = lerp(id[1], 0, W) + dirz * w[0] * W, y = w[1] * W, p = w[2] * W * (dirz >= -0.2 ? 1 : -0.6) + id[2] * (1 - W);
       const sk = Math.sin(t * 2.1 + (s === "L" ? 0 : 1.7)) * 0.25; x = lerp(x, bx + sk * 0.3, st.boost); z = lerp(z, bz + sk, st.boost); y = lerp(y, s === "R" ? 0.55 : 0, st.boost); p = lerp(p, bp, st.boost);
       Ft[s] = { x, y, z, p };
     }
@@ -153,6 +157,7 @@ export function createAnimator(rig) {
     pitch = lerp(pitch, clamp(S.vz * 0.010, -0.35, 0.5) - clamp(S.vy * 0.006, -0.12, 0.15), st.air); roll = lerp(roll, -clamp(S.vx * 0.010, -0.4, 0.4), st.air); dy = lerp(dy, 0, st.air); st.dv = e(st.dv || 0, S.dive === 1 ? 1 : 0, 6); st.flr = e(st.flr || 0, S.dive === 2 ? 1 : 0, 9); pitch = lerp(pitch, 1.05, st.dv * st.air); pitch = lerp(pitch, -0.12, st.flr * st.air);
     pitch += clamp(st.az * 0.0016, -0.16, 0.16); dy = lerp(dy, -4.6, st.down); pitch = lerp(pitch, 0.3, st.down);
     st.crouch = e(st.crouch || 0, S.crouch || 0, 6); dy = lerp(dy, -3.3, st.crouch); pitch = lerp(pitch, 0.42, st.crouch);
+    if (bt > 0.01) { dy = lerp(dy, BT[4] + shf * 0.14 + br * 0.05, bt); pitch += 0.10 * bt; roll += (HT ? 0.02 : 0.045) * shf * bt; yaw += 0.05 * Math.sin(t * 0.8 + 1) * bt; }
     const tw = S.twist || 0, pt = S.pitch || 0; // 上半身瞄准
     for (const n of names) set(n, 0);
     const sway = Math.sin(ph * 2 * PI) * W;
@@ -172,8 +177,9 @@ export function createAnimator(rig) {
     if (dual) { const a = st.aim, b = (1 - a) * (1 - st.blade); mix("hand.R", -0.42 - st.boost * 0.35, 0, 0, b); mix("hand.L", -0.42 - st.boost * 0.35, 0, 0, b); mix("forearm.L", -0.42 - W * 0.1, 0, 0, b * (1 - st.boost) * (1 - st.air)); if (a > 0.01) { mix("upperarm.R", -0.95 - pt * 0.8, 0.12, -0.56, a); mix("forearm.R", -0.74, 0, 0, a); mix("upperarm.L", -0.95 - pt * 0.8, -0.12, 0.56, a); mix("forearm.L", -0.74, 0, 0, a); mix("clav.L", 0, -0.12, 0, a); } }
     if (dual && cool > 0.01) { const a = cool * (1 - pz); mix("upperarm.L", -0.28 + br * 0.02, 0, 0.34, a); mix("forearm.L", -0.98 + br * 0.03, 0, -0.16, a); mix("hand.L", -0.1, 0, 0, a); mix("upperarm.R", 0.2, 0, -0.36, a); mix("forearm.R", -0.3, 0, 0.06, a); mix("chest", 0.02, -0.12 + tw * 0.55, 0.04, a); mix("head", 0.02 - pt * 0.55, 0.06, -0.02, a); }
     if (pz > 0.01 && dual) { const k = Math.sin(t * 0.9), q = Math.sin(t * 0.37 + 1); dy = lerp(dy, SHOW.dy + br * 0.06, pz); pitch = lerp(pitch, SHOW.pitch, pz); roll = lerp(roll, SHOW.roll + q * 0.004, pz); yaw = lerp(yaw, SHOW.yaw + q * 0.015, pz); for (const n in SHOW.b) { const b = SHOW.b[n]; mix(n, b[0], b[1], b[2], pz); } T.chest[0] += br * 0.014 * pz; T.head[1] += q * 0.05 * pz; T["upperarm.R"][0] += k * 0.012 * pz; T["forearm.L"][0] -= k * 0.02 * pz; } if (dual && H.left) H.left.visible = pz < 0.5;
-    if (pz > 0.01 && two) { mix("upperarm.L", 0.16, 0, 0.30 + br * 0.01, pz); mix("forearm.L", -0.34, 0, -0.10, pz); mix("f1.L", -1.2, 0, 0, pz); mix("f2.L", -1.3, 0, 0, pz); mix("head", 0.10, -0.22, -0.04, pz); } /* 机库里：左手放开主炮垂在身侧，盾不挡胸口和头 */
+    if (pz > 0.01 && two) { const q = Math.sin(t * 0.6); dy = lerp(dy, -1.35 + br * 0.07, pz); roll = lerp(roll, -0.05 + q * 0.008, pz); yaw = lerp(yaw, 0.10 + q * 0.02, pz); mix("spine", 0.04 + br * 0.012, 0.10, 0.05, pz); mix("chest", 0.05 + br * 0.018, 0.16, 0.05, pz); T.head[1] += q * 0.05 * pz; mix("upperarm.L", 0.16, 0, 0.30 + br * 0.01, pz); mix("forearm.L", -0.34, 0, -0.10, pz); mix("f1.L", -1.2, 0, 0, pz); mix("f2.L", -1.3, 0, 0, pz); mix("head", 0.10, -0.22, -0.04, pz); } /* 机库里：左手放开主炮垂在身侧，盾不挡胸口和头 */
     if (st.hw > 0.01) { const a = st.hw, y = (H.yaw || 0.6) * (1 - 0.92 * pz); T.spine[1] -= y * 0.4 * a; T.chest[1] -= y * 0.6 * a; T.neck[1] += y * 0.35 * a; T.head[1] += y * 0.55 * a; mix("clav.L", 0, -0.14, 0, a); dy -= (0.35 + 0.75 * st.aim) * a * (1 - st.air) * (1 - W * 0.6); }
+    if (bt > 0.01) { T.spine[0] -= 0.03 * bt; T.chest[0] -= 0.06 * bt; T.spine[2] -= 0.03 * shf * bt; T.chest[1] += (HT ? 0.03 : 0.05) * Math.sin(t * 1.15 + 0.6) * bt; T.head[0] -= 0.05 * bt; T.head[2] += 0.02 * shf * bt; }
     // 举盾：左臂横在身前，沉腰
     st.guard = e(st.guard || 0, S.guard ? 1 : 0, S.guard ? 26 : 10); if (st.guard > 0.01) { const a = st.guard; mix("upperarm.L", -1.25, 0.45, -0.25, a); mix("forearm.L", -1.35, 0, 0, a); mix("chest", 0.12, -0.35, 0, a); mix("head", 0, 0.3, 0, a); dy -= 0.9 * a * (1 - st.air); }
     // 缓冲：从高处落地时一脚在前一脚在后深蹲下去，左手探向地面，右臂向后甩，再顺势弹起来

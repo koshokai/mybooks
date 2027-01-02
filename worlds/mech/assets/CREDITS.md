@@ -11,6 +11,7 @@
 - 全部音乐与音效：`audio.py` 用数学波形合成，没有采样任何录音
 - 战斗、首领、终局三首金属乐（`battle / boss / final.mp3`，`audio_metal.py`）和金属撞击、低频声音层（`hit.mp3`，`sfx_metal.py`）：同样是数学波形合成，乐句为原创，没有采样任何录音
 - 太空战场的六首配乐（`s_*.mp3`）：`audio_space.py` 用数学波形合成，旋律为原创，没有采样任何录音
+- 机库、待命、航行四首（`hangar / calm / s_deck / s_cruise.mp3`，`audio_deck.py`）：同样是数学波形合成，乐句为原创，没有采样任何录音
 - 所有特效、动画、界面
 
 ## 角色立绘

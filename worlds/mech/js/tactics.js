@@ -57,7 +57,7 @@ export function createTactics(G, H) {
     /** 敌人登场：定血量、护壳、弱点 */
     meet(f) {
       hook(f); f.tb = 0; f.calm = 9; f.mk = null; f.cond = 0; f.cyc = 0; f.sh = f.shM = 0; f.wk = null; if (!T.on || f.light) return; f.wk = weakOf(f.type, f.id, 0);
-      if (TOUGH[f.type]) { f.hp = f.max = f.max * TOUGH[f.type]; } const k = SHELL[f.type]; if (k) f.sh = f.shM = f.max * k * (f.opt && f.opt.sig && f.type === "crab" ? 0.55 : 1);
+      if (TOUGH[f.type]) { f.hp = f.max = f.max * TOUGH[f.type]; } const k = SHELL[f.type]; if (k) f.sh = f.shM = f.max * k * (f.opt && f.opt.sig && f.type === "crab" ? 0.55 : 1) * ((f.opt && f.opt.lord && f.opt.lord.shell) || 1);
     },
     /** 直接削护壳（弹反、拼刀、反应） */
     peel(f, k) { if (!T.on || !f || !f.on || f.dead || !f.shM || f.tb > 0) return; f.sh -= f.shM * k; f.calm = 0; if (f.sh <= 0) crack(f); },
@@ -71,7 +71,7 @@ export function createTactics(G, H) {
       if (link) { T.win.used.add(u); T.win.t = Math.max(T.win.t, 2.2); T.stat.chains++; hud.word && hud.word(p, "连携", "ch"); H.enter(u); } return true;
     },
     /** 这一台倒了：有人能顶上就顶上，都倒了返回 false */
-    fallen() { const me = T.me(); if (!me) return false; const q = T.bench().filter((x) => !x.down && !x.off).sort((a, b) => b.hp / b.max - a.hp / a.max)[0]; if (!q) return false; me.down = 1; T.swap(q.u, true); me.hp = 0; me.down = 1; pl.inv = 2.2; return true; },
+    fallen() { const me = T.me(); if (!me) return false; const q = T.bench().filter((x) => !x.down && !x.off).sort((a, b) => b.hp / b.max - a.hp / a.max)[0]; if (!q) return false; me.down = me.fell = 1; T.swap(q.u, true); me.hp = 0; me.down = 1; pl.inv = 2.2; return true; },
     /** 修复：后备的也修一半，倒下的站起来 */
     mend(k) { for (const q of T.bench()) { if (q.down) { q.down = 0; q.hp = q.max * Math.max(0.3, k * 0.6); } else q.hp = Math.min(q.max, q.hp + q.max * k * 0.6); } },
     dodge() { T.stat.dodges++; T.open("dodge"); }, parry(f) { if (f) T.peel(f, 0.3); T.open("parry"); }, clash(f) { T.peel(f, 0.25); T.open("clash"); },
@@ -86,7 +86,7 @@ export function createTactics(G, H) {
   const now = (melee) => cur || (shotTag[melee ? 1 : 0] ||= { a: ELOF[G.U.id], u: G.U.id, k: melee ? "melee" : "shot", hit: null }); T.shot = () => now(false);
   /** 护壳碎了 */
   function crack(f) {
-    if (f.tb > 0 || !f.on || f.dead) return; f.sh = 0; if (NOBREAK.has(f.st) || f.dormant || (f.type === "boss" && f.st === "idle")) return; const big = f.big || f.type === "rival" || (f.opt && f.opt.sig); f.tb = big ? 6 : 4.5; T.stat.breaks++; f.poise = 0; f.bal = 0;
+    if (f.tb > 0 || !f.on || f.dead) return; f.sh = 0; if (NOBREAK.has(f.st) || f.dormant || (f.type === "boss" && f.st === "idle")) return; const big = f.big || f.type === "rival" || (f.opt && f.opt.sig); f.tb = big ? 6 : 4.5; T.stat.breaks++; f.poise = 0; G.note && G.note("brk"); f.bal = 0;
     if (f.type === "boss") { f.set("down"); G.onBreak(f); } else if (f.type === "eel") { f.stag(); G.onBreak(f); } else if (f.type === "maw") { f.expose = Math.max(f.expose || 0, 6); f.set("stun"); G.onBreak(f); }
     else { if (f.type === "rival") { if (f.jet) f.toMech(); f.stagT = f.tb; f.go("stag"); f.an.stop(); f.an.hurt(1.6, 0, 1); } else if (f.stagger) f.stagger(f.tb); else f.stun = f.tb; if (big) G.onBreak(f); else { G.slow(0.3, 0.3); pl.tide = Math.min(100, pl.tide + 10); } }
     const p = f.w[0].clone(), c = EL[f.wk || "flow"].c; fx.ball(p, 3, big ? 40 : 24, 0.4, [c[0] * 0.7, c[1] * 0.7, c[2] * 0.7], 0.9, 0.05); fx.hit(p, c, big ? 3.4 : 2.4); fx.spark(p, 30, 78, c); G.sfx("break", p, 1); hud.word && hud.word(p, "破防", "bk"); T.open("break"); T.seen && T.seen("break");

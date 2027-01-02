@@ -102,7 +102,6 @@ export default {
   "赤雨": "Crimson Rain",
   "六管转轮，弹幕像下雨": "Six spinning barrels. The bullets come down like rain",
   "白夜": "White Night",
-  "棱镜弓。一次四道会拐弯的光": "A prism bow. Looses four beams of bending light at once",
   "天坠": "Skyfall",
   "三重线圈重炮，落点炸开一片": "A triple-coil heavy cannon. Shells burst wide where they land",
   "钻星": "Stardrill",

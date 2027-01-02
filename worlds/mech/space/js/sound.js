@@ -34,7 +34,7 @@ export function createSound(opt = {}) {
     get muted() { return muted; }, get ready() { return !!buf; }, get state() { return { live, inten, duck, track: cur && cur.name, decoded: Object.keys(tracks), off, ctx: ctx && ctx.state }; }, vol,
     has: (n) => !!(map && (groups[ALIAS[n] || n])),
     preload() { sheet().catch(() => {}); raw("s_deck").catch(() => {}); },
-    preloadBattle() { for (const n of ["s_cruise", "x_battle"]) raw(n).catch(() => {}); },
+    preloadBattle() { for (const n of ["calm", "s_cruise", "x_battle"]) raw(n).catch(() => {}); },
     async unlock() {
       if (ctx) { if (ctx.state !== "running" && !paused) { const p = ctx.resume(); p && p.catch && p.catch(() => {}); } return; }
       const C = opt.ctx ? null : window.AudioContext || window.webkitAudioContext; if (!C && !opt.ctx) return; ctx = opt.ctx || new C({ latencyHint: "interactive" }); graph(); if (!opt.ctx) { const p = ctx.resume(); p && p.catch && p.catch(() => {}); }
