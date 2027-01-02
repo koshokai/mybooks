@@ -107,7 +107,7 @@ export function createShow({ sfx = () => {} } = {}) {
         const h2 = $(".sl-name h2"); h2.className = sf(u.name); h2.textContent = u.name || ""; $(".sl-name .sw-m").textContent = typeof u.en === "string" ? u.en : String(u.id || "").toUpperCase(); $(".sl-name div span:last-child").textContent = u.role || "";
         for (const r of node.querySelectorAll(".sl-st")) { const v = Math.max(0, Math.min(5, Math.round((u.stats || {})[r.dataset.k] || 0))); r.lastElementChild.textContent = v; [...r.querySelectorAll("i")].forEach((s, j) => s.classList.toggle("f", j < v)); }
         $(".sl-arms p").textContent = (u.weapons || (u.gun ? [u.gun.name] : [])).join(" · ");
-        const sk = u.skills || [["技能", u.skill], ["终结", u.finisher], ["必杀", u.ult]].filter((x) => x[1]).map(([tag, s]) => ({ tag, ...s }));
+        const sk = u.skills || [["技能", u.skill], ["追刀", u.follow], ["分支", u.branch], ["终结", u.finisher], ["必杀", u.ult]].filter((x) => x[1]).map(([tag, s]) => ({ tag, ...s }));
         $(".sl-sk").innerHTML = html(sk.map((s) => `<div><em>${esc(s.tag || "技能")}</em><b>${esc(s.name)}</b><span>${esc(s.desc || "")}</span></div>`).join(""));
         tabs.forEach((t, j) => { t.classList.toggle("on", j === i); t.setAttribute("aria-selected", j === i); });
         go.classList.toggle("sw-off", !!u.locked); go.textContent = tr(u.locked ? "尚未解锁" : "确认机体");

@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { t as tr } from "./i18n.js";
 import * as gear from "./gear.js";
 import { NAMES } from "./outpost.js";
+import { ST } from "./town.js";
 const V = THREE.Vector3, PI = Math.PI, R = Math.random, rr = (a, b) => a + (b - a) * R(), hyp = Math.hypot;
 /** 竞速路线放大多少：地图变大以后，路标铺到外圈去 */
 const WIDE = 1.3;
@@ -51,6 +52,21 @@ export function extend(K, hud) {
     const y = K.pickYard(o); let k = 0; for (const [t, n] of mix) { K.mob(t, n, { at: [y.cx, y.cz], r: y.r + 11 + 5 * k++, sleep: 1, elite: o.elite }); }
     yield 0.2; yield* K.yard(label, note, { at: y, r: o.near || 60 }); K.rouse(); G.sfx("alarm", null, 0.35); K.goal(o.fight || "清掉这一处", o.tip || "它们醒了"); if (o.on) yield* o.on(y);
     if (o.next) { const n = G.heavy().length; while (G.heavy().length > n / 2) yield 0; o.next(y); yield 1.5; } yield* K.clear(0, o.max || 150);
+  };
+
+  /** 推进镇子：从近的那一头进，一个街口一个街口打过去。前面拉着封锁光幕，把这一段的敌人清掉才会落下（跳得过去，但是清完才算数）。
+   *  blocks = [[[类型, 数量], ...], ...] 三段：街口、广场、出口；杂兵趴在街边等你走近，蚀刃 / 蚀盾 / 蚀铳从楼顶跳下来。o.on(i) = 打到第几段时说的话 */
+  K.street = function* (label, note, blocks, o = {}) {
+    const F = G.town; if (!F) return yield* K.camp(label, note, blocks.flat(), o); const s = F.from(pl.p.x, pl.p.z)[0] < 0 ? 1 : -1, at = (X, Z) => { const [x, z] = F.to(X * s, Z); return { x, z }; }, C = [-96, 0, 98], B = [-54, 54, ST.L - 8], yaw = Math.atan2(F.ux * s, F.uz * s), n = Math.min(3, blocks.length), D = B.map((X) => G.gates.add(at(X, 0), yaw, ST.w + 1));
+    const ok = new V(), put = (t, X, Z, sl) => { const p = at(X, Z); ok.set(p.x, 0, p.z); G.world.push(ok, 7, 2); return G.spawn(t, ok.x, sl ? 0 : 74, ok.z, Math.atan2(pl.p.x - ok.x, pl.p.z - ok.z), { sleep: sl ? 1 : 0, elite: G.mods.has("elite") && R() < 0.2 }); }, GR = ["yi", "ding", "chui"];
+    const lay = (i) => { let k = 0; for (const [t, m] of blocks[i]) if (GR.includes(t)) for (let j = K.lean(t, m); j-- > 0; k++) put(t, C[i] + (i === 1 ? [26, -4, 30, 8][k % 4] : -18 + ((k * 17) % 52)), (k % 2 ? 1 : -1) * (i === 1 ? 25 : 11), 1); };
+    lay(0); K.goal(label, note); const g = at(-ST.L - 4, 0); G.way = { x: g.x, z: g.z, y: 40, r: 40, label: F.name }; while (dist(g.x, g.z) > 42 && dist(at(C[0], 0).x, at(C[0], 0).z) > 60) yield 0; G.sfx("ui", null, 0.6); G.toast && hud.toast(`${tr(F.name)}　${tr("沿着街往里推，光幕落下才能过")}`, 3.4);
+    for (let i = 0; i < n; i++) {
+      const c = at(C[i] + (i === 1 ? -30 : 0), 0); if (i) lay(i); K.goal(o.fight || "往里推", `${tr("街口")} ${i + 1} / ${n}`); G.way = { x: c.x, z: c.z, y: 34, r: 34, label: ["街口", "广场", "出口"][i] }; while (dist(c.x, c.z) > 46 && !G.foes.some((f) => f.on && f.st === "hunt" && dist(f.p.x, f.p.z) < 50)) yield 0; G.way = null; K.rouse(); G.sfx("alarm", null, 0.3); if (o.on) o.on(i);
+      let q = 0; for (const [t, m] of blocks[i]) if (!GR.includes(t)) for (let j = Math.max(1, K.lean(t, m)); j-- > 0; q++) { const e = q; G.later(1.4 + e * 1.6, () => G.mode === "play" && put(t, C[i] + (e % 2 ? 20 : -22), e % 2 ? 9 : -9, 0)); K.pend = Math.max(K.pend, G.time + 1.8 + e * 1.6); }
+      yield 0.5; yield* K.clear(0, 130); D[i].open(); hud.toast(i < n - 1 ? "光幕落下了，继续往前" : "这条街清干净了", 2); K.heal(i < n - 1 ? 0.14 : 0.2, ""); pl.tide = Math.min(100, pl.tide + 15); yield 0.8;
+    }
+    G.gates.clear(); G.way = null;
   };
 
   /** 竞速：限时冲过一串路标，每过一个加时间 */

@@ -168,6 +168,9 @@ async function later(renderer, it) {
   const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); for (let i = 0; i < 200; i++) { await new Promise((ok) => setTimeout(ok, 12)); const r = gl.clientWaitSync(s, 0, 0); if (r === gl.ALREADY_SIGNALED || r === gl.CONDITION_SATISFIED) break; }
   gl.deleteSync(s); const px = new Uint8Array(n); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buf); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null); gl.deleteBuffer(buf); cache[key] ||= pic(px);
 }
+/** 战斗里捡到东西：有现成的马上给；没有就先空着，拍好了再填上，绝不停下来等 */
+const EMPTY = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
+export function soon(renderer, it, put) { const key = keyT(it); if (cache[key]) return cache[key]; setTimeout(() => later(renderer, it).then(() => cache[key] && put(cache[key])).catch((e) => console.warn(e)), 60); return EMPTY; }
 /** 在机库里趁空闲把装备小图一张一张先拍好，打起来捡东西、打开背包就不用等。ok()：现在方不方便拍 */
 let tw = null; export const warmThumbs = (renderer, list, ok = () => true) => (tw ||= (async () => { for (const it of list) { if (cache[keyT(it)]) continue; while (!ok()) await new Promise((f) => setTimeout(f, 400)); try { await later(renderer, it); } catch (e) { console.warn(e); } await new Promise((f) => setTimeout(f, 30)); } })());
 export const allThumbs = (slots, sigs) => [...slots.flatMap((s) => [0, 1, 2, 3].flatMap((r) => (r && (s === "blade" || s === "gun") ? [0, 1] : [0]).map((v) => ({ s, r, v })))), ...sigs];

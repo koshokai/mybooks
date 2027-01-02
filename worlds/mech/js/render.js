@@ -73,7 +73,8 @@ export function createPipeline(canvas) {
       } else c = g(vUv);
       vec3 bl = texture2D(tB, vUv).rgb; float ry = 1.0;
       if (uDim > 0.001) { /* 大招：画面本身一点都不压暗（手机上看着像黑了一块），只把泛光收一收，免得一片白 */ bl *= 1.0 - 0.38 * uDim; ry = 1.0 - 0.75 * uDim; }
-      c += bl * uBloom + texture2D(tR, vUv).rgb * ry;
+      vec3 ad = bl * uBloom + texture2D(tR, vUv).rgb * ry; float am = max(ad.r, max(ad.g, ad.b)); ad *= 1.0 / (1.0 + am * 0.55); /* 泛光叠得再多也有上限，不把机体和敌人盖掉 */
+      float cm = max(c.r, max(c.g, c.b)); c *= 1.0 - 0.45 * smoothstep(0.35, 1.5, am) * smoothstep(0.5, 2.0, cm); c += ad; cm = max(c.r, max(c.g, c.b)); if (cm > 1.5) c *= (1.5 + 1.5 * (1.0 - exp(-(cm - 1.5) * 0.35))) / cm; /* 强光按原来的颜色收，不冲成一片白 */
       c *= uExp;
       float l0 = dot(c, vec3(0.2126, 0.7152, 0.0722));
       c = mix(c, c * mix(vec3(0.84, 0.98, 1.20), vec3(1.06, 1.0, 0.93), smoothstep(0.0, 0.55, l0)), uCool);

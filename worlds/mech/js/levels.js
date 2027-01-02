@@ -52,12 +52,12 @@ const RAW = [
     after: [["ran", "它们见了人就挡路，退回来又不追。图什么？"], ["deng", "先活着回来。别的，以后再说。"]],
   },
   {
-    title: "信使", en: "THE COURIER", type: "追击", place: "石林水道", time: "07:12", threat: 1, par: 290, foes: ["ray", "jelly", "wing", "blade", "yi"],
+    title: "信使", en: "THE COURIER", type: "追击", place: "石林水道", time: "07:12", threat: 1, par: 370, foes: ["ray", "jelly", "wing", "blade", "yi"],
     text: ["星门的钥匙不见了。有人把它从门座上拆走了，拆得很干净。", "两架剪鳐带着钥匙的碎片往外海飞。它们飞得很快，变形才追得上。"],
-    goals: ["追上第一架信使", "打倒蚀刃", "追上第二架信使"],
+    goals: ["追上第一架信使", "穿过望潮镇", "追上第二架信使"],
     stages: [
       function* (K) { K.goal("追上信使", "它在往外海逃"); K.heat(6, 0.3); K.tut("jet"); K.say("xi", "它掉头跑了！变形，飞过去追！"); const ok = yield* K.chase("信使", [[70, -190], [-90, -290], [-270, -220], [-330, -40], [-220, 110], [-30, 150], [150, 60], [230, -130], [330, -290]], { hpK: 1.2 }); K.cool(); yield 0.8; if (ok) K.prize(K.G.pl.p, 0); K.say("xi", ok ? "拿到一片。还有一架，在云里。" : "跑掉了。没关系，还有一架带着更大的那片。"); yield 3; },
-      function* (K) { K.heat(3, 0); yield* K.camp("循着信号过去", "碎片是从那里拆下来的", [["yi", 3]]); K.heal(0.2); K.goal("打倒蚀刃", "地上出现红线就横着闪；它砍空了，上去还它一刀"); K.say("xi", "等等，有脚步声。……是船坞自己的守卫机，手里拎着拆船刀。"); yield 1.6; K.spawn("blade", 1, { d: 95 }); yield 3.4; K.tut("melee"); K.say("ji", "它横着刀挡枪。别光开枪，等它砍空，上去砍它。"); yield* K.clear(0, 100); K.heal(0.25); K.say("deng", "工程型的，专门拆东西。……一共三台。"); yield 2.2; K.spawn("blade", 2, { w: 1.2, d: 100 }); yield 5; K.spawn("yi", 3, { a: 2.2 }); yield* K.clear(0, 110); K.cool(); K.say("xi", "门座上的切口，和这把刀对得上。钥匙是它拆的。"); yield 2.6; K.heal(0.35); },
+      function* (K) { K.heat(3, 0); K.say("xi", "信号是从望潮镇里发出来的。造船的人住过的镇子，灯还亮着。"); yield* K.street("循着信号进镇", "碎片是从那里拆下来的", [[["yi", 2]], [["yi", 4]], [["yi", 3]]], { on: (i) => i === 0 ? (K.tut("melee"), K.say("ran", "它们追着人砍！别站着不动，刀举起来就闪！")) : i === 1 && (K.tut("follow"), K.say("deng", "门都开着，锅还在灶上。……人是一下子走光的。")) }); K.heal(0.2); K.goal("打倒蚀刃", "地上出现红线就横着闪；它砍空了，上去还它一刀"); K.say("xi", "等等，有脚步声。……是船坞自己的守卫机，手里拎着拆船刀。"); yield 1.6; K.spawn("blade", 1, { d: 95 }); yield 3.4; K.tut("melee"); K.say("ji", "它横着刀挡枪。别光开枪，等它砍空，上去砍它。"); yield* K.clear(0, 100); K.heal(0.25); K.say("deng", "工程型的，专门拆东西。……一共三台。"); yield 2.2; K.spawn("blade", 2, { w: 1.2, d: 100 }); yield 5; K.spawn("yi", 3, { a: 2.2 }); yield* K.clear(0, 110); K.cool(); K.say("xi", "门座上的切口，和这把刀对得上。钥匙是它拆的。"); yield 2.6; K.heal(0.35); },
       function* (K) { K.goal("追上第二架信使", "它知道你会来，会绕着石柱飞"); K.heat(8, 0.5); K.pack(6, "sky"); K.spawn("wing", 2, { a: 2.8, d: 280 }); K.G.later(5, () => K.G.mode === "play" && K.say(mate(K.G), "后面！有战机咬住你了！甩开它，咬回去！")); const ok = yield* K.chase("信使", [[-60, 150], [-240, 200], [-380, 60], [-300, -140], [-120, -260], [100, -330], [300, -230], [390, -20], [250, 160], [60, 60], [-140, -80]], { hpK: 1.9 }); K.cool(); yield 1; yield* K.talk(ok ? [["xi", "拿回来了。只有指甲盖那么大一片，可它一直在往外发信号。"], ["zhi", "发给谁？"], ["xi", "所有人。像是在喊：别过来。"]] : [["xi", "跑了。不过海面上还漂着些碎的，我标出来。"], ["deng", "够了。凑一凑，门还认得。"]]); },
       function* (K) { yield* K.lord(); },
     ],
@@ -86,7 +86,7 @@ const RAW = [
     goals: ["找回门钥碎片", "冲出雷区"],
     stages: [
       function* (K) { K.tut("skill"); K.hazard("storm", 1); K.heat(8, 0); K.say("xi", "雷是冲着碎片来的。拿了就走，别停。"); yield* K.salvage("找回门钥碎片", "core", K.scatter(5, 120, 400, 10), { name: "门钥碎片", on: (g) => { if (g === 1) K.spawn("yi", 3, { w: 1.6 }); if (g === 2) { K.say("deng", "拿稳了。别用手直接碰。"); K.spawn("urchin", 5, { w: 2.4, d: 100 }); } if (g === 3) { K.spawn("ray", 3, { a: 0.8 }); K.pack(7, "back"); } if (g === 4) { K.spawn("blade", 1, { a: -0.6, d: 80 }); K.spawn("yi", 2, { a: 0.6 }); } } }); yield* K.clear(1, 40); },
-      function* (K) { K.heal(0.3); K.hazard("storm", 1.4); K.heat(10, 0.4); K.goal("清掉堵路的", "盾鲎正面打不穿，绕到背后"); K.say("xi", "出口被堵了。前面是盾鲎，正面装甲太厚，绕过去打背上的炉心。"); K.spawn("limu", 1, { d: 95 }); K.spawn("yi", 3, { w: 2.2 }); yield* K.clear(); K.calm(); K.cool(); },
+      function* (K) { K.heal(0.3); K.hazard("storm", 1.4); K.heat(10, 0.4); K.goal("清掉堵路的", "盾鲎正面打不穿，绕到背后"); K.say("xi", "出口被堵了。前面是盾鲎，正面装甲太厚，绕过去打背上的炉心。"); K.spawn("limu", 1, { d: 95 }); K.spawn("yi", 3, { w: 2.2 }); yield 5; K.tut("branch"); yield* K.clear(); K.calm(); K.cool(); },
       function* (K) { yield* K.lord(); yield* K.talk([["xi", "五片都在，拼得上。"], ["deng", "拼好它，门就能开。门一动，这片海里所有的蚀都会往这边来。"], ["zhi", "那就让它们来。"]]); },
     ],
     after: [["ran", "我退回来换弹，那台盾鲎没追。它就站在那儿看着我。"], ["ji", "记下来了。它们切路，打武器，不追人。"]],
@@ -105,12 +105,12 @@ const RAW = [
   },
   // ———————————————— 二 · 赤漠 ————————————————
   {
-    title: "落日线", en: "SUNSET LINE", type: "竞速", place: "沙墙前沿", time: "13:15", threat: 2, par: 260, start: [-300, -230, 0.9], foes: ["urchin", "jelly", "limu", "wing", "blade", "yi", "ding"],
+    title: "落日线", en: "SUNSET LINE", type: "竞速", place: "沙墙前沿", time: "13:15", threat: 2, par: 340, start: [-300, -230, 0.9], foes: ["urchin", "jelly", "limu", "wing", "blade", "yi", "ding"],
     text: ["第二道门在一堵沙墙后面。沙墙一小时推进四十公里，被它盖住就什么都看不见了。", "沿着旧路标跑过去，每过一个，长明号就能多替你压住一会儿风。"],
     goals: ["赶在沙墙前面", "清掉埋伏"],
     stages: [
       function* (K) { K.hazard("dust", 0.8); K.heat(7, 0.6); K.say("xi", "沙墙在你背后，别回头看，跑！变形也行。"); yield* K.race("赶在沙墙前面", [[-190, -120], [-90, -230], [70, -150], [180, -250], [330, -140], [260, 30], [120, 120]], { T: 30, add: 13, why: "被沙墙追上了", at: { 1: () => K.pack(8, "front"), 3: () => { K.spawn("yi", 4, { d: 100 }); K.say(mate(K.G), "左边有东西埋在沙里，绕开！"); }, 5: () => K.pack(9, "back") } }); K.say("xi", "过来了！沙墙停在外面了。"); },
-      function* (K) { K.hazard("dust", 0.6); K.heal(0.35); K.goal("清掉埋伏", "它们早就等在这里"); K.heat(10, 0.6); K.spawn("limu", 1, { d: 90 }); K.spawn("yi", 3, { a: 1.2 }); yield 9; K.spawn("ding", 2, { a: 2.6 }); K.spawn("wing", 2, { a: 0.5 }); K.say("ji", "后排那两台在打钉子。先过去砍掉。"); yield* K.clear(); K.heal(0.3); yield* K.camp("端掉它们的窝", "剩下的都躲在那里", [["yi", 3], ["ding", 2]]); K.cool(); },
+      function* (K) { K.hazard("dust", 0.6); K.heal(0.35); K.goal("清掉埋伏", "它们早就等在这里"); K.heat(10, 0.6); K.spawn("limu", 1, { d: 90 }); K.spawn("yi", 3, { a: 1.2 }); yield 9; K.spawn("ding", 2, { a: 2.6 }); K.spawn("wing", 2, { a: 0.5 }); K.say("ji", "后排那两台在打钉子。先过去砍掉。"); yield* K.clear(); K.heal(0.3); yield* K.street("追进沉沙镇", "剩下的都躲在镇子里", [[["yi", 3]], [["yi", 2], ["ding", 2]], [["blade", 1], ["yi", 3]]], { on: (i) => i === 0 ? K.say("ran", "半条街都埋在沙子里。拐角后面都看一眼。") : i === 2 && K.say("ji", "屋顶上有东西跳下来了。拿刀的。") }); K.cool(); },
       function* (K) { yield* K.lord(); yield* K.talk([["xi", "这里从前给半个银河供电。能源塔、地下车站、城市，都在沙子底下。"], ["ran", "人呢？"], ["xi", "记录全停在同一天。七道星门一起断线的那天。"]]); },
     ],
     after: [["ji", "那是多久以前？"], ["xi", "几百年。可这条车辙，是昨天的。"]],
@@ -165,12 +165,12 @@ const RAW = [
   },
   // ———————————————— 三 · 熔原 ————————————————
   {
-    title: "火线", en: "FIRELINE", type: "突围", place: "岩柱外环", time: "09:30", threat: 3, par: 195, start: [-240, -260, 0.75], unlock: "awaken", foes: ["jelly", "crab", "urchin", "wing", "gunner", "blade", "yi", "ding", "chui"],
+    title: "火线", en: "FIRELINE", type: "突围", place: "岩柱外环", time: "09:30", threat: 3, par: 285, start: [-240, -260, 0.75], unlock: "awaken", foes: ["jelly", "crab", "urchin", "wing", "gunner", "blade", "yi", "ding", "chui"],
     text: ["第三道门在火山口后面。蚀把整片高地都架上了炮。", "没有绕开的路。冲过去。"],
     goals: ["冲过炮击区", "拿下高地"],
     stages: [
       function* (K) { K.tut("awaken"); K.hazard("jets", 0.7); K.goal("冲过炮击区", "别停，一口气冲过去"); K.say("ran", "整片高地都在朝你开火！跑！"); K.pack(8, "back"); const P = [[-120, -190], [30, -240], [150, -140], [222, -40]]; for (let i = 0; i < 4; i++) { const q = K.spot(P[i][0], P[i][1], 16); yield* K.run(q.x, q.z, 24, "突破口", 13 + i, 1.6 + i * 0.25); if (i === 1) { K.heal(0.25); K.say("xi", "一半了，别回头！"); K.spawn("wing", 2, { a: 0.3 }); } if (i === 2) K.pack(10, "front"); } K.heal(0.25); },
-      function* (K) { K.hazard("jets", 0.8); K.heat(11, 0.8); K.goal("拿下高地", "炮就架在这里"); K.spawn("gunner", 2, { w: 1.6, d: 120 }); K.say("ji", "红线是狙击。它最怕贴身，追上去，一刀就倒。"); yield 6; K.spawn("blade", 1, { a: 1.2, d: 90 }); K.spawn("yi", 4, { w: 3 }); yield* K.clear(1); K.heal(0.25); K.pack(9, "back"); yield* K.camp("压过去", "炮阵后面还有一处", [["chui", 1], ["ding", 2], ["yi", 2]], { on: function* () { K.say("ran", "锤子我来挡！……好吧，你来挡。"); } }); K.cool(); },
+      function* (K) { K.hazard("jets", 0.8); K.heat(11, 0.8); K.goal("拿下高地", "炮就架在这里"); K.spawn("gunner", 2, { w: 1.6, d: 120 }); K.say("ji", "红线是狙击。它最怕贴身，追上去，一刀就倒。"); yield 6; K.spawn("blade", 1, { a: 1.2, d: 90 }); K.spawn("yi", 4, { w: 3 }); yield* K.clear(1); K.heal(0.25); K.pack(9, "back"); yield* K.street("打穿炉镇", "炮阵的后路就在镇子里", [[["yi", 3], ["ding", 2]], [["chui", 1], ["yi", 2]], [["gunner", 1], ["blade", 2], ["yi", 2]]], { on: (i) => i === 1 ? K.say("ran", "锤子我来挡！……好吧，你来挡。") : i === 2 && K.say("ji", "出口有狙击。贴着墙走。") }); K.cool(); },
       function* (K) { yield* K.lord(); yield* K.talk([["deng", "这里从前是兵工厂。星门断了以后，各个殖民地抢剩下的东西，就在这里打。"], ["xi", "打了几十年。最后谁也没赢，全埋在岩浆底下了。"]]); },
     ],
     after: [["ran", "……抢来抢去，就剩一堆铁。"]],
@@ -221,11 +221,12 @@ const RAW = [
   },
   // ———————————————— 四 · 晶雾 ————————————————
   {
-    title: "回声", en: "ECHO", type: "打捞", place: "水晶林入口", time: "03:20", threat: 3, par: 255, start: [-120, -200, 0.5], foes: ["ray", "jelly", "urchin", "crab", "blade", "yi", "ding", "chui"],
+    title: "回声", en: "ECHO", type: "打捞", place: "水晶林入口", time: "03:20", threat: 3, par: 365, start: [-120, -200, 0.5], foes: ["ray", "jelly", "urchin", "crab", "blade", "yi", "ding", "chui"],
     text: ["晶雾从前是人类的数据中心。历史、语言、写给家里的信，全存在水晶里。", "水晶会把声音放大几千倍，每隔一会儿就震出一圈光浪。跳起来，或者飞起来。"],
-    goals: ["找回六台存储器"],
+    goals: ["找回六台存储器", "穿过雾镇"],
     stages: [
       function* (K) { K.hazard("pulse", 0.9); K.heat(8, 0.2); K.say("xi", "雾很大。跟着光柱走，每台存储器里都存着声音。"); const S = ["是个孩子，在背乘法表。", "有人在唱歌。唱到一半，自己笑了。", "「妈，船票买到了。下个月就到家。」", "「七道门全断了。重复，七道门全断了。」", "「它举刀了！往左！」……等一下。这是岳燃的声音。", "「我是沈知潮。这是第……算了，又忘了数到几了。」"]; yield* K.salvage("找回存储器", "box", K.scatter(6, 110, 400, 10), { name: "存储器", on: (g, n) => { K.G.say("xi", S[g - 1], 4.2); if (g === 1) K.spawn("yi", 3, {}); if (g === 2) K.spawn("urchin", 5, { w: 2.6, d: 100 }); if (g === 3) { K.spawn("ding", 2, { a: 1 }); K.spawn("yi", 2, {}); K.heat(10, 0.4); } if (g === 4) K.spawn("chui", 1, { a: -1 }); if (g === 5) { K.spawn("blade", 2, { w: 1.8, d: 90 }); K.pack(8, "back"); } } }); K.goal("清掉追来的", "声音把它们引过来了"); yield* K.clear(0, 70); K.cool(); K.calm(); },
+      function* (K) { K.heal(0.3); K.hazard("pulse", 0.5); K.heat(5, 0.2); K.say("xi", "最后一段声音，不是水晶发出来的。是从雾镇里。"); yield* K.street("去雾镇里找声音", "声音在街的另一头", [[["yi", 3], ["ding", 1]], [["blade", 2], ["yi", 2]], [["chui", 1], ["blade", 1], ["yi", 2]]], { on: (i) => i === 1 ? K.say("ran", "又是空的。桌上的灯还开着。") : i === 2 && K.say("ji", "出口三台。拿刀的会接着追。") }); K.cool(); K.calm(); K.say("xi", "找到了，是一台广播。它一直在喊：「往外走，别回头。」"); yield 3; },
       function* (K) { yield* K.lord(); yield* K.talk([["ran", "刚才那个……是我？我没说过那句话。"], ["ji", "声纹一致。百分之百。"]]); },
     ],
     after: [["ji", "有没有可能，是还没说？"], ["deng", "……别信水晶里听见的声音。"]],
@@ -275,11 +276,12 @@ const RAW = [
   },
   // ———————————————— 五 · 寒渊 ————————————————
   {
-    title: "寒潮", en: "COLD SNAP", type: "死守", place: "冰原热泉区", time: "00:15", threat: 4, par: 320, start: [0, -62, 0], foes: ["urchin", "ray", "jelly", "crab", "limu", "blade", "shield", "yi", "ding", "chui"],
+    title: "寒潮", en: "COLD SNAP", type: "死守", place: "冰原热泉区", time: "00:15", threat: 4, par: 420, start: [0, -62, 0], foes: ["urchin", "ray", "jelly", "crab", "limu", "blade", "shield", "yi", "ding", "chui"],
     text: ["寒渊底下，是人类最大的生命维持基地。冰层下面有水，有氧，还有种子。", "风一来，装甲会从外往里冻。只有热泉口旁边是暖和的。撑到支援赶来。"],
-    goals: ["撑到支援赶来"],
+    goals: ["撑到支援赶来", "守住暖井镇"],
     stages: [
       function* (K) { K.vents(4, 50, 150); K.hazard("cold", 1); K.heat(9, 0.4); K.say("xi", "记住热泉口的位置。寒潮一来，马上过去。"); yield* K.survive("撑到支援赶来", 115, [() => K.spawn("yi", 4, { w: 2 }), () => K.spawn("ray", 2, {}), () => { K.spawn("chui", 1, { d: 90 }); K.spawn("ding", 2, { a: 1.4 }); }, () => { K.heat(11, 0.6); K.spawn("limu", 1, { d: 95 }); }, () => { K.heal(0.2); K.spawn("ray", 2, { a: 2.4 }); K.spawn("yi", 3, {}); }, () => { K.spawn("shield", 1, { d: 90 }); K.spawn("blade", 2, { a: 2.6, w: 1, d: 95 }); }, () => K.pack(10, "back")], { every: 15 }); K.say(mate(K.G), "到了到了！让开，这边交给我。"); K.support(mate(K.G), 6); yield 2.5; K.goal("清掉剩下的", "支援到了，反击"); yield* K.clear(1, 45); K.cool(); K.calm(); },
+      function* (K) { K.heal(0.35); K.heat(5, 0.2); K.say("xi", "风又要来了。暖井镇的供暖还开着，进镇子里去。"); yield* K.street("退进暖井镇", "镇子里有暖气，也有它们", [[["yi", 3], ["shield", 1]], [["chui", 1], ["ding", 2], ["yi", 2]], [["blade", 2], ["yi", 3]]], { on: (i) => i === 0 ? K.say("ran", "举盾的堵在街上。绕不过去就砍碎它。") : i === 1 && K.say("deng", "这口井烧了几百年，没人管，也没灭。") }); K.cool(); yield 1; },
       function* (K) { yield* K.lord(); yield* K.talk([["ji", "……好冷。"], ["ran", "你机舱里有暖气。"], ["ji", "看着就冷。"]]); },
     ],
     after: [["xi", "冰底下的仓库是满的。氧气、水、电池，码得整整齐齐。"], ["xi", "每一箱都印着「长明号」。一共四十一批。"]],
@@ -301,12 +303,12 @@ const RAW = [
     after: [["ji", "出港以来的战斗记录，我全看了一遍。它们打推进器，打武器，打船的引擎。"], ["ji", "打中驾驶舱的，零次。"]],
   },
   {
-    title: "裂冰", en: "BROKEN ICE", type: "竞速", place: "冰河主道", time: "04:18", threat: 4, par: 280, start: [-300, 60, 1.6], foes: ["ray", "urchin", "wing", "jelly", "crab", "blade", "gunner", "yi", "ding", "chui"],
+    title: "裂冰", en: "BROKEN ICE", type: "竞速", place: "冰河主道", time: "04:18", threat: 4, par: 370, start: [-300, 60, 1.6], foes: ["ray", "urchin", "wing", "jelly", "crab", "blade", "gunner", "yi", "ding", "chui"],
     text: ["冰面在裂。沿着冰河主道冲过去，抢在它们前面，把航标一个个点亮。", "路上有暖和的地方，不多。"],
     goals: ["点亮航标", "击退追兵"],
     stages: [
       function* (K) { K.vents(3, 90, 220); K.hazard("cold", 0.7); K.heat(9, 0.7); K.say("xi", "冰撑不了多久，快！"); yield* K.race("点亮航标", [[-200, 130], [-90, 30], [40, 120], [180, 200], [300, 90], [230, -70], [90, -170], [-60, -210]], { T: 32, add: 12, why: "冰面塌了", at: { 1: () => K.pack(8, "front"), 2: () => K.spawn("ray", 2, {}), 4: () => { K.spawn("wing", 2, { a: 0.4 }); K.say(mate(K.G), "头顶有人！"); }, 6: () => { K.pack(10, "back"); K.spawn("yi", 3, { d: 95 }); } } }); },
-      function* (K) { K.heal(0.35); K.vents(2, 40, 110, [K.G.pl.p.x, K.G.pl.p.z]); K.hazard("cold", 0.8); K.goal("击退追兵", "航标亮了，它们沿着光找过来"); K.heat(12, 0.8); K.spawn("ray", 3, { elite: true }); K.spawn("yi", 4, { w: 2 }); yield 9; K.spawn("blade", 2, { a: 1.2, w: 1, d: 95 }); K.spawn("gunner", 1, { a: 0.2, d: 130 }); K.spawn("wing", 2, { a: -1 }); yield* K.clear(1, 80); K.heal(0.3); yield* K.camp("追到冰面上的窝点", "它们从那里出来", [["chui", 1], ["yi", 3], ["ding", 2]]); K.cool(); K.calm(); },
+      function* (K) { K.heal(0.35); K.vents(2, 40, 110, [K.G.pl.p.x, K.G.pl.p.z]); K.hazard("cold", 0.8); K.goal("击退追兵", "航标亮了，它们沿着光找过来"); K.heat(12, 0.8); K.spawn("ray", 3, { elite: true }); K.spawn("yi", 4, { w: 2 }); yield 9; K.spawn("blade", 2, { a: 1.2, w: 1, d: 95 }); K.spawn("gunner", 1, { a: 0.2, d: 130 }); K.spawn("wing", 2, { a: -1 }); yield* K.clear(1, 80); K.heal(0.3); yield* K.street("追进暖井镇", "它们从那里出来", [[["yi", 3], ["ding", 2]], [["chui", 1], ["blade", 1], ["yi", 2]], [["gunner", 1], ["blade", 2], ["yi", 2]]], { on: (i) => i === 2 && K.say("ji", "最后一段。两台拿刀的一起上，别站中间。") }); K.cool(); K.calm(); },
       function* (K) { yield* K.lord(); yield* K.talk([["xi", "航标全亮了。冰下那个影子，也跟着光在走。"]]); },
     ],
     after: [["ran", "刚才冰塌的时候，有台蚀从底下把我顶上来了。"], ["ji", "我看见了。它自己没上来。"]],

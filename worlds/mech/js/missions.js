@@ -25,6 +25,7 @@ const CHASE = 1.55;
 export function makeKit(G, hud) {
   const lean = (type, n) => (G.tac.on ? Math.max(1, Math.round(n * (LEAN[type] || 1))) : n), pl = G.pl, K = {
     G, say: (w, t) => G.say(w, t), goal: (a, b) => hud.goal(a, b), tut: (k) => hud.tut(k), wait: function* (n) { yield n; },
+    lean,
     /** 连续台词，等说完 */
     *talk(L) { for (const [w, t0] of L) { if (w === "ran" && tale.away(G.chap)) continue; const t = tr(t0); G.say(w, t); yield 1.5 + t.length * 0.105 * PACE; } },
     /** 刷怪：type, 数量, {d 距离, a 相对镜头角度, w 扇面宽, at:[x,z], y, goal, elite, gap} */

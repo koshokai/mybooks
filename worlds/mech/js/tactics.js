@@ -79,7 +79,7 @@ export function createTactics(G, H) {
       if (!T.on) return; T.lock -= dt; if (T.win && (T.win.t -= dt) <= 0) T.win = null; const up = Math.max(0, pl.tide - tide0); tide0 = pl.tide;
       for (const q of T.squad) { if (q.u === G.U.id) continue; q.cd = Math.max(0, q.cd - dt); if (q.down) continue; q.tide = Math.min(100, q.tide + up * 0.5); if (G.mode === "play") q.hp = Math.min(q.max, q.hp + q.max * 0.006 * dt); if (q.skN < q.n && (q.skCd -= dt) <= 0) { q.skN++; q.skCd = q.skN < q.n ? q.skT : 0; } }
       for (const f of G.foes) { if (!f.on || f.dead || f.light) continue; if (f.mk && (f.mk.t -= dt) <= 0) f.mk = null; if (f.cond > 0) { f.cond -= dt; if (R() < dt * 9) fx.spark(f.w[0], 3, 24, EL.volt.c); } if (f.mk && R() < dt * 5) { const c = EL[f.mk.a].c, w = f.w[0]; fx.emit(w.x + rr(-4, 4), w.y + rr(-3, 5), w.z + rr(-4, 4), 0, 5, 0, 0.6, 1, 0.2, 0, c[0], c[1], c[2]); }
-        if (!f.shM) continue; f.calm += dt; if (f.tb > 0) { if ((f.tb -= dt) <= 0) mend(f); } else if (f.sh <= 0) crack(f); else if (f.calm > 6) f.sh = Math.min(f.shM, f.sh + f.shM * 0.1 * dt); }
+        if (!f.shM) continue; f.calm += dt; if (f.sh > 0 && f.calm < 1.5 && !(f.tb > 0)) f.sh -= (f.shM * dt) / [38, 60, 95][G.lvD ?? 1]; /* 一直在打它，用错机体护壳也会慢慢磨开；用对颜色仍然快得多 */ if (f.tb > 0) { if ((f.tb -= dt) <= 0) mend(f); } else if (f.sh <= 0) crack(f); else if (f.calm > 6) f.sh = Math.min(f.shM, f.sh + f.shM * 0.1 * dt); }
     },
   };
   let tide0 = 0, shotTag = {}; const quick = () => G.plan && G.plan.ting;
