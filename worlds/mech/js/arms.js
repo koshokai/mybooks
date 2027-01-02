@@ -8,18 +8,19 @@ const V = THREE.Vector3, PI = Math.PI;
 
 // ———————————————— 造型工具：沿轴放样的八边形截面，合成一个网格 ————————————————
 export class Kit3 {
-  constructor() { this.P = []; this.C = []; this.g = []; this.gc = []; }
-  tri(a, b, c, k, glow) { const P = glow ? this.g : this.P, C = glow ? this.gc : this.C; P.push(...a, ...b, ...c); C.push(...k, ...k, ...k); }
+  constructor() { this.P = []; this.C = []; this.g = []; this.gc = []; this.E = []; }
+  /** e：三个角到这一面四条棱的距离，给武器描棱用；没有就当很远 */
+  tri(a, b, c, k, glow, e) { const P = glow ? this.g : this.P, C = glow ? this.gc : this.C; P.push(...a, ...b, ...c); C.push(...k, ...k, ...k); if (!glow) { if (e) this.E.push(...e); else for (let i = 0; i < 12; i++) this.E.push(9); } }
   /** st: [t, 宽, 高, dx, dy]；axis z 或 y（y 朝下为正） */
   loft(st, k, { axis = "z", c = 0.28, glow = false, o = [0, 0, 0], rot = 0 } = {}) {
     const ring = ([t, w, h, dx = 0, dy = 0]) => { const x = w / 2, y = h / 2, q = Math.min(x, y) * 2 * c, L = [[x, y - q], [x - q, y], [-x + q, y], [-x, y - q], [-x, -y + q], [-x + q, -y], [x - q, -y], [x, -y + q]]; return L.map(([a, b]) => { let u = a + dx, v = b + dy; if (rot) { const s = Math.sin(rot), e = Math.cos(rot); [u, v] = [u * e - v * s, u * s + v * e]; } return axis === "z" ? [u + o[0], v + o[1], t + o[2]] : [u + o[0], -t + o[1], v + o[2]]; }); };
-    const R = st.map(ring), n = 8, fl = false; for (let i = 0; i < R.length - 1; i++) for (let j = 0; j < n; j++) { const a = R[i][j], b = R[i][(j + 1) % n], d = R[i + 1][(j + 1) % n], e = R[i + 1][j]; this.tri(a, b, d, k, glow); this.tri(a, d, e, k, glow); } for (const [r, s] of [[R[0], 1], [R[R.length - 1], -1]]) for (let j = 1; j < n - 1; j++) s > 0 ? this.tri(r[0], r[j + 1], r[j], k, glow) : this.tri(r[0], r[j], r[j + 1], k, glow); return this;
+    const R = st.map(ring), n = 8, fl = false; for (let i = 0; i < R.length - 1; i++) for (let j = 0; j < n; j++) { const a = R[i][j], b = R[i][(j + 1) % n], d = R[i + 1][(j + 1) % n], e = R[i + 1][j]; if (glow) { this.tri(a, b, d, k, 1); this.tri(a, d, e, k, 1); continue; } const u = (Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) + Math.hypot(d[0] - e[0], d[1] - e[1], d[2] - e[2])) / 2, l = Math.hypot(a[0] + b[0] - d[0] - e[0], a[1] + b[1] - d[1] - e[1], a[2] + b[2] - d[2] - e[2]) / 2, A = [0, u, 0, l], B = [u, 0, 0, l], D = [u, 0, l, 0], F = [0, u, l, 0]; this.tri(a, b, d, k, 0, [...A, ...B, ...D]); this.tri(a, d, e, k, 0, [...A, ...D, ...F]); } for (const [r, s] of [[R[0], 1], [R[R.length - 1], -1]]) for (let j = 1; j < n - 1; j++) s > 0 ? this.tri(r[0], r[j + 1], r[j], k, glow) : this.tri(r[0], r[j], r[j + 1], k, glow); return this;
   }
   box(x, y, z, w, h, d, k, o = {}) { return this.loft([[z - d / 2, w, h, x, y], [z + d / 2, w * (o.tp || 1), h * (o.tp || 1), x, y]], k, o); }
   ring(y, r, w, k, { glow = true, n = 20, axis = "y", z = 0, x = 0, a0 = 0, a1 = 2 * PI } = {}) { const p = (a, q, h) => { const u = Math.cos(a) * q, v = Math.sin(a) * q; return axis === "y" ? [u + x, y + h, v + z] : [u + x, v + y, z + h]; }; for (let i = 0; i < n; i++) { const A = a0 + ((a1 - a0) * i) / n, B = a0 + ((a1 - a0) * (i + 1)) / n, h = w / 2; const q = [[r, -h], [r, h], [r - w, h], [r - w, -h]]; for (let j = 0; j < 4; j++) { const [r0, h0] = q[j], [r1, h1] = q[(j + 1) % 4], a = p(A, r0, h0), b = p(A, r1, h1), c = p(B, r1, h1), d = p(B, r0, h0); this.tri(a, b, c, k, glow); this.tri(a, c, d, k, glow); this.tri(a, c, b, k, glow); this.tri(a, d, c, k, glow); } } return this; }
-  build(col, k = 3) {
+  build(col, k = 3, edge = false) {
     const G = new THREE.Group(), mk = (P, C) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals(); return g; };
-    if (this.P.length) { const m = new THREE.Mesh(mk(this.P, this.C), new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.62, roughness: 0.34, side: THREE.DoubleSide })); m.castShadow = true; m.frustumCulled = false; G.add(m); }
+    if (this.P.length) { const g = mk(this.P, this.C); if (edge) { const n = this.P.length / 3 * 4, E = new Float32Array(n).fill(9); if (this.E.length === n) E.set(this.E); g.setAttribute("aEd", new THREE.BufferAttribute(E, 4)); } const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.62, roughness: 0.34, side: THREE.DoubleSide })); m.castShadow = true; m.frustumCulled = false; G.add(m); }
     if (this.g.length) { const m = new THREE.Mesh(mk(this.g, this.gc), new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(...col.map((c) => c * k)), side: THREE.DoubleSide, fog: false })); m.frustumCulled = false; m.name = "glow"; G.add(m); }
     return G;
   }
@@ -85,19 +86,23 @@ function dress(k, s, D) {
 }
 /** 武器的钢：板缝、铆钉、磨亮的棱，按物体坐标算，不用贴图。全部武器共用一份 */
 let LIT = null; const steel = () => { if (LIT) return LIT; LIT = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.62, roughness: 0.36, side: THREE.DoubleSide });
-  LIT.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vOb;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvOb = position;");
+  LIT.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 aEd; varying vec4 vEd; varying vec3 vOb;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvOb = position; vEd = aEd;");
     sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
-      varying vec3 vOb; float gW; float gH(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      varying vec3 vOb; varying vec4 vEd; float gW, gE, gP; float gH(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       float gN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(gH(i), gH(i + vec2(1, 0)), f.x), mix(gH(i + vec2(0, 1)), gH(i + vec2(1, 1)), f.x), f.y); }`)
       .replace("#include <color_fragment>", `#include <color_fragment>
       { vec3 fn = abs(normalize(cross(dFdx(vOb), dFdy(vOb)))); vec2 p = fn.x > max(fn.y, fn.z) ? vOb.zy : fn.y > fn.z ? vOb.zx : vOb.xy, c = vec2(2.3, 1.25), q = p / c, e = floor(q + 0.5), g = abs(q - e) * c, w = fwidth(p) + 0.012; float fade = 1.0 - smoothstep(0.05, 0.2, max(w.x, w.y));
         vec2 on = vec2(step(0.5, gH(vec2(e.x, floor(q.y * 0.5)))), step(0.62, gH(vec2(floor(q.x * 0.5) + 31.0, e.y)))); /* 拼缝只留一部分，长而直，不排成砖 */
         float s = max((1.0 - smoothstep(0.0, w.x, g.x)) * on.x, (1.0 - smoothstep(0.0, w.y, g.y)) * on.y), lip = max(smoothstep(0.10, 0.03, g.x) * on.x, smoothstep(0.10, 0.03, g.y) * on.y) * (1.0 - s), rv = (1.0 - smoothstep(0.035, 0.035 + w.x, length(g - 0.14))) * on.x * on.y; gW = gN(vec2(p.x * 1.1, p.y * 13.0)) * 0.4 + gN(p * 2.2 + 7.0) * 0.6;
-        diffuseColor.rgb *= (0.80 + 0.34 * gW) * (1.0 - 0.66 * s * fade); diffuseColor.rgb += vec3(0.13, 0.135, 0.145) * (lip * smoothstep(0.4, 0.75, gW) + rv * 0.6) * fade; }`)
+        diffuseColor.rgb *= (0.80 + 0.34 * gW) * (1.0 - 0.66 * s * fade); diffuseColor.rgb += vec3(0.13, 0.135, 0.145) * (lip * smoothstep(0.4, 0.75, gW) + rv * 0.6) * fade;
+        /* 沿棱一线亮边，往里一圈压线；太窄的面不压线 */
+        vec2 ed = min(vEd.xz, vEd.yw), sz = vEd.xz + vEd.yw, we = fwidth(ed) + 0.006, far = 1.0 - smoothstep(vec2(0.04), vec2(0.14), we), hi = (1.0 - smoothstep(vec2(0.012), 0.012 + we, ed)) * far, ln = (1.0 - smoothstep(vec2(0.0), we, abs(ed - 0.085))) * step(0.36, sz) * step(0.07, ed.yx) * far;
+        float lu = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)); gE = max(hi.x, hi.y) * smoothstep(0.18, 0.5, gW + 0.12); diffuseColor.rgb *= 1.0 - 0.72 * max(ln.x, ln.y); diffuseColor.rgb = mix(diffuseColor.rgb, max(diffuseColor.rgb * 1.5, vec3(0.34, 0.35, 0.37)), gE * 0.8); gP = smoothstep(0.10, 0.34, lu); }`)
+      .replace("#include <metalnessmap_fragment>", "float metalnessFactor = metalness * mix(1.0, 0.16, gP);")
       .replace("#include <roughnessmap_fragment>", "float roughnessFactor = clamp(roughness + (gW - 0.5) * 0.45, 0.15, 0.9);")
       .replace("#include <opaque_fragment>", "{ float lq = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)), ov = max(lq - 0.9, 0.0); outgoingLight *= (lq - ov + ov / (1.0 + ov * 0.8)) / max(lq, 1e-3); }\n#include <opaque_fragment>"); };
   LIT.customProgramCacheKey = () => "wx-arms"; return LIT; };
-export const kit = (k, col) => { const g = k.build(col); for (const m of g.children) if (m.name !== "glow") { m.material.dispose(); m.material = steel(); } return g; };
+export const kit = (k, col) => { const g = k.build(col, 3, true); for (const m of g.children) if (m.name !== "glow") { m.material.dispose(); m.material = steel(); } return g; };
 /** 拆船刀（地面和太空的剑机都用它）：厚背、单刃、刃口烧红。朝 −Y，原点在握把 */
 let SWORD = null;
 export const sword = () => {

@@ -97,10 +97,10 @@ export function createPipeline(canvas) {
       if (uMono > 0.001) { float m = dot(c, vec3(0.3, 0.6, 0.1)); c = mix(c, vec3(m * 0.85, m, m * 1.08), uMono); }
       c = mix(c, vec3(0.75, 0.06, 0.02), uHurt * smoothstep(0.52, 1.0, length(e)) * 0.6);
       c = mix(c, uFlash.rgb, uFlash.a);
-      float gr = h1(dot(gl_FragCoord.xy, vec2(0.0671, 0.0583)) + fract(uTime) * 3.7) - 0.5; c += gr * uGrain;
+      float gr = h1(dot(gl_FragCoord.xy, vec2(0.0671, 0.0583)) + fract(uTime) * 3.7) - 0.5;
       if (uBars > 0.001) c *= step(uBars * 0.105, vUv.y) * step(vUv.y, 1.0 - uBars * 0.105);
       c *= uFade;
-      c = pow(max(c, 0.0), vec3(1.0 / 2.2)) + gr * uDith; if (uOld > 0.0) c = mix(c, texture2D(tOld, vUv).rgb, uOld); /* 换场：旧画面化进新画面，不经过黑 */
+      c = pow(max(c, 0.0), vec3(1.0 / 2.2)) + gr * (uDith + uGrain); /* 颗粒放在伽马之后：之前加会把暗处放大成一片麻点 */ if (uOld > 0.0) c = mix(c, texture2D(tOld, vUv).rgb, uOld); /* 换场：旧画面化进新画面，不经过黑 */
       gl_FragColor = vec4(c, 1.0);
     }`, fin);
 
