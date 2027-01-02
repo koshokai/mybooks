@@ -29,7 +29,7 @@ const SURF = { // 金属度 / 粗糙度 / 磨损亮边 / 清漆
 const FIXED = { F: 0x4c5058, S: 0xb4b6ba, K: 0x15181c, V: 0x0b1016 };
 
 /* VBN：外形也重做过的机体，模型和贴图一起换版本 */
-const cache = {}, VBN = { xluan2: "?v=6", xsui2: "?v=6", xye: "?v=6", xjluan: "?v=6", xwing: "?v=4", xjet: "?v=4", xmote: "?v=4" }, VER = VBN, VNM = VBN, HQ = new Set(["xluan2", "xsui2", "xye", "xjluan"]); /* 贴图改过的机体加版本号，免得手机还用旧缓存 */
+const cache = {}, VBN = { xluan2: "?v=6", xsui2: "?v=6", xye: "?v=6", xjluan: "?v=6", ...Object.fromEntries("xace xbi2 xyuan xjing xshield2 xchui xyi xjet xwing xmote xgnat xcrab xlimu xray xjelly xurchin xpylon".split(" ").map((n) => [n, "?v=7"])) }, VER = VBN, VNM = VBN, HQ = new Set(["xluan2", "xsui2", "xye", "xjluan", "xace", "xbi2", "xyuan", "xjing", "xcrab", "xlimu", "xray", "xpylon"]); /* 贴图改过的机体加版本号，免得手机还用旧缓存 */
 /** 载入一台机体：name = lan（澜）| jelly（哨母）| crab（锈蟹）| boss（掘海者） */
 export async function loadModel(name, base = "assets/lan/", onProgress) {
   if (cache[name]) return cache[name];

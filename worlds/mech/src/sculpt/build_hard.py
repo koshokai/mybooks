@@ -37,7 +37,13 @@ def dc(p):
     for e in ((1,-1,-1),(-1,-1,1),(-1,1,-1),(1,1,1)): e=np.array(e,float); g=g+e*fld(ce+e*.02)[:,None]
     if ((g*fn_).sum(1)>0).mean()<.5: f=f[:,::-1]
     return V_.astype(F),f.astype(np.int32)
-def job(i): return dc(PARTS[i])
+def islands(v,f):
+    """悬空的小碎渣去掉：连通块比整件小得多、又很小的不要"""
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+    n=len(v); k,l=connected_components(coo_matrix((np.ones(len(f)*2),(np.concatenate([f[:,0],f[:,1]]),np.concatenate([f[:,1],f[:,2]]))),shape=(n,n)),directed=False)
+    if k<2: return v,f
+    c=np.bincount(l,minlength=k); lo=np.full((k,3),1e9); hi=-lo; np.minimum.at(lo,l,v); np.maximum.at(hi,l,v); keep=~((np.linalg.norm(hi-lo,axis=1)<.34)&(c<c.max()*.02)); q=keep[l]; m=np.cumsum(q)-1; f=f[q[f].all(1)]; return v[q],m[f].astype(np.int32)
+def job(i): return islands(*dc(PARTS[i]))
 @nb.njit(cache=True)
 def hardn(f,fn,ar,st,fl,c):
     """每个面角自己的法线：只跟夹角小的邻面平均"""
